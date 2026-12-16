@@ -9,18 +9,31 @@ import {
   type BillingMethodChoice,
   type Filters,
 } from './filters';
-import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS, BILLING_METHOD_LABELS, channelLabel } from './format';
-import type { AccountStatus, AccountType, BillingMethod, DashboardVariant } from './types';
+import {
+  ACCOUNT_SEGMENT_LABELS,
+  ACCOUNT_STATUS_LABELS,
+  ACCOUNT_TYPE_LABELS,
+  BILLING_METHOD_LABELS,
+  channelLabel,
+} from './format';
+import type { AccountSegment, AccountStatus, AccountType, BillingMethod, DashboardVariant } from './types';
 
 interface Option<T extends string> {
   value: T;
   label: string;
 }
 
+const SEGMENTS = (Object.keys(ACCOUNT_SEGMENT_LABELS) as AccountSegment[]).map((value) => ({
+  value,
+  label: ACCOUNT_SEGMENT_LABELS[value],
+}));
 const STATUSES = (Object.keys(ACCOUNT_STATUS_LABELS) as AccountStatus[]).map((value) => ({
   value,
   label: ACCOUNT_STATUS_LABELS[value].label,
 }));
+/** Who the account is to us is not told to an agency, so its copy never shows these. */
+const OUR_STATUSES: AccountStatus[] = ['active_internal', 'active_partner'];
+const AGENCY_STATUSES = STATUSES.filter((option) => !OUR_STATUSES.includes(option.value));
 const TYPES = (Object.keys(ACCOUNT_TYPE_LABELS) as AccountType[]).map((value) => ({
   value,
   label: ACCOUNT_TYPE_LABELS[value],
@@ -160,9 +173,17 @@ export default function FilterBar({ filters, today, variant, channels, onChange 
 
   return (
     <div role="group" aria-label="Filters" className={classes.filterBar}>
+      {variant === 'platform' && (
+        <Choices
+          label="Segment"
+          options={SEGMENTS}
+          chosen={filters.segments}
+          onChange={(segments) => onChange({ ...filters, segments })}
+        />
+      )}
       <Choices
         label="Account status"
-        options={STATUSES}
+        options={variant === 'platform' ? STATUSES : AGENCY_STATUSES}
         chosen={filters.statuses}
         onChange={(statuses) => onChange({ ...filters, statuses })}
       />

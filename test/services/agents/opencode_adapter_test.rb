@@ -152,6 +152,24 @@ module Agents
       assert(runtime.execs.none? { |cmd| cmd.join(" ").include?("opencode models") })
     end
 
+    test "a session runs only the providers of the models the picker offers, so its default model is one of theirs" do
+      credential = credential_for(oauth("opencode", "console"))
+      credential.update!(metadata: { "opencode_models" => %w[opencode-go/deepseek-v4.1-flash opencode-go/glm-6] })
+
+      settings = @adapter.session_settings_from(credential)
+      config = JSON.parse(@adapter.config_files(credential.config_data, settings).fetch("/home/opencode/.config/opencode/opencode.json"))
+
+      assert_equal [ "opencode-go" ], config["enabled_providers"]
+    end
+
+    test "until OpenCode listed the models, a session may run any provider" do
+      settings = @adapter.session_settings_from(credential_for(oauth("xai", "device")))
+      config = JSON.parse(@adapter.config_files(oauth("xai", "device"), settings).fetch("/home/opencode/.config/opencode/opencode.json"))
+
+      assert_empty settings
+      assert_not config.key?("enabled_providers")
+    end
+
     test "until OpenCode listed them, the picker offers only its default" do
       result = @adapter.fetch_available_models_with_source(oauth("xai", "device"))
 

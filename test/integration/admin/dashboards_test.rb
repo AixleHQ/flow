@@ -34,13 +34,14 @@ class Admin::DashboardsTest < ActionDispatch::IntegrationTest
     report = report_in(response.body)
     assert_equal [ { "id" => @company.id, "name" => "Acme", "createdAt" => @company.created_at.utc.iso8601,
                      "accountStatus" => "active_customer", "accountType" => "paid", "billingMethod" => nil,
-                     "channel" => nil } ],
+                     "accountSegment" => "customer", "channel" => nil } ],
                  report["tenants"]
     day = report["days"].sole
     assert_equal 1_800, day["occupiedSeconds"]
     assert_equal "managed", day["billingClass"]
     assert_equal "2026-10-14T10:00:00Z", report["measuredThrough"]
     assert_equal Company.active.count, report["snapshot"]["companies"]
+    assert_equal Company.active.count, report["snapshot"]["segments"]["customer"]["companies"]
   end
 
   test "someone who is not a superadmin never sees it" do

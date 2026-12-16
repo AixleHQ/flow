@@ -425,10 +425,45 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
     await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
     expect(bodyOf(fetchSpy, 'POST').trigger).toEqual({
       kind: 'schedule',
-      schedule_config: { cron: '0 9 * * 1-5', timezone: 'UTC' },
+      schedule_config: { cron: '0 9 * * 1-5', timezone: 'UTC', skip_while_running: false },
       filter_predicate: {},
       subject_policy: 'none',
     });
+  });
+
+  it('posts a schedule that skips a time while its last run is still going', async () => {
+    const fetchSpy = installFetch();
+
+    renderPage(<TriggerFormPanel {...baseProps({ defaultKind: 'schedule' })} />);
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Skip while the last run is still going' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add trigger' }));
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+    expect(bodyOf(fetchSpy, 'POST').trigger.schedule_config).toEqual({
+      cron: '0 9 * * 1-5',
+      timezone: 'UTC',
+      skip_while_running: true,
+    });
+  });
+
+  it('shows an edited schedule that skips while running as such, and keeps it on update', async () => {
+    const fetchSpy = installFetch();
+    const editing: Trigger = {
+      id: 9,
+      kind: 'schedule',
+      event_type: 'schedule.fired',
+      schedule_config: { cron: '*/10 * * * *', timezone: 'UTC', skip_while_running: true },
+      created_by: { id: 4, name: 'Ada Ruiz' },
+    };
+
+    renderPage(<TriggerFormPanel {...baseProps({ editing })} />);
+
+    expect(screen.getByRole('checkbox', { name: 'Skip while the last run is still going' })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Update trigger' }));
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+    expect(bodyOf(fetchSpy, 'PATCH').trigger.schedule_config.skip_while_running).toBe(true);
   });
 
   it('reveals the task column/title fields and posts the subject block when create_task is chosen', async () => {
@@ -1300,7 +1335,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       ),
     );
     expect(bodyOf(fetchSpy, 'PATCH').trigger).toEqual({
-      schedule_config: { cron: '*/5 * * * *', timezone: 'America/New_York' },
+      schedule_config: { cron: '*/5 * * * *', timezone: 'America/New_York', skip_while_running: false },
       filter_predicate: {},
       subject_policy: 'none',
       enabled: true,

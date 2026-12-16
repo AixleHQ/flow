@@ -2,6 +2,8 @@
 
 module InternalTools
   class BoardUpdateTask < Base
+    include Tools::TaskAssignment
+
     tool do
       display_name "Board Update Task"
       description "Update a task's title, description, priority, tags, task type, assignee, or the values of the " \
@@ -74,25 +76,15 @@ module InternalTools
       return error(task_not_found) unless task
 
       updates = params.slice(*UPDATABLE_FIELDS).reject { |_, v| v.nil? }
-      return error("Pass one of assignee_id, assignee_team_id or unassign") if [ assign?, assign_team?, unassign? ].count(true) > 1
+      return error(ASSIGNMENT_CONFLICT) if assignment_conflict?
 
-      if unassign?
-        updates.merge!("assignee_id" => nil, "assignee_team_id" => nil)
-      elsif assign?
-        updates["assignee_id"] = params[:assignee_id]
-      elsif assign_team?
-        updates["assignee_team_id"] = params[:assignee_team_id]
-      end
+      updates.merge!(assignment_updates)
       fields = params[:fields]
       return error("No valid fields to update") if updates.empty? && fields.nil?
 
-      before = [ task.assignee_id, task.assignee_team_id ]
-      task.with_lock do
-        task.assign_attributes(updates)
-        task.assign_fields(fields) unless fields.nil?
-        task.save!
-      end
-      TaskService.announce_assignment(task, before: before, actor: nil, agent_name: agent_label)
+      TaskService.update(task: task, params: fields.nil? ? updates : updates.merge("fields" => fields),
+                         actor: session_user, actor_type: :agent, agent_name: agent_label)
+      return error(task.errors.full_messages.to_sentence) if task.errors.any?
 
       success({
         id: task.id,
@@ -108,11 +100,5 @@ module InternalTools
       # the step should read the reason rather than die on the exception.
       error(e.record.errors.full_messages.to_sentence.presence || e.message)
     end
-
-    private
-
-    def assign? = params[:assignee_id].present?
-    def assign_team? = params[:assignee_team_id].present?
-    def unassign? = ActiveModel::Type::Boolean.new.cast(params[:unassign]).present?
   end
 end

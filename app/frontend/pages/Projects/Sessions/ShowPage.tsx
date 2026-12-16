@@ -18,18 +18,17 @@ import type { AddWorkers } from 'shared/ui/AddWorkersPrompt';
 
 import { persistentProjectLayoutNoPadding, setPageLayout } from '../ProjectLayout';
 
-interface Props {
+type Props = {
   project: { id: number; name: string };
   session: TerminalSession;
   workflowContext: SessionWorkflowContext | null;
   cableStream: string;
   admissionWait?: AdmissionWait | null;
   addWorkers?: AddWorkers | null;
-}
+};
 
 const ProjectSessionShowPage = () => {
-  const { project, session, workflowContext, cableStream, admissionWait, addWorkers } = usePage<{ props: Props }>()
-    .props as unknown as Props;
+  const { project, session, workflowContext, cableStream, admissionWait, addWorkers } = usePage<Props>().props;
   const sessionId = session.id;
   useEffect(() => {
     analytics.track('session_opened', { session_state: session.state });

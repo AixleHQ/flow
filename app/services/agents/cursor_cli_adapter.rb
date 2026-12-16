@@ -124,13 +124,13 @@ module Agents
 
     # Resume, measured 2026-11-20: the chat store is keyed by a hash of /workspace, the
     # same in every container.
-    def conversation_paths = %w[.cursor/chats]
+    def conversation_paths = %w[.cursor/chats .cursor/acp-sessions]
     # A subagent's chat is a directory beside its parent's, written after it, without a
     # meta.json (CLI 2026.12.02): the newest meta.json is the chat the session talks in, so a
     # restore resumes that one and not the last subagent.
     def conversation_id_command = "ls -t .cursor/chats/*/*/meta.json 2>/dev/null | head -1 | xargs -r dirname | xargs -r basename"
     # Every chat the agent opened in the container, its subagents' included, one id per line.
-    def conversation_ids_command = "ls -d .cursor/chats/*/*/ 2>/dev/null | xargs -rn1 basename"
+    def conversation_ids_command = "ls -d .cursor/chats/*/*/ .cursor/acp-sessions/*/ 2>/dev/null | xargs -rn1 basename"
     def resume_arguments(id) = "--resume=#{id}"
 
     # Session command: agent --force (interactive), agent --force -p (non-interactive)
@@ -147,6 +147,11 @@ module Agents
     def session_command(mode:, model: nil, effort: nil)
       command = "agent --force --disable-auto-update"
       model ? "#{command} --model #{Shellwords.shellescape(model)}" : command
+    end
+
+    # `agent acp` takes the agent's own flags before the subcommand.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      ChatCommand.new(dialect: "acp", command: "#{session_command(mode: mode, model: model)} acp")
     end
 
     # The interactive CLI connects its MCP servers in the background and fixes a turn's tool

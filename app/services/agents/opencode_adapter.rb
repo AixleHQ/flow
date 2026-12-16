@@ -150,14 +150,24 @@ module Agents
     # Files and launch
     # =================================================================
 
-    def generate_config(_credentials, _workflow_config = {})
+    def generate_config(_credentials, workflow_config = {})
       {
         "permissions" => PERMISSIONS,
         "update" => "disable",
         "share" => "disabled",
         "snapshots" => false,
-        "instructions" => [ context_file_path ]
-      }
+        "instructions" => [ context_file_path ],
+        "enabled_providers" => workflow_config[:providers].presence
+      }.compact
+    end
+
+    # The providers of the models the picker offers (#provider_models). Left to itself,
+    # OpenCode counts OpenCode Zen among the providers of any sign-in and may pick its
+    # default model there, which an OpenCode Go subscription is refused: "billed from your
+    # balance, not your Go subscription".
+    def session_settings_from(credential)
+      providers = Array(credential&.metadata&.dig(MODELS_METADATA_KEY)).grep(String).map { |id| id.split("/").first }.uniq
+      providers.any? ? { providers: providers } : {}
     end
 
     def config_files(credentials, workflow_config = {})
@@ -204,6 +214,13 @@ module Agents
     end
 
     def prompt_argument(prompt) = "--prompt #{prompt}"
+
+    # The same launcher as the TUI's, which imports the credential and starts the sync
+    # sidecar the usage comes from, with `acp` in place of `mini`.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      env = "OPENCODE_CONFIG_CONTENT=#{Shellwords.shellescape({ 'model' => model }.to_json)}" if model.present?
+      ChatCommand.new(dialect: "acp", command: "#{SESSION_LAUNCHER} acp", env: env)
+    end
 
     def context_file_path
       "#{CONFIG_DIR}/aixle-session-context.md"

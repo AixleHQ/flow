@@ -16,7 +16,8 @@ module Sessions
     # So each pass keeps a digest of the screen (ScreenDigest) and the time it last changed.
     # A screen cannot change without bytes, so the log's mtime still bounds that time from
     # above: a first read, or a read of a changed screen, starts from it. A working session
-    # keeps its screen changing: Kiro shows `Kiro is working · 1m 15s`.
+    # keeps its screen changing: Kiro shows `Kiro is working · 1m 15s`, and Codex 0.173.0
+    # `• Working (1m 44s • esc to interrupt)` for the whole of a command it waits on.
     #
     # The screen rule applies only to the runtimes in SCREEN_RULE_RUNTIMES, whose working
     # screen was measured to change on every read. Every other runtime keeps the log-mtime
@@ -37,7 +38,7 @@ module Sessions
 
       # Opt-in, like TurnEndDetector::SIGNATURES: a runtime joins once its working screen,
       # tool calls included, has been captured on its pinned CLI and shown to change.
-      SCREEN_RULE_RUNTIMES = %w[kiro_cli].freeze
+      SCREEN_RULE_RUNTIMES = %w[kiro_cli codex].freeze
 
       SCREEN_KEY = "screen_digest"
       SCREEN_CHANGED_AT_KEY = "screen_changed_at"
@@ -50,7 +51,7 @@ module Sessions
           !Sessions::AuthPause.paused?(session)
       end
 
-      def self.parts = %i[scrollback log_mtime].freeze
+      def self.parts = %i[scrollback styled_screen log_mtime bridge].freeze
 
       def self.kept_keys = [ SCREEN_KEY, SCREEN_CHANGED_AT_KEY ].freeze
 
@@ -80,7 +81,7 @@ module Sessions
       def screen_changed_at(snapshot)
         last_output_at = snapshot.last_output_at
         return nil if last_output_at.nil?
-        return last_output_at unless self.class.screen_rule?(session.agent_type)
+        return last_output_at unless self.class.screen_rule?(session.screen_kind)
 
         digest = snapshot.screen_digest
         recorded = Time.zone.parse(kept[SCREEN_CHANGED_AT_KEY].to_s) if kept[SCREEN_KEY] == digest
@@ -100,7 +101,13 @@ module Sessions
         auth = AuthErrorDetector.detect(redact(snapshot.screen.join("\n")))
         return "Session terminated: agent authentication failed — #{auth.message}" if auth.auth_error?
 
-        if TurnEndDetector.idle?(snapshot.scrollback, agent_type: session.agent_type)
+        error = snapshot.bridge&.stopped_on if session.chat_interface?
+        if error
+          return "Session terminated: the agent's turn ended on an error, and it has done nothing since for " \
+                 "#{NO_OUTPUT_THRESHOLD.inspect}: #{error}"
+        end
+
+        if TurnEndDetector.idle?(snapshot.scrollback, agent_type: session.screen_kind, styled: snapshot.styled_screen)
           return "Session terminated: the agent ended its turn without calling `finish_session`, " \
                  "and its terminal has not changed for #{NO_OUTPUT_THRESHOLD.inspect}."
         end

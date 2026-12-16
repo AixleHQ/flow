@@ -43,6 +43,16 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     assert_equal @source.agents.pluck(:name, :persona), copy.agents.pluck(:name, :persona)
   end
 
+  test "a schedule that skips while running exports that and installs the same way" do
+    schedule = @source.workflows.sole.trigger_bindings.sole
+    schedule.update!(schedule_config: schedule.schedule_config.merge("skip_while_running" => true))
+
+    result = export
+
+    assert_equal true, result.package.definition["triggers"].find { |t| t["kind"] == "schedule" }["skip_while_running"] # rubocop:disable Minitest/AssertTruthy
+    assert install(result.package).project.workflows.sole.trigger_bindings.sole.skip_while_running?
+  end
+
   test "an email trigger travels without its address or list, and the install gets an address of its own" do
     workflow = @source.workflows.sole
     workflow.steps.update_all(allow_non_interactive: true)
@@ -144,6 +154,15 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     copied = install(result.package).project.workflows.sole.steps.order(:position).first
     assert_equal %w[kiro_cli claude-opus-5.5 high],
                  [ copied.required_agent_runtime, copied.preferred_model, copied.reasoning_effort ]
+  end
+
+  test "a step that runs in the terminal exports to a valid package and installs so" do
+    @source.workflows.sole.steps.order(:position).first.update!(interface: "terminal")
+
+    result = export
+
+    assert_equal "terminal", result.package.definition["workflows"].first["steps"].first["interface"]
+    assert_equal "terminal", install(result.package).project.workflows.sole.steps.order(:position).first.interface
   end
 
   test "inherit_all_project_resources is flattened into explicit lists" do

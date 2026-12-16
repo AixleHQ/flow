@@ -40,8 +40,20 @@ class CompanyMembership < ApplicationRecord
   # Who can be put on a project: a member, or someone whose invitation is still
   # open. Project access itself still wants an active membership.
   scope :active_or_invited, -> { where(state: %w[active invited]) }
+  # What lets a person in: an active membership of a company not pending
+  # deletion. The rows stay as they are, so restoring the company gives every
+  # member their access back.
+  scope :usable, -> { active.where.not(company_id: Company.pending_deletion.select(:id)) }
+  scope :of_companies_pending_deletion, -> { where(company_id: Company.pending_deletion.select(:id)) }
   scope :direct, -> { where(agency_id: nil) }
   scope :delegated, -> { where.not(agency_id: nil) }
+  # A soft-deleted user cannot sign in, so their membership protects nobody as
+  # "another owner/admin" or as a project heir (User#soft_delete! leaves it active).
+  scope :of_present_users, -> { joins(:user).where(users: { deleted_at: nil }) }
+  # Who counts as "another owner/admin" when `user` goes. A soft-deleted user takes
+  # no live administrator away, so soft-deleted peers count for them: one of several
+  # can go, but not the last, whom User#restore! could still bring back.
+  scope :standing_in_for, ->(user) { user.deleted? ? all : of_present_users }
 
   # An owner is an admin who also holds the company's billing, its workers and the
   # way in (sign-in methods, identity providers, SCIM, the domain), and decides who
@@ -412,7 +424,7 @@ class CompanyMembership < ApplicationRecord
     revoked
   end
 
-  # The company's oldest active admin excluding a given user — the canonical
+  # The company's oldest active admin, not soft-deleted, excluding a given user — the canonical
   # heir-selection rule used when a project owner is revoked or permanently
   # deleted. Shared so both paths always agree on whom to pick.
   def self.heir_for(company, excluding_user:)
@@ -420,6 +432,7 @@ class CompanyMembership < ApplicationRecord
            .active
            .direct
            .administering
+           .of_present_users
            .where.not(user_id: excluding_user.id)
            .default_order
            .first
@@ -705,7 +718,7 @@ class CompanyMembership < ApplicationRecord
   # would otherwise each still see the other as an admin, and both commit.
   def others_active_as?(roles)
     Company.lock.find(company_id)
-    company.company_memberships.direct.where(role: roles, state: "active").where.not(id: id).exists?
+    company.company_memberships.active.direct.standing_in_for(user).where(role: roles).where.not(id: id).exists?
   end
 
   def restore_agency_access

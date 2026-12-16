@@ -3,13 +3,14 @@
 require "open3"
 require "test_helper"
 
-# Each process draws only the routes it serves (config/routes.rb,
+# Each process draws the routes it serves (config/routes.rb,
 # docs/design/agent-runtimes/DESIGN.md §6.1): the runner gateway's Puma routes
 # /runner/v1/* and /up and nothing else, and every other process routes
-# everything else, MCP included, but not /runner/v1/*.
+# everything else, MCP and /runner/v1/* included (runner-relay.md §10.4).
 class ProcessModeRoutesTest < ActionDispatch::IntegrationTest
   include ProcessModeHelper
 
+  RUNNER_HEADERS = { "X-Aixle-Runner-Protocol" => "1", "X-Aixle-Runner-Version" => "1.4.0" }.freeze
   GATEWAY_ENDPOINTS = [
     %w[POST /runner/v1/register], %w[DELETE /runner/v1/registration], %w[POST /runner/v1/token], %w[POST /runner/v1/check-in],
     %w[POST /runner/v1/heartbeat], %w[POST /runner/v1/tunnel-ticket], %w[POST /runner/v1/proxy-authorizations], %w[GET /runner/v1/ops], %w[POST /runner/v1/ops/1/result], %w[GET /runner/v1/releases/0.1.0/linux-amd64],
@@ -25,16 +26,28 @@ class ProcessModeRoutesTest < ActionDispatch::IntegrationTest
     "/runner/v1/proxy/:route(/*path)"
   ].freeze
 
-  test "outside the gateway, /runner/v1/* is not routed and MCP still is" do
+  test "the web process routes /runner/v1/*, MCP and /up" do
     GATEWAY_ENDPOINTS.each do |verb, path|
-      assert_not routed?(verb, path), "#{verb} #{path} should not route outside the gateway"
+      assert routed?(verb, path), "#{verb} #{path} should route in the web process"
     end
     assert routed?("POST", "/mcp")
     assert routed?("POST", "/action_mcp")
     assert routed?("GET", "/up")
 
-    post "/runner/v1/register", headers: { "X-Aixle-Runner-Protocol" => "1" }
-    assert_response :not_found
+    post "/runner/v1/register", headers: RUNNER_HEADERS
+    assert_response :unauthorized
+  end
+
+  # Between 26a and the ingress change (26b) a host may send every path to the
+  # web app, which has no body cap of its own (runner-relay.md §10.4.6). The body
+  # is not valid JSON: if it were parsed before the bearer check, the answer
+  # would be 400, not 401.
+  test "an unauthenticated request with a body over 2 MiB is refused before the body is read" do
+    body = "{not json" + ("x" * (2.megabytes + 1))
+    post "/runner/v1/register", params: body,
+                                headers: RUNNER_HEADERS.merge("CONTENT_TYPE" => "application/json")
+
+    assert_response :unauthorized
   end
 
   test "inside the gateway, only /runner/v1/* and /up are routed" do

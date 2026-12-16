@@ -224,6 +224,17 @@ module Agents
     # model instead of failing (SessionService#preflight_model! checks such a model first).
     def runs_default_model_for_unknown? = false
 
+    # What the credential's stored metadata adds to a session's workflow_config
+    # (SessionContextService#credential_workflow_config) for #generate_config to read.
+    def session_settings_from(_credential) = {}
+
+    # How Sessions::Chat::Bridge starts the CLI for a session's chat interface: over its
+    # ACP server, or the protocol it has instead. nil for a CLI that has none.
+    # @param resume [String, nil] the CLI's id of a conversation to go on with, for a CLI
+    #   that takes it on its command line rather than over the protocol
+    # @return [Agents::ChatCommand, nil]
+    def chat_command(mode:, model: nil, effort: nil, resume: nil) = nil
+
     # =================================================================
     # Conversation resume (Sessions::Checkpoint, Sessions::Restore)
     # =================================================================
@@ -751,6 +762,10 @@ module Agents
     def auth_banner_pattern
       nil
     end
+
+    # The same, for a chat session: the error the CLI's protocol ended a turn on
+    # (Sessions::Chat::Bridge::Status), which can be worded otherwise than its TUI's banner.
+    def chat_auth_error_pattern = auth_banner_pattern
 
     # Whether a write-back from the container is the CLI giving up on its login: the blank
     # block it leaves after its refresh was refused.

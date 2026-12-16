@@ -40,7 +40,7 @@ class Web::Agency::ClientsController < Web::Agency::ApplicationController
 
   def client_row(attachment, people, mine)
     company = attachment.company
-    status = Billing::AccountClassification.new(company).account_status
+    status = Billing::AccountClassification.new(company).account_status(with_segment: false)
     { id: company.id, name: company.name, slug: company.slug, since: attachment.starts_at.utc.iso8601,
       source: attachment.source.to_s, account_status: status, people_count: people[company.id] || 0,
       can_open: mine.include?(company.id) }

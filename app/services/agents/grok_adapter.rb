@@ -130,6 +130,14 @@ module Agents
     def conversation_id_command = "ls -td .grok/sessions/%2Fworkspace/*/ 2>/dev/null | head -1 | xargs -r basename"
     def resume_arguments(id) = "--resume #{id}"
 
+    # `grok agent stdio` is the ACP server; the agent's own flags come before `stdio`.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      parts = [ "grok", "agent", "--always-approve" ]
+      parts += [ "--model", Shellwords.shellescape(model) ] if model
+      parts += [ "--reasoning-effort", Shellwords.shellescape(effort) ] if effort.present?
+      ChatCommand.new(dialect: "acp", command: [ *parts, "stdio" ].join(" "))
+    end
+
     def session_command(mode:, model: nil, effort: nil)
       parts = [ "grok", "--yolo", "--minimal" ]
       parts += [ "--model", Shellwords.shellescape(model) ] if model

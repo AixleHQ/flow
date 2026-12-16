@@ -407,6 +407,25 @@ class ContextBuilders::WorkflowContextTest < ActiveSupport::TestCase
     assert_includes section.content, "- `/workspace/assets/notes.md` — written by Implement"
   end
 
+  test "earlier-files counts files per top-level entry once there are too many to list" do
+    @step2.update!(depends_on_step_ids: [ @step1.id ])
+    review_run = create(:step_run, :running, workflow_run: @workflow_run, step: @step2)
+    analyze_run = create(:step_run, workflow_run: @workflow_run, step: @step1)
+    ContextBuilders::WorkflowContext::LISTED_FILES_LIMIT.times do |i|
+      create(:workflow_run_asset, workflow_run: @workflow_run, produced_by_step_run: analyze_run, name: "screens/page-#{i}.png")
+    end
+    create(:workflow_run_asset, workflow_run: @workflow_run, produced_by_step_run: analyze_run, name: "summary.md")
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, step_run: review_run)
+
+    content = ContextBuilders::WorkflowContext.new(session).build.find { |s| s.tag == "earlier-files" }.content
+
+    assert_includes content, "51 files, too many to list one by one."
+    assert_includes content, "- `/workspace/assets/screens/` — 50 files, written by Analyze"
+    assert_includes content, "- `/workspace/assets/summary.md` — written by Analyze"
+    assert_not_includes content, "page-0.png"
+    assert_includes content, "`find /workspace/assets -type f` lists every file."
+  end
+
   test "no earlier-files section when nothing upstream wrote a file" do
     session = create(:terminal_session, :agent_session, user: @user, project: @project, step_run: @step_run)
 

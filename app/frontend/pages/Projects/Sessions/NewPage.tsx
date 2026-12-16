@@ -24,7 +24,7 @@ interface AgentModelsEntry {
   defaultModel?: string | null;
 }
 
-interface Props {
+type Props = {
   project: Project;
   agentModels?: AgentModelsEntry[];
   agents?: NamedItem[];
@@ -42,7 +42,7 @@ interface Props {
   pages?: NamedItem[];
   costHint?: SessionCostHint;
   runners?: RunnerSummary[];
-}
+};
 
 const ProjectSessionNewPage = () => {
   const {
@@ -63,7 +63,7 @@ const ProjectSessionNewPage = () => {
     pages = [],
     costHint,
     runners,
-  } = usePage<{ props: Props }>().props as unknown as Props;
+  } = usePage<Props>().props;
 
   return (
     <>

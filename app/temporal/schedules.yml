@@ -50,6 +50,13 @@ schedules:
     cron: "0 3 * * *"
     enabled: true
 
+  # Marks abandoned trials for deletion, then destroys the companies whose six
+  # months pending deletion are up (docs/design/account-segments-and-deletion.md).
+  - workflow: company_deletion_sweep_workflow
+    cron: "15 5 * * *"
+    enabled: true
+    overlap: skip
+
   # Inbox retention: read items after 90 days, unread after 180, and a removed
   # member's items at once (docs/design/notifications.md).
   - workflow: notification_prune_workflow

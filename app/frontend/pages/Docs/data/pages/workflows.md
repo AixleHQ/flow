@@ -54,6 +54,7 @@ One Step = one agent session = one container = one major deliverable.
 | `preferred_model`      | LLM model override for this step.                                        |
 | `required_agent_runtime` | Runtime the step must run on (`claude_code`, `cursor_cli`, …). Unset: the runtime picked when the run was started by hand, else the first agent in the run owner's order (**Profile → Agent Runtimes**) that can run — one with an expired login or a used-up quota is passed over, and a step that stops on its agent's quota or login runs again on the next one. |
 | `reasoning_effort`     | Reasoning effort the step's CLI runs at (`low`, `high`, …). Unset keeps the CLI's default. It needs an explicit `required_agent_runtime` and `preferred_model`: a level without either is refused, so clear the level with them. Only the levels that runtime takes for that model are accepted. The CLI may still lower or ignore a level the model doesn't support. |
+| `interface`            | How the step's sessions run: `chat` or `terminal` (**Interface** in the builder; see [Sessions that run as a chat](/docs/sessions-and-runs#sessions-that-run-as-a-chat)). Unset follows **Session interface** on the profile of the person the run belongs to. |
 | `input_asset_specs`    | Expected inputs. A required one is checked before the step starts; a missing one fails the step ("Required input missing"). Needed only for files picked when a run starts: an `@` reference is checked without one. |
 | `output_asset_specs`   | Expected outputs. A required one is checked when the step ends; a missing one fails the step ("Output validation failed"). A name is the file's path under `/workspace/outputs/` (a `/workspace/…` prefix is dropped), or a glob such as `reports/*.md`; `dir/**` takes everything under `dir`. |
 
@@ -336,12 +337,14 @@ links for you. Open it from the **Build with AI** card in the project sidebar.
   they cannot read each other's `/workspace/` directly. Use
   `output_asset_specs` to hand artifacts forward.
 - **An automatic step ends only when its agent calls `finish_session` or
-  `fail_session`.** A Kiro, Copilot CLI, Antigravity, Cursor or OpenCode agent that ends its turn without either gets a
+  `fail_session`.** An agent that ends its turn without either gets a
   reminder typed into its terminal a minute or two later, up to 3 times. If it
   stops a fourth time, the step fails with a message saying so. Nothing is typed
-  while someone has typed into the session's terminal in the last 10 minutes.
-  A step whose terminal stays unchanged fails 30 to 35 minutes later. For Kiro,
-  "unchanged" means its screen, even while the terminal keeps redrawing it; for
-  other runtimes, that the terminal sent no output at all.
+  while someone has typed into the session's terminal in the last 10 minutes,
+  and a Claude Code agent is not reminded while a command it started in the
+  background still runs: Claude Code takes its turn up again when the command ends.
+  A step whose terminal stays unchanged fails 30 to 35 minutes later. For Kiro
+  and Codex, "unchanged" means the screen, even while the terminal keeps
+  redrawing it; for other runtimes, that the terminal sent no output at all.
 
 Writing the instructions themselves: see the [Prompt guide](/docs/prompt-guide).

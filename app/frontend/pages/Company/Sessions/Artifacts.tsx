@@ -9,11 +9,11 @@ import type TerminalSession from 'types/generated/TerminalSession';
 
 import { companySessionPath, reviewCompanySessionArtifactsPath } from 'shared/routes';
 
-interface Props {
+type Props = {
   session: TerminalSession;
   artifacts: SessionArtifact[];
   alreadyReviewed: boolean;
-}
+};
 
 function formatFileSize(bytes: number | null): string {
   if (!bytes || bytes === 0) return '—';
@@ -23,7 +23,7 @@ function formatFileSize(bytes: number | null): string {
 }
 
 const SessionArtifactsPage = () => {
-  const { session, artifacts, alreadyReviewed } = usePage<{ props: Props }>().props as unknown as Props;
+  const { session, artifacts, alreadyReviewed } = usePage<Props>().props;
 
   const [selected, setSelected] = useState<Set<number>>(() => new Set(artifacts.map((a) => a.id)));
   const [submitting, setSubmitting] = useState(false);

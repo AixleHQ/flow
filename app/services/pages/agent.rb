@@ -128,7 +128,7 @@ module Pages
         agent_type: setup.runtime, configured_agent: setup.configured_agent,
         params: {
           mode: "interactive", requested_model: setup.model, reasoning_effort: setup.reasoning_effort,
-          metadata: { "page_id" => @page.id }, resolved: setup.resources
+          interface: setup.interface, metadata: { "page_id" => @page.id }, resolved: setup.resources
         }
       )
       refuse!(session.errors.full_messages.to_sentence.presence || "The page agent could not start") unless session.persisted?

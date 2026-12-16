@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { makeFormStub, renderPage, screen, userEvent } from 'test/renderPage';
 
@@ -61,6 +61,28 @@ describe('StepUpPage', () => {
 
     expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument();
     expect(screen.getByText(/Ask an administrator of Acme/)).toBeInTheDocument();
+  });
+
+  describe('after a sign-in without a page load', () => {
+    beforeEach(() => {
+      document.head.innerHTML = '<meta name="csrf-token" content="token-before-sign-in">';
+      document.cookie = 'XSRF-TOKEN=token-after-sign-in';
+    });
+
+    afterEach(() => {
+      document.head.innerHTML = '';
+      document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    });
+
+    it("sends a redirect method the session's current CSRF token, not the stale one in the page", () => {
+      renderPage(
+        <StepUpPage companyName="Acme" methods={[{ kind: 'google', name: 'Google', startPath: '/auth/google' }]} />,
+        { form: makeFormStub({ password: '' }) },
+      );
+
+      expect(screen.getByDisplayValue('token-after-sign-in')).toHaveAttribute('name', 'authenticity_token');
+      expect(screen.queryByDisplayValue('token-before-sign-in')).not.toBeInTheDocument();
+    });
   });
 
   it('surfaces a refused step-up', () => {

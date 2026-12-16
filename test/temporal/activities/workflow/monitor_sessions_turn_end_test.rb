@@ -48,6 +48,22 @@ module Activities
         assert_equal "failed", @session.reload.state
         assert_equal Sessions::Checks::TurnEnd.message_after_limit, @session.error_message
       end
+
+      test "a chat session's message names the error its agent last stopped on" do
+        @session.update!(interface: "chat")
+        @session.merge_jsonb!(:metadata, Sessions::Checks::TurnEnd::COUNT_KEY => Sessions::Checks::TurnEnd::LIMIT)
+        @runtime.set_terminal_pane("› do the work\n! The agent did not start a conversation: Model not found\n› \n",
+                                   last_output_at: 2.minutes.ago)
+        @runtime.set_bridge_status("ready", error: "The agent did not start a conversation: Model not found")
+        run_activity(MonitorSessionsActivity)
+        travel 1.minute
+
+        run_activity(MonitorSessionsActivity)
+
+        assert_equal "failed", @session.reload.state
+        assert_equal "#{Sessions::Checks::TurnEnd.message_after_limit} Its last error: " \
+                     "The agent did not start a conversation: Model not found", @session.error_message
+      end
     end
   end
 end

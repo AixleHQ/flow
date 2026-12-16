@@ -56,8 +56,8 @@ COPY base/inputrc /etc/inputrc
 COPY base/vscode-settings.json /opt/openvscode-server/default-settings.json
 
 WORKDIR /opt/watcher
-COPY base/watcher/package.json ./
-RUN npm install --production && npm cache clean --force
+COPY base/watcher/package.json base/watcher/package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
 COPY base/watcher/index.js ./
 
 COPY base/auth-check/index.js /opt/auth-check/index.js

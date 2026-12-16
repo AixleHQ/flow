@@ -70,6 +70,7 @@ import {
   type HeaderStat,
 } from 'shared/ui/sessions';
 
+import { SessionChat } from './SessionChat';
 import classes from './SessionShowContent.module.css';
 import { SessionTerminalReplay } from './SessionTerminalReplay';
 
@@ -157,8 +158,11 @@ export function SessionShowContent({
   const [finishRequested, setFinishRequested] = useState(false);
   const [suspendRequested, setSuspendRequested] = useState(false);
   const [restoreRequested, setRestoreRequested] = useState(false);
-  const [editorCollapsed, setEditorCollapsed] = useState(false);
   const [maximized, setMaximized] = useState(false);
+  // A chat session is shown as its chat, any other as its terminal. The chat opens without
+  // the editor beside it: it shows each change the agent makes.
+  const chatUrl = s.chatUrl;
+  const [editorCollapsed, setEditorCollapsed] = useState(s.interface === 'chat');
   const frameRef = useRef<HTMLDivElement>(null);
   const clipboard = useClipboard({ timeout: 2000 });
   const runsOnMeta = useRunsOnMeta(s.runner, s.runnerId, s.projectId);
@@ -345,7 +349,7 @@ export function SessionShowContent({
   const header = (
     <DetailHeader
       crumbs={crumbs}
-      extraMeta={runsOnMeta}
+      extraMeta={[{ label: 'Interface', value: s.interface === 'chat' ? 'Chat' : 'Terminal' }, ...runsOnMeta]}
       title={sessionTitle(s, workflowContext)}
       state={s.state}
       statusLabel={SESSION_STATE_LABELS[s.state]}
@@ -426,9 +430,18 @@ export function SessionShowContent({
     </div>
   );
 
-  const renderTerminalFrame = () => (
-    <LiveTerminal url={s.websocketUrl!} readOnly={!isOwner} hotkeys={terminalHotkeys} uploadUrl={s.uploadUrl} />
-  );
+  const renderTerminalFrame = () =>
+    chatUrl ? (
+      <SessionChat
+        url={chatUrl}
+        agentType={s.agentType}
+        input={isOwner && s.chatMessageUrl ? { message: s.chatMessageUrl, stop: s.chatStopUrl } : null}
+        live
+        fill
+      />
+    ) : (
+      <LiveTerminal url={s.websocketUrl!} readOnly={!isOwner} hotkeys={terminalHotkeys} uploadUrl={s.uploadUrl} />
+    );
 
   const renderWorkspace = () => {
     if (finishRequested || isFinishing || suspendRequested) return null;
@@ -604,7 +617,9 @@ export function SessionShowContent({
                 : `Session finished · ${duration} · ${formatCost(s.costCents)} · read-only`
       }
     >
-      {s.terminalLogUrl ? (
+      {chatUrl ? (
+        <SessionChat url={chatUrl} agentType={s.agentType} live={false} fill={maximized} />
+      ) : s.terminalLogUrl ? (
         <SessionTerminalReplay logUrl={s.terminalLogUrl} fill={maximized} />
       ) : (
         <Center h="100%" p="xl">

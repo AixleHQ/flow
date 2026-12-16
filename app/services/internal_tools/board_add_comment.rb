@@ -62,18 +62,14 @@ module InternalTools
       author = session_user
       return error("Cannot determine comment author") unless author
 
-      comment = task.task_comments.build(
-        body: params[:body],
-        author: author,
-        author_type: :agent,
-        tags: params[:tags] || [],
-        parent_id: params[:reply_to]
+      comment = TaskService.add_comment(
+        task: task,
+        params: { body: params[:body], tags: params[:tags] || [], parent_id: params[:reply_to] },
+        actor: author, actor_type: :agent, agent_name: agent_label
       )
-      return error("Failed to add comment: #{comment.errors.full_messages.to_sentence}") unless comment.save
+      return error("Failed to add comment: #{comment.errors.full_messages.to_sentence}") unless comment.persisted?
 
       board.touch
-      TaskComments::Mentions.sync(comment, actor: nil, agent_name: agent_label)
-      TaskService.announce_comment(comment, actor: nil, agent_name: agent_label)
 
       success({
         id: comment.id,

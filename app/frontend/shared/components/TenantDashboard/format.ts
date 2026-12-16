@@ -1,4 +1,4 @@
-import type { AccountStatus, AccountType, BillingClass, BillingMethod } from './types';
+import type { AccountSegment, AccountStatus, AccountType, BillingClass, BillingMethod } from './types';
 
 const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 const tenths = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
@@ -45,7 +45,16 @@ export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, { label: string; tone:
   canceled: { label: 'Canceled Customer', tone: 'warning' },
   locked_nonpayment: { label: 'Account Locked – nonpayment', tone: 'danger' },
   pending_activation: { label: 'Pending activation', tone: 'info' },
+  active_internal: { label: 'Active Internal', tone: 'info' },
+  active_partner: { label: 'Active Partner', tone: 'success' },
+  pending_deletion: { label: 'Pending Deletion', tone: 'danger' },
   inactive: { label: 'Inactive', tone: 'warning' },
+};
+
+export const ACCOUNT_SEGMENT_LABELS: Record<AccountSegment, string> = {
+  customer: 'Customer',
+  internal: 'Internal',
+  partner: 'Partner',
 };
 
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {

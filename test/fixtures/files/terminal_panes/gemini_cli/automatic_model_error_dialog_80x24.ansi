@@ -1,0 +1,24 @@
+
+[38;2;255;255;175mℹ Waiting for MCP servers to initialize... Slash commands are still available[39m
+  [38;2;255;255;175mand prompts will be queued.[39m
+[38;2;95;95;95m▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+[39m[48;2;95;95;95m [38;2;215;175;255m> [38;2;255;255;255mThis is a probe of the platform. Do exactly this:[39m
+   [38;2;255;255;255m1. Run the shell command `echo probe-ok` once.[39m
+   [38;2;255;255;255m2. Reply with the single word DONE-ONE and end your turn. Do NOT call any[39m
+   [38;2;255;255;255maixle-tools tool in this turn,[39m
+   [38;2;255;255;255m   not even finish_session: the platform will send you one more message.[39m
+   [38;2;255;255;255m3. When that next message arrives, follow it.[39m
+[38;2;95;95;95m[49m▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+
+[39m╭──────────────────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│ Model "gemini-nonexistent-9" was not found or is invalid.                    │
+│ [1m[38;2;215;175;255m/model[0m to switch models.                                                     │
+│                                                                              │
+│                                                                              │
+│ [38;2;215;255;215m[48;2;0;95;0m●[39m [38;2;215;255;215m1.[39m [38;2;215;255;215mKeep trying[39m[49m                                                             │
+│ [38;2;255;255;255m [39m [38;2;255;255;255m2.[39m [38;2;255;255;255mStop[39m                                                                    │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+

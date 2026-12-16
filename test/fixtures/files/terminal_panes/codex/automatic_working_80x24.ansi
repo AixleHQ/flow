@@ -1,0 +1,24 @@
+  [38;2;99;168;248m>_ [1m[39mOpenAI Codex[0;2m (v0.173.0)[0m
+     [2m/workspace[0m
+[2m  permissions: [0;1m[38;5;5mYOLO mode[0m
+
+  [1m[38;2;243;139;168mTip:[0m Maximize usage with GPT-6.1 Sol. Try it on complex work for near-Astra
+  performance at a lower cost.
+
+[48;2;68;68;68m
+[1;2m› [0m[38;2;238;238;238m[48;2;68;68;68mRun this shell command and wait for it to finish (it takes about four[39m
+  [38;2;238;238;238mminutes):[39m
+  [38;2;166;227;161mpython3 -c "import time; [print(i, flush=True) or time.sleep(60) for i in[39m
+  [38;2;166;227;161mrange(4)]"[39m
+  [38;2;238;238;238mThen reply DONE-TWO and end your turn without calling any aixle-tools tool.[39m
+
+
+[2m[49m• [0mI’ll run the command and wait for it to finish.
+
+[1m[38;2;231;231;231m•[0m [2mWorking[0m [2m(48s • [0;1mesc[0;2m to interrupt) · 1 background terminal running · /ps to vie…
+[0m
+
+[1m›[0m [2mAsk Codex to do anything[0m
+
+  [38;2;246;226;183mGPT-6.3-Astra default[39m · [38;2;171;223;167m/workspace[39m · [38;2;250;179;135mRun command and wait[39m
+  [1m←[0m for agents · [1m?[0m for shortcuts

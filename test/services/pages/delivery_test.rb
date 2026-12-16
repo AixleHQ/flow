@@ -36,7 +36,7 @@ module Pages
     end
 
     def typed
-      @runtime.execs.select { |cmd| cmd.is_a?(Array) && cmd.first == "tmux" }.map { |cmd| cmd[5] }
+      @runtime.execs.select { |cmd| cmd.is_a?(Array) && cmd.first == "tmux" }.map { |cmd| cmd[cmd.index("--") + 1] }
     end
 
     test "queued messages are written into the workspace as files and one fixed prompt names them" do

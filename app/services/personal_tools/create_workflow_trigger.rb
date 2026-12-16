@@ -87,8 +87,10 @@ module PersonalTools
                                             "\"action.id\" and may add \"action.value\". Empty means every event of this type."
       param :schedule_config, type: :object,
                               description: "Required for kind=schedule: {\"cron\": \"0 9 * * 1-5\", \"timezone\": " \
-                                           "\"Europe/Berlin\"}. ALWAYS pass timezone explicitly — an empty timezone " \
-                                           "makes Temporal schedule in UTC, which drifts by an hour under DST."
+                                           "\"Europe/Berlin\", \"skip_while_running\": true}. ALWAYS pass timezone explicitly — an " \
+                                           "empty timezone makes Temporal schedule in UTC, which drifts by an hour under DST. " \
+                                           "skip_while_running (default false) skips a tick while a run this trigger started " \
+                                           "has not ended."
       param :verification_strategy, type: :string, enum: WorkflowTriggerSupport::VERIFICATION_STRATEGIES,
                                     description: "How the inbound webhook is authenticated (kind=webhook). Defaults to " \
                                                  "shared_token; none lets anyone who has the URL run the workflow."
