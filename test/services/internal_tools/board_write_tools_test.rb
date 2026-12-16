@@ -96,6 +96,7 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
   end
 
   test "board_create_task into a column with an auto workflow starts that workflow for the session's user" do
+    @workflow.steps.each { |step| step.update!(allow_non_interactive: true) }
     ColumnWorkflowBinding.create!(board_column: @col2, workflow: @workflow, trigger_mode: :auto, cooldown_seconds: 0)
     WorkflowService.stubs(:dispatch_or_leave_to_relay)
     enqueue = lambda do |workflow:, project:, user:, task:, **|
@@ -115,7 +116,9 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
 
   test "board_create_task into a column whose workflow refuses to start says why" do
     create(:agent_credential, user: @user, company: @company)
+    @workflow.steps.each { |step| step.update!(allow_non_interactive: true) }
     ColumnWorkflowBinding.create!(board_column: @col2, workflow: @workflow, trigger_mode: :auto, cooldown_seconds: 0)
+    create(:step, workflow: @workflow, name: "Review by hand")
 
     result = InternalTools::BoardCreateTask.new(params: { title: "Refused card", column_name: "In Dev" }, session: @session).execute
 
@@ -128,6 +131,7 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
   end
 
   test "board_create_task whose column launch failed says the run has not started yet" do
+    @workflow.steps.each { |step| step.update!(allow_non_interactive: true) }
     ColumnWorkflowBinding.create!(board_column: @col2, workflow: @workflow, trigger_mode: :auto, cooldown_seconds: 0)
     WorkflowService.stubs(:enqueue).raises(StandardError, "database went away")
 
@@ -170,6 +174,7 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
 
   test "board_create_task with an assignee who cannot run the column's workflow blames that assignee" do
     @session.stubs(:user).returns(nil)
+    @workflow.steps.each { |step| step.update!(allow_non_interactive: true) }
     ColumnWorkflowBinding.create!(board_column: @col2, workflow: @workflow, trigger_mode: :auto, cooldown_seconds: 0)
 
     result = InternalTools::BoardCreateTask.new(
