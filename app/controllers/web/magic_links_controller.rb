@@ -65,12 +65,12 @@ class Web::MagicLinksController < Web::ApplicationController
     return true if agency_console_only_path(user)
 
     magic_link_id = IdentityProvider.deployment!("magic_link").id
-    user.company_memberships.active.any? do |membership|
+    user.company_memberships.usable.any? do |membership|
       Auth::PolicyResolver.allowed_provider_ids(membership.company).include?(magic_link_id)
     end
   end
 
   def no_active_membership?(user)
-    !user.super_admin? && user.company_memberships.active.none?
+    !user.super_admin? && user.company_memberships.usable.none?
   end
 end

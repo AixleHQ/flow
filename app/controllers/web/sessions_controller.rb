@@ -218,7 +218,7 @@ class Web::SessionsController < Web::ApplicationController
   end
 
   def landing_membership(user)
-    memberships = user.company_memberships.active.to_a
+    memberships = user.company_memberships.usable.to_a
     memberships.find { |m| m.company_id == user.last_company_id } ||
       memberships.min_by { |m| [ m.accepted_at ? 1 : 0, m.accepted_at || Time.at(0), m.id ] }
   end
@@ -230,7 +230,7 @@ class Web::SessionsController < Web::ApplicationController
   # Deliberately a live query — the invitation just accepted above may have
   # flipped a membership active.
   def no_active_membership?(user)
-    !user.super_admin? && user.company_memberships.active.none?
+    !user.super_admin? && user.company_memberships.usable.none?
   end
 
   def session_params

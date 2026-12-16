@@ -295,9 +295,10 @@ class User < ApplicationRecord
   # Active memberships, loaded once per User instance. Every company-scoped
   # request goes through this: AuthConcern#current_membership, BaseContext,
   # project permissions, Project#accessible_by? and the current-user props.
+  # Usable ones only: a company pending deletion lets nobody in.
   # No :company here — see #active_memberships_with_company.
   def active_memberships
-    @active_memberships ||= company_memberships.active.to_a
+    @active_memberships ||= company_memberships.usable.to_a
   end
 
   def admin_of?(company)

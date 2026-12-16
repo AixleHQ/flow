@@ -1,7 +1,7 @@
 import type { DayRange, DeltaField, Grain } from './aggregate';
 import { NO_BILLING_METHOD, type BillingMethodChoice, type Filters } from './filters';
-import { ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS, BILLING_METHOD_LABELS } from './format';
-import type { AccountStatus, AccountType, BillingMethod } from './types';
+import { ACCOUNT_SEGMENT_LABELS, ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS, BILLING_METHOD_LABELS } from './format';
+import type { AccountSegment, AccountStatus, AccountType, BillingMethod } from './types';
 
 const SORT_KEYS = [
   'name',
@@ -47,6 +47,9 @@ export interface DashboardView {
 
 const GRAINS: Grain[] = ['day', 'week', 'month', 'custom'];
 const DEFAULT_GRAIN: Grain = 'week';
+const SEGMENTS = Object.keys(ACCOUNT_SEGMENT_LABELS) as AccountSegment[];
+/** `segment=all`: the default segments cleared, which an absent parameter cannot say. */
+const ALL_SEGMENTS = 'all';
 const STATUSES = Object.keys(ACCOUNT_STATUS_LABELS) as AccountStatus[];
 const TYPES = Object.keys(ACCOUNT_TYPE_LABELS) as AccountType[];
 const METHODS: BillingMethodChoice[] = [...(Object.keys(BILLING_METHOD_LABELS) as BillingMethod[]), NO_BILLING_METHOD];
@@ -61,6 +64,16 @@ const dayOr = (value: string | null, fallback: string) => (value && DAY.test(val
 const among = <T extends string>(values: string[], allowed: readonly T[]): T[] =>
   [...new Set(values)].filter((value): value is T => (allowed as readonly string[]).includes(value));
 
+function segmentsFrom(values: string[], defaults: AccountSegment[]): AccountSegment[] {
+  if (!values.length) return defaults;
+  if (values.includes(ALL_SEGMENTS)) return [];
+  const chosen = among(values, SEGMENTS);
+  return chosen.length ? chosen : defaults;
+}
+
+const sameSegments = (a: AccountSegment[], b: AccountSegment[]) =>
+  a.length === b.length && a.every((segment) => b.includes(segment));
+
 const DIRECTIONS = new Map<string, Direction>([
   ['asc', 'ascending'],
   ['desc', 'descending'],
@@ -74,8 +87,11 @@ function sortFrom(value: string | null): Sort {
   return known && direction ? { key: known, direction } : DEFAULT_SORT;
 }
 
-/** The view a URL's query names; anything missing or malformed reads as the page's default. */
-export function viewFromSearch(search: string, today: string): DashboardView {
+/**
+ * The view a URL's query names; anything missing or malformed reads as the page's default.
+ * `defaultSegments`: what an absent segment filter means on this copy of the page.
+ */
+export function viewFromSearch(search: string, today: string, defaultSegments: AccountSegment[] = []): DashboardView {
   const params = new URLSearchParams(search);
   const grain = GRAINS.find((option) => option === params.get('grain')) ?? DEFAULT_GRAIN;
   const period = params.get('period');
@@ -87,6 +103,7 @@ export function viewFromSearch(search: string, today: string): DashboardView {
     custom: { start: dayOr(params.get('start'), custom.start), end: dayOr(params.get('end'), custom.end) },
     filters: {
       query: params.get('q') ?? '',
+      segments: segmentsFrom(params.getAll('segment'), defaultSegments),
       statuses: among(params.getAll('status'), STATUSES),
       types: among(params.getAll('type'), TYPES),
       methods: among(params.getAll('billing'), METHODS),
@@ -100,7 +117,10 @@ export function viewFromSearch(search: string, today: string): DashboardView {
 }
 
 /** The query naming `view`: `?…`, or empty when it is the page's default. */
-export function searchOfView({ grain, period, custom, filters, sort }: DashboardView): string {
+export function searchOfView(
+  { grain, period, custom, filters, sort }: DashboardView,
+  defaultSegments: AccountSegment[] = [],
+): string {
   const params = new URLSearchParams();
   if (grain !== DEFAULT_GRAIN) params.set('grain', grain);
   if (grain === 'custom') {
@@ -110,6 +130,10 @@ export function searchOfView({ grain, period, custom, filters, sort }: Dashboard
     params.set('period', period);
   }
   if (filters.query) params.set('q', filters.query);
+  if (!sameSegments(filters.segments, defaultSegments)) {
+    if (!filters.segments.length) params.set('segment', ALL_SEGMENTS);
+    for (const segment of filters.segments) params.append('segment', segment);
+  }
   for (const status of filters.statuses) params.append('status', status);
   for (const type of filters.types) params.append('type', type);
   for (const method of filters.methods) params.append('billing', method);

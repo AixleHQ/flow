@@ -105,6 +105,7 @@ and test fall back to fixed non-secret values.
 | `STRIPE_PRICE_ID`                     | no       | unset   | The metered price capacity is billed against. The meter counts worker-MINUTES and the price buys them sixty at a time, so its unit amount is `PRICING_QUEUE_HOURLY_RATE` itself — the two are copies of one number and drift if nobody checks. |
 | `STRIPE_WEBHOOK_SECRET`               | no       | unset   | Signing secret for `/webhooks/stripe`, shown once when the endpoint is created. Without it every delivery is refused, which is the right default: the URL is not a secret, so the signature is the whole of the authentication. |
 | `TRIAL_DAYS`                          | no       | `14`    | How long the free trial of a company that signed itself up lasts, in days. Hosted (`saas`) deployments only. A trialing company runs one worker whatever limit it has, and the trial is counted in worker-hours from the same hourly measurement an invoice is made from, so 14 days is at most 336 hours: the signup day is the first, and the trial ends with the last day's end (UTC). A company keeps the length of the trial it started; a platform administrator moves a company's last day from its admin page. When it ends the company is stopped until a card is added. |
+| `MARK_ABANDONED_TRIALS`               | no       | `false` | Hosted (`saas`) deployments only. `true` lets the daily company deletion sweep mark for deletion every customer whose trial ended, or whose AWS Marketplace subscription was never confirmed, 90 days ago or more and that never paid. Left unset, the sweep only names those companies in the worker's log, so the list can be read first. A company marked is closed to its members and deleted six months later unless a platform administrator activates it again. |
 | `SESSION_PROJECT_CONCURRENCY_DEFAULT` | no       | `4`     | Workers a project may use when it has set no maximum of its own. In SaaS only for a company with no limit: otherwise such a project may use all of its company's workers. Read live — takes effect on the next boot of each pod. |
 | `SESSION_MAX_WAIT_MINUTES` | no       | `60`    | SaaS only. After this many minutes a waiting session gets the next shared worker ahead of projects of higher priority that have not waited as long, and goes ahead of its own project's queue order. Not a positive integer means 60. Read on the next boot of each pod. |
 | `SESSION_ADD_WORKERS_PROMPT_MINUTES` | no       | `5`     | SaaS only. How many minutes sessions wait because every worker of the company is busy before Flow suggests adding workers. Not a positive integer means 5. Read on the next boot of each pod. |
@@ -510,6 +511,7 @@ is not shown.
 | `MAILER_USERNAME`       | no       | unset   | SMTP username.                       |
 | `MAILER_PASSWORD`       | no       | unset   | SMTP password.                       |
 | `MAILER_AUTHENTICATION` | no       | `plain` | SMTP auth mechanism.                 |
+| `SUPPORT_EMAIL`         | no       | `support@aixle.com` | The address a person is told to write to when their workspace is pending deletion: on the sign-in page and in the email its owners get. |
 
 ## Inbound email
 

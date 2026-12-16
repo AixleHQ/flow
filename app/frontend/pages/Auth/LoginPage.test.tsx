@@ -286,6 +286,8 @@ describe('LoginPage', () => {
       requests: [],
       suspended: [],
       removed: [],
+      pendingDeletion: [],
+      supportEmail: 'support@example.test',
       domain: 'fabrikam.test',
       canCreateWorkspace: false,
       ...over,
@@ -323,6 +325,19 @@ describe('LoginPage', () => {
       );
       expect(screen.getByText(/is suspended/)).toHaveTextContent('Your access to Paused is suspended.');
       expect(screen.getByText(/were removed/)).toHaveTextContent('You were removed from Former.');
+    });
+
+    it('tells a member of a workspace pending deletion whom to write to', () => {
+      render({ pendingDeletion: ['Sunset'] });
+
+      expect(screen.getByText(/pending deletion/)).toHaveTextContent(
+        'Sunset is pending deletion. Please contact support at support@example.test if this is a mistake.',
+      );
+      expect(screen.getByRole('link', { name: 'support@example.test' })).toHaveAttribute(
+        'href',
+        'mailto:support@example.test',
+      );
+      expect(screen.queryByText(/No workspace has added this address/)).not.toBeInTheDocument();
     });
 
     it('offers a workspace of their own while their domain has none', () => {

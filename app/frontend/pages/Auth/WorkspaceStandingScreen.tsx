@@ -1,4 +1,4 @@
-import { Button, Center, Paper, Stack, Text, Title } from '@mantine/core';
+import { Anchor, Button, Center, Paper, Stack, Text, Title } from '@mantine/core';
 
 import { loginPath, newWorkspacePath } from 'shared/routes';
 import { BrandLockup } from 'shared/ui';
@@ -13,6 +13,9 @@ export interface WorkspaceStanding {
   requests: string[];
   suspended: string[];
   removed: string[];
+  /** Workspaces the person is a member of that are marked for deletion and admit nobody. */
+  pendingDeletion: string[];
+  supportEmail: string;
   domain: string;
   /** Whether the address's domain could still get a workspace of its own. */
   canCreateWorkspace: boolean;
@@ -49,8 +52,19 @@ const Invitation = ({ invitation }: { invitation: WorkspaceStanding['invitations
 };
 
 export function WorkspaceStandingScreen({ standing }: { standing: WorkspaceStanding }) {
-  const { email, invitations, requests, suspended, removed, domain, canCreateWorkspace } = standing;
-  const nothingKnown = invitations.length + requests.length + suspended.length + removed.length === 0;
+  const {
+    email,
+    invitations,
+    requests,
+    suspended,
+    removed,
+    pendingDeletion,
+    supportEmail,
+    domain,
+    canCreateWorkspace,
+  } = standing;
+  const nothingKnown =
+    invitations.length + requests.length + suspended.length + removed.length + pendingDeletion.length === 0;
 
   return (
     <Paper className={classes.formCard} p="xl" radius="md" w="100%" maw={460} shadow="0 8px 32px rgba(0, 0, 0, 0.4)">
@@ -80,6 +94,12 @@ export function WorkspaceStandingScreen({ standing }: { standing: WorkspaceStand
         {removed.map((workspace) => (
           <Text key={workspace} size="sm">
             You were removed from <b>{workspace}</b>. Ask one of its administrators to invite you again.
+          </Text>
+        ))}
+        {pendingDeletion.map((workspace) => (
+          <Text key={workspace} size="sm">
+            <b>{workspace}</b> is pending deletion. Please contact support at{' '}
+            <Anchor href={`mailto:${supportEmail}`}>{supportEmail}</Anchor> if this is a mistake.
           </Text>
         ))}
         {nothingKnown && (

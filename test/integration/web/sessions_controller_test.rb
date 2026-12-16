@@ -362,6 +362,33 @@ class Web::SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to login_path(error: "pending_approval")
   end
 
+  test "a member whose only workspace is pending deletion is told so at sign-in, with whom to write to" do
+    @company.update!(name: "Closing Co")
+    @company.schedule_deletion
+    @company.save!
+
+    post login_path, params: { user: { email: @user.email, password: AuthHelper::TEST_PASSWORD } }
+
+    assert_redirected_to login_path(error: "pending_approval")
+    follow_redirect!
+    assert_inertia_props do |props|
+      assert_equal [ "Closing Co" ], props.dig(:workspaceStanding, :pendingDeletion)
+      assert_equal Settings.support_email, props.dig(:workspaceStanding, :supportEmail)
+    end
+  end
+
+  test "a signed-in member is let go once their workspace is marked for deletion" do
+    sign_in_as(@user)
+    @company.schedule_deletion
+    @company.save!
+
+    get company_projects_path
+
+    assert_redirected_to login_path(error: "pending_approval")
+    get company_projects_path
+    assert_redirected_to login_path
+  end
+
   test "an operator's right password is refused at /login like an address that does not exist" do
     operator = create(:user, :super_admin, password: AuthHelper::TEST_PASSWORD)
     nobody = "nobody@#{operator.email.split('@').last}"

@@ -24,6 +24,9 @@ domain: <%= app_domain %>
 asset_host: <%= ENV['ASSET_HOST'].to_s.strip %>
 container_asset_host: <%= ENV['CONTAINER_ASSET_HOST'] || "web:#{app_port}" %>
 protocol: <%= ENV['PROTOCOL'] || "https" %>
+# Where a person is told to write about a workspace they cannot reach: the
+# sign-in screen and the email about a workspace pending deletion.
+support_email: <%= ENV['SUPPORT_EMAIL'].presence || "support@aixle.com" %>
 
 google_oauth:
   client_id: <%= ENV['GOOGLE_CLIENT_ID'] %>
@@ -1034,6 +1037,13 @@ legal:
 # started; an operator moves its last day from the company's admin page.
 trial:
   days: <%= (ENV['TRIAL_DAYS'] || 14).to_i %>
+
+# Hosted deployments only: a trial that ended, or a Marketplace workspace never
+# activated, 90 days ago, by a company that never paid, is marked for deletion
+# (Companies::AbandonedTrials). Off, the daily sweep only logs which companies it
+# would mark.
+abandoned_trials:
+  mark: <%= ENV['MARK_ABANDONED_TRIALS'] == 'true' %>
 
 # Stripe, for the hosted product's metered capacity. Absent everywhere else, and
 # absent here until an operator sets it — nothing calls Stripe without all three,

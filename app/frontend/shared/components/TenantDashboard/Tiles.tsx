@@ -74,7 +74,17 @@ function Tile({ label, value, delta, channels, children }: TileProps) {
 const sumOf = (rows: TenantSummary[], pick: (row: TenantSummary) => number) =>
   rows.reduce((total, row) => total + pick(row), 0);
 
-type AccountGroup = 'paying' | 'active' | 'trial' | 'trial expired' | 'pending' | 'locked' | 'canceled' | 'managed';
+type AccountGroup =
+  | 'paying'
+  | 'active'
+  | 'trial'
+  | 'trial expired'
+  | 'pending'
+  | 'locked'
+  | 'canceled'
+  | 'managed'
+  | 'internal'
+  | 'partner';
 
 const ACCOUNT_GROUPS: AccountGroup[] = [
   'paying',
@@ -85,6 +95,8 @@ const ACCOUNT_GROUPS: AccountGroup[] = [
   'locked',
   'canceled',
   'managed',
+  'internal',
+  'partner',
 ];
 
 const GROUP_BY_STATUS: Partial<Record<AccountStatus, AccountGroup>> = {
@@ -93,6 +105,12 @@ const GROUP_BY_STATUS: Partial<Record<AccountStatus, AccountGroup>> = {
   pending_activation: 'pending',
   locked_nonpayment: 'locked',
   canceled: 'canceled',
+};
+
+// Ours and partners' are counted apart from the customers, whoever pays for them.
+const SEGMENT_GROUPS: Partial<Record<AccountStatus, AccountGroup>> = {
+  active_internal: 'internal',
+  active_partner: 'partner',
 };
 
 const WORKER_GROUPS = ['paying', 'trial', 'managed'] as const;
@@ -104,7 +122,8 @@ function groupOf(
   { accountStatus, accountType, billingMethod }: Account,
   variant: DashboardVariant,
 ): AccountGroup | null {
-  if (!accountStatus || accountStatus === 'inactive') return null;
+  if (!accountStatus || accountStatus === 'inactive' || accountStatus === 'pending_deletion') return null;
+  if (SEGMENT_GROUPS[accountStatus]) return SEGMENT_GROUPS[accountStatus];
   if (variant === 'agency' && accountStatus === 'active_customer') return 'active';
   if (accountType === 'managed') return 'managed';
   if (accountStatus === 'active_customer') return billingMethod ? 'paying' : null;

@@ -1,4 +1,13 @@
-import type { AccountStatus, AccountType, AgencyCost, BillingClass, BillingMethod, Tenant, UsageDay } from './types';
+import type {
+  AccountSegment,
+  AccountStatus,
+  AccountType,
+  AgencyCost,
+  BillingClass,
+  BillingMethod,
+  Tenant,
+  UsageDay,
+} from './types';
 
 // Days are UTC calendar days written as YYYY-MM-DD; weeks start on Monday.
 
@@ -30,6 +39,7 @@ export interface TenantSummary {
   createdAt: string | null;
   accountStatus: AccountStatus | null;
   accountType: AccountType | null;
+  accountSegment: AccountSegment | null;
   billingMethod: BillingMethod | null;
   /** The agency the company is attached to now; null when it came directly. */
   channel: string | null;
@@ -168,6 +178,7 @@ export function summarize(
       createdAt: tenant?.createdAt ?? null,
       accountStatus: tenant?.accountStatus ?? null,
       accountType: tenant?.accountType ?? null,
+      accountSegment: tenant?.accountSegment ?? null,
       billingMethod: tenant?.billingMethod ?? null,
       channel: tenant?.channel ?? null,
       agencyCostCents: costs.get(tenantId) ?? 0,
