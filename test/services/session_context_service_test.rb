@@ -799,6 +799,14 @@ class SessionContextServiceTest < ActiveSupport::TestCase
     assert_equal "low", config[:reasoning_effort]
   end
 
+  test "credential_workflow_config carries what the session's credential adds to its runtime's config" do
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "opencode")
+    credential = create(:agent_credential, :opencode, user: @user, company: @company,
+                                                      metadata: { "opencode_models" => %w[opencode-go/glm-6] })
+
+    assert_equal [ "opencode-go" ], context_service(session).credential_workflow_config(credential, [])[:providers]
+  end
+
   test "credential_workflow_config carries no reasoning effort for a session without one" do
     session = create(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "gemini_cli")
 

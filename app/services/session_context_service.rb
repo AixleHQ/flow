@@ -222,6 +222,7 @@ class SessionContextService
       reasoning_effort: session.reasoning_effort,
       aws_oidc_config: AwsOidc::SessionSetup.config_file(AwsOidc::SessionSetup.roles(session), default: false) }.compact
       .merge(otel_endpoint: otel_endpoint, full_telemetry: otel_endpoint.present? && session.full_telemetry?)
+      .merge(agent_adapter.session_settings_from(credential))
   end
 
   # One writer for ~/.aws/config (docs/design/aws-oidc-integration.md §6.3): an adapter
