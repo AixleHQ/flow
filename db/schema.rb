@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_052002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_131310) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2628,7 +2628,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_052002) do
     t.bigint "cache_read_tokens", default: 0, null: false
     t.bigint "cache_write_tokens", default: 0, null: false
     t.datetime "collected_at"
-    t.bigint "company_id"
+    t.bigint "company_id", null: false
     t.bigint "configured_agent_id"
     t.string "container_id"
     t.jsonb "context_metadata"
