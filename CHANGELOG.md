@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- API: a refused `/api/v1` request answers with `code` and `message` (and `details` when there is data to give) for not authorized, not found, invalid record, stale version, item in use, step-up required and invalid CSRF token, so a script can branch on `code` instead of parsing `error` or `errors`. The old fields stay in the same answer, and the statuses do not change. Other endpoints move to this format in later releases; see "Errors" in the API reference.
+
 ### Changed
 
 - **Triggers & gates**: where we host Flow, the Slack slash command is `/flow` (`/flow run`, `/flow status`) instead of `/aixle`. In a workspace where another app also registers `/aixle`, Slack sent the command to that app and answered that the app did not respond; the 2.2.0 entry put this down to Slack's certificate check. A self-hosted Slack app keeps the name it registered, and *Connecting Slack* now asks for a name no other app in the workspace uses.

@@ -78,6 +78,38 @@ A body over its limit is answered `413 Content Too Large` before the app reads i
 
 A URL-encoded form body over 4 MiB is refused as it is parsed.
 
+## Errors
+
+An error from `/api/v1` is JSON with `code`, a stable word a script can branch
+on, and `message`, text for a person. `details` is there when the error carries
+data. The HTTP status says the same thing as before.
+
+```json
+{
+  "code": "stale_version",
+  "message": "Someone else saved a newer version (v3). Reload to see their changes before saving.",
+  "details": { "currentVersionNumber": 3 }
+}
+```
+
+These errors come from every `/api/v1` endpoint:
+
+| Status | `code` | When | `details` |
+| ------ | ------ | ---- | --------- |
+| 403 | `not_authorized` | The signed-in person may not do this, or is a viewer making a change. | none |
+| 403 | `step_up_required` | The company asks for a sign-in method this session has not proved. | `stepUpUrl`: where to sign in |
+| 404 | `not_found` | The record does not exist, or is not one this person can reach. | none |
+| 409 | `stale_version` | The change was made on an older version of a versioned item. | `currentVersionNumber` |
+| 422 | `validation_failed` | The record was rejected. `message` joins the reasons. | `fields`: the reasons, by field name |
+| 422 | `entity_in_use` | An item cannot be archived while workflows use it. | `usages`: the workflows and steps |
+| 422 | `invalid_csrf_token` | A request other than GET came without a valid `X-CSRF-Token`. | none |
+
+Other errors are being moved to this format endpoint by endpoint, so an answer
+may still lack `code`: read `message` when it is there, then `error` or the
+`errors` list. Those older fields (`error`, `errors`, `stepUpUrl`,
+`currentVersionNumber`, `usages`) are still sent beside the new ones, and
+will be removed in a later release that says so in the changelog.
+
 ## REST surface — by resource
 
 ### Workflows
