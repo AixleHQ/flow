@@ -15,7 +15,7 @@ governance, community health — carry none.
 
 ### Changed
 
-- Sentry receives less from the Rails app and the Temporal worker. Rails log lines are no longer copied to Sentry Logs: the request line carried the client IP, the user id and the request parameters. Sentry Logs now hold one entry per web request, with the controller, action, status, timings and the path without its query string, and no SQL; the health check is left out. Breadcrumbs on error reports no longer carry SQL text or query strings, and a database span in a trace carries only the statement's first keyword (`SELECT`, `UPDATE`), not its text. In those entries, in breadcrumbs and in the address of an error report, a path segment that works as a credential is replaced with `[token]`: the token of a sign-in, password reset, invitation, share or chat account link, and the address of an inbound, tracker or Azure DevOps webhook. For operators: application logs stay on the container's standard output, so a log search or alert built on Sentry Logs has to move to wherever those are collected.
+- Sentry receives less from the Rails app and the Temporal worker: no Rails log lines, no SQL text, no query strings, and `[token]` in place of a path segment that works as a credential (sign-in, reset, invitation, share and chat account links, webhook addresses). For operators: Sentry Logs keep one entry per web request, so a search or alert built there on Rails log lines has to move to the application logs.
 
 ### Fixed
 
