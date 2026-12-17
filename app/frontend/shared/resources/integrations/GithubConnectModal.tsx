@@ -6,9 +6,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { allowUnload } from 'shared/lib/unsaved-changes/guards';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 
+export interface GithubInstallationChoice {
+  id: number;
+  accountLogin: string;
+  accountType: string;
+  repositorySelection: string;
+}
+
 export interface GithubProps {
   /** False on a deployment missing GITHUB_APP_ID, GITHUB_APP_SLUG or the private key — typically a local one. */
   appConfigured: boolean;
+  /** True where GitHub can list the installations a person sees: the installation check is set up. */
+  linkAvailable?: boolean;
+  /** The installations GitHub listed for this person, to pick one from. */
+  linkChoices?: GithubInstallationChoice[];
 }
 
 interface Props {
@@ -18,7 +29,7 @@ interface Props {
   github?: GithubProps;
 }
 
-type AuthMode = 'app' | 'pat';
+type AuthMode = 'app' | 'link' | 'pat';
 
 // Pre-ticks `repo` on GitHub's token form and names the token, so the required
 // scope is not something the reader has to translate from prose.
@@ -26,6 +37,7 @@ const PAT_CREATE_URL = 'https://github.com/settings/tokens/new?scopes=repo&descr
 
 export const GithubConnectModal = ({ opened, onClose, basePath, github }: Props) => {
   const appConfigured = github?.appConfigured ?? true;
+  const linkAvailable = appConfigured && (github?.linkAvailable ?? false);
 
   // The App is the recommended path and the default — except where it cannot
   // work at all, when defaulting to it would mean opening on a button whose
@@ -48,12 +60,12 @@ export const GithubConnectModal = ({ opened, onClose, basePath, github }: Props)
 
   const requestClose = useUnsavedChanges({ opened, dirty: pat !== '', saving: loading, onClose: close });
 
-  const installApp = useCallback(() => {
-    // Server-side endpoint mints a SIGNED state (Oauth::State) and redirects to GitHub's
-    // app-install URL — the state is never built or forgeable client-side (§7).
+  // Server-side endpoints mint a SIGNED state (Oauth::State) and redirect to GitHub —
+  // the state is never built or forgeable client-side (§7).
+  const continueToGithub = useCallback(() => {
     allowUnload();
-    window.location.href = `${basePath}/github_app_install`;
-  }, [basePath]);
+    window.location.href = `${basePath}/${authMode === 'link' ? 'github_app_link' : 'github_app_install'}`;
+  }, [authMode, basePath]);
 
   // Only the token is posted, and only from this branch: `authMode` decides on
   // the server which credential is read, so a switch between modes can never
@@ -94,6 +106,13 @@ export const GithubConnectModal = ({ opened, onClose, basePath, github }: Props)
                   : 'Unavailable on this deployment — no GitHub App is configured (GITHUB_APP_ID, GITHUB_APP_SLUG and a private key).'
               }
             />
+            {linkAvailable && (
+              <Radio
+                value="link"
+                label="The app is already installed on my organization"
+                description="For members who are not organization owners. GitHub tells Aixle which installations of the app you can see, and you pick the one to connect."
+              />
+            )}
             <Radio
               value="pat"
               label="I'm a developer and just want to try it (personal access token)"
@@ -102,11 +121,19 @@ export const GithubConnectModal = ({ opened, onClose, basePath, github }: Props)
           </Stack>
         </Radio.Group>
 
-        {authMode === 'app' ? (
+        {authMode === 'app' && (
           <Text size="sm" c="dimmed">
             You will be sent to GitHub to choose the account and the repositories the app may reach, then returned here.
+            {linkAvailable &&
+              ' If you are not an owner, GitHub lets you request the app instead; once an owner approves it, come back and choose “The app is already installed on my organization”.'}
           </Text>
-        ) : (
+        )}
+        {authMode === 'link' && (
+          <Text size="sm" c="dimmed">
+            You will be asked on GitHub to authorize Aixle.com, the first time only, then returned here.
+          </Text>
+        )}
+        {authMode === 'pat' && (
           <>
             <Alert color="orange" icon={<IconAlertCircle size={16} />} title="This acts as you, not as Aixle">
               <Text size="sm">
@@ -160,13 +187,13 @@ export const GithubConnectModal = ({ opened, onClose, basePath, github }: Props)
           <Button variant="default" onClick={requestClose}>
             Cancel
           </Button>
-          {authMode === 'app' ? (
-            <Button onClick={installApp} disabled={!appConfigured}>
-              Continue to GitHub
-            </Button>
-          ) : (
+          {authMode === 'pat' ? (
             <Button onClick={connectPat} loading={loading} disabled={!pat.trim()}>
               Connect
+            </Button>
+          ) : (
+            <Button onClick={continueToGithub} disabled={!appConfigured}>
+              Continue to GitHub
             </Button>
           )}
         </Group>
