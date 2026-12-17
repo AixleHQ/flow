@@ -167,18 +167,16 @@ module Api
 
         # == health ==
 
-        test "health reports not_connected for a user with no connection" do
+        test "health answers conflict for a user with no connection" do
           post health_api_v1_cloud_aws_connection_path
 
-          assert_response :success
+          assert_response :conflict
           body = response.parsed_body
-          refute body["ok"]
-          assert_equal "not_connected", body["stage"]
+          assert_equal "not_connected", body["code"]
+          assert_equal "not_connected", body.dig("details", "stage")
         end
 
-        # A failed probe is a successful diagnosis — the caller gets 200 and the reason,
-        # not an error status it has to interpret.
-        test "health answers 200 with the provider message when the probe fails" do
+        test "health answers bad gateway with the provider message when the probe fails" do
           check = mock("health_check")
           check.stubs(:call).returns(CloudAuth::AwsHealthCheck::Result.new(
                                       ok: false, stage: :invoke, model_id: "m",
@@ -189,11 +187,9 @@ module Api
 
           post health_api_v1_cloud_aws_connection_path
 
-          assert_response :success
-          body = response.parsed_body
-          refute body["ok"]
-          assert_equal "invoke", body["stage"]
-          assert_equal "not authorized to perform bedrock:InvokeModel", body["error_message"]
+          assert_response :bad_gateway
+          assert_equal({ "code" => "AccessDeniedException", "message" => "not authorized to perform bedrock:InvokeModel",
+                         "details" => { "stage" => "invoke", "modelId" => "m" } }, response.parsed_body)
         end
 
         test "a viewer may not spend a token probing" do

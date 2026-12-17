@@ -158,6 +158,10 @@ Workflows, the board, tasks and the other endpoints migrated with them add:
 A task's comment or mention that its editor may not change answers `not_authorized`.
 An AWS sign-in that ends badly answers with the name of the failure as `code`,
 for example `denied_error` (403) or `expired_error` (410).
+A failed AWS connection test (`POST /api/v1/cloud/aws_connection/health`) answers
+409 `not_connected` when there is no connection, and 502 when AWS refused, with AWS's
+own code as `code` and its wording as `message`. `details.stage` says where it failed
+(`credentials` or `invoke`), and `details.modelId` names the model it tried.
 
 The app's other JSON endpoints use the same format: the web pages' own requests, the
 internal endpoints (`/api/v1/internal`) and the credential endpoints a session's

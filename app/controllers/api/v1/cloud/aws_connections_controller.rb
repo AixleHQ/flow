@@ -58,17 +58,14 @@ module Api
           render json: connection_state
         end
 
-        # Deliberately 200 even when the connection is broken: a failed probe is a
-        # successful diagnosis, and the payload carries the provider's own wording.
+        # A failed check carries the provider's own wording in `message`.
         def health
           result = CloudAuth::AwsHealthCheck.new(user: current_user, company: current_company).call
-          render json: {
-            ok: result.ok?,
-            stage: result.stage,
-            model_id: result.model_id,
-            error_code: result.error_code,
-            error_message: result.error_message
-          }
+          return render json: { modelId: result.model_id } if result.ok?
+
+          render_api_error(result.stage == :not_connected ? :conflict : :bad_gateway,
+                           result.error_code, result.error_message.presence || "AWS refused the request.",
+                           details: { stage: result.stage, modelId: result.model_id }.compact)
         end
 
         def destroy
