@@ -92,6 +92,11 @@ data.
 }
 ```
 
+The HTTP status says whether an answer is an error: any status from 400 up is one,
+and a 2xx answer is never one. Branch on the status first, then read `code`. The
+body has `code` and `message` only when the app itself refused: an error from a
+proxy or from the framework, such as a 502 page, may carry neither.
+
 These errors come from every `/api/v1` endpoint:
 
 | Status | `code` | When | `details` |
