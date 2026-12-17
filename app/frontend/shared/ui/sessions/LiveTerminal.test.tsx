@@ -219,7 +219,10 @@ describe('LiveTerminal', () => {
 
     it('says why when the container refuses it', async () => {
       answerFetch({
-        [`POST ${UPLOAD_URL.split('?')[0]}`]: jsonResponse({ error: 'Images are limited to 10.0 MB' }, 413),
+        [`POST ${UPLOAD_URL.split('?')[0]}`]: jsonResponse(
+          { code: 'too_large', message: 'Images are limited to 10.0 MB' },
+          413,
+        ),
       });
       renderPage(<LiveTerminal url={URL_WITH_PASS} uploadUrl={UPLOAD_URL} />);
       await connected();

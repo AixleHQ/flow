@@ -99,7 +99,11 @@ describe('ConnectColumnDrawer', () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockImplementation((_input, init) =>
-        Promise.resolve(init?.method === 'POST' ? json({ id: 1 }, 201) : json({ error: 'Forbidden' }, 422)),
+        Promise.resolve(
+          init?.method === 'POST'
+            ? json({ id: 1 }, 201)
+            : json({ code: 'permission_denied', message: 'Forbidden' }, 422),
+        ),
       );
     renderPage(
       <ConnectColumnDrawer
@@ -147,7 +151,9 @@ describe('ConnectColumnDrawer', () => {
   it('shows why the server refused, such as a workflow that cannot run unattended', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) =>
       Promise.resolve(
-        init?.method === 'POST' ? json({ errors: ["Workflow can't run unattended"] }, 422) : json({ statuses: [] }),
+        init?.method === 'POST'
+          ? json({ code: 'validation_failed', message: "Workflow can't run unattended" }, 422)
+          : json({ statuses: [] }),
       ),
     );
     renderPage(

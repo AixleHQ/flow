@@ -55,7 +55,7 @@ module Api
         end
 
         assert_response :forbidden
-        assert_equal "Runner #{runner.id} is not available to project #{@project.name}.", response.parsed_body["error"]
+        assert_equal "Runner #{runner.id} is not available to project #{@project.name}.", response.parsed_body["message"]
         assert_equal 0, TerminalSession.count
       end
 
@@ -68,7 +68,7 @@ module Api
                                                     initial_prompt: "go", runner_id: runner.id } }
 
         assert_response :unprocessable_entity
-        assert_equal [ "External runners are not enabled for this company." ], response.parsed_body["errors"]
+        assert_equal "External runners are not enabled for this company.", response.parsed_body["message"]
       end
 
       test "create returns created session" do
@@ -140,8 +140,9 @@ module Api
           end
 
           assert_response :unprocessable_entity
-          assert_includes JSON.parse(response.body)["errors"],
+          assert_includes JSON.parse(response.body)["message"],
                           "Reasoning effort medium is not available for gemini_cli with model gemini-3-pro (choose one of: low, high)"
+          assert_equal "validation_failed", JSON.parse(response.body)["code"]
         end
       end
 
@@ -156,8 +157,10 @@ module Api
 
         assert_response :unprocessable_entity
         body = JSON.parse(response.body)
-        assert_equal 1, body["reauth_required"].size
-        assert_equal "/oauth/mcp/5/connect", body["reauth_required"].first["connect_url"]
+        assert_equal "reauth_required", body["code"]
+        assert_equal "/oauth/mcp/5/connect", body.dig("details", "connections", 0, "connect_url")
+        assert_equal 1, body.dig("details", "connections").size
+        assert_equal "/oauth/mcp/5/connect", body.dig("details", "connections", 0, "connect_url")
       end
 
       test "create refuses a member with no agent credentials and says to connect one" do
@@ -169,7 +172,7 @@ module Api
 
         assert_response :unprocessable_entity
         assert_equal "No agent credentials. Connect an agent in Profile settings to run workflows.",
-                     JSON.parse(response.body)["error"]
+                     JSON.parse(response.body)["message"]
       end
 
       test "destroy removes finished session" do
@@ -259,8 +262,8 @@ module Api
         post :chat_message, params: { id: ts.id, text: "Add a test" }
 
         assert_response :conflict
-        assert_equal "busy", response.parsed_body["reason"]
-        assert_match(/still working/, response.parsed_body["error"])
+        assert_equal "busy", response.parsed_body["code"]
+        assert_match(/still working/, response.parsed_body["message"])
       ensure
         cleanup_runtime_overrides
       end

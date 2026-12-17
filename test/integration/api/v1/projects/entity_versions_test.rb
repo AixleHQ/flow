@@ -80,7 +80,7 @@ class Api::V1::Projects::EntityVersionsTest < ActionDispatch::IntegrationTest
          params: { base_version: 1 }, as: :json
 
     assert_response :conflict
-    assert_equal 2, response.parsed_body["currentVersionNumber"]
+    assert_equal 2, response.parsed_body.dig("details", "currentVersionNumber")
     assert_equal "Two", agent.reload.title
   end
 

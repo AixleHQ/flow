@@ -34,7 +34,7 @@ module Api
           }
 
           assert_response :unprocessable_entity
-          assert_match(/folder/i, response.parsed_body["error"])
+          assert_match(/folder/i, response.parsed_body["message"])
         end
 
         # The lookup used to key on name alone, so this second upload moved the first asset into

@@ -9,6 +9,7 @@ import type { ConfigItemPicker, IntegrationPicker, RunnerSummary, TrackerPicker 
 import { AssetPicker, type AssetPickerItem } from 'shared/components/AssetPicker';
 import { ReasoningEffortSelect } from 'shared/components/ReasoningEffortSelect';
 import { ToolPicker } from 'shared/components/ToolPicker';
+import { errorCode, errorDetails, errorMessage } from 'shared/lib/apiError';
 import { apiFetch } from 'shared/lib/apiFetch';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
@@ -324,8 +325,8 @@ export const SessionNewForm = ({
         return;
       } else {
         const errData = await res.json().catch(() => null);
-        const reauth = errData?.reauth_required;
-        if (res.status === 422 && Array.isArray(reauth) && reauth.length > 0) {
+        const reauth = errorDetails(errData)?.connections;
+        if (errorCode(errData) === 'reauth_required' && Array.isArray(reauth) && reauth.length > 0) {
           // Preflight blocked the launch: surface a Connect CTA per server instead of a raw error.
           setReauthRequired(
             reauth.map((r: { name: string; connect_url: string; connect_method?: string }) => ({
@@ -335,7 +336,7 @@ export const SessionNewForm = ({
             })),
           );
         } else {
-          const msg = errData?.errors?.[0] ?? errData?.error ?? 'Failed to create session';
+          const msg = errorMessage(errData) ?? 'Failed to create session';
           setError(msg);
           notifications.show({ message: msg, color: 'red' });
         }

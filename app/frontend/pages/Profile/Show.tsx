@@ -33,6 +33,7 @@ import type { AgentCredential, CurrentUser, Membership } from '@/types/generated
 import { AuthLayout } from 'layouts/AuthLayout';
 
 import { getConsumer } from 'shared/lib/actionCableConsumer';
+import { errorCode, errorDetails, errorMessage } from 'shared/lib/apiError';
 import { apiFetch, apiRequest } from 'shared/lib/apiFetch';
 import { getInitials } from 'shared/lib/getInitials';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
@@ -1014,12 +1015,12 @@ function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
     try {
       const res = await apiFetch(healthApiV1CloudAwsConnectionPath(), { method: 'POST' });
       const body = await res.json();
-      if (body.ok) {
-        notifications.show({ message: `AWS Bedrock reachable (${body.model_id})`, color: 'green' });
+      if (res.ok) {
+        notifications.show({ message: `AWS Bedrock reachable (${body.modelId})`, color: 'green' });
       } else {
         notifications.show({
-          title: body.stage === 'credentials' ? 'Credentials failed' : 'Bedrock rejected the request',
-          message: body.error_message ?? body.error_code ?? 'Unknown failure',
+          title: errorDetails(body)?.stage === 'credentials' ? 'Credentials failed' : 'Bedrock rejected the request',
+          message: errorMessage(body) ?? errorCode(body) ?? 'Unknown failure',
           color: 'red',
           autoClose: false,
         });

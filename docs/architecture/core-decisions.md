@@ -70,7 +70,7 @@ Versions are not repeated here: they live in `.ruby-version`, `Gemfile.lock`,
 
 **Format:** JSON. Each action renders an Alba resource explicitly (`render json: XResource.new(record).to_h`), with an explicit status where it is not 200.
 
-**Response shape:** one record is the resource's hash; a list is a bare array, with paging in headers (`X-Total-Count`). Errors are `{ error: "..." }` or `{ errors: [...] }`. See [Implementation Patterns](./implementation-patterns.md#response-formats).
+**Response shape:** one record is the resource's hash; a list is a bare array, with paging in headers (`X-Total-Count`). Errors are `{ code, message, details? }`. See [Implementation Patterns](./implementation-patterns.md#response-formats).
 
 **Filtering:** Ransack — `Model.ransack(params[:q]).result`.
 

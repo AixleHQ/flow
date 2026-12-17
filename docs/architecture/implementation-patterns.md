@@ -100,11 +100,12 @@ What the controllers return — no envelope around the resource:
 - **Lists:** a bare array of resource hashes. A list that pages says so in headers
   (`X-Total-Count` on the board's task lists), not in a wrapper object. A few endpoints return
   a named key because they carry more than one thing (`{ triggers: [...] }`, `{ sessions: [...] }`).
-- **Errors:** `{ error: "message" }` for a refusal or a missing record (the base controller's
-  403/404/CSRF handlers); `{ errors: [...] }` for validation messages. An uncaught
-  `ActiveRecord::RecordInvalid` is answered with both: `{ error: "a, b", errors: ["a", "b"] }`.
-  The frontend's `apiRequest`/`apiMutate` (`shared/lib/apiFetch.ts`) read `message`, then
-  `error`, then `errors`, so a new endpoint may use either shape.
+- **Errors:** `{ code, message, details? }`, rendered by `render_api_error` and
+  `render_record_errors` (`app/controllers/concerns/api_error_rendering.rb`): `code` is a stable
+  word to branch on, `message` is for a person, `details` is data. Never `error` or `errors`.
+  The codes are listed in `docs/reference/api.md`, "Errors". The exceptions keep the format their
+  clients already parse: `/mcp` (JSON-RPC), the MCP OAuth endpoints (RFC 6749 and 7591), the
+  runner gateway `/runner/v1` and `/api/client/v1` (both `{ error: code, message }`).
 - **Keys** are camelCase on the wire: Alba resources camelize their own keys.
 - **A resource mirrors its model.** Serialize a record's columns with `attributes`, so Typelizer infers the TypeScript types from the schema. Write `typelize` by hand only for a computed attribute. Do not reshape stored rows into another structure for the frontend and back: the frontend works with the rows as stored, and a write sends the row's own fields. Example: `TaskBudgetResource` and `TaskBudgetDefaultResource` (task budgets, `docs/design/task-budgets.md` §5).
 - **The API carries values; the frontend builds the text.** Labels, units and formatted amounts are built on the frontend with the shared formatters, so they can be translated in one place. The server builds text only for what it writes itself: system comments, notifications, tool errors. Example: a task budget's card and editor build "QA time: 25m / 30m" from the rows; the server writes only the refusal of a run.

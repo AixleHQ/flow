@@ -14,8 +14,8 @@ class Web::Profile::ActAsConsentsController < Web::ApplicationController
   def update
     switches = permitted_switches
     unless switches
-      return render json: { error: "Send inOwnTasks and/or inOthersTasks, each true or false." },
-                    status: :unprocessable_entity
+      return render_api_error(:unprocessable_entity, "invalid_parameter",
+                              "Send inOwnTasks and/or inOthersTasks, each true or false.")
     end
 
     consent = UserConnections.update_consent!(
@@ -26,7 +26,7 @@ class Web::Profile::ActAsConsentsController < Web::ApplicationController
   rescue UserConnections::UnknownProvider, UserConnections::ProjectNotFound
     head :not_found
   rescue UserConnections::SwitchNotOffered => e
-    render json: { error: e.message }, status: :unprocessable_entity
+    render_api_error(:unprocessable_entity, "switch_not_offered", e.message)
   end
 
   private
@@ -52,6 +52,6 @@ class Web::Profile::ActAsConsentsController < Web::ApplicationController
   def refuse_impersonation
     return unless impersonated?
 
-    render json: { error: "Consents cannot be changed while impersonating." }, status: :forbidden
+    render_api_error(:forbidden, "impersonating", "Consents cannot be changed while impersonating.")
   end
 end

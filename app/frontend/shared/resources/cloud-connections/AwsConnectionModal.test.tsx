@@ -103,7 +103,10 @@ describe('AwsConnectionModal', () => {
   // 410 is the backend telling us the handle is dead. Continuing to poll it can never
   // succeed, so the flow has to restart.
   it('restarts the flow when the authorization has expired', async () => {
-    scriptFetch({ create: CREATED, poll: [{ status: 410, body: { error: 'expired_error' } }] });
+    scriptFetch({
+      create: CREATED,
+      poll: [{ status: 410, body: { code: 'expired_error', message: 'The sign-in has expired' } }],
+    });
     renderPage(<AwsConnectionModal opened onClose={vi.fn()} />);
 
     await fillAndContinue();

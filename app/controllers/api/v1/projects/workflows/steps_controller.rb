@@ -17,24 +17,20 @@ module Api
 
           def create
             refusal = runner_refusal(nil)
-            return render json: { errors: [ refusal ] }, status: :unprocessable_entity if refusal
+            return render_runner_refusal(refusal) if refusal
 
             step = current_workflow.steps.new(step_params)
             versioned { step.save! }
             render json: StepResource.new(step).to_h, status: :created
-          rescue ActiveRecord::RecordInvalid => e
-            render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
           end
 
           def update
             step = current_workflow.steps.not_deleted.find(params[:id])
             refusal = runner_refusal(step.runner_id)
-            return render json: { errors: [ refusal ] }, status: :unprocessable_entity if refusal
+            return render_runner_refusal(refusal) if refusal
 
             versioned { step.update!(step_params) }
             render json: StepResource.new(step).to_h
-          rescue ActiveRecord::RecordInvalid => e
-            render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
           end
 
           def destroy
@@ -55,6 +51,10 @@ module Api
           end
 
           private
+
+          def render_runner_refusal(message)
+            render_api_error(:unprocessable_entity, "runner_refused", message)
+          end
 
           # The same check the aggregate save and the MCP step tools make: a runner is
           # checked when it changes, so one that went away since it was saved stays editable.

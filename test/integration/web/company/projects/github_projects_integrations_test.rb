@@ -28,7 +28,7 @@ class Web::Company::Projects::GithubProjectsIntegrationsTest < ActionDispatch::I
     get github_projects_company_project_integration_path(@project, @integration), as: :json
 
     assert_response :unprocessable_content
-    assert_equal "permission_denied", response.parsed_body["error"]
+    assert_equal "permission_denied", response.parsed_body["code"]
   end
 
   test "saving the projects provisions their trackers; an empty choice detaches them" do

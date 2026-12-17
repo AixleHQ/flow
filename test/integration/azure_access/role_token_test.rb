@@ -39,7 +39,7 @@ class AzureAccess::RoleTokenTest < ActionDispatch::IntegrationTest
 
     assert_response :forbidden
     body = JSON.parse(response.body)
-    assert_equal "not_entitled", body["error"]
+    assert_equal "not_entitled", body["code"]
     assert_match(/"someone-elses" is not attached to this step/, body["message"])
   end
 
@@ -48,7 +48,7 @@ class AzureAccess::RoleTokenTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_content
     body = JSON.parse(response.body)
-    assert_equal "azure_resource", body["error"]
+    assert_equal "azure_resource", body["code"]
     assert_includes body["message"], "arm, graph, storage, keyvault"
   end
 
@@ -59,7 +59,7 @@ class AzureAccess::RoleTokenTest < ActionDispatch::IntegrationTest
 
     assert_response :bad_gateway
     body = JSON.parse(response.body)
-    assert_equal "azure_trust", body["error"]
+    assert_equal "azure_trust", body["code"]
     assert_includes body["message"], "subject azure-role:#{@world[:role].id}"
   end
 

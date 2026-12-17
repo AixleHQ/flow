@@ -646,8 +646,9 @@ describe('Projects/Workflows/BuilderPage', () => {
     answerFetch({
       [SAVE_ROUTE]: new Response(
         JSON.stringify({
-          error: 'Someone else saved a newer version (v2). Reload to see their changes before saving.',
-          currentVersionNumber: 2,
+          code: 'stale_version',
+          message: 'Someone else saved a newer version (v2). Reload to see their changes before saving.',
+          details: { currentVersionNumber: 2 },
         }),
         { status: 409, headers: { 'Content-Type': 'application/json' } },
       ),
@@ -1903,7 +1904,10 @@ describe('Projects/Workflows/BuilderPage drafts', () => {
   it('keeps the edits and says why when the draft cannot be made', async () => {
     answerFetch({
       [CHECK_ROUTE]: { issues: [] },
-      [DRAFT_ROUTE]: jsonResponse({ errors: ['This workflow already has a draft — open it instead'] }, 422),
+      [DRAFT_ROUTE]: jsonResponse(
+        { code: 'draft_refused', message: 'This workflow already has a draft — open it instead' },
+        422,
+      ),
     });
     renderAuthedPage(<BuilderPage />, { props: projectProps({ activeTriggerCount: 1 }) });
 
@@ -2038,7 +2042,10 @@ describe('Projects/Workflows/BuilderPage drafts', () => {
         applies.push(body);
         return body.overwrite
           ? { currentVersionNumber: 6, versionCreated: true, url: LIVE_URL }
-          : jsonResponse({ error: conflict, baseVersionNumber: 4, liveVersionNumber: 5 }, 409);
+          : jsonResponse(
+              { code: 'live_changed', message: conflict, details: { baseVersionNumber: 4, liveVersionNumber: 5 } },
+              409,
+            );
       },
     });
     renderAuthedPage(<BuilderPage />, { props: draftPageProps() });

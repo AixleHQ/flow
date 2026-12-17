@@ -35,14 +35,14 @@ class Api::V1::CompanyAuthPolicyTest < ActionDispatch::IntegrationTest
     board_tasks(@sso_project)
 
     assert_response :forbidden
-    assert_equal "step_up_required", response.parsed_body["error"]
-    assert_equal step_up_path(company_id: @sso_company.id), response.parsed_body["stepUpUrl"]
+    assert_equal "step_up_required", response.parsed_body["code"]
+    assert_equal step_up_path(company_id: @sso_company.id), response.parsed_body.dig("details", "stepUpUrl")
   end
 
   test "the step-up it points to asks for the SSO company's method" do
     board_tasks(@sso_project)
 
-    get response.parsed_body["stepUpUrl"], headers: { "X-Inertia" => "true" }
+    get response.parsed_body.dig("details", "stepUpUrl"), headers: { "X-Inertia" => "true" }
 
     assert_response :success
     assert_inertia_props { |props| assert_equal [ "oidc" ], props[:methods].map { |m| m[:kind] } }

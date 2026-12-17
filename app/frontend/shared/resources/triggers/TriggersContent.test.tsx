@@ -244,7 +244,7 @@ describe('TriggersContent', () => {
       .mockImplementation((_input, init) =>
         Promise.resolve(
           init?.method === 'PATCH'
-            ? json({ errors: ['Chat channel is not connected to this project'] }, 422)
+            ? json({ code: 'validation_failed', message: 'Chat channel is not connected to this project' }, 422)
             : json({ triggers: [waiting, general] }),
         ),
       );

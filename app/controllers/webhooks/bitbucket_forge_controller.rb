@@ -96,5 +96,5 @@ class Webhooks::BitbucketForgeController < ActionController::API
 
   def acknowledge = render(json: { ok: true })
 
-  def refuse(code, message) = render(json: { ok: false, error: code, message: message })
+  def refuse(code, message) = render(json: { ok: false, code: code, message: message })
 end

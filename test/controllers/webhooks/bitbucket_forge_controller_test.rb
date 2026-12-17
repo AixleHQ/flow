@@ -110,7 +110,7 @@ class Webhooks::BitbucketForgeControllerTest < ActionDispatch::IntegrationTest
     invoke(bitbucket_forge_connect_path, principal: FORGE_ADMIN_ACCOUNT)
 
     assert_response :ok
-    assert_equal [ false, "not_workspace_admin" ], response.parsed_body.values_at("ok", "error")
+    assert_equal [ false, "not_workspace_admin" ], response.parsed_body.values_at("ok", "code")
     assert_equal 0, BitbucketPairing.count
   end
 
@@ -137,7 +137,7 @@ class Webhooks::BitbucketForgeControllerTest < ActionDispatch::IntegrationTest
 
     invoke(bitbucket_forge_status_path, principal: FORGE_ADMIN_ACCOUNT)
 
-    assert_equal "not_workspace_admin", response.parsed_body["error"]
+    assert_equal "not_workspace_admin", response.parsed_body["code"]
   end
 
   test "an uninstalled installation's page is told so" do
@@ -147,6 +147,6 @@ class Webhooks::BitbucketForgeControllerTest < ActionDispatch::IntegrationTest
     invoke(bitbucket_forge_status_path, principal: FORGE_ADMIN_ACCOUNT)
 
     assert_response :ok
-    assert_equal "uninstalled", response.parsed_body["error"]
+    assert_equal "uninstalled", response.parsed_body["code"]
   end
 end

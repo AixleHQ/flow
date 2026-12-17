@@ -763,7 +763,7 @@ Built 2026-12-04 (#1006) as §12's first two build steps. Where it departs from 
 
 - **A step's failure says what to change.** §9's "shown as" applied to Verify only in the
   proposal. As built, the vending endpoint answers a Google role's failure with
-  `{"error": "google_<kind>", "message": …}` (`not_entitled` with its reason), and
+  `{"code": "google_<kind>", "message": …}` (`not_entitled` with its reason), and
   `aixle-google-token` prints the message, because the agent reads it, unlike an AWS SDK,
   which drops a `credential_process`'s output. For a refused binding the message names both
   members that would let the step in: `attribute.kind/workflow` (the page's default) and

@@ -38,7 +38,7 @@ class Web::Integrations::BitbucketConnectController < Web::ApplicationController
 
   def preview
     pairing = open_pairing
-    return render(status: :not_found, json: { error: "not_found", message: UNKNOWN }) unless pairing
+    return render_api_error(:not_found, "not_found", UNKNOWN) unless pairing
 
     installation = pairing.bitbucket_installation
     render json: {
@@ -50,12 +50,12 @@ class Web::Integrations::BitbucketConnectController < Web::ApplicationController
 
   def create
     pairing = open_pairing
-    return render(status: :not_found, json: { error: "not_found", message: UNKNOWN }) unless pairing
+    return render_api_error(:not_found, "not_found", UNKNOWN) unless pairing
 
     project = connectable_projects.find { |p| p.id == params[:project_id].to_i }
     unless project
-      return render(status: :unprocessable_content,
-                    json: { error: "validation_failed", message: "Choose a project you can connect integrations in" })
+      return render_api_error(:unprocessable_content, "validation_failed",
+                              "Choose a project you can connect integrations in")
     end
 
     integration = Bitbucket::Forge::Pairing.confirm!(pairing: pairing, user: current_user, project: project)
@@ -63,7 +63,7 @@ class Web::Integrations::BitbucketConnectController < Web::ApplicationController
     flash[:notice] = "Bitbucket workspace #{integration.name} is connected to #{project.name}."
     render json: { redirect_url: company_project_integrations_path(project) }
   rescue Bitbucket::Forge::Pairing::Refused, Bitbucket::Error => e
-    render status: :unprocessable_content, json: { error: e.code, message: e.message }
+    render_api_error(:unprocessable_content, e.code, e.message)
   end
 
   private

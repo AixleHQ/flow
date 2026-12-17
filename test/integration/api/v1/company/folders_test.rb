@@ -50,7 +50,9 @@ class Api::V1::Company::FoldersTest < ActionDispatch::IntegrationTest
     delete api_v1_company_folders_path, params: { path: "shared" }, as: :json
 
     assert_response :unprocessable_entity
-    assert_equal 1, response.parsed_body["itemCount"]
+    assert_equal "folder_not_empty", response.parsed_body["code"]
+    assert_equal 1, response.parsed_body.dig("details", "itemCount")
+    assert_equal 1, response.parsed_body.dig("details", "itemCount")
   end
 
   test "destroy with recursive: true soft-deletes nested assets" do

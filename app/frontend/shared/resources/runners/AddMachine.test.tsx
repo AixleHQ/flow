@@ -195,7 +195,7 @@ describe('AddMachine', () => {
     const user = userEvent.setup();
     answerFetch({
       'POST /company/settings/runners/5/registration_token': new Response(
-        JSON.stringify({ error: 'The runner is revoked or deleted.', code: 'runner_revoked' }),
+        JSON.stringify({ code: 'runner_revoked', message: 'The runner is revoked or deleted.' }),
         { status: 409, headers: { 'Content-Type': 'application/json' } },
       ),
     });

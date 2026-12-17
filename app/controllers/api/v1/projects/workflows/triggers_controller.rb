@@ -21,7 +21,8 @@ module Api
           def create
             kind = params.dig(:trigger, :kind).to_s
             unless WorkflowTriggers::Creator::KINDS.include?(kind)
-              return render json: { errors: [ "Unsupported trigger kind: #{kind}" ] }, status: :unprocessable_entity
+              return render_api_error(:unprocessable_entity, "unsupported_trigger_kind",
+                                    "Unsupported trigger kind: #{kind}")
             end
             authorize(policy_method_params, :change_run_as?) if kind != "column" && run_as_team_id.present?
 
@@ -31,17 +32,12 @@ module Api
             )
             render json: serialize_result(result), status: :created
           rescue WorkflowTriggers::Creator::BoardMissingError
-            render json: { errors: [ "This project has no board. Create a board before adding a column trigger." ] }, status: :unprocessable_entity
+            render_api_error(:unprocessable_entity, "board_missing",
+                           "This project has no board. Create a board before adding a column trigger.")
           rescue WorkflowTriggers::Creator::UnsupportedKindError => e
-            render json: { errors: [ e.message ] }, status: :unprocessable_entity
-          rescue ActiveRecord::RecordInvalid => e
-            render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
+            render_api_error(:unprocessable_entity, "unsupported_trigger_kind", e.message)
           rescue Temporalio::Error => e
-            # Schedule triggers reconcile onto Temporal synchronously on save; the
-            # binding is persisted but scheduling failed. Surface it (the user can
-            # re-save to retry; the worker-boot sync also re-reconciles).
-            Rails.logger.error("[triggers] Temporal scheduling failed: #{e.message}")
-            render json: { errors: [ "Trigger saved, but scheduling it failed — re-save to retry. (#{e.message})" ] }, status: :bad_gateway
+            render_scheduling_failed(e)
           end
 
           def update
@@ -51,8 +47,8 @@ module Api
             case params[:kind].to_s
             when "column"
               if run_as_user_id || team_given
-                return render json: { errors: [ "A column trigger runs as the person the card is on — it has no Run as to change" ] },
-                              status: :unprocessable_entity
+                return render_api_error(:unprocessable_entity, "run_as_not_applicable",
+                                      "A column trigger runs as the person the card is on — it has no Run as to change")
               end
 
               binding = column_bindings(current_workflow).find(params[:id])
@@ -73,14 +69,8 @@ module Api
               end
               render json: serialize_binding(binding)
             end
-          rescue ActiveRecord::RecordInvalid => e
-            render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
           rescue Temporalio::Error => e
-            # Schedule triggers reconcile onto Temporal synchronously on save; the
-            # binding is persisted but scheduling failed. Surface it (the user can
-            # re-save to retry; the worker-boot sync also re-reconciles).
-            Rails.logger.error("[triggers] Temporal scheduling failed: #{e.message}")
-            render json: { errors: [ "Trigger saved, but scheduling it failed — re-save to retry. (#{e.message})" ] }, status: :bad_gateway
+            render_scheduling_failed(e)
           end
 
           # A new address for an email trigger; the old one stops at once.
@@ -122,6 +112,15 @@ module Api
           EMAILS_LIMIT = 50
 
           private
+
+          # Schedule triggers reconcile onto Temporal synchronously on save; the
+          # binding is persisted but scheduling failed. Surface it (the user can
+          # re-save to retry; the worker-boot sync also re-reconciles).
+          def render_scheduling_failed(error)
+            Rails.logger.error("[triggers] Temporal scheduling failed: #{error.message}")
+            render_api_error(:bad_gateway, "scheduling_failed",
+                           "Trigger saved, but scheduling it failed — re-save to retry. (#{error.message})")
+          end
 
           def email_binding
             binding = current_workflow.trigger_bindings.find(params[:id])

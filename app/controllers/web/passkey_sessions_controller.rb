@@ -23,20 +23,22 @@ class Web::PasskeySessionsController < Web::ApplicationController
   # POST /login/passkey
   def create
     challenge = session.delete(CHALLENGE_KEY)
-    return render(json: { error: "no_challenge" }, status: :unprocessable_entity) if challenge.blank?
+    if challenge.blank?
+      return render_api_error(:unprocessable_entity, "no_challenge", "The passkey request has expired. Try again.")
+    end
 
     provider = IdentityProvider.deployment!("passkey")
     assertion = Auth::Registry.for(provider).complete(credential: credential_param, challenge: challenge)
     user = Auth::IdentityResolver.new(assertion, auto_join: false).resolve
 
-    return render(json: { error: "account_deleted" }, status: :forbidden) if user.deleted?
+    return render_api_error(:forbidden, "account_deleted", "This account has been deleted.") if user.deleted?
 
     sign_in_or_prove(user, provider: provider)
     render json: { ok: true, redirect_to: take_pending_sign_in_path || app_home_path }
   rescue Auth::IdentityResolver::SuperAdminProviderError
-    render json: { error: "super_admin_password_only" }, status: :forbidden
+    render_api_error(:forbidden, "super_admin_password_only", "This account signs in with a password only.")
   rescue Auth::Method::Failure
-    render json: { error: "passkey_rejected" }, status: :unprocessable_entity
+    render_api_error(:unprocessable_entity, "passkey_rejected", "That passkey was not accepted.")
   end
 
   private

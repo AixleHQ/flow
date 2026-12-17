@@ -66,7 +66,7 @@ describe('YoutrackConnectModal', () => {
     const user = userEvent.setup();
     answerFetch({
       [`POST ${BASE}/youtrack_connect`]: jsonResponse(
-        { error: 'validation_failed', message: 'Enter the YouTrack URL, for example https://acme.youtrack.cloud' },
+        { code: 'validation_failed', message: 'Enter the YouTrack URL, for example https://acme.youtrack.cloud' },
         422,
       ),
     });

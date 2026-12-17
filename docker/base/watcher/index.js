@@ -451,41 +451,32 @@ function handleRequest(req, res) {
   if (url.pathname === '/file') {
     const filePath = url.searchParams.get('path');
     if (!filePath) {
-      res.setHeader('Content-Type', 'application/json');
-      res.writeHead(400);
-      res.end(JSON.stringify({ error: 'Missing path parameter' }));
+      sendError(res, 400, 'missing_parameter', 'Missing path parameter');
       return;
     }
 
     const fullPath = resolveInside(WATCH_DIR, filePath);
     if (!fullPath) {
-      res.setHeader('Content-Type', 'application/json');
-      res.writeHead(403);
-      res.end(JSON.stringify({ error: 'Access denied: path outside workspace' }));
+      sendError(res, 403, 'invalid_path', 'Access denied: path outside workspace');
       return;
     }
 
     try {
       const stats = fs.statSync(fullPath);
       if (stats.isDirectory()) {
-        res.setHeader('Content-Type', 'application/json');
-        res.writeHead(400);
-        res.end(JSON.stringify({ error: 'Path is a directory, not a file' }));
+        sendError(res, 400, 'not_a_file', 'Path is a directory, not a file');
         return;
       }
 
       // Check file size (limit to 10MB for safety)
       const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
       if (stats.size > MAX_FILE_SIZE) {
-        res.setHeader('Content-Type', 'application/json');
-        res.writeHead(413);
-        res.end(
-          JSON.stringify({
-            error: 'File too large to display',
-            message: `File size is ${formatFileSize(stats.size)}, maximum allowed is ${formatFileSize(MAX_FILE_SIZE)}`,
-            size: stats.size,
-            maxSize: MAX_FILE_SIZE,
-          }),
+        sendError(
+          res,
+          413,
+          'file_too_large',
+          `File size is ${formatFileSize(stats.size)}, maximum allowed is ${formatFileSize(MAX_FILE_SIZE)}`,
+          { size: stats.size, maxSize: MAX_FILE_SIZE },
         );
         return;
       }
@@ -523,13 +514,10 @@ function handleRequest(req, res) {
         }),
       );
     } catch (err) {
-      res.setHeader('Content-Type', 'application/json');
       if (err.code === 'ENOENT') {
-        res.writeHead(404);
-        res.end(JSON.stringify({ error: 'File not found' }));
+        sendError(res, 404, 'not_found', 'File not found');
       } else {
-        res.writeHead(500);
-        res.end(JSON.stringify({ error: err.message }));
+        sendError(res, 500, 'read_failed', err.message);
       }
     }
     return;
@@ -826,18 +814,25 @@ function uploadFileName(contentType, now = new Date(), random = Math.random) {
   return `paste-${stamp}-${suffix}.${ext}`;
 }
 
+function sendError(res, status, code, message, details) {
+  res.setHeader('Content-Type', 'application/json');
+  res.writeHead(status);
+  res.end(JSON.stringify(details ? { code, message, details } : { code, message }));
+}
+
 function handleUpload(req, res) {
   const reply = (status, body) => {
     res.setHeader('Content-Type', 'application/json');
     res.writeHead(status);
     res.end(JSON.stringify(body));
   };
-  if (req.method !== 'POST') return reply(405, { error: 'Method not allowed' });
+  const refuse = (status, code, message) => sendError(res, status, code, message);
+  if (req.method !== 'POST') return refuse(405, 'method_not_allowed', 'Method not allowed');
 
   const name = uploadFileName(req.headers['content-type']);
-  if (!name) return reply(415, { error: 'Only PNG, JPEG, GIF and WebP images can be pasted' });
+  if (!name) return refuse(415, 'unsupported_type', 'Only PNG, JPEG, GIF and WebP images can be pasted');
   if (Number(req.headers['content-length']) > UPLOAD_MAX_BYTES) {
-    return reply(413, { error: `Images are limited to ${formatFileSize(UPLOAD_MAX_BYTES)}` });
+    return refuse(413, 'too_large', `Images are limited to ${formatFileSize(UPLOAD_MAX_BYTES)}`);
   }
 
   const chunks = [];
@@ -848,7 +843,7 @@ function handleUpload(req, res) {
     size += chunk.length;
     if (size > UPLOAD_MAX_BYTES) {
       refused = true;
-      reply(413, { error: `Images are limited to ${formatFileSize(UPLOAD_MAX_BYTES)}` });
+      refuse(413, 'too_large', `Images are limited to ${formatFileSize(UPLOAD_MAX_BYTES)}`);
       req.destroy();
       return;
     }
@@ -856,7 +851,7 @@ function handleUpload(req, res) {
   });
   req.on('end', () => {
     if (refused) return;
-    if (size === 0) return reply(400, { error: 'Empty upload' });
+    if (size === 0) return refuse(400, 'empty_upload', 'Empty upload');
     try {
       fs.mkdirSync(UPLOAD_DIR, { recursive: true, mode: 0o755 });
       const target = path.join(UPLOAD_DIR, name);
@@ -865,7 +860,7 @@ function handleUpload(req, res) {
       log.info(`Stored pasted image ${target} (${formatFileSize(size)})`);
       reply(201, { path: path.join(UPLOAD_REPORT_DIR, name) });
     } catch (err) {
-      reply(500, { error: err.message });
+      refuse(500, 'not_saved', err.message);
     }
   });
 }
@@ -1019,4 +1014,4 @@ if (require.main === module) {
   startCredentialSync();
 }
 
-module.exports = { checkAuthComplete, resolveInside, safePreloadTarget, uploadFileName, vscodeUserSettings };
+module.exports = { checkAuthComplete, handleUpload, resolveInside, safePreloadTarget, uploadFileName, vscodeUserSettings };

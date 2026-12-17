@@ -43,6 +43,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { Asset, AssetVersion, Folder } from '@/types/generated';
 
+import { errorMessage } from 'shared/lib/apiError';
 import { apiFetch, apiRequest } from 'shared/lib/apiFetch';
 import { formatDateMedium } from 'shared/lib/formatDate';
 import { formatFileSize } from 'shared/lib/formatFileSize';
@@ -161,13 +162,11 @@ function cachedFileDescriptor(key: unknown, uploadURL: string | undefined, filen
   return { id, storage: 'cache', metadata: { filename } };
 }
 
-// The API answers a rejected asset with `{ error: "<full messages>" }`; surfacing it beats the
-// static "Failed to save" toast, which told the user nothing about which field was refused.
+// The API says why it refused an asset; surfacing it beats the static "Failed to save" toast,
+// which told the user nothing about which field was refused.
 async function readErrorMessage(res: Response): Promise<string | null> {
   try {
-    const body: unknown = await res.json();
-    const error = (body as { error?: unknown })?.error;
-    return typeof error === 'string' && error.length > 0 ? error : null;
+    return errorMessage(await res.json());
   } catch {
     return null;
   }

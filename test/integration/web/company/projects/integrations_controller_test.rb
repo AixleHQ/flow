@@ -837,7 +837,7 @@ class Web::Company::Projects::IntegrationsControllerTest < ActionDispatch::Integ
          params: { coderUrl: "https://coder.example.com", sessionToken: "bad" }, as: :json
 
     assert_response :unprocessable_content
-    assert_equal "not_authorized", response.parsed_body["error"]
+    assert_equal "not_authorized", response.parsed_body["code"]
   end
 
   test "update rejects a non-positive lock TTL and keeps the stored settings" do

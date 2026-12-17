@@ -621,10 +621,13 @@ describe('AssetsContent', () => {
 
   it('shows the message the server rejected the asset with, and keeps the modal open', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValueOnce(
-      new Response(JSON.stringify({ error: 'Folder must not contain slashes or control characters' }), {
-        status: 422,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+      new Response(
+        JSON.stringify({ code: 'validation_failed', message: 'Folder must not contain slashes or control characters' }),
+        {
+          status: 422,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
     );
     renderPage(<AssetsContent {...baseProps} assets={[]} />);
     await userEvent.click(screen.getByRole('button', { name: /upload your first file/i }));
@@ -903,7 +906,9 @@ describe('AssetsContent', () => {
 
     it('shows the server error when the create request fails', async () => {
       vi.mocked(globalThis.fetch).mockResolvedValueOnce(
-        new Response(JSON.stringify({ error: 'Parent folder does not exist.' }), { status: 422 }),
+        new Response(JSON.stringify({ code: 'invalid_path', message: 'Parent folder does not exist.' }), {
+          status: 422,
+        }),
       );
       renderPage(<AssetsContent {...baseProps} assets={[]} />);
 

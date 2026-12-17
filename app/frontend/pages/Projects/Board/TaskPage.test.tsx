@@ -355,7 +355,7 @@ describe('Projects/Board/TaskPage', () => {
       answerFetch({
         'POST /api/v1/projects/7/tasks/3/assets': (init?: RequestInit) =>
           (init?.body as FormData).get('task_asset[name]') === 'bad.txt'
-            ? new Response(JSON.stringify({ error: 'File is too large' }), {
+            ? new Response(JSON.stringify({ code: 'validation_failed', message: 'File is too large' }), {
                 status: 422,
                 headers: { 'Content-Type': 'application/json' },
               })
@@ -374,10 +374,13 @@ describe('Projects/Board/TaskPage', () => {
 
     it('names the file when a single upload is refused', async () => {
       answerFetch({
-        'POST /api/v1/projects/7/tasks/3/assets': new Response(JSON.stringify({ error: 'File is too large' }), {
-          status: 422,
-          headers: { 'Content-Type': 'application/json' },
-        }),
+        'POST /api/v1/projects/7/tasks/3/assets': new Response(
+          JSON.stringify({ code: 'validation_failed', message: 'File is too large' }),
+          {
+            status: 422,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
       });
       await openAssets();
 

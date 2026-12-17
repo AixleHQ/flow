@@ -112,7 +112,7 @@ describe('Bitbucket connect page', () => {
     visit('#pairing=p1.wrong');
     answerFetch({
       'POST /integrations/bitbucket/connect/preview': jsonResponse(
-        { error: 'not_found', message: 'This link is unknown, already used or expired.' },
+        { code: 'not_found', message: 'This link is unknown, already used or expired.' },
         404,
       ),
     });

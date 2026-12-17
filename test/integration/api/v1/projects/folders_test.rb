@@ -28,7 +28,7 @@ class Api::V1::Projects::FoldersTest < ActionDispatch::IntegrationTest
     post api_v1_project_folders_path(@project), params: { folder: { path: "dashboard/specs" } }, as: :json
 
     assert_response :unprocessable_entity
-    assert response.parsed_body["error"].present?
+    assert response.parsed_body["message"].present?
   end
 
   test "create returns 422 when the name collides with an existing sibling" do
@@ -76,7 +76,9 @@ class Api::V1::Projects::FoldersTest < ActionDispatch::IntegrationTest
     delete api_v1_project_folders_path(@project), params: { path: "dashboard" }, as: :json
 
     assert_response :unprocessable_entity
-    assert_equal 1, response.parsed_body["itemCount"]
+    assert_equal "folder_not_empty", response.parsed_body["code"]
+    assert_equal 1, response.parsed_body.dig("details", "itemCount")
+    assert_equal 1, response.parsed_body.dig("details", "itemCount")
     assert { Folder.for_project(@project).exists?(path: "dashboard") }
   end
 

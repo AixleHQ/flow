@@ -69,7 +69,7 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
     when "set"
       value = params[:password].to_s
       if value.length < Page::MIN_PASSWORD_LENGTH
-        return render json: { error: "At least #{Page::MIN_PASSWORD_LENGTH} characters" }, status: :unprocessable_content
+        return render_api_error(:unprocessable_content, "password_too_short", "At least #{Page::MIN_PASSWORD_LENGTH} characters")
       end
 
       @page.update!(password: value)
@@ -80,7 +80,9 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
 
   # The App tab (§6.5): an entry link to the live app, minted when the tab opens.
   def app
-    return render json: { error: "This page has no app open" }, status: :not_found unless @page.live? && Pages::AppTarget.available?(@page)
+    unless @page.live? && Pages::AppTarget.available?(@page)
+      return render_api_error(:not_found, "app_not_open", "This page has no app open")
+    end
 
     render json: { url: Pages::Urls.app_entry_url(@page) }
   end

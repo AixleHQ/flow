@@ -651,7 +651,7 @@ describe('Projects/Workflows/TriggersTab', () => {
       .mockImplementation((_input, init) =>
         Promise.resolve(
           init?.method === 'PATCH'
-            ? json({ errors: ['Chat channel is not connected to this project'] }, 422)
+            ? json({ code: 'validation_failed', message: 'Chat channel is not connected to this project' }, 422)
             : json({ triggers: [slackTrigger({ id: 2, enabled: false })] }),
         ),
       );

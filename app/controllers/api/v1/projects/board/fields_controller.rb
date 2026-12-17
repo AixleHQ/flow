@@ -15,7 +15,7 @@ module Api
             if field.save
               render json: BoardFieldResource.new(field).to_h, status: :created
             else
-              render json: { errors: field.errors.full_messages }, status: :unprocessable_entity
+              render_record_errors(field)
             end
           end
 
@@ -24,7 +24,7 @@ module Api
             if field.update(field_params)
               render json: BoardFieldResource.new(field).to_h
             else
-              render json: { errors: field.errors.full_messages }, status: :unprocessable_entity
+              render_record_errors(field)
             end
           end
 
