@@ -17,8 +17,6 @@ governance, community health — carry none.
 
 - API: a refused `/api/v1` request now answers with `code`, `message` and, when there is data to give, `details`, instead of the old `error` and `errors` fields. This is a breaking change for a script that reads those: read `message` for the text and `code` to branch on. The data that used to sit beside `error` is now in `details`: `stepUpUrl`, `currentVersionNumber`, `usages` and `itemCount` keep their names there, `reauth_required` is `details.connections`, and the reasons an invalid record was refused by field are `details.fields`. Statuses do not change. The refusals shared by every endpoint (not authorized, not found, invalid record, stale version, item in use, step-up required, invalid CSRF token) answer this way on the endpoints the web app calls, and so do those of terminal sessions, assets, folders, workflows, the board, tasks and the AWS connection. The JSON requests of the web pages and the credential endpoints a session's container calls answer in the same format; `/mcp`, the MCP OAuth endpoints, the runner gateway and `/api/client/v1` keep theirs. See "Errors" in the API reference for every code.
 
-### Changed
-
 - **Triggers & gates**: where we host Flow, the Slack slash command is `/flow` (`/flow run`, `/flow status`) instead of `/aixle`. In a workspace where another app also registers `/aixle`, Slack sent the command to that app and answered that the app did not respond; the 2.2.0 entry put this down to Slack's certificate check. A self-hosted Slack app keeps the name it registered, and *Connecting Slack* now asks for a name no other app in the workspace uses.
 
 ## [2.2.0] - 2026-12-16
