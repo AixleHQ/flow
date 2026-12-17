@@ -11,6 +11,7 @@ module Bitbucket
     BASE_PATH = "/2.0"
 
     REDIRECTS = [ 301, 302, 303, 307, 308 ].freeze
+    MAX_REDIRECTS = 2
 
     Redirected = Data.define(:path)
     Response = Data.define(:status, :body, :headers)
@@ -74,7 +75,7 @@ module Bitbucket
     def follow_redirect(response, method, raw, redirects)
       location = URI.parse(response.headers["location"].to_s)
       on_api = "#{location.scheme}://#{location.host}" == AppConfig::API_HOST && location.path.start_with?("#{BASE_PATH}/")
-      unless method == :get && on_api && redirects < MAX_RETRIES
+      unless method == :get && on_api && redirects < MAX_REDIRECTS
         raise Error.new("Bitbucket redirected this request away from its API", code: "provider_error", status: response.status)
       end
 

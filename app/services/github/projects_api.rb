@@ -8,7 +8,7 @@ module Github
   # The board (projects, fields, items, status changes) is GraphQL only. Issue
   # writes go through REST, which takes logins and label names as they are,
   # where GraphQL wants a node id for each.
-  class ProjectsApi
+  class ProjectsApi < Http::VendorClient
     API_HOST = "https://api.github.com"
     # Where Aixle keeps files it put on issues: one ref per file (#store_file).
     FILES_REF = "refs/aixle/attachments"
@@ -46,7 +46,8 @@ module Github
 
     def self.for(integration) = new(integration)
 
-    def initialize(integration)
+    def initialize(integration, retry_delay: 0.3, sleeper: Kernel.method(:sleep))
+      super(retry_delay: retry_delay, sleeper: sleeper)
       @integration = integration
     end
 
@@ -338,15 +339,28 @@ module Github
     end
 
     def request(method, path, body, write:)
-      response = connection.run_request(method, path, body&.to_json, headers)
-      log(method, path, response)
-      return parse(response) if response.success?
+      response = call("#{method.to_s.upcase} #{path}", write: write) do
+        connection.run_request(method, path, body&.to_json, headers)
+      end
+      parse(response)
+    end
 
-      raise http_error(response, write: write)
-    rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
-      raise Trackers::Error::OutcomeUnknown, "GitHub did not answer (#{e.class})" if write
+    def vendor = "GitHub"
+    def request_id_header = "x-github-request-id"
+    def timeout_error(message) = Trackers::Error.new(message, code: "timeout")
+    def outcome_unknown(message) = Trackers::Error::OutcomeUnknown.new(message)
 
-      raise Trackers::Error.new("GitHub did not answer (#{e.class})", code: "timeout")
+    # GitHub answers a spent rate limit with a 403 as often as with a 429.
+    def classify(response)
+      rate_limited?(response) ? :throttled : super
+    end
+
+    # GitHub's limits reset by the hour, and a secondary limit asks for a minute or more.
+    def throttle_wait(_retry_after) = nil
+
+    def rate_limited?(response)
+      response.status == 429 ||
+        (response.status == 403 && (response.headers["x-ratelimit-remaining"] == "0" || response.headers["retry-after"]))
     end
 
     def headers
@@ -381,22 +395,17 @@ module Github
       Trackers::Error.new(message, code: code)
     end
 
-    def http_error(response, write:)
+    def error_for(response)
+      return Trackers::Error.new("GitHub is rate limiting this connection", code: "rate_limited",
+                                                                           details: { retry_after: response.headers["retry-after"] }) if rate_limited?(response)
+
       message = error_message(response)
       case response.status
       when 401 then Trackers::Error.new("GitHub rejected this connection's token", code: "not_authorized")
-      when 403, 429
-        if response.status == 429 || response.headers["x-ratelimit-remaining"] == "0" || response.headers["retry-after"]
-          Trackers::Error.new("GitHub is rate limiting this connection", code: "rate_limited",
-                                                                       details: { retry_after: response.headers["retry-after"] })
-        else
-          Trackers::Error.new("#{message}. #{PERMISSION_HINT}", code: "permission_denied")
-        end
+      when 403 then Trackers::Error.new("#{message}. #{PERMISSION_HINT}", code: "permission_denied")
       when 404 then Trackers::Error.new(message.presence || "GitHub has no such resource", code: "not_found")
       when 410, 422 then Trackers::Error.new(message, code: "validation_failed")
-      when 500..599
-        write ? Trackers::Error::OutcomeUnknown.new("GitHub returned #{response.status} on a write") :
-                Trackers::Error.new("GitHub returned #{response.status}", code: "provider_error")
+      when 500..599 then Trackers::Error.new("GitHub returned #{response.status}", code: "provider_error")
       else Trackers::Error.new(message, code: "provider_error")
       end
     end
@@ -440,17 +449,7 @@ module Github
     end
 
     def connection
-      @connection ||= Faraday.new(url: API_HOST) do |f|
-        f.options.open_timeout = OPEN_TIMEOUT
-        f.options.timeout = READ_TIMEOUT
-        f.use Http::Deadline::Middleware
-        f.adapter Faraday.default_adapter
-      end
-    end
-
-    def log(method, path, response)
-      Rails.logger.info("[Github::ProjectsApi] #{method.to_s.upcase} #{path} status=#{response.status} " \
-                        "request_id=#{response.headers['x-github-request-id']}")
+      @connection ||= self.class.connection(url: API_HOST, open_timeout: OPEN_TIMEOUT, timeout: READ_TIMEOUT)
     end
   end
 end

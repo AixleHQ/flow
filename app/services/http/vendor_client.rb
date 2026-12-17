@@ -76,6 +76,8 @@ module Http
       response
     rescue Deadline::Expired
       raise timeout_error("#{vendor} did not answer in time: this page ran out of time for calls to it")
+    rescue *unsent_errors => e
+      raise timeout_error("#{vendor} could not be reached (#{e.class.name.demodulize})")
     rescue *transport_errors => e
       raise outcome_unknown("#{vendor} did not answer (#{e.class.name.demodulize})") if write
 
@@ -106,6 +108,9 @@ module Http
     def reauthorize = false
 
     def transport_errors = TRANSPORT_ERRORS
+
+    # Raised by the transport before the request could leave, so even a write is only a timeout.
+    def unsent_errors = []
 
     # One line per call: the vendor's request id, never a header or a body.
     def log(label, response, started)
