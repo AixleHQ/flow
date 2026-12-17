@@ -262,8 +262,8 @@ module Api
         post :chat_message, params: { id: ts.id, text: "Add a test" }
 
         assert_response :conflict
-        assert_equal "busy", response.parsed_body["reason"]
-        assert_match(/still working/, response.parsed_body["error"])
+        assert_equal "busy", response.parsed_body["code"]
+        assert_match(/still working/, response.parsed_body["message"])
       ensure
         cleanup_runtime_overrides
       end

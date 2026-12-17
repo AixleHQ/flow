@@ -122,6 +122,9 @@ Terminal sessions, assets and folders add their own:
 | 400 | `invalid_state` | The session's state does not allow this action, for example finishing one that has failed. | none |
 | 400 | `session_not_deletable` | An active session cannot be deleted. | none |
 | 409 | `conflict` | The session could not be deleted because something still holds it. | none |
+| 409 | `busy`, `idle`, `closed` | A chat session's agent cannot take this message or stop now: it is still working, has nothing to stop, or has stopped. | none |
+| 422 | `invalid`, `unsupported` | A chat message is empty or too long, or the session does not take chat input. | none |
+| 502 | `failed` | The message or the stop did not reach the agent; trying again may work. | none |
 | 400 | `missing_parameter` | A bulk action on assets came without `action_type` or `asset_ids`. | none |
 | 400 | `unknown_action` | The bulk action's `action_type` is not one the endpoint knows. | none |
 | 422 | `invalid_parameter` | A task asset's `file` is not an uploaded file. | none |

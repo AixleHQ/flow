@@ -159,7 +159,7 @@ module Api
       def render_chat_input(result)
         return head :no_content if result.ok?
 
-        render json: { error: result.error, reason: result.status }, status: CHAT_INPUT_STATUSES.fetch(result.status)
+        render_api_error(CHAT_INPUT_STATUSES.fetch(result.status), result.status.to_s, result.error)
       end
 
       # Session-start preflight (§4.6): block launch with a "Connect …" CTA rather
