@@ -32,7 +32,7 @@ const SUGGESTIONS: Suggestions = {
       rated: true,
       difficulty: 0.4,
       rung: 'simple',
-      kinds: [{ id: 'writing', label: 'writing', group: 'writing', deciding: false }],
+      kinds: [{ id: 'writing', label: 'writing', group: 'writing', deciding: false, probability: 0.8 }],
       decidingGroups: [],
       verdicts: { haiku: fits, sonnet: fits, sol: fits, grok: fits },
     },
@@ -42,7 +42,7 @@ const SUGGESTIONS: Suggestions = {
       rated: true,
       difficulty: 1.3,
       rung: 'moderate',
-      kinds: [{ id: 'code_read', label: 'reads code', group: 'coding', deciding: true }],
+      kinds: [{ id: 'code_read', label: 'reads code', group: 'coding', deciding: true, probability: 0.85 }],
       decidingGroups: ['coding'],
       verdicts: { haiku: below, sonnet: fits, sol: fits, grok: below },
     },
@@ -255,6 +255,19 @@ describe('ModelSuggestionsModal', () => {
       'https://www.vals.ai/benchmarks',
     );
     expect(within(review).getByText('Claude Haiku 5.5 (1980): below the bar')).toBeInTheDocument();
+    expect(within(review).getByText(/85% sure, decides, Claude Sonnet 5\.5 at 2308/)).toBeInTheDocument();
+  });
+
+  it('shows what the workflow needs and how sure the rating is for each step', async () => {
+    answerFetch({ [URL]: SUGGESTIONS });
+    open();
+
+    const coding = await screen.findByRole('button', { name: 'Coding, 1 step, decides' });
+    expect(screen.getByRole('button', { name: 'Writing, 1 step' })).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(coding);
+
+    expect(coding).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Coding: step 2, 85% sure')).toBeInTheDocument();
   });
 
   it('says why nothing loaded and retries', async () => {

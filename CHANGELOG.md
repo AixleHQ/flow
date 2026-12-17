@@ -15,6 +15,7 @@ governance, community health — carry none.
 
 ### Changed
 
+- **Workflows**: the **Suggest models** window shows again what the workflow needs: a line above the runtime tabs lists each kind of work its steps call for (coding, reading documents, writing…) with how many steps need it. Clicking one marks those steps and says how sure the rating is that each needs it; Why shows that probability too.
 - **Triggers & gates**: where we host Flow, the Slack slash command is `/flow` (`/flow run`, `/flow status`) instead of `/aixle`. In a workspace where another app also registers `/aixle`, Slack sent the command to that app and answered that the app did not respond; the 2.2.0 entry put this down to Slack's certificate check. A self-hosted Slack app keeps the name it registered, and *Connecting Slack* now asks for a name no other app in the workspace uses.
 
 ## [2.2.0] - 2026-12-16

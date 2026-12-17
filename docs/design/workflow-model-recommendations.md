@@ -2,9 +2,10 @@
 
 Built. Where the build departs from the first proposal:
 
-- there is no separate steps block: a step's difficulty is a tag on its row and the kinds of work it
-  needs are under Why; each runtime tab names that runtime's models per difficulty, and the Claude
-  anchor models are named only under Why;
+- there is no separate steps block: a step's difficulty is a tag on its row; the kinds of work the
+  workflow needs are one line of chips above the tabs, and each step's under Why, with the
+  classifier's probability; each runtime tab names that runtime's models per difficulty, and the
+  Claude anchor models are named only under Why;
 - a step whose current model does not fit is offered the cheapest model that does, marked "costs
   more", not only a "below the bar" mark;
 - when no model of a runtime reaches a step's bar, the tab offers the runtime's strongest model,
@@ -61,6 +62,8 @@ one list per runtime, each row the change it suggests, the reasons one click awa
 ```
  Model suggestions · Dev pipeline
  The cheapest model that is enough for each step, judged from the step's text. How it works
+ WHAT THIS WORKFLOW NEEDS                               ● decides: a model weak at it is ruled out
+ (● Coding 2 steps) (Writing 2 steps) (Tool use 1 step) (Long autonomy 1 step) (Reasoning 1 step)
  [ Claude Code  2 cheaper ]  [ Codex ]  [ Grok ]                              Connect more runtimes
  2 of 4 steps can use a cheaper Claude Code model. 1 step needs a stronger one. [Use all 2 cheaper]
  By difficulty: Haiku 5.5 for simple steps, Sonnet 5.5 for moderate steps and Opus 5.5 for hard …
@@ -77,6 +80,13 @@ one list per runtime, each row the change it suggests, the reasons one click awa
  ─────────────────────────────────────────────────────────────────────────────────────────────────
  Use changes the step in the editor; save the workflow to keep it. A step you change is pinned …  [Done]
 ```
+
+**What this workflow needs.** Above the tabs, since it does not change with the runtime: a chip for
+each kind of work some step needs, by group, with how many steps need it; a dot marks a group that
+decides for at least one step. Groups that decide come first, then the ones more steps need. Clicking
+a chip marks its steps in the list below and names them with the classifier's probability that each
+needs it ("Coding: step 2, 96% sure · step 3, 81% sure"); clicking it again clears the mark. When no
+step needs specialist work, the line says the difficulty alone decides.
 
 **Tabs.** One per runtime the viewer has connected, in the viewer's runtime order, each with the
 number of cheaper suggestions for the steps that run on it. A link beside the tabs goes to the
@@ -111,8 +121,8 @@ are two or more.
 was weak at the work that decides, and, when the step is offered a stronger model, what its current
 model lacks. Below it, two columns:
 
-- **What the step needs**: each kind of work the classifier rated 0.7 or more, the ones that decide
-  (section 3.3) with a dot, the suggested model's level there, its confidence when not high, a weak
+- **What the step needs**: each kind of work the classifier rated 0.7 or more, with that
+  probability, the ones that decide (section 3.3) with a dot, the suggested model's level there, its confidence when not high, a weak
   mark, and the benchmark that weighs most, linked to its source's leaderboard;
 - **Other models of the runtime**: those also enough, with their prices; the rest with their levels,
   grouped by why they were ruled out; those not rated; the bar's level and anchor, and the suggested
@@ -148,9 +158,9 @@ needs the right to edit the workflow (`ModelSuggestionsPolicy`), and changes not
 5. **Rates each runtime's models** from the scores file (section 3.4) and picks the cheapest that
    fits, and the runtime's model for each rung with no specialist work (the line under the tabs).
 
-The answer carries, per step, the difficulty, the rung, the kinds of work rated 0.7 or more, and a
-verdict for every rated model the viewer's runtimes offer. Per runtime and step it carries the
-suggested model, the others that fit and the ruled-out ones with their reasons. `modelKeys` maps every
+The answer carries, per step, the difficulty, the rung, the kinds of work rated 0.7 or more with their
+probabilities, and a verdict for every rated model the viewer's runtimes offer. Per runtime and step
+it carries the suggested model, the others that fit and the ruled-out ones with their reasons. `modelKeys` maps every
 model id it may need (the runtimes' models, their default models, the models the steps pin) to its
 entry in the scores file; `models` carries each entry once (level, price, the groups some step needs
 with their evidence and source). It does not judge the steps' current models: the editor changes
