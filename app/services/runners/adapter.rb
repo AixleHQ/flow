@@ -33,7 +33,7 @@ module Runners
     ReleaseContext = Data.define(:failed, :scrub_image, :deadline_at, :on_wait)
 
     # The methods the base class implements for every type, so a type need not.
-    SHARED_METHODS = %i[finish_leaving! let_go! retire_idle_environments! retire_unheard!].freeze
+    SHARED_METHODS = %i[finish_leaving! let_go! retire_idle_environments! retire_unheard! keep_alive!].freeze
 
     REGISTRY = { "manual" => "Runners::Adapters::Manual", "coder" => "Runners::Adapters::Coder" }.freeze
 
@@ -182,6 +182,11 @@ module Runners
     # An idle environment that nobody hears is retired (the reconciler's rule). A type
     # that keeps no idle environment of its own does nothing. Answers whether it was.
     def retire_unheard!(_environment, now: Time.current) = false
+
+    # Keeps the machine of an environment a session holds from being stopped while it
+    # works (runner-coder.md §19). A type whose machines Aixle does not stop does nothing
+    # and answers nil.
+    def keep_alive!(_environment, now: Time.current) = nil
 
     # The session stops holding its environment, if it holds one, and the relay is told:
     # for a session that failed while its environment is away for good (a runner that

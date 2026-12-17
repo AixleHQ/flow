@@ -723,7 +723,7 @@ QA of the task measures with the method of row 18: **from the session's creation
 
 ## 19. Keeping a busy workspace up: the platform moves the autostop deadline (row 29)
 
-**Status:** proposed (task #355, "Runners 29"). Written against `origin/develop` after row 28 (#321). This section is the authority for the deferred item of §17 and **replaces D43** (D25, D37 and D38 stay dropped: the earlier design's column and settings are not brought back). It **revises** the sentence of §18.1, §18.4 and §18.5 that says warm reuse needs the template's autostop off or longer than a session: a session no longer needs it, and warm reuse needs only an autostop longer than the gap between sessions (§19.4). Where an earlier section and this one disagree, this one wins once row 29 is built.
+**Status:** built (task #355, "Runners 29"). Written against `origin/develop` after row 28 (#321). This section is the authority for the deferred item of §17 and **replaces D43** (D25, D37 and D38 stay dropped: the earlier design's column and settings are not brought back). It **revises** the sentence of §18.1, §18.4 and §18.5 that says warm reuse needs the template's autostop off or longer than a session: a session no longer needs it, and warm reuse needs only an autostop longer than the gap between sessions (§19.4). Where an earlier section and this one disagree, this one wins once row 29 is built.
 
 ### 19.1 The problem
 
@@ -822,7 +822,7 @@ Coder's extend endpoint also accepts an earlier deadline, as long as it is at le
 Live steps:
 
 1. **A busy workspace stays up.** Start a session that runs longer than the workspace's remaining time, then have its deadline shortened to 31 minutes. The session outlives the original deadline and finishes. The deadline (`coder schedule show`, or the build in the Coder UI) moves about every 20 minutes and is never less than 30 minutes ahead, and the workspace is not stopped.
-2. **An idle environment stops.** After the session, QA asks for the deadline to be shortened again. The idle workspace stops, and within 2.5 minutes after that the environment is `failed` with "was not heard", then `gone`. No push is logged for it after the release.
+2. **An idle environment stops.** After the session, QA asks for the deadline to be shortened again. The idle workspace stops, and within 2.5 minutes after that the environment goes `tearing_down`, then `gone`, with "was not heard for 90 seconds while idle". This is the existing retirement of an idle, unheard environment (§18). No push is logged for it after the release.
 3. **The next session runs.** A session started after step 2 builds a new environment (new `key`) and runs. A session started within the warm window takes the same environment (`key` and `external_id` unchanged).
 
 **Step 4 is checked by the unit tests of this section only, not on staging:** the maximum deadline reached (`:at_max_deadline`), a manual shutdown (`:manual`), and an unreachable Coder (pushes resume and the session finishes). Staging cannot set a maximum deadline, and the production Coder is not stopped.

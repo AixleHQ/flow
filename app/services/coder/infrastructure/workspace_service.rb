@@ -46,6 +46,41 @@ module Coder
         raise Coder::Errors::OperationError, "workspace status failed: #{@token.redact(e.message)}"
       end
 
+      # Keeps a running workspace's autostop deadline at least `renew_below` ahead: when
+      # less remains, moves it to `now + lease`, or to the build's max deadline when that
+      # is sooner (runner-coder.md §19.3). The deadline is never moved back. Answers:
+      #
+      #   :extended        the deadline was moved
+      #   :current         at least `renew_below` remains
+      #   :manual          the template's shutdown is manual: no deadline
+      #   :not_running     the workspace is stopped, building or failed
+      #   :gone            Coder does not know the workspace
+      #   :at_max_deadline the max deadline is less than `min_ahead` away, so nothing valid can be asked
+      #   :refused         Coder answered the move with 400 or 409
+      #
+      # Anything else (Coder unreachable, a 5xx, a token it rejects) raises `OperationError`.
+      def extend_deadline(name, lease:, renew_below:, min_ahead:, now: Time.current)
+        workspace = Coder::Infrastructure::Api.get_workspace_by_name(coder_url: coder_url, session_token: session_token, name: name)
+        status = Coder::Infrastructure::WorkspaceStatus.from(workspace)
+        return :gone if status.deleted?
+        return :not_running unless status.running?
+        return :manual unless status.deadline
+        return :current if status.deadline - now >= renew_below
+
+        target = now + lease
+        target = [ target, status.max_deadline ].min if status.max_deadline
+        return :at_max_deadline if target - now < min_ahead || target <= status.deadline
+
+        Coder::Infrastructure::Api.extend_workspace(coder_url: coder_url, session_token: session_token,
+                                                    workspace_id: workspace["id"], deadline: target)
+        :extended
+      rescue Coder::Infrastructure::Api::DeadlineRefusedError => e
+        Rails.logger.warn("[Coder::WorkspaceService] extend refused: #{with_coder_explanation(e)}")
+        :refused
+      rescue Coder::Infrastructure::Api::ApiError => e
+        raise Coder::Errors::OperationError, "extend deadline failed: #{@token.redact(e.message)}"
+      end
+
       # Starts a stopped workspace without waiting for the build. Returns the
       # build to wait for: the start build already in flight, or the one just
       # started. Returns nil when the workspace is already running.

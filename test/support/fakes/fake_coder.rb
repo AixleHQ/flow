@@ -11,6 +11,8 @@
 #   coder.finish_build("pool-abc")                 # the build in flight succeeds, its agent connects
 #   coder.finish_delete("pool-abc")                # the delete build succeeds: Coder no longer knows it
 #   coder.refuse(:delete, 500, "boom")             # the next delete requests answer with this
+#   coder.add("pool-1", deadline: 30.minutes.from_now)   # with an autostop deadline (none by default: manual shutdown)
+#   coder.extended                                 # [name, deadline] of each extend request
 #   coder.created / coder.deleted                  # the names the platform asked for
 #
 # `FakeCoderSsh` is the SSH boundary of the same machine.
@@ -19,7 +21,7 @@ class FakeCoder
 
   JSON_HEADERS = { "Content-Type" => "application/json" }.freeze
 
-  attr_reader :workspaces, :created, :deleted
+  attr_reader :workspaces, :created, :deleted, :extended
 
   def initialize(integration)
     @integration = integration
@@ -27,15 +29,18 @@ class FakeCoder
     @workspaces = {}
     @created = []
     @deleted = []
+    @extended = []
     @refusals = {}
     @sequence = 0
     integration.update!(settings: integration.settings.merge("default_template" => "pool", "machine_prefix" => "pool"))
     install!
   end
 
-  def add(name, transition: "start", job: "succeeded", agent: "connected")
+  def add(name, transition: "start", job: "succeeded", agent: "connected", deadline: nil, max_deadline: nil)
     @workspaces[name] = { "id" => "id-#{name}", "name" => name,
-                          "latest_build" => new_build(transition, job, agent) }
+                          "latest_build" => new_build(transition, job, agent).merge(
+                            "deadline" => deadline&.utc&.iso8601, "max_deadline" => max_deadline&.utc&.iso8601
+                          ).compact }
   end
 
   def finish_build(name)
@@ -70,6 +75,12 @@ class FakeCoder
       workspace = @workspaces[File.basename(request.uri.path)]
       workspace ? json(workspace) : { status: 404, body: "{}", headers: JSON_HEADERS }
     end
+    stub_request(:put, %r{\A#{Regexp.escape(@base)}/api/v2/workspaces/[^/]+/extend\z}).to_return do |request|
+      workspace = @workspaces.values.find { |candidate| candidate["id"] == request.uri.path.split("/")[-2] }
+      next { status: 404, body: "{}", headers: JSON_HEADERS } unless workspace
+
+      refused(:extend) || extend_deadline(workspace, JSON.parse(request.body).fetch("deadline"))
+    end
     stub_request(:post, %r{\A#{Regexp.escape(@base)}/api/v2/users/[^/]+/workspaces\z}).to_return do |request|
       refused(:create) || create(JSON.parse(request.body).fetch("name"))
     end
@@ -77,6 +88,12 @@ class FakeCoder
       transition = JSON.parse(request.body).fetch("transition")
       refused(transition.to_sym) || transition_build(request.uri.path.split("/")[-2], transition)
     end
+  end
+
+  def extend_deadline(workspace, deadline)
+    @extended << [ workspace["name"], Time.iso8601(deadline) ]
+    workspace["latest_build"]["deadline"] = deadline
+    json({ message: "Deadline updated" })
   end
 
   def create(name)

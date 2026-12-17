@@ -44,6 +44,26 @@ class Runners::Adapters::CoderTest < ActiveSupport::TestCase
     assert_equal({ busy: 0, total: 2, idle: 0 }, @adapter.machine_counts(@runner))
   end
 
+  # == keeping a held workspace up ==
+
+  test "keep_alive! answers what the push came to, and moves a near deadline to a lease from now" do
+    @environment.update!(external_id: "pool-ka")
+    @coder.add("pool-ka", deadline: 10.minutes.from_now)
+    now = Time.current
+
+    assert_equal :extended, @adapter.keep_alive!(@environment, now: now)
+    assert_equal :current, @adapter.keep_alive!(@environment, now: now)
+    assert_equal [ [ "pool-ka", now.change(usec: 0) + Runners::Adapters::Coder::LEASE ] ], @coder.extended
+  end
+
+  test "keep_alive! answers unreachable, and raises nothing, when Coder fails" do
+    @environment.update!(external_id: "pool-ka")
+    @coder.add("pool-ka", deadline: 10.minutes.from_now)
+    @coder.refuse(:extend, 500, "down")
+
+    assert_equal :unreachable, @adapter.keep_alive!(@environment)
+  end
+
   # == provision and prepare ==
 
   test "provision asks the integration for a workspace without waiting, and writes its name and starts the clock once" do
