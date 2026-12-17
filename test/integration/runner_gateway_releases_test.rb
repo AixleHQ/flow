@@ -8,8 +8,6 @@ require "test_helper"
 # config/settings.yml, decide what the gateway serves, whom it registers and
 # what it recommends.
 class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
-  include ProcessModeHelper::RunnerGateway
-
   REGISTRATION = { name: "build-01", os: "linux", arch: "amd64", facts: {} }.freeze
   AMD64 = "a" * 64
   ARM64 = "b" * 64

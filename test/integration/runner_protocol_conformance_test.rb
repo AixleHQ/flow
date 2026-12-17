@@ -404,5 +404,4 @@ end
 
 # The same fixtures against the routes of the gateway's own process.
 class RunnerProtocolConformanceGatewayModeTest < RunnerProtocolConformanceTest
-  include ProcessModeHelper::RunnerGateway
 end

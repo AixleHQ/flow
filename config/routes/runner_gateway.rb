@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # The runner gateway (docs/design/agent-runtimes/DESIGN.md §6): the JSON API
-# aixle-runner calls with a bearer token. Drawn by every process (config/routes.rb,
-# runner-relay.md §10.4), the gateway's own Puma (config/puma_runner_gateway.rb) included.
+# aixle-runner calls with a bearer token. Drawn by config/routes.rb, served by the
+# web app (runner-relay.md §10.4).
 scope "/runner/v1", module: "runner_gateway/v1", as: :runner_gateway_v1, defaults: { format: :json } do
   post "register", to: "registrations#create"
   delete "registration", to: "registrations#destroy"
