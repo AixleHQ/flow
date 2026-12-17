@@ -87,7 +87,9 @@ workspace becomes the canvas's version 1: one `index.html` at its top and
 everything it loads (CSS, JavaScript, images, fonts), with no network calls.
 Without a folder the page has no canvas: it is a chat, or the app its page agent
 serves. `page_create` returns the page's id and address, never its password: a
-person hands the password out.
+person hands the password out. It also returns the page's screen in Flow
+(`flow_url`) and, in a workflow step, the task's and the run's (`task_url`,
+`run_url`), for links a member opens.
 
 Attach `page_create` to the step like any tool. It brings `page_publish` with it
 (`page_publish` cannot be attached on its own), and the `flow-canvas` skill, which
@@ -161,9 +163,10 @@ feedback without any setting. A new session picks pages in its form.
 
 A page's screen shows:
 
-- the page itself: its canvas, framed from its own address, with a version picker,
-  and its **App** tab while its page agent serves an app. A page without a canvas
-  opens on its app, or on its chat;
+- the page itself: its canvas, framed from its own address, with a version picker
+  and, when the version has [documents](#documents), a picker for them, and its
+  **App** tab while its page agent serves an app. A page without a canvas opens on
+  its app, or on its chat;
 - its chat, and a **Review** tab while a review is open, with **Review it**;
 - in the header, who the agent runs as and that it holds a worker while it runs,
   and **Suspend**, **Start** or **Wake**, **Copy link with password** and **Settings**.
@@ -387,6 +390,41 @@ Each message is marked as sent from the canvas and reaches the page agent like a
 other. They need the chat on. Call them on a visitor's click or change, never on
 load or in a loop: each call is a message.
 
+### Documents
+
+When the work is a file (a report in Word, a sheet, a PDF, a chart), the agent puts
+it in the version's `documents/` folder, beside `index.html`. Flow shows every
+`.docx`, `.pdf`, `.xlsx`, `.xls`, `.csv` and image there as its readers will get
+it, in its own viewer on the page's canvas address:
+
+- on the page's screen and the review screen in Flow, a picker beside the version
+  lists the page and each document, with the number of notes you have left on it;
+- on the page itself, for visitors with the password, the same picker appears
+  beside the version when the version has documents;
+- a link from the page to a document (`<a href="documents/report.docx">`) opens it
+  in the viewer.
+
+A PDF or an image shows exactly as the file is. A Word file or a sheet shows close
+to Word and Excel, not identically: a page break can fall a paragraph earlier or
+later, and a formula saved without its result shows as the formula, so an agent
+should write a sheet's values. Tracked changes in a Word file show marked: inserted
+text underlined, deleted text struck through.
+
+Reviewers mark a paragraph, a table cell or a place on a PDF page as they mark the
+page. The agent reads where each note points: the file, its page or cell, and the
+quoted words with the words around them. Change a file and publish it under the
+same name, so a note on one version finds its file in the next.
+
+An agent can also mark notes for reviewers on the page (what to check, where a
+figure comes from). Flow and the page itself show them by default; turn
+**Annotations** off to see the page as its readers will. They are a view, not a
+secret: anyone with the password can read them in the page's source.
+
+The agent adds documents, notes for reviewers and links to Flow only when its
+step's instructions or the person ask for them: the `flow-canvas` skill tells it
+so. A version shows at most 20 documents; Word files are drawn in the browser, so
+a complex layout can differ a little from Word's.
+
 ## Reviews
 
 A step opens a review of a page with `request_review`: `page_id`, an optional
@@ -400,8 +438,8 @@ While the review is open, anyone the page is shared with reviews it:
 - they mark places on the canvas, an element, a text selection or a node of a
   diagram, as **Keep this**, **Change this**, **Explain** or **Remove**, each with a
   note;
-- they give a verdict, **Looks good** or **Needs changes** (in Flow also **No
-  verdict**), add a general note, and submit.
+- they may give a verdict, **Looks good** or **Needs changes**, add an overall
+  note, and submit. Feedback without a verdict is notes only: it closes nothing.
 
 The notes wait in the reviewer's browser until they submit, and go together in
 one submission: a reload or a closed tab does not lose them.
@@ -418,6 +456,16 @@ the Inbox item. Through the personal MCP: `list_my_reviews`,
 `list_project_reviews` and `submit_review`. On the page itself: the **Review**
 panel, with **Your name**. A member in Flow is named from their account; a
 reviewer on the page is a visitor, unverified, whoever they are.
+
+**The review screen.** The page, or one of its documents, fills the screen; the
+panel beside it has three tabs. **Review** shows the agent's note and your notes,
+which stay there, in your browser, until you submit. **Submitted** lists the
+feedback sent so far, yours and everyone else's, members' and visitors'; Flow
+opens it after you submit. **History** lists the page's earlier reviews. Under the
+tabs are the verdict, the overall note and **Submit review**. With **Comment** on,
+a click on the page leaves a note; **Use page** lets you click through it, and
+Ctrl- or Cmd-click follows a link in comment mode. The run, the step and who
+asked are behind the **Review details** button in the header.
 
 ### What the feedback and the verdict do
 
@@ -768,6 +816,7 @@ How several gates on one task decide, and a board that also routes on CI, are in
 | Messages waiting for the agent | 50, members' included; past that the page refuses visitors' new messages until the agent catches up. Members in Flow can still write |
 | Open reviews | One per page, and only on a page with a published version |
 | One review submission | 200 notes, 64 KB |
+| Documents a version shows | 20, from its `documents/` folder |
 | Feedback on one review from visitors with the password | 100; members' feedback is not counted |
 | Title / brief / review note | 200 / 4,000 / 4,000 characters |
 | A password you set | 12 characters at least; Flow's own are 24 |

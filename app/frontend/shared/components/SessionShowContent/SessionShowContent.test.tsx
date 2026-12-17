@@ -53,6 +53,9 @@ function makeSession(overrides: Partial<TerminalSession> = {}): TerminalSession 
     websocketUrl: 'wss://example.test/ttyd/abc/ws',
     uploadUrl: null,
     terminalLogUrl: null,
+    chatUrl: null,
+    chatMessageUrl: null,
+    chatStopUrl: null,
     watcherUrl: null,
     ideUrl: null,
     cableStream: 'signed-stream',
@@ -72,6 +75,7 @@ function makeSession(overrides: Partial<TerminalSession> = {}): TerminalSession 
     suspendedAt: null,
     restoreExpiresAt: null,
     restoredFromSessionId: null,
+    interface: 'terminal',
     suspendable: false,
     suspendsAt: null,
     suspending: false,
@@ -94,6 +98,7 @@ const ctx: SessionShowContext = {
 describe('SessionShowContent', () => {
   beforeEach(() => {
     installFakeWebSocket();
+    localStorage.clear();
   });
 
   it('shows queue waiting and cancellation without mounting a terminal', () => {
@@ -765,6 +770,55 @@ describe('SessionShowContent', () => {
 
       await userEvent.keyboard('{Control>}{Shift>}F{/Shift}{/Control}');
       expect(frame).not.toHaveAttribute('data-maximized');
+    });
+
+    it('opens a chat session in its chat, without the editor, which the person brings back', async () => {
+      answerFetch({
+        'GET /api/v1/terminal_sessions/:id/chat': {
+          status: 'ok',
+          live: true,
+          entries: [],
+          updates: [],
+          commands: null,
+          cursor: null,
+          reset: true,
+        },
+      });
+      renderPage(
+        <SessionShowContent
+          session={liveSession({
+            interface: 'chat',
+            ideUrl: 'https://host.test/ide',
+            chatUrl: '/api/v1/terminal_sessions/1/chat',
+          })}
+          cableStream="signed-stream"
+          context={ctx}
+        />,
+      );
+
+      expect(await screen.findByRole('log', { name: 'Conversation' })).toBeInTheDocument();
+      expect(screen.getByText('Interface').parentElement).toHaveTextContent('Interface Chat');
+      expect(screen.queryByRole('radio', { name: 'Terminal' })).not.toBeInTheDocument();
+      expect(screen.queryByTitle('VS Code Editor')).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: /show editor/i }));
+
+      expect(screen.getByTitle('VS Code Editor')).toBeInTheDocument();
+    });
+
+    it('opens a session that runs its CLI in a terminal there, with no chat to switch to', () => {
+      renderPage(
+        <SessionShowContent
+          session={liveSession({ interface: 'terminal', ideUrl: 'https://host.test/ide' })}
+          cableStream="signed-stream"
+          context={ctx}
+        />,
+      );
+
+      expect(screen.queryByRole('log', { name: 'Conversation' })).not.toBeInTheDocument();
+      expect(screen.getByText('Interface').parentElement).toHaveTextContent('Interface Terminal');
+      expect(screen.queryByRole('radio', { name: 'Chat' })).not.toBeInTheDocument();
+      expect(screen.getByTitle('VS Code Editor')).toBeInTheDocument();
     });
 
     it('takes the shortcut from inside the terminal but leaves Esc there to the CLI', async () => {

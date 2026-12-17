@@ -45,6 +45,16 @@ class CompanyDashboard < Administrate::BaseDashboard
     # column that is not there.
     session_concurrency_limit: CompanyCapacityField.with_options(searchable: false),
     managed_by_aixle: Field::Boolean,
+    # Who the account is to us, which the dashboard counts apart. Labels only.
+    account_segment: Field::Select.with_options(
+      include_blank: false,
+      collection: Company::ACCOUNT_SEGMENTS
+    ),
+    # Set the first time a subscription bills the company; one that ever paid
+    # cannot be marked for deletion. Read-only.
+    first_paid_at: Field::DateTime.with_options(format: "%B %-d, %Y at %l:%M %p"),
+    # Set when the company is marked for deletion, cleared when it is restored.
+    deletion_due_at: Field::DateTime.with_options(format: "%B %-d, %Y at %l:%M %p"),
     analytics_enabled: Field::Boolean,
     trial_started_at: Field::DateTime.with_options(format: "%B %-d, %Y at %l:%M %p"),
     trial_last_day: CompanyTrialField.with_options(searchable: false),
@@ -69,6 +79,7 @@ class CompanyDashboard < Administrate::BaseDashboard
     name
     email_domain
     state
+    account_segment
     billing_state
     billing_provider
     managed_by_aixle
@@ -89,8 +100,11 @@ class CompanyDashboard < Administrate::BaseDashboard
     primary_color
     secondary_color
     state
+    deletion_due_at
+    account_segment
     billing_state
     billing_provider
+    first_paid_at
     trial_started_at
     trial_last_day
     managed_by_aixle
@@ -112,6 +126,7 @@ class CompanyDashboard < Administrate::BaseDashboard
     primary_color
     secondary_color
     state_event
+    account_segment
     managed_by_aixle
     billing_state
     trial_last_day
@@ -130,6 +145,7 @@ class CompanyDashboard < Administrate::BaseDashboard
     auto_accept_users
     primary_color
     secondary_color
+    account_segment
     managed_by_aixle
     trial_last_day
     session_concurrency_limit
@@ -142,6 +158,9 @@ class CompanyDashboard < Administrate::BaseDashboard
     active: ->(resources) { resources.active },
     suspended: ->(resources) { resources.suspended },
     archived: ->(resources) { resources.archived },
+    pending_deletion: ->(resources) { resources.pending_deletion },
+    internal: ->(resources) { resources.where(account_segment: "internal") },
+    partner: ->(resources) { resources.where(account_segment: "partner") },
     trialing: ->(resources) { resources.where(billing_state: "trialing") },
     billing_blocked: ->(resources) { resources.where(billing_state: "blocked") },
     managed_by_aixle: ->(resources) { resources.where(managed_by_aixle: true) }

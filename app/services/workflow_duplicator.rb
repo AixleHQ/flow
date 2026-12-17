@@ -174,6 +174,7 @@ class WorkflowDuplicator
       max_retries: step.max_retries,
       preferred_model: step.preferred_model,
       reasoning_effort: step.reasoning_effort,
+      interface: step.interface,
       bmad_enabled: step.bmad_enabled,
       required_agent_runtime: step.required_agent_runtime,
       input_asset_specs: step.input_asset_specs,

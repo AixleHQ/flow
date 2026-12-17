@@ -18,18 +18,35 @@ module Billing
       "awaiting_subscription" => "pending_activation"
     }.freeze
 
+    # An active customer that is one of ours, or a partner, is counted apart
+    # (Company::ACCOUNT_SEGMENTS). One whose billing stopped shows why instead.
+    ACTIVE_BY_SEGMENT = {
+      "customer" => "active_customer",
+      "internal" => "active_internal",
+      "partner" => "active_partner"
+    }.freeze
+
     def self.of(company) = new(company).to_h
 
     def initialize(company)
       @company = company
     end
 
-    def to_h = { account_status: account_status, account_type: account_type, billing_method: billing_method }
+    def to_h
+      { account_status: account_status, account_type: account_type, billing_method: billing_method,
+        account_segment: @company.account_segment }
+    end
 
-    def account_status
+    # `with_segment: false` for an agency, to which who the account is to us is
+    # not told.
+    def account_status(with_segment: true)
+      return "pending_deletion" if @company.pending_deletion?
       return "inactive" unless @company.active?
 
-      STATUS_BY_BILLING_STATUS.fetch(@company.billing_status)
+      status = STATUS_BY_BILLING_STATUS.fetch(@company.billing_status)
+      return status unless with_segment && status == "active_customer"
+
+      ACTIVE_BY_SEGMENT.fetch(@company.account_segment)
     end
 
     def account_type = @company.managed_by_aixle? ? "managed" : "paid"

@@ -405,7 +405,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, p rails.Pag
 		return
 	}
 	for _, n := range in.Notes {
-		if !labels[n.Label] {
+		if !noteAllowed(p, n) {
 			jsonError(w, http.StatusUnprocessableEntity, "A comment was not understood.")
 			return
 		}
@@ -440,6 +440,11 @@ func (s *Server) canvasURL(w http.ResponseWriter, p rails.Page, v string) {
 	writeJSON(w, http.StatusOK, map[string]string{"url": url})
 }
 
+// noteAllowed is a note with a known label, on the page or on one of its documents.
+func noteAllowed(p rails.Page, n rails.ReviewNote) bool {
+	return labels[n.Label] && (n.Anchor == nil || n.Anchor.File == "" || p.HasDocument(n.Anchor.File))
+}
+
 var (
 	verdicts = map[string]bool{"looks_good": true, "needs_changes": true, "none": true}
 	labels   = map[string]bool{"like": true, "change": true, "question": true, "remove": true}
@@ -472,7 +477,7 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request, p rails.Page) {
 		return
 	}
 	for _, n := range in.Notes {
-		if !labels[n.Label] {
+		if !noteAllowed(p, n) {
 			jsonError(w, http.StatusUnprocessableEntity, "The review was not accepted.")
 			return
 		}

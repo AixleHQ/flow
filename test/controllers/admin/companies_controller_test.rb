@@ -145,6 +145,31 @@ module Admin
       assert_redirected_to admin_company_path(@company)
     end
 
+    test "marking a company for deletion says when it goes, and that its owners were told" do
+      travel_to Time.zone.parse("2026-12-17 10:00") do
+        patch :update, params: { id: @company.id, company: { state_event: "schedule_deletion" } }
+      end
+
+      assert_equal "pending_deletion", @company.reload.state
+      assert_match(/is pending deletion: .* deleted on June 17, 2027\. Its owners were emailed/, flash[:notice])
+    end
+
+    test "a company that ever paid is not marked for deletion, and the form says why" do
+      @company.update_columns(first_paid_at: 1.month.ago)
+
+      patch :update, params: { id: @company.id, company: { state_event: "schedule_deletion" } }
+
+      assert_response :unprocessable_entity
+      assert_includes response.body, "kept as a canceled customer"
+      assert_equal "active", @company.reload.state
+    end
+
+    test "an operator sets who the account is to us" do
+      patch :update, params: { id: @company.id, company: { account_segment: "partner" } }
+
+      assert_equal "partner", @company.reload.account_segment
+    end
+
     test "should destroy company and cascade delete memberships but keep users" do
       company_with_users = create(:company)
       create_list(:user, 3, :employee, company: company_with_users)

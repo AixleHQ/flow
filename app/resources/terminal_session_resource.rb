@@ -14,6 +14,11 @@ class TerminalSessionResource < ApplicationResource
              :collected_at, :updated_at, :runner_id,
              :suspended_at, :restore_expires_at, :restored_from_session_id
 
+  # How the agent is driven: its own TUI in the terminal, or over a protocol by the chat
+  # bridge (Sessions::Chat::Bridge), whose screen is what the terminal then shows.
+  typelize "'terminal' | 'chat'"
+  attribute :interface, &:interface
+
   # Where it runs (DESIGN.md §11): null is hosted, or, with `runner_id` set, a
   # runner outside the record's tenant, which is never serialized. A list
   # preloads `runner`.
@@ -140,6 +145,24 @@ class TerminalSessionResource < ApplicationResource
     next nil unless session.concluded? || session.suspended? || session.restored?
 
     "/api/v1/terminal_sessions/#{session.id}/terminal_log"
+  end
+
+  # The session as a conversation, for a chat-interface session (Sessions::Chat).
+  typelize "string | null"
+  attribute :chat_url do |session|
+    "/api/v1/terminal_sessions/#{session.id}/chat" if chat?(session)
+  end
+
+  # Where the session's owner writes to its agent while it runs (Sessions::ChatInput).
+  typelize "string | null"
+  attribute :chat_message_url do |session|
+    "/api/v1/terminal_sessions/#{session.id}/chat_message" if chat?(session)
+  end
+
+  # The chat's Stop, which ends the agent's turn.
+  typelize "string | null"
+  attribute :chat_stop_url do |session|
+    "/api/v1/terminal_sessions/#{session.id}/chat_stop" if chat?(session)
   end
 
   typelize "string | null"
@@ -322,6 +345,10 @@ class TerminalSessionResource < ApplicationResource
   # (ContainerTicket); on the app's host they are unchanged.
   def with_ticket(url, session)
     ContainerTicket.append(url, user: params[:viewer], session: session)
+  end
+
+  def chat?(session)
+    !session.queued? && Sessions::Chat.session_supported?(session)
   end
 
   def owned_by_viewer?(session)

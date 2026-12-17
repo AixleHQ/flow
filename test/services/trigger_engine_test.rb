@@ -179,6 +179,55 @@ class TriggerEngineTest < ActiveSupport::TestCase
     assert_equal %w[started started], TriggerDispatch.pluck(:status)
   end
 
+  # One tick of a schedule, as Activities::Workflow::FireScheduleTriggerActivity fires it.
+  def schedule_tick(binding, key)
+    event = TriggerEngine.record_event(event_type: TriggerBinding::SCHEDULE_EVENT_TYPE, source: "schedule_trigger:#{binding.id}",
+                                       subject: binding.id, data: { "trigger_binding_id" => binding.id }, project: @project,
+                                       dedup_key: key, relay_state: "dispatched")
+    TriggerEngine.fire_for_binding(binding: binding, event: event, actor: @user)
+  end
+
+  def schedule_binding(skip_while_running:)
+    create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user, event_type: "schedule.fired",
+                             schedule_config: { "cron" => "*/10 * * * *", "skip_while_running" => skip_while_running })
+  end
+
+  test "a schedule that skips while running starts nothing until the run it started has ended" do
+    binding = schedule_binding(skip_while_running: true)
+    first = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
+    second = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "pending")
+    WorkflowService.expects(:enqueue).twice.returns(first).then.returns(second)
+
+    assert_equal first, schedule_tick(binding, "tick-1")
+    assert_nil schedule_tick(binding, "tick-2")
+    first.update!(state: "completed")
+    assert_equal second, schedule_tick(binding, "tick-3")
+    assert_nil schedule_tick(binding, "tick-4")
+
+    assert_equal %w[started skipped started skipped], TriggerDispatch.order(:id).pluck(:status)
+    assert_equal [ { "reason" => TriggerEngine::SKIP_PREVIOUS_RUN_ACTIVE } ] * 2,
+                 TriggerDispatch.where(status: "skipped").order(:id).map(&:detail)
+  end
+
+  test "a run the schedule did not start does not hold it back" do
+    binding = schedule_binding(skip_while_running: true)
+    create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
+    WorkflowService.expects(:enqueue).once.returns(create(:workflow_run, workflow: @workflow, project: @project, user: @user))
+
+    assert_not_nil schedule_tick(binding, "tick-1")
+  end
+
+  test "a schedule left to overlap starts a run on every tick" do
+    binding = schedule_binding(skip_while_running: false)
+    running = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
+    WorkflowService.expects(:enqueue).twice.returns(running)
+
+    schedule_tick(binding, "tick-1")
+    schedule_tick(binding, "tick-2")
+
+    assert_equal %w[started started], TriggerDispatch.pluck(:status)
+  end
+
   test "fire_for_binding does not start a run without an actor" do
     binding = create(:trigger_binding,
       project: @project, workflow: @workflow, created_by: @user, event_type: "chat.message")

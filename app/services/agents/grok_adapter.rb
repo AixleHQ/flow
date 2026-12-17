@@ -130,6 +130,14 @@ module Agents
     def conversation_id_command = "ls -td .grok/sessions/%2Fworkspace/*/ 2>/dev/null | head -1 | xargs -r basename"
     def resume_arguments(id) = "--resume #{id}"
 
+    # `grok agent stdio` is the ACP server; the agent's own flags come before `stdio`.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      parts = [ "grok", "agent", "--always-approve" ]
+      parts += [ "--model", Shellwords.shellescape(model) ] if model
+      parts += [ "--reasoning-effort", Shellwords.shellescape(effort) ] if effort.present?
+      ChatCommand.new(dialect: "acp", command: [ *parts, "stdio" ].join(" "))
+    end
+
     def session_command(mode:, model: nil, effort: nil)
       parts = [ "grok", "--yolo", "--minimal" ]
       parts += [ "--model", Shellwords.shellescape(model) ] if model
@@ -363,6 +371,16 @@ module Agents
       end
 
       models.present? ? { models: models, source: :api } : { models: FALLBACK_MODELS, source: :fallback }
+    end
+
+    # The API key wins, as in #default_env_vars: the CLI is handed XAI_API_KEY beside the
+    # signed-in session.
+    def billing_profile(credentials)
+      if api_key(credentials).present?
+        { "billing_mode" => "api_usage", "inference_provider" => "xai" }
+      elsif oauth_session_token(credentials).present?
+        { "billing_mode" => "subscription", "inference_provider" => "xai" }
+      end
     end
 
     # Plan-usage windows read from Grok's billing endpoint — the same view the CLI

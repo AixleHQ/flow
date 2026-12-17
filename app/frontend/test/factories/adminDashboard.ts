@@ -2,9 +2,12 @@ import type {
   AgencyCost,
   CompanyBreakdown,
   DashboardPaths,
+  Snapshot,
   Tenant,
   UsageDay,
 } from 'shared/components/TenantDashboard/types';
+
+type SegmentCounts = NonNullable<Snapshot['segments']>;
 
 // The admin's own copy of the page.
 export const buildDashboardPaths = (overrides: Partial<DashboardPaths> = {}): DashboardPaths => ({
@@ -13,15 +16,25 @@ export const buildDashboardPaths = (overrides: Partial<DashboardPaths> = {}): Da
   ...overrides,
 });
 
-// A company paying through Stripe that came to us directly, as Usage::TenantReport lists it.
+// A customer paying through Stripe that came to us directly, as Usage::TenantReport lists it.
 export const buildTenant = (overrides: Partial<Tenant> = {}): Tenant => ({
   id: 1,
   name: 'Acme',
   createdAt: '2026-03-09T22:15:00Z',
   accountStatus: 'active_customer',
   accountType: 'paid',
+  accountSegment: 'customer',
   billingMethod: 'saas_stripe',
   channel: null,
+  ...overrides,
+});
+
+// The active companies of each segment, and the agency clients among them, as
+// the platform's copy of Usage::TenantReport counts them; none unless given.
+export const buildSegmentCounts = (overrides: Partial<SegmentCounts> = {}): SegmentCounts => ({
+  customer: { companies: 0, agencyClients: 0 },
+  internal: { companies: 0, agencyClients: 0 },
+  partner: { companies: 0, agencyClients: 0 },
   ...overrides,
 });
 

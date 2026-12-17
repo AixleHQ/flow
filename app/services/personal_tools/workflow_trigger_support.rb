@@ -23,7 +23,7 @@ module PersonalTools
                         project_tracker_id repository_id aixle_changes copy_attachments chat_channel_id
                         clickable_by lock_buttons].freeze
     COLUMN_FIELDS = %i[trigger_mode cooldown_seconds].freeze
-    SCHEDULE_KEYS = %w[cron timezone].freeze
+    SCHEDULE_KEYS = %w[cron timezone skip_while_running].freeze
 
     private
 

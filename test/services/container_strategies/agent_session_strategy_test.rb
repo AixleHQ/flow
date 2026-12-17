@@ -226,6 +226,28 @@ module ContainerStrategies
       assert_nothing_raised { run_before_exec(build_strategy) }
     end
 
+    # Insights is told how the session's tokens are paid for (Insights::Metadata), from the
+    # login the container is handed, not from whatever the person signs in with later.
+    test "before_exec records how the login it launches on is paid for" do
+      SessionContextService.stubs(:assemble_session_context)
+      @credential.update!(config_data: { "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-tok", "subscriptionType" => "max",
+                                                              "expiresAt" => (6.hours.from_now.to_f * 1000).to_i } })
+
+      run_before_exec(build_strategy)
+
+      assert_equal({ "billing_mode" => "subscription", "subscription_type" => "max", "inference_provider" => "anthropic" },
+                   @session.reload.agent_billing)
+    end
+
+    test "before_exec forgets an earlier launch's billing when the login it launches on does not say" do
+      SessionContextService.stubs(:assemble_session_context)
+      @session.record_agent_billing!("billing_mode" => "api_usage", "inference_provider" => "anthropic")
+
+      run_before_exec(build_strategy)
+
+      assert_empty @session.reload.agent_billing
+    end
+
     # A session runs about as long as the token lives, so one handed a token with
     # minutes left dies halfway through on an opaque 401. The sweep only tops up in
     # the last stretch of a token's life — the launch has to check for itself.
@@ -703,6 +725,19 @@ module ContainerStrategies
       cleanup_runtime_overrides
     end
 
+    test "before_cleanup stops a chat's bridge with its CLI" do
+      runtime = stub_container_runtime(agent_type: "copilot_cli")
+      put_session_in_state!(@session, :finishing, agent_type: "copilot_cli")
+      @session.update!(interface: "chat")
+
+      cleanup_strategy(agent_type: "copilot_cli").before_cleanup(container_id: "abc123")
+
+      stop = runtime.execs.map { |cmd| Array(cmd).join(" ") }.find { |cmd| cmd.include?("pkill -TERM -f") }
+      assert_includes stop, Shellwords.shellescape("[@]github/copilot-linux-|#{Sessions::Chat::Bridge::PROCESS}")
+    ensure
+      cleanup_runtime_overrides
+    end
+
     test "before_cleanup leaves the CLI of a ready session alone" do
       runtime = stub_container_runtime(agent_type: "copilot_cli")
       put_session_in_state!(@session, :ready, agent_type: "copilot_cli")
@@ -929,6 +964,21 @@ module ContainerStrategies
       assert_equal({ mode: 0o600, uid: 1001, gid: 1001 }, runtime.file_attributes("/tmp/.aixle-prompt"))
       assert_equal 'clear; claude "$(cat /tmp/.aixle-prompt)"', typed_command(runtime)
       refute_includes runtime.written_paths, "/tmp/.aixle-launch"
+    ensure
+      cleanup_runtime_overrides
+    end
+
+    test "a chat-interface session runs the chat bridge in the pane, which sends the prompt as its first message" do
+      runtime = stub_container_runtime
+      @session.update!(interface: "chat", mode: "non_interactive", initial_prompt: "Run tests")
+
+      build_strategy.send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+
+      assert_equal Sessions::Chat::Bridge::SCRIPT, runtime.fs.fetch(Sessions::Chat::Bridge::SCRIPT_PATH)
+      assert_equal "Run tests", runtime.fs.fetch("/tmp/.aixle-prompt")
+      assert_equal "node #{Sessions::Chat::Bridge::SCRIPT_PATH} --dialect claude --prompt-file /tmp/.aixle-prompt -- " \
+                   "claude -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages\n",
+                   runtime.fs.fetch("/tmp/.aixle-launch")
     ensure
       cleanup_runtime_overrides
     end

@@ -113,6 +113,11 @@ module Agents
       login.merge("source" => token_source(login["token"]))
     end
 
+    # A GitHub login spends the account's Copilot plan, whatever kind of token it holds.
+    def billing_profile(credentials)
+      { "billing_mode" => "subscription" } if credentials["token"].present?
+    end
+
     def generate_config(_credentials, _workflow_config = {})
       { "trustedFolders" => [ WORKSPACE ] }
     end
@@ -174,6 +179,16 @@ module Agents
       parts += [ "--reasoning-effort", Shellwords.shellescape(effort) ] if effort.present?
       parts << "--no-ask-user" if mode.to_s == "non_interactive"
       parts.join(" ")
+    end
+
+    # `--acp` is in public preview on 1.0.119. The token is the bridge's environment, which
+    # the CLI inherits, so that it is in no command line the bridge shows.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      parts = [ "copilot", "--acp", "--allow-all", "--no-auto-update", "--disable-builtin-mcps",
+                "--secret-env-vars=COPILOT_GITHUB_TOKEN" ]
+      parts += [ "--model", Shellwords.shellescape(model) ] if model.present?
+      parts += [ "--reasoning-effort", Shellwords.shellescape(effort) ] if effort.present?
+      ChatCommand.new(dialect: "acp", command: parts.join(" "), env: %(COPILOT_GITHUB_TOKEN="$(cat #{token_path})"))
     end
 
     # `-i` runs the prompt and keeps the TUI (an automatic session ends by finish_session).

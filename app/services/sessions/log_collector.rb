@@ -106,7 +106,7 @@ module Sessions
     attr_reader :session, :container, :adapter, :runtime, :redactor, :max_bytes, :cache_storage_key, :failures
 
     def patterns
-      @patterns ||= Array(adapter.session_log_paths).compact_blank
+      @patterns ||= [ *adapter.session_log_paths, (Chat::Bridge.events_path(adapter) if session.chat_interface?) ].compact_blank
     end
 
     # One exec for the whole declaration list: the pod-exec handshake is the expensive
@@ -206,6 +206,8 @@ module Sessions
     # Agents::BaseAdapter#session_log_name, so an adapter whose CLI keeps the session id
     # in a directory can still store each file under a distinct, correlatable name.
     def log_name(path)
+      return Chat::Bridge::LOG_NAME if session.chat_interface? && path == Chat::Bridge.events_path(adapter)
+
       name = adapter.session_log_name(path) if adapter.respond_to?(:session_log_name)
       name.presence || File.basename(path)
     end

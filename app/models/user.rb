@@ -14,6 +14,10 @@ class User < ApplicationRecord
 
   PASSWORD_MIN_LENGTH = 8
 
+  SESSION_VIEWS = %w[chat terminal].freeze
+  # Positions whose people open a session in its terminal until they pick otherwise.
+  TERMINAL_POSITIONS = %w[engineering qa].freeze
+
   # The emailed reset link is signed over the password's salt, so setting any
   # new password spends every link issued before it.
   has_secure_password validations: false, reset_token: { expires_in: 1.hour }
@@ -35,6 +39,12 @@ class User < ApplicationRecord
   # A stable, opaque handle for WebAuthn's user id. Not the email (it changes,
   # and a credential bound to it would outlive the address) and not the raw id
   # (which leaks a record count to every authenticator the person uses).
+  # How this person's sessions open: their own choice, else what the position they gave
+  # at onboarding in this company suggests.
+  def session_view_for(membership)
+    session_view.presence || (TERMINAL_POSITIONS.include?(membership&.position.to_s) ? "terminal" : "chat")
+  end
+
   def webauthn_handle
     Digest::SHA256.hexdigest("webauthn-user:#{id}")
   end
@@ -177,6 +187,7 @@ class User < ApplicationRecord
                     format: { with: EmailAddress::FORMAT }
   validates :name, presence: true
   validates :password, length: { minimum: PASSWORD_MIN_LENGTH }, if: :password_digest_changed?, allow_blank: true
+  validates :session_view, inclusion: { in: SESSION_VIEWS }, allow_nil: true
 
   broadcasts_to ->(user) { user }, on: :update
 
@@ -284,9 +295,10 @@ class User < ApplicationRecord
   # Active memberships, loaded once per User instance. Every company-scoped
   # request goes through this: AuthConcern#current_membership, BaseContext,
   # project permissions, Project#accessible_by? and the current-user props.
+  # Usable ones only: a company pending deletion lets nobody in.
   # No :company here — see #active_memberships_with_company.
   def active_memberships
-    @active_memberships ||= company_memberships.active.to_a
+    @active_memberships ||= company_memberships.usable.to_a
   end
 
   def admin_of?(company)

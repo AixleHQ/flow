@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # Two images from one file:
 #   --target production   what a deployment runs: production gems, precompiled
 #                          assets, runtime libraries only, and it runs as `app`.
@@ -88,8 +89,14 @@ COPY --chown=app:app . /app
 
 # The placeholders only let `assets:precompile` boot in production mode
 # (config/initializers/required_env.rb refuses to boot without them).
+# The optional SENTRY_AUTH_TOKEN build secret, with SENTRY_ORG and SENTRY_PROJECT, uploads
+# the frontend's source maps to Sentry (vite.config.ts). A secret, not an ARG: an ARG's
+# value stays in the image's metadata. No `.map` file is left in the image either way.
 ARG ASSET_HOST
-RUN RAILS_SECRET_KEY_BASE=secret \
+ARG SENTRY_ORG
+ARG SENTRY_PROJECT
+RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN \
+    RAILS_SECRET_KEY_BASE=secret \
     CREDENTIALS_SECRET_KEY=build_placeholder_32bytes_000000 \
     CONFIG_ITEMS_SECRET_KEY=build_placeholder_32bytes_000000 \
     INTEGRATIONS_SECRET_KEY=build_placeholder_32bytes_000000 \
@@ -100,7 +107,8 @@ RUN RAILS_SECRET_KEY_BASE=secret \
     ASSET_HOST="${ASSET_HOST}" \
     VITE_RUBY_ASSET_HOST="${ASSET_HOST}" \
     bin/rails assets:precompile && \
-    rm -rf node_modules tmp/cache
+    find public/vite -name '*.map' -delete && \
+    rm -rf node_modules tmp/cache /tmp/sentry-bundler-plugin-upload-*
 
 FROM base AS production
 

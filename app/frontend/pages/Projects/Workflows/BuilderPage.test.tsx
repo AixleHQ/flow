@@ -30,6 +30,7 @@ const makeStep = (overrides: Record<string, unknown> = {}) => ({
   preferredModel: null,
   reasoningEffort: null,
   runnerId: null,
+  interface: null,
   allowNonInteractive: false,
   skipPolicy: 'never',
   onFailure: 'fail',
@@ -1219,6 +1220,20 @@ describe('Projects/Workflows/BuilderPage', () => {
     expect(aggregate.steps[0].preferredModel).toBe('opus-9');
   });
 
+  it('a step follows the profile setting until Interface picks a way, which is sent on Save', async () => {
+    const { bodies } = answerSave();
+    renderAuthedPage(<BuilderPage />, {
+      props: projectProps({ steps: [makeStep({ id: 1, name: 'Review', position: 1, interface: 'chat' })] }),
+    });
+
+    const sessionInterface = screen.getByRole('combobox', { name: 'Interface' });
+    expect(sessionInterface).toHaveValue('Chat');
+    await userEvent.click(sessionInterface);
+    await userEvent.click(await screen.findByRole('option', { name: 'Profile setting' }));
+
+    expect((await save(bodies)).steps[0].interface).toBeNull();
+  });
+
   it("a Reasoning Effort offers the runtime's levels on a chosen model and is sent on Save", async () => {
     const { bodies } = answerSave();
     renderAuthedPage(<BuilderPage />, {
@@ -2220,9 +2235,9 @@ describe('Projects/Workflows/BuilderPage model suggestions', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Suggest models' }));
     const row = await screen.findByRole('group', { name: 'Draft spec' });
-    expect(within(row).getByText('Also pins the step to Claude Code')).toBeInTheDocument();
+    expect(within(row).getByText('also pins it to Claude Code')).toBeInTheDocument();
     await userEvent.click(within(row).getByRole('button', { name: 'Use Claude Haiku 5.5' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     expect(screen.getByRole('combobox', { name: 'Required agent runtime' })).toHaveValue('Claude Code');

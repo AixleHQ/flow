@@ -14,7 +14,7 @@ module Pages
         password_version: page.password_version,
         chat: page.chat_enabled?,
         latest_version: page.latest_version,
-        versions: page.versions.map { |v| { number: v.number, created_at: v.created_at.iso8601 } },
+        versions: page.versions.map { |v| version(v) },
         status: page.chat_status,
         waiting: page.waiting_count,
         review: open_review(page),
@@ -22,6 +22,11 @@ module Pages
         app_generation: page.app_generation,
         app_available: Pages::AppTarget.available?(page)
       }
+    end
+
+    def version(version)
+      documents = Pages::Documents.paths(version)
+      { number: version.number, created_at: version.created_at.iso8601, documents: documents.presence }.compact
     end
 
     def message(message)

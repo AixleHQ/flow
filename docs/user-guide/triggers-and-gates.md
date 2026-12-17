@@ -503,6 +503,12 @@ body. Slack endpoints also answer the `url_verification` handshake automatically
   trigger (throttling, *not* dedup). An event inside the window is recorded as a
   skipped dispatch with reason `cooldown`. For a column trigger the gap is per
   card, so moving several cards at once still starts each of them.
+- **Skip while running** — a schedule trigger with **Skip while the last run is
+  still going** (`schedule_config.skip_while_running`) starts nothing while a run
+  it started has not ended (pending, running or paused): the tick is recorded as a
+  skipped dispatch with reason `previous_run_active`, and the next tick tries
+  again. Runs started another way do not hold it back. Off by default, so a slow
+  run is joined by the next one.
 - **Auto-trigger guards** — the column auto-trigger is additionally skipped
   while the task has pending **gates**.
 

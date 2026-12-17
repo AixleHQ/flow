@@ -79,7 +79,7 @@ module Api
       end
 
       def unreachable_companies
-        Company.where(id: current_user.company_memberships.active.select(:company_id))
+        Company.where(id: current_user.company_memberships.usable.select(:company_id))
                .where.not(id: reach_company_ids).order(:name)
       end
 

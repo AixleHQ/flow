@@ -128,4 +128,15 @@ class PromptReadyDetectorTest < ActiveSupport::TestCase
     refute PromptReadyDetector.measured?("unmeasured_cli")
     assert PromptReadyDetector.measured?("claude_code")
   end
+
+  # Sessions::Chat::Bridge's pane: the conversation, then its input line.
+  test "the chat bridge rests at an empty input line, and not during a turn or with a draft" do
+    kind = Sessions::Chat::Bridge::SCREEN
+    above = "\e[1m› Fix the build\e[0m\n  Fixed.\n"
+
+    assert PromptReadyDetector.ready?("#{above}› \n\n", agent_type: kind)
+    refute PromptReadyDetector.ready?("#{above}⋯ working · Esc to stop › ", agent_type: kind)
+    refute PromptReadyDetector.ready?("#{above}› rename it", agent_type: kind)
+    refute PromptReadyDetector.ready?("#{above}… starting ", agent_type: kind)
+  end
 end

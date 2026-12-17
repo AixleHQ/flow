@@ -67,5 +67,8 @@ module Sessions
     def clients = @parts[:clients]
 
     def agent_exit = @parts[:agent_exit]
+
+    # A chat session's Sessions::Chat::Bridge::Status, or nil when it could not be read.
+    def bridge = @parts[:bridge]
   end
 end

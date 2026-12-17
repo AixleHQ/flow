@@ -64,6 +64,10 @@ x-web-environment: &web-environment
   # port nothing listens on. The runner gateway forwards the callback proxy's
   # `assets` route to this host (Runners::Proxy.upstream_url).
   CONTAINER_ASSET_HOST: web:${PORT:-4000}
+  # The same for the app's own address: without it the mcp process builds the
+  # links its tools return to people (a page's or a task's screen) on its
+  # foreman port.
+  DOMAIN: ${DOMAIN:-localhost:${PORT:-4000}}
   # The interactive tunnel (docs/design/agent-runtimes/runner-relay.md): the check-in tells a
   # runner to connect to the relay while its machine holds a session. The relay itself is the
   # `runner-relay` service below, in the `runners` profile.

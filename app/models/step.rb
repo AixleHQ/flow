@@ -43,6 +43,9 @@ class Step < ApplicationRecord
 
   enumerize :skip_policy, in: %i[never if_outputs_exist manual], default: :never
   enumerize :on_failure, in: %i[retry skip fail], default: :fail
+  # How the step's sessions run: as a chat or in the CLI's terminal. Nil leaves it to the
+  # profile of the person the run belongs to (Sessions::Chat::Bridge.interface_for).
+  enumerize :interface, in: Sessions::Chat::Bridge::INTERFACES
 
   decodes_html_entities :name
   normalizes :reasoning_effort, with: ->(value) { value.to_s.strip.presence }

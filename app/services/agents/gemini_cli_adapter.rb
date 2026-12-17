@@ -75,6 +75,11 @@ module Agents
       {}
     end
 
+    # Sessions run on a Gemini API key only (#auth_setup_files): billed per token by Google.
+    def billing_profile(credentials)
+      { "billing_mode" => "api_usage", "inference_provider" => "google" } if credentials["api_key"].present?
+    end
+
     def generate_config(credentials, _workflow_config = {})
       credentials
     end
@@ -174,6 +179,10 @@ module Agents
 
     def session_command(mode:, model: nil, effort: nil)
       model ? "#{LAUNCHER} --model #{Shellwords.shellescape(model)} --yolo" : "#{LAUNCHER} --yolo"
+    end
+
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      ChatCommand.new(dialect: "acp", command: "#{session_command(mode: mode, model: model)} --acp")
     end
 
     # Context file: ~/.gemini/GEMINI.md (auto-read by Gemini CLI at startup)
@@ -320,7 +329,12 @@ module Agents
         "general" => {
           "vimMode" => false,
           "enableAutoUpdate" => false,     # Disable auto-update in containers
-          "enableAutoUpdateNotification" => false
+          "enableAutoUpdateNotification" => false,
+          # On by default in 0.60: at start it deletes every file of a session once one of
+          # them holds no messages, and loading a session over ACP leaves such a file
+          # behind under the same id, so a restored session's second restore found its
+          # conversation gone.
+          "sessionRetention" => { "enabled" => false }
         },
         # UI settings for headless/container environment
         "ui" => {

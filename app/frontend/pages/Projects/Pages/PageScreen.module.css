@@ -33,7 +33,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-right: 1px solid var(--app-border-default);
+  border-left: 1px solid var(--app-border-default);
   background: var(--app-bg-paper);
 }
 
@@ -128,8 +128,8 @@
   .side {
     width: 100%;
     height: 45%;
-    border-right: none;
-    border-bottom: 1px solid var(--app-border-default);
+    border-left: none;
+    border-top: 1px solid var(--app-border-default);
   }
 }
 

@@ -2,8 +2,11 @@
 
 Built. Where the build departs from the first proposal:
 
-- the steps block names no bar; each runtime tab shows that runtime's models per difficulty instead,
-  and the Claude anchor models are named only under Why;
+- there is no separate steps block: a step's difficulty is a tag on its row and the kinds of work it
+  needs are under Why; each runtime tab names that runtime's models per difficulty, and the Claude
+  anchor models are named only under Why;
+- a step whose current model does not fit is offered the cheapest model that does, marked "costs
+  more", not only a "below the bar" mark;
 - when no model of a runtime reaches a step's bar, the tab offers the runtime's strongest model,
   marked "below the bar";
 - Use changes the step in the builder's editor, and Save keeps it, instead of a server-side step
@@ -36,13 +39,14 @@ Three parts make the suggestion:
 - **Bars named after models.** A simple step needs a model at least as good as Claude Haiku 5.5, a
   moderate one Claude Sonnet 5.5, a hard one Claude Opus 5.5. Each runtime's models are measured
   against those levels. The window names the anchors only under Why; a tab names its own runtime's
-  models ("Codex models by difficulty: simple GPT-6.1 Terra · moderate GPT-6.2 Sol · hard GPT-6.3
-  Astra").
+  models ("By difficulty: GPT-6.1 Terra for simple steps, GPT-6.2 Sol for moderate steps and
+  GPT-6.3 Astra for hard steps").
 - **Always a suggestion.** When no model of a runtime reaches a step's bar, the tab offers that
   runtime's strongest model, marked "below the bar", rather than nothing.
-- **Cheaper only, on the step's own runtime.** Real runs show no sign that a step fails more often on
-  a lower rung, nor that it does better on a higher one (section 5). A step whose current model is
-  below its bar gets a "below the bar" mark, not a suggestion to move up.
+- **Cheaper, or enough, on the step's own runtime.** A step whose model is enough is offered only a
+  cheaper one. A step whose model is below its bar, or weak at work that decides, is offered the
+  cheapest model that is enough, marked "costs more". Real runs show no sign that a step fails more
+  often on a lower rung (section 5), so this offer follows the bar, not the runs.
 - **No rule for one runtime.** Kiro's models, like every runtime's, are judged only by the scores
   file and the step's rating.
 - **No key, no button.** The feature needs a classifier API key. A deployment without one does not
@@ -51,61 +55,76 @@ Three parts make the suggestion:
 ## 2. What the person sees
 
 The builder (`BuilderPage`) gets a **Suggest models** button in its header, before History. It shows
-to someone who can edit the workflow, on a deployment with a classifier key. It opens a wide modal.
+to someone who can edit the workflow, on a deployment with a classifier key. It opens a wide modal:
+one list per runtime, each row the change it suggests, the reasons one click away.
 
 ```
  Model suggestions · Dev pipeline
- Rated from each step's text, not from its runs. The cheapest model that is enough comes first.
+ The cheapest model that is enough for each step, judged from the step's text. How it works
+ [ Claude Code  2 cheaper ]  [ Codex ]  [ Grok ]                              Connect more runtimes
+ 2 of 4 steps can use a cheaper Claude Code model. 1 step needs a stronger one. [Use all 2 cheaper]
+ By difficulty: Haiku 5.5 for simple steps, Sonnet 5.5 for moderate steps and Opus 5.5 for hard …
  ─────────────────────────────────────────────────────────────────────────────────────────────────
- Steps
-   1 Triage the card      simple    tools, writing
-   2 Implement            hard      writes code ●, reads code ●, long autonomy
-   3 Review the PR        moderate  reads code ●, reasoning
+ # Step                        Now → suggested              $ per 1M tokens
+ 1 Triage the card  simple     Sonnet 5.5 → Haiku 5.5       $4.00 → $0.20 −95%     [Use Haiku 5.5]
+   ▸ Why
+ 3 Review the PR  moderate     Haiku 5.5 · below the bar    $0.20 → $4.00          [Use Sonnet 5.5]
+   ▸ Why                       → Sonnet 5.5                 costs more
+ 4 Post the summary  simple    Default (Sonnet 5.5)         $4.00 → $0.20 −95%     [Use Haiku 5.5]
+   ▸ Why                       → Haiku 5.5                              also pins it to Claude Code
+ NO CHANGE · 1 STEP
+ 2 Implement  hard             Opus 5.5                     already the cheapest that is enough
  ─────────────────────────────────────────────────────────────────────────────────────────────────
- [ Claude Code  1 cheaper ]  [ Codex ]  [ Grok ]
-   Claude Code models by difficulty: simple Haiku 5.5 · moderate Sonnet 5.5 · hard Opus 5.5
-   1 Triage the card   Haiku 5.5  $0.20   now: Sonnet 5.5, fits            [Use Haiku 5.5]
-   2 Implement         Opus 5.5   $8.00   now: Opus 5.5, fits              Already on it
-   3 Review the PR     Sonnet 5.5 $4.00   now: Haiku 5.5, below the bar    Only cheaper models…
-                       ▸ Why
- ─────────────────────────────────────────────────────────────────────────────────────────────────
- Use pins the step to this runtime and model …                                          [Close]
+ Use changes the step in the editor; save the workflow to keep it. A step you change is pinned …  [Done]
 ```
 
-**Steps.** One row per step: its difficulty, and the kinds of work it needs, those rated 0.7 or
-more. The ones that can rule a model out (section 3.3) carry a dot. A step the classifier could not
-rate says so, with a Retry; the other rows still show.
-
 **Tabs.** One per runtime the viewer has connected, in the viewer's runtime order, each with the
-number of cheaper suggestions for the steps that run on it. A line beside the tabs links to the
-profile, where more runtimes are connected. Under the tabs, a strip names the runtime's model for a
-simple, a moderate and a hard step that needs no specialist work. In a tab, one row per step:
+number of cheaper suggestions for the steps that run on it. A link beside the tabs goes to the
+profile, where more runtimes are connected.
 
-- **Suggested**: the cheapest of the runtime's models that fits the step, with its blended price.
-  When none fits, the runtime's strongest model, marked "below the bar";
-- **Also fits**: the next three fitting models by price;
-- **Now**: on the step's own runtime, its current model (the credential's default model for a step
-  that pins none) and whether it fits, is below the bar, is weak at a kind of work the step needs,
-  or is not rated. On another runtime's tab, the runtime the step runs on;
-- **Use**: on the step's own runtime it shows only when the suggestion is cheaper than the current
-  model, or when the current model has no known price; otherwise the row says "Already on it" or
-  "Only cheaper models are offered here". On another runtime's tab it moves the step there. After a
-  Use the row says what changed, with Undo;
-- **Why**, folded, in three columns: the bar (the rung's level and anchor model) with the suggested
-  model's level and how many benchmarks and sources it comes from; for each kind of work the step
-  needs, the model's level there, its confidence, a weak mark, and the benchmark that weighs most,
-  linked to its source's leaderboard; the runtime's other models grouped by why they were ruled out,
-  and those that are not rated. It links to how the models are rated.
+**Summary.** Under the tabs, one sentence: how many of the runtime's own steps can use a cheaper
+model, and how many need a stronger one; on a runtime no step runs on, for how many steps one of its
+models is enough. Under it, a line names the runtime's model for a simple, a moderate and a hard step
+that needs no specialist work, merging the difficulties that share a model. **Use all N cheaper**
+applies every cheaper suggestion for the steps that run on the tab's runtime; it shows when there
+are two or more.
+
+**Rows.** The steps with something to do come first, in workflow order; the rest follow under
+"No change". A row shows:
+
+- the step's name, its difficulty, and a folded **Why**;
+- **Now → suggested**: on the step's own runtime, its current model (the credential's default model
+  for a step that pins none), marked when it is below the bar, weak at a kind of work that decides,
+  or not rated; then the suggested model, marked "below the bar" when none of the runtime's models
+  reaches it. On another runtime's tab, the runtime the step runs on, then the suggestion;
+- **$ per 1M tokens**: the blended prices of both, and how much cheaper the suggestion is. On another
+  runtime's tab, the suggestion's price alone;
+- **Use**, on the step's own runtime, when the suggestion is cheaper than the current model or the
+  current model has no known price, or "costs more" when the current model does not fit. A step that
+  is already on the suggestion says "already the cheapest that is enough"; a step whose model fits
+  and has nothing cheaper says "no cheaper model is enough". On another runtime's tab, **Use on**
+  moves the step there. A step that pins no runtime says the Use also pins it. After a Use the row
+  says what changed, with Undo;
+- a step the classifier could not rate says so in its row, with a Retry; the other rows still show.
+
+**Why**, folded, starts with one sentence: what a step of this difficulty needs, which cheaper model
+was weak at the work that decides, and, when the step is offered a stronger model, what its current
+model lacks. Below it, two columns:
+
+- **What the step needs**: each kind of work the classifier rated 0.7 or more, the ones that decide
+  (section 3.3) with a dot, the suggested model's level there, its confidence when not high, a weak
+  mark, and the benchmark that weighs most, linked to its source's leaderboard;
+- **Other models of the runtime**: those also enough, with their prices; the rest with their levels,
+  grouped by why they were ruled out; those not rated; the bar's level and anchor, and the suggested
+  model's level and how many benchmarks and sources it comes from. It links to how the models are
+  rated.
 
 **Use** sets `preferred_model` and `required_agent_runtime` on the step in the editor, the same
 change a person makes with the step editor's pickers, and keeps `reasoning_effort` only when the step
 stays on its runtime and the new model offers that level. Nothing is stored until Save; the footer
-counts the steps changed. **Use all cheaper** applies every cheaper suggestion for the steps that run
-on the tab's runtime.
-
-The footer always warns that Use pins the step: a pinned step runs only on that runtime and model,
-and waits when the runtime runs out of quota instead of moving to the next runtime in its owner's
-order.
+counts the steps changed, and says that a changed step is pinned: it runs only on that runtime and
+model, and waits when the runtime runs out of quota instead of moving to the next runtime in its
+owner's order.
 
 ## 3. How it works
 
@@ -127,7 +146,7 @@ needs the right to edit the workflow (`ModelSuggestionsPolicy`), and changes not
    changes. Draft copies and duplicated workflows reuse the same ratings.
 4. **Applies the rule** (section 3.3): the step's bar and the kinds of work that decide.
 5. **Rates each runtime's models** from the scores file (section 3.4) and picks the cheapest that
-   fits, and the runtime's model for each rung with no specialist work (the strip).
+   fits, and the runtime's model for each rung with no specialist work (the line under the tabs).
 
 The answer carries, per step, the difficulty, the rung, the kinds of work rated 0.7 or more, and a
 verdict for every rated model the viewer's runtimes offer. Per runtime and step it carries the
@@ -318,7 +337,7 @@ and was compared with the model each run actually used:
   it recommends Sonnet. In our own workspaces it was about two in five.
 - Failure rate does not separate the rungs. Claude Code runs below the recommended rung failed about
   as often as runs on it or above it, and a step that ran on both sides of its rung failed about as
-  often on each. This is why suggestions on a step's own runtime only go cheaper.
+  often on each. This is why a step whose model meets its bar is offered only a cheaper one.
 - Most failures were not the model's: an expired login, a spend-limit dialog, a tool or MCP server the
   step needed and did not have, a credential the service refused.
 - In Kiro, runs below the rung failed more often, but only on its non-Claude models. Why is not known,
