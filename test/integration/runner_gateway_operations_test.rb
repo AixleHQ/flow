@@ -6,8 +6,6 @@ require "test_helper"
 # §6.2, §6.4, §6.7): the GET /runner/v1/ops long-poll, woken through Action
 # Cable's pub/sub, and POST /runner/v1/ops/:id/result.
 class RunnerGatewayOperationsTest < ActionDispatch::IntegrationTest
-  include ProcessModeHelper::RunnerGateway
-
   REGISTRATION = { os: "linux", arch: "amd64", facts: {} }.freeze
   SECRET = "ghp_payload-secret-0123456789"
 
