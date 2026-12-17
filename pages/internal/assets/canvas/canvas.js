@@ -4,8 +4,11 @@
 //   flow.send(text), flow.choose(option), flow.set(name, value)
 //
 // and a comment mode the shell turns on: click an element, or select text, pick a
-// reaction and write a comment. Everything goes to the parent frame by postMessage; the
-// shell (Flow's code) decides what to do with it. The toolkit's own UI lives in a shadow
+// reaction and write a comment. It hides what the page marks `data-flow-annotation` when
+// the frame asks for the clean view, and always in print, and hands a click on a link to
+// Flow or the page's shell to the frame, which a canvas cannot open itself. Everything
+// goes to the parent frame by postMessage; the shell (Flow's code) decides what to do
+// with it. The toolkit's own UI lives in a shadow
 // root, so the page's CSS does not reach it. The root is open: a closed one kept browser
 // automation (an agent checking a page, a Playwright test) from finding the comment box by
 // role, and it guarded nothing, since the page's own script can post the same messages.
@@ -139,11 +142,38 @@
     return norm(text || el.getAttribute("alt") || el.getAttribute("aria-label") || el.getAttribute("title") || "");
   }
 
-  function elementAnchor(el) {
-    return { selector: selectorFor(el), flow_id: flowIdOf(el), quote: elementText(el).slice(0, MAX_QUOTE), prefix: "", suffix: "", node: nodeOf(el) };
+  const BLOCK = "p,li,td,th,h1,h2,h3,h4,h5,h6,blockquote,pre,figcaption,dd,dt,caption,label,summary,button,div,section,article,main,aside,header,footer,body";
+  const SHORT_QUOTE = 60;
+
+  // A short quote ("455") can stand in many places: say what is around it. A table cell
+  // gets its row, one cell from the next by " | ".
+  function contextOf(el) {
+    const cell = el.closest("td,th");
+    const row = cell && cell.parentElement;
+    if (row && row.cells) {
+      const cells = Array.prototype.slice.call(row.cells);
+      const i = cells.indexOf(cell);
+      const text = (c) => norm(c.innerText !== undefined ? c.innerText : c.textContent);
+      const before = cells.slice(0, i).map(text).join(" | ");
+      const after = cells.slice(i + 1).map(text).join(" | ");
+      return { prefix: before ? before.slice(-80) + " | " : "", suffix: after ? " | " + after.slice(0, 80) : "" };
+    }
+    const block = el.parentElement && el.parentElement.closest(BLOCK);
+    if (!block || block === document.body) return { prefix: "", suffix: "" };
+    const before = document.createRange();
+    before.setStart(block, 0);
+    before.setEndBefore(el);
+    const after = document.createRange();
+    after.setStartAfter(el);
+    after.setEnd(block, block.childNodes.length);
+    return { prefix: collapse(before.toString()).slice(-40).trimStart(), suffix: collapse(after.toString()).slice(0, 40).trimEnd() };
   }
 
-  const BLOCK = "p,li,td,th,h1,h2,h3,h4,h5,h6,blockquote,pre,figcaption,dd,dt,caption,label,summary,button,div,section,article,main,aside,header,footer,body";
+  function elementAnchor(el) {
+    const quote = elementText(el).slice(0, MAX_QUOTE);
+    const around = quote.length < SHORT_QUOTE ? contextOf(el) : { prefix: "", suffix: "" };
+    return { selector: selectorFor(el), flow_id: flowIdOf(el), quote, prefix: around.prefix, suffix: around.suffix, node: nodeOf(el) };
+  }
 
   function rangeAnchor(range) {
     let el = range.commonAncestorContainer;
@@ -210,6 +240,94 @@
     if (typeof a.quote === "string") return findText(a.quote);
     return null;
   }
+
+  // ---- annotations and links ---------------------------------------------------------
+
+  const ANNOTATION = "[data-flow-annotation]";
+  const viewStyle = document.createElement("style");
+  viewStyle.textContent =
+    'html[data-flow-view="clean"] ' + ANNOTATION + " { display: none !important; } " +
+    "@media print { " + ANNOTATION + " { display: none !important; } }";
+  (document.head || document.documentElement).appendChild(viewStyle);
+
+  let clean = false;
+  const hasAnnotations = () => !!document.querySelector(ANNOTATION);
+
+  function info(revealed) {
+    post({ kind: "info", annotations: hasAnnotations(), revealed: !!revealed });
+  }
+
+  function setView(value) {
+    clean = value === "clean";
+    document.documentElement.setAttribute("data-flow-view", clean ? "clean" : "annotated");
+  }
+
+  // A page drawn by its own script may add its annotations after load: tell the frame once
+  // the first one appears.
+  function watchAnnotations() {
+    info();
+    if (hasAnnotations() || !window.MutationObserver) return;
+    const observer = new MutationObserver(() => {
+      if (!hasAnnotations()) return;
+      observer.disconnect();
+      info();
+    });
+    observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-flow-annotation"] });
+    setTimeout(() => observer.disconnect(), 30000);
+  }
+  if (document.readyState === "complete") watchAnnotations();
+  else window.addEventListener("load", watchAnnotations, { once: true });
+
+  // A sandboxed canvas can neither open a tab nor leave its frame. A frame that shows the
+  // version's documents says so with `flow:documents`: a link to one of them then asks the
+  // frame to show it in the viewer, and, on Flow's own screens (`open`), a link to Flow goes
+  // to the frame, which opens it in a new tab. Without that message links behave as always.
+  let hosted = null;
+
+  function linkOf(target) {
+    const a = target instanceof Element ? target.closest("a[href]") : null;
+    if (!a) return null;
+    try {
+      const url = new URL(a.getAttribute("href"), location.href);
+      return ALLOWED_ORIGINS.includes(url.origin) ? url.href : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function documentOf(target) {
+    const a = target instanceof Element ? target.closest("a[href]") : null;
+    if (!a) return null;
+    try {
+      const url = new URL(a.getAttribute("href"), location.href);
+      const base = location.pathname.split("/").slice(0, 4).join("/") + "/";
+      if (url.origin !== location.origin || !url.pathname.startsWith(base)) return null;
+      const file = decodeURIComponent(url.pathname.slice(base.length));
+      return file.startsWith("documents/") ? file : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function follow(e) {
+    if (!hosted) return false;
+    const file = documentOf(e.target);
+    if (file && hosted.files.has(file)) {
+      post({ kind: "show", file });
+      return true;
+    }
+    const url = hosted.open ? linkOf(e.target) : null;
+    if (url) {
+      post({ kind: "open", url });
+      return true;
+    }
+    return false;
+  }
+
+  window.addEventListener("click", (e) => {
+    if (on || e.defaultPrevented || e.button !== 0) return;
+    if (follow(e)) e.preventDefault();
+  });
 
   // ---- UI ---------------------------------------------------------------------------
 
@@ -396,6 +514,7 @@
     e.preventDefault();
     e.stopImmediatePropagation();
     if (e.type !== "click" || !(e.target instanceof Element)) return;
+    if ((e.metaKey || e.ctrlKey) && follow(e)) return;
     const sel = window.getSelection();
     if (sel && !sel.isCollapsed && norm(sel.toString())) return;
     if (!ui.box.hidden) {
@@ -448,9 +567,21 @@
     }
   }
 
-  function highlight(anchor) {
-    const target = findAnchor(anchor);
-    if (!target) return;
+  // A page drawn by its own script (and Flow's document viewer) may not hold the place yet
+  // when the frame asks: look again for a few seconds.
+  // Flow's document viewer marks its root once the document is laid out.
+  const drawing = () => !!document.getElementById("flow-viewer") && !("flowViewerReady" in document.documentElement.dataset);
+
+  function highlight(anchor, tries) {
+    const target = drawing() ? null : findAnchor(anchor);
+    if (!target) {
+      if ((tries || 0) < 20) setTimeout(() => highlight(anchor, (tries || 0) + 1), 250);
+      return;
+    }
+    if (clean && target.closest(ANNOTATION)) {
+      setView("annotated");
+      info(true);
+    }
     ensureUI();
     target.scrollIntoView({ block: "center", behavior: "smooth" });
     setTimeout(() => {
@@ -470,5 +601,10 @@
     if (!d || typeof d !== "object") return;
     if (d.type === "flow:comment-mode") setMode(!!d.on);
     else if (d.type === "flow:highlight") highlight(d.anchor);
+    else if (d.type === "flow:view") setView(d.view);
+    else if (d.type === "flow:documents") {
+      const files = Array.isArray(d.files) ? d.files.filter((f) => typeof f === "string") : [];
+      hosted = { files: new Set(files), open: d.open === true };
+    }
   });
 })();

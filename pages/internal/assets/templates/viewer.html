@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{.Name}}</title>
+<link rel="stylesheet" href="/_flow/viewer/viewer.css?v={{.Version}}">
+</head>
+<body data-kind="{{.Kind}}" data-file="{{.Name}}">
+<main id="flow-viewer" aria-busy="true"></main>
+{{- if or (eq .Kind "docx") (eq .Kind "sheet")}}
+<script src="/_flow/viewer/vendor/jszip.min.js?v={{.Version}}"></script>
+{{- end}}
+{{- if eq .Kind "docx"}}
+<script src="/_flow/viewer/vendor/docx-preview.min.js?v={{.Version}}"></script>
+{{- end}}
+{{- if eq .Kind "sheet"}}
+<script src="/_flow/viewer/vendor/xlsx.full.min.js?v={{.Version}}"></script>
+{{- end}}
+<script type="module" src="/_flow/viewer/viewer.js?v={{.Version}}"></script>
+<script src="/_flow/canvas.js"></script>
+</body>
+</html>

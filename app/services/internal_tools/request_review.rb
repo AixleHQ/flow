@@ -10,7 +10,8 @@ module InternalTools
     tool do
       display_name "Request Review"
       description "Open a review of a page you can edit: anyone the page is shared with can mark places on it, " \
-                  "give a verdict and leave notes. Returns the page's address. You do not wait: in an interactive " \
+                  "give a verdict and leave notes. Returns the page's address and the review's screen in Flow " \
+                  "(review_url), for a member to open. You do not wait: in an interactive " \
                   "session feedback arrives as files under /workspace/pages/<id>/reviews/ with a prompt, and the " \
                   "first verdict, anyone's, closes the review; in an automatic step the board task waits until a " \
                   "project member closes the review, and the next run finds the feedback beside the page. A page " \
@@ -33,7 +34,8 @@ module InternalTools
       return error(page_unavailable) unless page
 
       review = Pages::Reviews.open!(page: page, session: session, note: params[:note], route: route)
-      success(page_json(page, review_id: review.id, mode: review.mode.to_s, gate: review.gate_id.present?))
+      success(page_json(page, review_id: review.id, review_url: FlowLinks.review(review), mode: review.mode.to_s,
+                              gate: review.gate_id.present?))
     rescue Pages::Reviews::Refused, Gates::Route::UnknownColumn => e
       error(e.message)
     end

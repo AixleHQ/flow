@@ -970,6 +970,13 @@ module Agents
     # @return [Boolean]
     def transcript_for_insights?(_name) = false
 
+    # How the tokens a session spends on these credentials are paid for, as Insights is told
+    # (docs/design/insights-otlp-relay.md §4): "billing_mode" (`subscription` or
+    # `api_usage`), and when known "subscription_type" (the plan) and "inference_provider"
+    # (who bills the tokens). nil when the login does not say.
+    # @return [Hash, nil]
+    def billing_profile(_credentials) = nil
+
     # The subset of #session_log_paths written through the container's own redaction
     # filters (docker/base/logger/aixle_redact.py), and so masked already: the proxy's
     # log. Sessions::LogCollector masks every other collected log inside the container

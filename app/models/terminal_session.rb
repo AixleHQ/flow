@@ -45,6 +45,8 @@ class TerminalSession < ApplicationRecord
   # The metadata key that marks a session failed by Runners::Interface.scan_contact!.
   CONTACT_LOST_KEY = "contact_lost_at"
   private_constant :CONTACT_LOST_KEY
+  AGENT_BILLING_KEY = "agent_billing"
+  private_constant :AGENT_BILLING_KEY
   # A launch that has run its course: the container is up and the session is
   # being used or wound up. `running` is not here, since it is set when the
   # launch starts, before a runner's machine is taken.
@@ -399,6 +401,22 @@ class TerminalSession < ApplicationRecord
   # Takes the mark off a session that was not failed after all.
   def clear_contact_lost!
     remove_jsonb_keys!(:metadata, CONTACT_LOST_KEY)
+  end
+
+  # How the tokens this session spends are paid for (Agents::BaseAdapter#billing_profile),
+  # as the credential its container was given said at launch: the person's credential can
+  # change while the session runs. Empty when unknown.
+  def agent_billing
+    billing = metadata.is_a?(Hash) ? metadata[AGENT_BILLING_KEY] : nil
+    billing.is_a?(Hash) ? billing : {}
+  end
+
+  def record_agent_billing!(profile)
+    if profile.present?
+      merge_jsonb!(:metadata, AGENT_BILLING_KEY => profile)
+    elsif metadata.is_a?(Hash) && metadata.key?(AGENT_BILLING_KEY)
+      remove_jsonb_keys!(:metadata, AGENT_BILLING_KEY)
+    end
   end
 
   # The key the session's container holds for the aixle-tools MCP server. A

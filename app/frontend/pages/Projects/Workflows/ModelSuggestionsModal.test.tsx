@@ -159,20 +159,31 @@ function open(onApply = vi.fn(), steps = STEPS) {
 
 const rowOf = (name: string) => screen.findByRole('group', { name });
 
+const ON_HAIKU = [
+  STEPS[0],
+  step(2, 'Review', { requiredAgentRuntime: 'claude_code', preferredModel: 'claude-haiku-5-5' }),
+  STEPS[2],
+];
+
 describe('ModelSuggestionsModal', () => {
   it('rates the steps and offers a cheaper model on the step’s own runtime', async () => {
     const fetchSpy = answerFetch({ [URL]: SUGGESTIONS });
     const onApply = open();
 
-    expect(await screen.findByText('reads code')).toBeInTheDocument();
-    expect(screen.getByText('Could not rate this step. The other steps are rated.')).toBeInTheDocument();
+    const notify = await rowOf('Notify');
+    expect(within(notify).getByText('Could not rate this step')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Claude Code/ })).toHaveTextContent('1 cheaper');
     expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)).aggregate.steps).toHaveLength(3);
+    expect(
+      screen.getByText(/Claude Haiku 5.5 for simple steps, Claude Sonnet 5.5 for moderate steps/),
+    ).toBeInTheDocument();
 
     const review = await rowOf('Review');
-    expect(within(review).getByText('Already on it')).toBeInTheDocument();
+    expect(within(review).getByText('already the cheapest that is enough')).toBeInTheDocument();
+    expect(within(review).queryByRole('button', { name: /^Use / })).not.toBeInTheDocument();
 
     const triage = await rowOf('Triage');
+    expect(within(triage).getByText('−95%')).toBeInTheDocument();
     await userEvent.click(within(triage).getByRole('button', { name: 'Use Claude Haiku 5.5' }));
 
     expect(onApply).toHaveBeenCalledWith(1, {
@@ -191,15 +202,31 @@ describe('ModelSuggestionsModal', () => {
     });
   });
 
+  it('offers a stronger model when the step’s model is below its bar', async () => {
+    answerFetch({ [URL]: SUGGESTIONS });
+    const onApply = open(vi.fn(), ON_HAIKU);
+
+    const review = await rowOf('Review');
+    expect(within(review).getByText('costs more')).toBeInTheDocument();
+    expect(screen.getByText(/1 step needs a stronger one\./)).toBeInTheDocument();
+    await userEvent.click(within(review).getByRole('button', { name: 'Use Claude Sonnet 5.5' }));
+
+    expect(onApply).toHaveBeenCalledWith(2, {
+      requiredAgentRuntime: 'claude_code',
+      preferredModel: 'claude-sonnet-5-5',
+      reasoningEffort: null,
+    });
+  });
+
   it('moves a step to another runtime, marking a model below the bar', async () => {
     answerFetch({ [URL]: SUGGESTIONS });
     const onApply = open();
 
     await userEvent.click(await screen.findByRole('tab', { name: /Grok/ }));
 
+    expect(screen.getByText(/Using one moves that step to Grok\./)).toBeInTheDocument();
     const review = await rowOf('Review');
-    expect(within(review).getByText('No Grok model reaches the bar; this is the strongest')).toBeInTheDocument();
-    expect(within(review).getByText('Moves the step to Grok, below the bar')).toBeInTheDocument();
+    expect(within(review).getByText('· below the bar', { exact: false })).toBeInTheDocument();
     await userEvent.click(within(review).getByRole('button', { name: 'Use on Grok' }));
 
     expect(onApply).toHaveBeenCalledWith(2, {
@@ -209,22 +236,25 @@ describe('ModelSuggestionsModal', () => {
     });
   });
 
-  it('explains a suggestion with the bar, the benchmark behind it and what was ruled out', async () => {
+  it('explains a suggestion: the bar, the current model, the benchmark behind it and what was ruled out', async () => {
     answerFetch({ [URL]: SUGGESTIONS });
-    open();
+    open(vi.fn(), ON_HAIKU);
 
     const review = await rowOf('Review');
     await userEvent.click(within(review).getByRole('button', { name: 'Why' }));
 
     expect(
-      screen.getByText('A moderate step needs a model at level 2239 or above: the level of Claude Sonnet 5.5.'),
+      within(review).getByText(
+        'A moderate step needs a model at least as good as Claude Sonnet 5.5 and not weak at coding. ' +
+          'Claude Sonnet 5.5 is the cheapest Claude Code model that is. ' +
+          'The step runs on Claude Haiku 5.5 now, which is below the bar.',
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Claude Sonnet 5.5 is the bar model itself.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Vibe Code Bench, 3rd of 53 · Vals AI/ })).toHaveAttribute(
+    expect(within(review).getByRole('link', { name: /Vibe Code Bench, 3rd of 53 · Vals AI/ })).toHaveAttribute(
       'href',
       'https://www.vals.ai/benchmarks',
     );
-    expect(screen.getByText('Claude Haiku 5.5 (1980): below the bar')).toBeInTheDocument();
+    expect(within(review).getByText('Claude Haiku 5.5 (1980): below the bar')).toBeInTheDocument();
   });
 
   it('says why nothing loaded and retries', async () => {

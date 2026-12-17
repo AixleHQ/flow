@@ -53,6 +53,15 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
     assert_response :gone
   end
 
+  test "show names the documents of each version that has some, for the page's own viewer" do
+    @page.versions.first.update!(manifest: [ { "path" => "index.html" }, { "path" => "documents/report.docx" },
+                                             { "path" => "documents/notes.txt" }, { "path" => "report.pdf" } ])
+
+    get api_v1_internal_page_path(@page.public_id), headers: auth
+
+    assert_equal [ "documents/report.docx" ], response.parsed_body["versions"].first["documents"]
+  end
+
   test "the open review tells the page whether a verdict on it closes it outright" do
     review = create(:page_review, page: @page, note: "Check Q3")
 

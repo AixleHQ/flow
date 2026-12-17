@@ -1,6 +1,6 @@
 import { Anchor, Badge, Button, Group, Modal, Skeleton, Stack, Tabs, Text, UnstyledButton } from '@mantine/core';
-import { IconAlertTriangle, IconCheck, IconChevronRight } from '@tabler/icons-react';
-import { type Dispatch, type SetStateAction, useCallback, useEffect, useState } from 'react';
+import { IconCheck, IconChevronRight } from '@tabler/icons-react';
+import { type Dispatch, type ReactNode, type SetStateAction, useCallback, useEffect, useState } from 'react';
 
 import type { Step } from '@/types/generated';
 
@@ -17,7 +17,9 @@ import {
   isCheaper,
   type ModelPick,
   modelName,
+  type NowStatus,
   nowStatus,
+  priceChange,
   type RatedStep,
   RUNGS,
   type RuntimeModels,
@@ -93,6 +95,38 @@ export function ModelSuggestionsModal(props: Props) {
 
   const changes = Object.keys(applied).length;
 
+  let body: ReactNode;
+  if (data) {
+    body = (
+      <RuntimeTabs
+        {...props}
+        data={data}
+        tab={tab}
+        onTab={(value) => {
+          setTab(value);
+          setWhy(null);
+        }}
+        why={why}
+        onWhy={setWhy}
+        applied={applied}
+        setApplied={setApplied}
+        loading={loading}
+        onRetry={() => void load()}
+      />
+    );
+  } else if (failed) {
+    body = (
+      <Group py="md" gap="sm">
+        <Text c="var(--app-warning-fg)">{failed}</Text>
+        <Button size="compact-sm" variant="default" onClick={() => void load()}>
+          Retry
+        </Button>
+      </Group>
+    );
+  } else {
+    body = <Rating steps={props.steps} />;
+  }
+
   return (
     <Modal
       opened={opened}
@@ -107,161 +141,74 @@ export function ModelSuggestionsModal(props: Props) {
             </Text>
           </Text>
           <Text size="sm" c="dimmed">
-            Rated from each step&apos;s text, not from its runs. The cheapest model that is enough comes first.{' '}
+            The cheapest model that is enough for each step, judged from the step&apos;s text.{' '}
             <Anchor href={METHOD_URL} target="_blank" size="sm">
-              How models are rated
+              How it works
             </Anchor>
           </Text>
         </Stack>
       }
     >
-      <StepsBlock data={data} steps={props.steps} loading={loading} onRetry={() => void load()} />
-      {failed && !data ? (
-        <Group py="md" gap="sm">
-          <Text c="var(--app-warning-fg)">{failed}</Text>
-          <Button size="compact-sm" variant="default" onClick={() => void load()}>
-            Retry
-          </Button>
-        </Group>
-      ) : (
-        <RuntimeTabs
-          {...props}
-          data={data}
-          tab={tab}
-          onTab={(value) => {
-            setTab(value);
-            setWhy(null);
-          }}
-          why={why}
-          onWhy={setWhy}
-          applied={applied}
-          setApplied={setApplied}
-        />
-      )}
+      {body}
       <div className={classes.footer}>
-        <div className={classes.footerText}>
-          <span style={{ color: changes > 0 ? 'var(--app-success-fg)' : 'var(--app-text-tertiary)' }}>
-            {changes > 0
-              ? `${changes} ${changes === 1 ? 'step' : 'steps'} changed in the editor. Save the workflow to keep ${changes === 1 ? 'it' : 'them'}.`
-              : 'Use changes the step in the editor, as picking the model by hand does. Nothing is saved until you save the workflow.'}
-          </span>
-          <span className={classes.warning}>
-            <IconAlertTriangle size={14} aria-hidden />
-            <span>
-              Use pins the step to this runtime and model. A pinned step runs only there: when the runtime runs out of
-              quota, the step waits instead of moving to your next runtime.
+        <p className={classes.footerText}>
+          {changes > 0 ? (
+            <span style={{ color: 'var(--app-success-fg)' }}>
+              {changes} {changes === 1 ? 'step' : 'steps'} changed in the editor. Save the workflow to keep{' '}
+              {changes === 1 ? 'it' : 'them'}.
             </span>
-          </span>
-        </div>
+          ) : (
+            'Use changes the step in the editor; save the workflow to keep it.'
+          )}{' '}
+          A step you change is pinned to that runtime and model, so when the runtime runs out of quota it waits instead
+          of moving to your next runtime.
+        </p>
         <Button variant="default" onClick={onClose}>
-          Close
+          Done
         </Button>
       </div>
     </Modal>
   );
 }
 
-function StepsBlock({
-  data,
-  steps,
-  loading,
-  onRetry,
-}: {
-  data: Suggestions | null;
-  steps: Step[];
-  loading: boolean;
-  onRetry: () => void;
-}) {
-  const byKey = new Map((data?.steps ?? []).map((s) => [s.key, s]));
+function Rating({ steps }: { steps: Step[] }) {
   return (
     <div className={classes.section}>
-      <Group gap="sm" mb={8} align="baseline">
-        <span className={classes.label}>Steps</span>
-        {loading && <span className={classes.muted}>Rating {steps.length} steps from their text…</span>}
-      </Group>
-      <div className={`${classes.stepsGrid} ${classes.head}`}>
-        <span>#</span>
-        <span>Step</span>
-        <span>Difficulty</span>
-        <span>Kinds of work it needs</span>
-      </div>
-      {steps.map((step, index) => {
-        const rated = data ? byKey.get(stepKey(step.id)) : undefined;
-        return (
-          <div key={step.id} className={classes.stepsGrid}>
+      <Text>Rating {steps.length} steps from their text…</Text>
+      <span className={classes.faint}>
+        This takes a few seconds the first time; a step is rated again only when its text changes.
+      </span>
+      <div className={classes.list}>
+        {steps.map((step, index) => (
+          <div key={step.id} className={`${classes.rowGrid} ${classes.row}`}>
             <span className={classes.num}>{index + 1}</span>
-            <span style={{ fontWeight: 500 }}>{step.name}</span>
-            <span>
-              {!data && <Skeleton height={18} width={64} />}
-              {rated?.rated && (
-                <span className={classes.pill} data-tone={rated.rung}>
-                  {rated.rung}
-                </span>
-              )}
-              {rated && !rated.rated && <span className={classes.faint}>—</span>}
-            </span>
-            <span>
-              {!data && <Skeleton height={14} width={260} />}
-              {rated?.rated && <KindChips step={rated} />}
-              {rated && !rated.rated && (
-                <Group gap="sm" c="var(--app-warning-fg)">
-                  <span>Could not rate this step. The other steps are rated.</span>
-                  <Button size="compact-xs" variant="default" onClick={onRetry} loading={loading}>
-                    Retry
-                  </Button>
-                </Group>
-              )}
-            </span>
+            <span className={classes.stepName}>{step.name}</span>
+            <Skeleton height={14} width={180} />
+            <Skeleton height={14} width={110} />
+            <span />
           </div>
-        );
-      })}
-      <p className={classes.faint} style={{ margin: '10px 0 0', display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span className={classes.dot} aria-hidden /> can rule a model out. The other kinds of work show what the step
-        does; the difficulty already covers them.
-      </p>
+        ))}
+      </div>
     </div>
   );
 }
 
-function KindChips({ step }: { step: RatedStep }) {
-  if (step.kinds.length === 0) return <span className={classes.faint}>None stands out</span>;
-  return (
-    <span className={classes.chips}>
-      {step.kinds.map((kind) => (
-        <span key={kind.id} className={`${classes.kind} ${kind.deciding ? classes.kindDeciding : ''}`}>
-          {kind.deciding && <span className={classes.dot} aria-label="can rule a model out" />}
-          {kind.label}
-        </span>
-      ))}
-    </span>
-  );
-}
+type Applied = Record<string, { tab: string; previous: StepFields }>;
 
 interface TabsProps extends Props {
-  data: Suggestions | null;
+  data: Suggestions;
   tab: string | null;
   onTab: (tab: string) => void;
   why: string | null;
   onWhy: (key: string | null) => void;
-  applied: Record<string, { tab: string; previous: StepFields }>;
-  setApplied: Dispatch<SetStateAction<Record<string, { tab: string; previous: StepFields }>>>;
+  applied: Applied;
+  setApplied: Dispatch<SetStateAction<Applied>>;
+  loading: boolean;
+  onRetry: () => void;
 }
 
 function RuntimeTabs(props: TabsProps) {
   const { data, tab, onTab, steps, applied, setApplied, onApply } = props;
-  if (!data) {
-    return (
-      <Stack gap={14} py="md">
-        <Text size="sm" c="dimmed">
-          Suggestions appear once the steps are rated. This takes a few seconds the first time; a step is rated again
-          only when its text changes.
-        </Text>
-        {steps.map((step) => (
-          <Skeleton key={step.id} height={44} />
-        ))}
-      </Stack>
-    );
-  }
   if (data.runtimes.length === 0) {
     return (
       <Text py="md" size="sm" c="dimmed">
@@ -271,10 +218,14 @@ function RuntimeTabs(props: TabsProps) {
     );
   }
 
-  const rowsOf = (runtime: SuggestionRuntime) => steps.map((step) => rowFor(props, data, runtime, step));
+  const rowsOf = (runtime: SuggestionRuntime) => steps.map((step, index) => rowFor(props, runtime, step, index));
   const runtime = data.runtimes.find((r) => r.agentType === tab) ?? data.runtimes[0];
   const rows = rowsOf(runtime);
-  const cheaper = rows.filter((row) => row.offer && row.ownRuntime);
+  const ladder = ladderLine(data, runtime);
+  const cheaper = rows.filter((row) => row.offer === 'cheaper');
+  const isApplied = (row: Row) => applied[row.key]?.tab === runtime.agentType;
+  const open = rows.filter((row) => row.offer || !row.rating?.rated || isApplied(row));
+  const quiet = rows.filter((row) => !open.includes(row));
 
   const use = (row: Row) => {
     if (!row.offer || !row.pick) return;
@@ -297,13 +248,28 @@ function RuntimeTabs(props: TabsProps) {
       return next;
     });
   };
+  const renderRow = (row: Row) => (
+    <SuggestionRow
+      key={row.key}
+      row={row}
+      data={data}
+      runtime={runtime}
+      whyOpen={props.why === row.key}
+      onWhy={() => props.onWhy(props.why === row.key ? null : row.key)}
+      applied={isApplied(row)}
+      onUse={() => use(row)}
+      onUndo={() => undo(row)}
+      loading={props.loading}
+      onRetry={props.onRetry}
+    />
+  );
 
   return (
     <Tabs value={runtime.agentType} onChange={(value) => value && onTab(value)}>
       <Group justify="space-between" align="flex-end" wrap="nowrap">
         <Tabs.List aria-label="Runtimes" style={{ flexWrap: 'wrap' }}>
           {data.runtimes.map((r) => {
-            const count = rowsOf(r).filter((row) => row.offer && row.ownRuntime).length;
+            const count = rowsOf(r).filter((row) => row.offer === 'cheaper').length;
             return (
               <Tabs.Tab
                 key={r.agentType}
@@ -321,115 +287,164 @@ function RuntimeTabs(props: TabsProps) {
             );
           })}
         </Tabs.List>
-        <span className={classes.faint} style={{ paddingBottom: 10 }}>
-          Only runtimes you have connected. <Anchor href={profilePath()}>Connect more in your profile</Anchor>
-        </span>
+        <Anchor href={profilePath()} size="xs" pb={10}>
+          Connect more runtimes
+        </Anchor>
       </Group>
-      <Ladder data={data} runtime={runtime} />
-      <div className={`${classes.rowGrid} ${classes.head}`}>
-        <span>#</span>
-        <span>Step</span>
-        <span>Suggested · $ per 1M tokens</span>
-        <span>Also fits</span>
-        <span>Now</span>
-        <span />
+
+      <div className={classes.summary}>
+        <Stack gap={3} style={{ flex: 1 }}>
+          <Summary runtime={runtime} rows={rows} />
+          {ladder && <span className={classes.faint}>{ladder}</span>}
+        </Stack>
+        {cheaper.length > 1 && <Button onClick={() => cheaper.forEach(use)}>Use all {cheaper.length} cheaper</Button>}
       </div>
-      {rows.map((row, index) => (
-        <SuggestionRow
-          key={row.key}
-          index={index}
-          row={row}
-          data={data}
-          runtime={runtime}
-          whyOpen={props.why === row.key}
-          onWhy={() => props.onWhy(props.why === row.key ? null : row.key)}
-          applied={applied[row.key]?.tab === runtime.agentType}
-          onUse={() => use(row)}
-          onUndo={() => undo(row)}
-        />
-      ))}
-      {cheaper.length > 0 && (
-        <Group justify="flex-end" pb="sm">
-          <Button onClick={() => cheaper.forEach(use)}>Use all cheaper ({cheaper.length})</Button>
-        </Group>
+
+      {open.length > 0 && (
+        <>
+          <div className={`${classes.rowGrid} ${classes.head}`}>
+            <span>#</span>
+            <span>Step</span>
+            <span>Now → suggested</span>
+            <span>$ per 1M tokens</span>
+            <span />
+          </div>
+          {open.map(renderRow)}
+        </>
+      )}
+      {quiet.length > 0 && (
+        <>
+          <div className={classes.groupLabel}>
+            <span className={classes.label}>
+              No change · {quiet.length} {quiet.length === 1 ? 'step' : 'steps'}
+            </span>
+          </div>
+          {quiet.map(renderRow)}
+        </>
       )}
     </Tabs>
   );
 }
 
-function Ladder({ data, runtime }: { data: Suggestions; runtime: SuggestionRuntime }) {
+function Summary({ runtime, rows }: { runtime: SuggestionRuntime; rows: Row[] }) {
+  const own = rows.filter((row) => row.ownRuntime);
+  const count = (offer: Offer) => rows.filter((row) => row.offer === offer).length;
+  const steps = (n: number) => `${n} ${n === 1 ? 'step' : 'steps'}`;
+
+  if (own.length === 0) {
+    const enough = rows.filter((row) => row.rating?.rated && row.pick && !row.pick.fallback).length;
+    return (
+      <span className={classes.lead}>
+        A {runtime.label} model is enough for{' '}
+        <strong>
+          {enough} of {steps(rows.length)}
+        </strong>
+        . Using one moves that step to {runtime.label}.
+      </span>
+    );
+  }
+
+  const cheaper = count('cheaper');
+  const stronger = count('stronger');
+  const moves = count('move');
   return (
-    <div className={classes.ladder}>
-      <span className={classes.faint}>{runtime.label} models by difficulty</span>
-      {RUNGS.map((rung) => {
-        const pick = runtime.ladder[rung];
-        return (
-          <span key={rung} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <span className={classes.faint}>{rung}</span>
-            <span style={{ fontWeight: 500 }}>{pick ? modelName(data, pick.modelId, runtime) : '—'}</span>
-            {pick?.fallback && (
-              <span className={classes.pill} data-tone="warn">
-                below the bar
-              </span>
-            )}
-          </span>
-        );
-      })}
-      <span className={classes.faint}>· for a step with no specialist work</span>
-    </div>
+    <span className={classes.lead}>
+      {cheaper > 0 ? (
+        <>
+          <strong>
+            {cheaper} of {steps(own.length)}
+          </strong>{' '}
+          can use a cheaper {runtime.label} model.
+        </>
+      ) : (
+        `No cheaper ${runtime.label} model is enough for its steps.`
+      )}
+      {stronger > 0 && ` ${steps(stronger)} ${stronger === 1 ? 'needs' : 'need'} a stronger one.`}
+      {moves > 0 && ` ${steps(moves)} on other runtimes could move here.`}
+    </span>
   );
 }
 
+function ladderLine(data: Suggestions, runtime: SuggestionRuntime): string | null {
+  const groups: { label: string; rungs: string[] }[] = [];
+  for (const rung of RUNGS) {
+    const pick = runtime.ladder[rung];
+    if (!pick) continue;
+    const label = `${modelName(data, pick.modelId, runtime)}${pick.fallback ? ' (below the bar)' : ''}`;
+    const last = groups[groups.length - 1];
+    if (last?.label === label) last.rungs.push(rung);
+    else groups.push({ label, rungs: [rung] });
+  }
+  if (groups.length === 0) return null;
+  const parts = groups.map((group) => `${group.label} for ${andList(group.rungs)} steps`);
+  return `By difficulty: ${andList(parts)}, unless a step needs more of one kind of work.`;
+}
+
+const andList = (items: string[]) =>
+  items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}` : items[0];
+
+type Offer = 'cheaper' | 'stronger' | 'move';
+
 interface Row {
   key: string;
+  number: number;
   step: Step;
   rating: SuggestionStep | undefined;
   pick: ModelPick | null;
   ownRuntime: boolean;
-  /** The Use button shows. */
-  offer: boolean;
-  idle: string | null;
-  note: string | null;
+  currentId: string | null;
+  /** What the Use button does, when the row has one. */
+  offer: Offer | null;
+  /** The step's current model, or on another runtime's tab the runtime it runs on. */
   now: string;
-  status: ReturnType<typeof nowStatus>;
+  status: NowStatus | null;
+  idle: string | null;
 }
 
-function rowFor(props: TabsProps, data: Suggestions, runtime: SuggestionRuntime, step: Step): Row {
+function rowFor(props: TabsProps, runtime: SuggestionRuntime, step: Step, index: number): Row {
+  const { data } = props;
   const key = stepKey(step.id);
   const rating = data.steps.find((s) => s.key === key);
   const pick = runtime.picks[key] ?? null;
   const stepRuntime = runtimeOf(step, props.defaultRuntime);
   const ownRuntime = stepRuntime === runtime.agentType;
   const currentId = currentModelOf(step, props.defaultRuntime, props.runtimes);
-  const base = { key, step, rating, pick, ownRuntime, offer: false, idle: null, note: null };
-  const stepLabel = data.runtimes.find((r) => r.agentType === stepRuntime)?.label ?? stepRuntime ?? 'its runtime';
+  const base = {
+    key,
+    number: index + 1,
+    step,
+    rating,
+    pick,
+    ownRuntime,
+    currentId,
+    offer: null,
+    status: null,
+    idle: null,
+  };
 
   if (!ownRuntime) {
-    const now = `Runs on ${stepLabel}`;
-    if (!rating?.rated || !pick) return { ...base, now, status: null };
-    const note = `Moves the step to ${runtime.label}${pick.fallback ? ', below the bar' : ''}`;
-    return { ...base, offer: true, note, now, status: null };
+    const now = data.runtimes.find((r) => r.agentType === stepRuntime)?.label ?? stepRuntime ?? 'Its runtime';
+    if (!rating?.rated || !pick) return { ...base, now, idle: rating?.rated ? 'no rated model' : null };
+    return { ...base, now, offer: 'move' };
   }
 
   const name = modelName(data, currentId, runtime);
-  const now = step.preferredModel ? name : `Default${currentId ? ` · ${name}` : ''}`;
-  if (!rating?.rated || !pick) return { ...base, now, status: null };
+  const now = step.preferredModel ? name : `Default${currentId ? ` (${name})` : ''}`;
+  if (!rating?.rated) return { ...base, now };
+  if (!pick) return { ...base, now, idle: 'no rated model' };
 
   const status = nowStatus(data, rating, currentId);
   const pickKey = data.modelKeys[pick.modelId];
   if (currentId && pickKey && data.modelKeys[currentId] === pickKey) {
-    return { ...base, idle: 'Already on it', now, status };
+    const idle = pick.fallback ? `the strongest ${runtime.label} model` : 'already the cheapest that is enough';
+    return { ...base, now, status, idle };
   }
-  if (!isCheaper(data, pick.modelId, currentId)) {
-    return { ...base, idle: 'Only cheaper models are offered here', now, status };
-  }
-  const notes = [step.requiredAgentRuntime ? null : `Also pins the step to ${runtime.label}`];
-  if (pick.fallback) notes.push('below the bar');
-  return { ...base, offer: true, note: notes.filter(Boolean).join(', ') || null, now, status };
+  if (isCheaper(data, pick.modelId, currentId)) return { ...base, now, status, offer: 'cheaper' };
+  if (status?.kind === 'below' || status?.kind === 'weak') return { ...base, now, status, offer: 'stronger' };
+  return { ...base, now, status, idle: 'no cheaper model is enough' };
 }
 
 function SuggestionRow({
-  index,
   row,
   data,
   runtime,
@@ -438,8 +453,9 @@ function SuggestionRow({
   applied,
   onUse,
   onUndo,
+  loading,
+  onRetry,
 }: {
-  index: number;
   row: Row;
   data: Suggestions;
   runtime: SuggestionRuntime;
@@ -448,105 +464,115 @@ function SuggestionRow({
   applied: boolean;
   onUse: () => void;
   onUndo: () => void;
+  loading: boolean;
+  onRetry: () => void;
 }) {
   const rated = row.rating?.rated ? row.rating : null;
-  const pickModel = row.pick ? scoredModel(data, row.pick.modelId) : null;
+  const quiet = !row.offer && !applied && rated;
+  const pickName = row.pick ? modelName(data, row.pick.modelId, runtime) : null;
+  const below = <span className={classes.warn}> · below the bar</span>;
+  const showPick = row.pick && (row.offer || applied);
+
   return (
-    <div className={classes.row} role="group" aria-label={row.step.name}>
+    <div className={`${classes.row} ${quiet ? classes.quiet : ''}`} role="group" aria-label={row.step.name}>
       <div className={classes.rowGrid}>
-        <span className={classes.num}>{index + 1}</span>
+        <span className={classes.num}>{row.number}</span>
         <Stack gap={4} align="flex-start">
-          <span style={{ fontWeight: 500 }}>{row.step.name}</span>
+          <Group gap={8} wrap="nowrap">
+            <span className={classes.stepName}>{row.step.name}</span>
+            {rated && <span className={classes.tag}>{rated.rung}</span>}
+          </Group>
           {rated && row.pick && (
-            <UnstyledButton onClick={onWhy} aria-expanded={whyOpen} className={classes.muted}>
-              <Group gap={4}>
-                <IconChevronRight
-                  size={12}
-                  style={{ transform: whyOpen ? 'rotate(90deg)' : undefined, transition: 'transform 0.12s' }}
-                  aria-hidden
-                />
-                Why
-              </Group>
+            <UnstyledButton onClick={onWhy} aria-expanded={whyOpen} className={classes.whyToggle}>
+              <IconChevronRight
+                size={12}
+                style={{ transform: whyOpen ? 'rotate(90deg)' : undefined, transition: 'transform 0.12s' }}
+                aria-hidden
+              />
+              Why
             </UnstyledButton>
           )}
         </Stack>
+
         <div>
-          {!rated && (
-            <>
-              <div style={{ color: 'var(--app-warning-fg)', fontWeight: 500 }}>Not rated</div>
-              <div className={classes.muted}>Retry the rating above</div>
-            </>
-          )}
-          {rated && !row.pick && (
-            <>
-              <div style={{ color: 'var(--app-warning-fg)', fontWeight: 500 }}>No rated {runtime.label} model</div>
-              <div className={classes.muted}>None of this runtime&apos;s models is in the scores file</div>
-            </>
-          )}
-          {rated && row.pick && (
-            <>
-              <div className={classes.suggested}>
-                <span>{modelName(data, row.pick.modelId, runtime)}</span>
-                <span className={classes.mono}>{formatPrice(pickModel?.blendedPrice)}</span>
-              </div>
-              {row.pick.fallback && (
-                <Stack gap={3} mt={4} align="flex-start">
-                  <span className={classes.pill} data-tone="warn">
-                    below the bar
-                  </span>
-                  <span className={classes.muted}>No {runtime.label} model reaches the bar; this is the strongest</span>
-                </Stack>
+          {!rated ? (
+            <Group gap="sm" c="var(--app-warning-fg)">
+              <span>Could not rate this step</span>
+              <Button size="compact-xs" variant="default" onClick={onRetry} loading={loading}>
+                Retry
+              </Button>
+            </Group>
+          ) : (
+            <span>
+              <span className={showPick ? classes.muted13 : undefined}>{row.now}</span>
+              {row.ownRuntime && row.status?.kind === 'unrated' && (
+                <span className={classes.faint}> · {row.status.label}</span>
               )}
-            </>
-          )}
-        </div>
-        <Stack gap={3} className={classes.muted}>
-          {rated && row.pick && row.pick.alsoFits.length > 0
-            ? row.pick.alsoFits.map((id) => (
-                <span key={id}>
-                  {modelName(data, id, runtime)}{' '}
-                  <span className={classes.mono}>{formatPrice(scoredModel(data, id)?.blendedPrice)}</span>
-                </span>
-              ))
-            : '—'}
-        </Stack>
-        <Group gap="6px 8px">
-          <span style={{ color: row.ownRuntime ? undefined : 'var(--app-text-tertiary)' }}>{row.now}</span>
-          {row.status && (
-            <span className={classes.pill} data-tone={row.status.kind === 'fits' ? 'fits' : 'warn'}>
-              {row.status.label}
+              {row.ownRuntime && (row.status?.kind === 'below' || row.status?.kind === 'weak') && (
+                <span className={classes.warn}> · {row.status.label}</span>
+              )}
+              {showPick && (
+                <>
+                  <span className={classes.faint}> → </span>
+                  <strong>{pickName}</strong>
+                  {row.pick?.fallback && below}
+                </>
+              )}
             </span>
           )}
-        </Group>
+        </div>
+
+        <div>{rated && <PriceCell row={row} data={data} runtime={runtime} />}</div>
+
         <div className={classes.useCell}>
           {applied ? (
             <span className={classes.applied}>
               <IconCheck size={14} aria-hidden />
-              {row.ownRuntime
-                ? `Set to ${modelName(data, row.pick?.modelId ?? null, runtime)}`
-                : `Moved to ${runtime.label}`}
+              {row.ownRuntime ? `Set to ${pickName}` : `Moved to ${runtime.label}`}
               <UnstyledButton onClick={onUndo} className={classes.muted} style={{ textDecoration: 'underline' }}>
                 Undo
               </UnstyledButton>
             </span>
-          ) : row.offer && row.pick ? (
-            <>
-              <Button size="compact-sm" variant="light" onClick={onUse}>
-                {row.ownRuntime ? `Use ${modelName(data, row.pick.modelId, runtime)}` : `Use on ${runtime.label}`}
-              </Button>
-              {row.note && <span className={classes.faint}>{row.note}</span>}
-            </>
           ) : (
-            row.idle && (
-              <span className={classes.faint} style={{ paddingTop: 6 }}>
-                {row.idle}
-              </span>
+            row.offer &&
+            row.pick && (
+              <>
+                <Button size="compact-sm" variant={row.offer === 'stronger' ? 'default' : 'light'} onClick={onUse}>
+                  {row.offer === 'move' ? `Use on ${runtime.label}` : `Use ${pickName}`}
+                </Button>
+                {row.offer !== 'move' && !row.step.requiredAgentRuntime && (
+                  <span className={classes.faint}>also pins it to {runtime.label}</span>
+                )}
+              </>
             )
           )}
         </div>
       </div>
-      {whyOpen && rated && row.pick && <WhyPanel data={data} runtime={runtime} step={rated} pick={row.pick} />}
+      {whyOpen && rated && row.pick && <WhyPanel data={data} runtime={runtime} step={rated} row={row} />}
     </div>
+  );
+}
+
+function PriceCell({ row, data, runtime }: { row: Row; data: Suggestions; runtime: SuggestionRuntime }) {
+  if (!row.pick) return <span className={classes.faint}>None of {runtime.label}&apos;s models is rated</span>;
+  if (row.idle) return <span className={classes.faint}>{row.idle}</span>;
+  const pickPrice = formatPrice(scoredModel(data, row.pick.modelId)?.blendedPrice);
+  if (row.offer === 'move' || !row.ownRuntime) return <span className={classes.mono}>{pickPrice}</span>;
+
+  const change = priceChange(data, row.pick.modelId, row.currentId);
+  const currentPrice = scoredModel(data, row.currentId)?.blendedPrice;
+  return (
+    <span>
+      <span className={classes.mono}>
+        {currentPrice != null && `${formatPrice(currentPrice)} → `}
+        {pickPrice}
+      </span>
+      {row.offer === 'stronger' ? (
+        <span className={classes.more}> costs more</span>
+      ) : (
+        change != null && change < 0 && <span className={classes.save}> −{Math.abs(change)}%</span>
+      )}
+    </span>
   );
 }
 
@@ -554,82 +580,95 @@ function WhyPanel({
   data,
   runtime,
   step,
-  pick,
+  row,
 }: {
   data: Suggestions;
   runtime: SuggestionRuntime;
   step: RatedStep;
-  pick: ModelPick;
+  row: Row;
 }) {
+  const pick = row.pick as ModelPick;
   const bar = data.bars[step.rung];
-  const anchor = data.models[bar.model];
+  const anchor = data.models[bar.model]?.name ?? bar.model;
   const model = scoredModel(data, pick.modelId);
   const name = modelName(data, pick.modelId, runtime);
   const groups = [...new Map(step.kinds.map((k) => [k.group, k])).values()];
   const deciding = new Set(step.decidingGroups);
 
-  let pickText = `${name} is at ${model?.level}`;
-  if (pick.fallback) {
-    pickText = `No ${runtime.label} model reaches it. ${name} is the strongest ${runtime.label} model, at ${model?.level}, so it is offered with a warning.`;
-  } else if (data.modelKeys[pick.modelId] === bar.model) {
-    pickText = `${name} is the bar model itself.`;
-  } else {
-    pickText += step.decidingGroups.length ? ` and is not weak at ${groupList(data, step.decidingGroups)}.` : '.';
-  }
-
   return (
     <div className={classes.why}>
-      <div className={classes.whyColumn}>
-        <span className={classes.label}>The bar</span>
-        <span>
-          A {step.rung} step needs a model at level {bar.level} or above: the level of {anchor?.name ?? bar.model}.
-        </span>
-        <span className={classes.muted} style={{ fontSize: 13 }}>
-          {pickText}
-        </span>
-        {model && (
-          <span className={classes.faint}>
-            Level from {model.basedOn.benchmarks} benchmarks in {model.basedOn.sources} sources.
-          </span>
-        )}
-      </div>
-      <div className={classes.whyColumn}>
-        <span className={classes.label}>On what the step needs</span>
-        {groups.length === 0 && (
-          <span className={classes.muted} style={{ fontSize: 13 }}>
-            None for this step: the bar alone decides.
-          </span>
-        )}
-        {groups.map((kind) => {
-          const category = model?.categories[kind.group];
-          return (
-            <Stack key={kind.group} gap={1}>
-              <Group gap={6}>
-                {deciding.has(kind.group) && <span className={classes.dot} aria-label="can rule a model out" />}
-                <span style={{ fontWeight: 500 }}>{data.groups[kind.group] ?? kind.group}</span>
-                <span className={classes.muted} style={{ fontSize: 13 }}>
-                  {category ? `· level ${category.level}, ${category.confidence} confidence` : '· not rated'}
-                </span>
-                {category?.weak && (
-                  <span className={classes.pill}>
-                    {deciding.has(kind.group) ? 'weak here' : 'weak here, does not rule it out'}
-                  </span>
-                )}
-              </Group>
-              {category?.evidence && <Evidence evidence={category.evidence} />}
-            </Stack>
-          );
-        })}
-      </div>
-      <div className={classes.whyColumn}>
-        <span className={classes.label}>Ruled out</span>
-        <RuledOut data={data} runtime={runtime} pick={pick} />
-        <Anchor href={METHOD_URL} target="_blank" size="xs" mt={4}>
-          How models are rated: the method, every benchmark and its source
-        </Anchor>
+      <p className={classes.whyLead}>{whyLead(data, runtime, step, row)}</p>
+      <div className={classes.whyColumns}>
+        <div className={classes.whyColumn}>
+          <span className={classes.label}>What the step needs</span>
+          {groups.length === 0 && (
+            <span className={classes.muted13}>Nothing specialist: the difficulty alone decides.</span>
+          )}
+          {groups.map((kind) => {
+            const category = model?.categories[kind.group];
+            const decides = deciding.has(kind.group);
+            const notes = [
+              decides ? 'decides' : null,
+              category ? `${name} at ${category.level}` : `${name} not rated`,
+              category && category.confidence !== 'high' ? `${category.confidence} confidence` : null,
+              category?.weak ? (decides ? 'weak here' : 'weak here, does not decide') : null,
+            ].filter(Boolean);
+            return (
+              <Stack key={kind.group} gap={1}>
+                <Group gap={6} wrap="nowrap" align="baseline">
+                  {decides && <span className={classes.dot} aria-label="decides" />}
+                  <span style={{ fontWeight: 500 }}>{data.groups[kind.group] ?? kind.group}</span>
+                  <span className={classes.muted13}>· {notes.join(', ')}</span>
+                </Group>
+                {category?.evidence && <Evidence evidence={category.evidence} />}
+              </Stack>
+            );
+          })}
+        </div>
+        <div className={classes.whyColumn}>
+          <span className={classes.label}>Other {runtime.label} models</span>
+          <OtherModels data={data} runtime={runtime} pick={pick} />
+          {model && (
+            <span className={classes.faint}>
+              Bar {bar.level}, the level of {anchor}; {name} at {model.level}, from {model.basedOn.benchmarks}{' '}
+              benchmarks in {model.basedOn.sources} sources.
+            </span>
+          )}
+          <Anchor href={METHOD_URL} target="_blank" size="xs">
+            How models are rated, with every benchmark
+          </Anchor>
+        </div>
       </div>
     </div>
   );
+}
+
+function whyLead(data: Suggestions, runtime: SuggestionRuntime, step: RatedStep, row: Row): string {
+  const pick = row.pick as ModelPick;
+  const anchor = data.models[data.bars[step.rung].model]?.name ?? data.bars[step.rung].model;
+  const name = modelName(data, pick.modelId, runtime);
+  const pickPrice = scoredModel(data, pick.modelId)?.blendedPrice ?? Infinity;
+
+  let lead: string;
+  if (pick.fallback) {
+    lead = `No ${runtime.label} model reaches the bar of a ${step.rung} step, the level of ${anchor}. ${name} is the strongest, so it is suggested, marked below the bar.`;
+  } else {
+    const weakCheaper = pick.ruledOut
+      .filter((out) => out.reason === 'weak')
+      .map((out) => ({ out, price: scoredModel(data, out.modelId)?.blendedPrice ?? Infinity }))
+      .filter(({ price }) => price < pickPrice)
+      .sort((a, b) => a.price - b.price)[0]?.out;
+    if (weakCheaper) {
+      lead = `${modelName(data, weakCheaper.modelId, runtime)} would be enough for a ${step.rung} step, but it is weak at ${groupList(data, weakCheaper.weakAt)}, which this step needs. ${name} is the cheapest ${runtime.label} model that is not.`;
+    } else {
+      const needs = step.decidingGroups.length ? ` and not weak at ${groupList(data, step.decidingGroups)}` : '';
+      lead = `A ${step.rung} step needs a model at least as good as ${anchor}${needs}. ${name} is the cheapest ${runtime.label} model that is.`;
+    }
+  }
+  if (row.offer === 'stronger' && row.status) {
+    lead += ` The step runs on ${row.now} now, which is ${row.status.label}.`;
+  }
+  return lead;
 }
 
 function Evidence({ evidence }: { evidence: BenchmarkEvidence }) {
@@ -646,31 +685,37 @@ function Evidence({ evidence }: { evidence: BenchmarkEvidence }) {
 
 const SHOWN = 4;
 
-function RuledOut({ data, runtime, pick }: { data: Suggestions; runtime: SuggestionRuntime; pick: ModelPick }) {
+function OtherModels({ data, runtime, pick }: { data: Suggestions; runtime: SuggestionRuntime; pick: ModelPick }) {
+  const list = (names: string[]) =>
+    names.length > SHOWN ? `${names.slice(0, SHOWN).join(', ')} and ${names.length - SHOWN} more` : names.join(', ');
   const grouped = new Map<string, string[]>();
   for (const out of pick.ruledOut) {
     const reason = out.reason === 'below' ? 'below the bar' : `weak at ${groupList(data, out.weakAt)}`;
     const level = scoredModel(data, out.modelId)?.level;
-    grouped.set(reason, [...(grouped.get(reason) ?? []), `${modelName(data, out.modelId, runtime)} (${level})`]);
+    const label = `${modelName(data, out.modelId, runtime)}${level ? ` (${level})` : ''}`;
+    grouped.set(reason, [...(grouped.get(reason) ?? []), label]);
   }
   const unrated = runtime.models.filter((m) => !data.modelKeys[m.modelId]).map((m) => m.displayName);
-  if (grouped.size === 0 && unrated.length === 0) {
-    return <span className={classes.muted}>Nothing: every rated model fits.</span>;
+
+  if (pick.alsoFits.length === 0 && grouped.size === 0 && unrated.length === 0) {
+    return <span className={classes.muted13}>None: it is the only one.</span>;
   }
-  const list = (names: string[]) =>
-    names.length > SHOWN ? `${names.slice(0, SHOWN).join(', ')} and ${names.length - SHOWN} more` : names.join(', ');
   return (
     <>
+      {pick.alsoFits.length > 0 && (
+        <span className={classes.muted13}>
+          Also enough:{' '}
+          {pick.alsoFits
+            .map((id) => `${modelName(data, id, runtime)} ${formatPrice(scoredModel(data, id)?.blendedPrice)}`)
+            .join(', ')}
+        </span>
+      )}
       {[...grouped].map(([reason, names]) => (
-        <span key={reason} className={classes.muted} style={{ fontSize: 13 }}>
+        <span key={reason} className={classes.muted13}>
           {list(names)}: {reason}
         </span>
       ))}
-      {unrated.length > 0 && (
-        <span className={classes.muted} style={{ fontSize: 13 }}>
-          {list(unrated)}: not rated
-        </span>
-      )}
+      {unrated.length > 0 && <span className={classes.muted13}>{list(unrated)}: not rated</span>}
     </>
   );
 }

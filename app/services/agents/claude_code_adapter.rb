@@ -1084,6 +1084,17 @@ module Agents
       chosen_inference(credentials) == "claudeAiOauth"
     end
 
+    def billing_profile(credentials)
+      case chosen_inference(credentials)
+      when "claudeAiOauth"
+        oauth = with_subscription_type(credentials["claudeAiOauth"], credentials["oauthAccount"])
+        { "billing_mode" => "subscription", "subscription_type" => oauth["subscriptionType"].presence,
+          "inference_provider" => "anthropic" }.compact
+      when PLATFORM_OAUTH_KEY, "primaryApiKey" then { "billing_mode" => "api_usage", "inference_provider" => "anthropic" }
+      when BEDROCK_KEY then { "billing_mode" => "api_usage", "inference_provider" => "aws_bedrock" }
+      end
+    end
+
     # @param credentials [Hash] decrypted credential data
     # @return [Hash, nil] nil when the credential has no subscription windows at
     #   all; otherwise { status:, windows:, extra_usage: } with status one of

@@ -20,6 +20,7 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
     review = load_review
     read_notifications_about(review)
     page = review.page
+    shown = page.served? && review.page_version.positive? ? page.versions.find_by(number: latest_number(page, review)) : nil
     render inertia: "Projects/Reviews/ReviewScreen", props: {
       review: PageReviewResource.new(review).to_h,
       submissions: review.submissions.map { |submission| PageReviewSubmissionResource.new(submission).to_h },
@@ -28,6 +29,7 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
       canvas_url: page.served? && review.page_version.positive? ? Pages::Urls.canvas_url(page, latest_number(page, review)) : nil,
       canvas_version: page.served? && review.page_version.positive? ? latest_number(page, review) : nil,
       canvas_origin: Pages::Urls.canvas_origin(page),
+      documents: shown ? Pages::Documents.props(page, shown) : [],
       page_id: page.id,
       can_close: review.gated? && review.open?,
       cable_stream: inertia_cable_stream(page)

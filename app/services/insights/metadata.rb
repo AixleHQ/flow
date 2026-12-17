@@ -16,6 +16,7 @@ module Insights
 
     def to_h
       settings = @project&.insights_settings || {}
+      billing = @session.agent_billing
       {
         "aixle_flow.version" => Settings.app.version.to_s.presence,
         "aixle_flow.company.id" => @session.company_id || @project&.company_id,
@@ -26,6 +27,9 @@ module Insights
         "aixle_flow.workflow_run.id" => @session.step_run&.workflow_run_id,
         "aixle_flow.step_run.id" => @session.step_run&.id,
         "aixle_flow.agent.type" => @session.agent_type,
+        "aixle_flow.agent.billing_mode" => billing["billing_mode"],
+        "aixle_flow.agent.subscription_type" => (billing["subscription_type"] if billing["billing_mode"] == "subscription"),
+        "aixle_flow.agent.inference_provider" => billing["inference_provider"],
         "user.email" => @session.user&.email,
         "insights.project.id" => settings["project_id"].presence,
         "vcs.repository.url.full" => repository_url

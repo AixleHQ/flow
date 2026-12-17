@@ -374,6 +374,11 @@ module Agents
       {}
     end
 
+    # Every Kiro login spends its plan's credits.
+    def billing_profile(credentials)
+      { "billing_mode" => "subscription" } if credentials["state_b64"].present?
+    end
+
     # Not meaningful for this runtime: the credential is a binary blob, not a document
     # the CLI merges. #config_files is what actually writes the container's state.
     def generate_config(credentials, _workflow_config = {})

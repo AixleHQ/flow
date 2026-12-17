@@ -92,6 +92,10 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
 .msg-body code { font: 12px var(--mono); padding: 1px 4px; border-radius: 4px; background: rgba(175, 184, 193, .25); }
 .msg-body pre { margin: 0 0 6px; padding: 8px; overflow-x: auto; border-radius: 6px; background: #f6f8fa; border: 1px solid var(--border-soft); }
 .msg-body pre code { padding: 0; background: none; }
+.msg-body h4 { margin: 8px 0 4px; font-size: 14px; }
+.msg-body h4:first-child { margin-top: 0; }
+.msg-body li > ul, .msg-body li > ol, .msg-body li > p { margin: 4px 0 0; }
+.msg-body > :last-child { margin-bottom: 0; }
 .chat-status { margin: 0; padding: 6px 12px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border-soft); }
 .chat-status:empty { display: none; }
 .composer { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 12px; border-top: 1px solid var(--border-soft); }
@@ -101,7 +105,7 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
 /* Review */
 .review { overflow-y: auto; padding: 12px 14px; gap: 10px; }
 .review h2 { margin: 0; font-size: 15px; }
-.review-request { margin: 0; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0; white-space: pre-wrap; }
+.review-request { margin: 0; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 6px 6px 0; overflow-wrap: anywhere; }
 .review-request:empty { display: none; }
 .review p.small { margin: 0; }
 .notes { display: flex; flex-direction: column; gap: 10px; }
