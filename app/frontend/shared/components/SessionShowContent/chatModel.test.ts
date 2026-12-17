@@ -5,9 +5,11 @@ import { buildToolEntry } from 'test/factories/chatEntry';
 import {
   buildTurns,
   type ChatEntry,
+  commandsFor,
   diffStat,
   duration,
   exploreLabel,
+  leadingCommand,
   mergeChat,
   nextPollDelay,
   type ChatResponse,
@@ -134,6 +136,7 @@ describe('mergeChat', () => {
     live: true,
     entries: [],
     updates: [],
+    commands: null,
     cursor: 'c',
     reset: false,
     ...o,
@@ -160,9 +163,46 @@ describe('mergeChat', () => {
     expect(mergeChat(first, read({ reset: true, entries: [] })).entries).toEqual([]);
   });
 
+  it('keeps the commands the CLI listed until a read lists them again', () => {
+    const listed = [{ name: 'compact', description: null, hint: null }];
+    const first = mergeChat(null, read({ reset: true, commands: listed }));
+    const later = mergeChat(first, read({ entries: [running] }));
+
+    expect(later.commands).toEqual(listed);
+    expect(mergeChat(later, read({ commands: [] })).commands).toEqual([]);
+    expect(mergeChat(later, read({ reset: true })).commands).toEqual([]);
+  });
+
   it('polls quickly while things happen and backs off to 15 seconds', () => {
     expect(nextPollDelay(9000, true)).toBe(2000);
     expect(nextPollDelay(2000, false)).toBe(3000);
     expect(nextPollDelay(14000, false)).toBe(15000);
+  });
+});
+
+describe('commands', () => {
+  const command = (name: string) => ({ name, description: null, hint: null });
+  const listed = ['review', 'compact', 'code-review', 'memory', 'memory show', 'memory list'].map(command);
+  const names = (text: string) => commandsFor(text, listed).map((c) => c.name);
+
+  it('offers every command for a lone slash, those starting with what was typed first', () => {
+    expect(names('/')).toHaveLength(6);
+    expect(names('/rev')).toEqual(['review', 'code-review']);
+    expect(names('/mem')).toEqual(['memory', 'memory show', 'memory list']);
+  });
+
+  it('past a space offers only subcommands, and nothing once the text is the argument', () => {
+    expect(names('/memory ')).toEqual(['memory show', 'memory list']);
+    expect(names('/memory s')).toEqual(['memory show']);
+    expect(names('/review the last commit')).toEqual([]);
+    expect(names('hello /review')).toEqual([]);
+    expect(names('/review\nmore')).toEqual([]);
+  });
+
+  it('finds the longest listed command a message starts with', () => {
+    expect(leadingCommand('/memory show now', listed)).toEqual({ name: 'memory show', rest: ' now' });
+    expect(leadingCommand('/compact', listed)).toEqual({ name: 'compact', rest: '' });
+    expect(leadingCommand('/compactly', listed)).toBeNull();
+    expect(leadingCommand('/unknown thing', listed)).toBeNull();
   });
 });

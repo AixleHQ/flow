@@ -1,0 +1,45 @@
+
+  [38;2;99;168;248m>_ [1m[39mOpenAI Codex[0;2m (v0.173.0)[0m
+     [2m/workspace[0m
+[2m  permissions: [0;1m[38;5;5mYOLO mode[0m
+
+  [1m[38;2;243;139;168mTip:[0m Maximize usage with GPT-6.1 Sol. Try it on complex work for near-Astra performance at a lower cost.
+
+[48;2;68;68;68m
+[1;2m› [0m[38;2;238;238;238m[48;2;68;68;68mThis is a probe of the platform. Do exactly this:[39m
+
+  [38;5;12m1. [38;2;238;238;238mRun the shell command [38;2;166;227;161mecho probe-ok[38;2;238;238;238m once.[39m
+  [38;5;12m2. [38;2;238;238;238mReply with the single word DONE-ONE and end your turn. Do NOT call any aixle-tools tool in this turn,[39m
+  [38;2;238;238;238m   not even finish_session: the platform will send you one more message.[39m
+
+  [38;5;12m3. [38;2;238;238;238mWhen that next message arrives, follow it.[39m
+
+
+[2m[49m• [0mI’ll run the command once.
+
+[1m[38;5;2m•[0m [1mRan[0m [38;2;137;180;250mecho[38;2;205;214;244m probe-ok[39m
+[2m  └ probe-ok[0m
+
+[2m• [0mDONE-ONE
+
+[2m  Worked for 7s • 14:29[0m
+
+
+[1m›[0m [2mAsk Codex to do anything[0m
+
+  [38;2;246;226;183mGPT-6.3-Astra default[39m · [38;2;171;223;167m/workspace[39m · [38;2;235;160;172mRun probe command[39m
+  [1m←[0m for agents · [1m?[0m for shortcuts
+
+
+
+
+
+
+
+
+
+
+
+
+
+

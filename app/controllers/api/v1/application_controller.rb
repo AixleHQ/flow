@@ -63,7 +63,7 @@ module Api
 
       def read_only_request?
         if (company = backstop_company)
-          membership = current_user.company_memberships.active.find_by(company_id: company.id)
+          membership = current_user.company_memberships.usable.find_by(company_id: company.id)
           membership.nil? || membership.viewer?
         else
           current_user.active_memberships.none? || current_user.active_memberships.all?(&:viewer?)

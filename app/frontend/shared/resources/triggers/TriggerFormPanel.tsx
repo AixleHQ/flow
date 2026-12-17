@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import {
   Button,
+  Checkbox,
   type ComboboxData,
   type ComboboxItem,
   CopyButton,
@@ -248,6 +249,7 @@ export function TriggerFormPanel({
 
   const [cron, setCron] = useState(editing?.schedule_config?.cron ?? '0 9 * * 1-5');
   const [timezone, setTimezone] = useState(editing?.schedule_config?.timezone ?? 'UTC');
+  const [skipWhileRunning, setSkipWhileRunning] = useState(editing?.schedule_config?.skip_while_running ?? false);
 
   const [subjectPolicy, setSubjectPolicy] = useState(editing?.subject_policy ?? 'none');
   const [subjectColumnId, setSubjectColumnId] = useState<string | null>(
@@ -345,7 +347,11 @@ export function TriggerFormPanel({
         }
         Object.assign(filter, conditionPredicate(condition));
       } else if (kind === 'schedule') {
-        trigger.schedule_config = { cron: cron.trim(), timezone: timezone.trim() || 'UTC' };
+        trigger.schedule_config = {
+          cron: cron.trim(),
+          timezone: timezone.trim() || 'UTC',
+          skip_while_running: skipWhileRunning,
+        };
       }
       trigger.filter_predicate = filter;
       trigger.subject_policy = subjectPolicy;
@@ -430,6 +436,7 @@ export function TriggerFormPanel({
     condition,
     cron,
     timezone,
+    skipWhileRunning,
     subjectPolicy,
     subjectColumnId,
     subjectTitleTemplate,
@@ -467,6 +474,7 @@ export function TriggerFormPanel({
     condition,
     cron,
     timezone,
+    skipWhileRunning,
     subjectPolicy,
     subjectColumnId,
     subjectTitleTemplate,
@@ -880,6 +888,17 @@ export function TriggerFormPanel({
                         },
                       }}
                     />
+                  </div>
+                  <div style={{ marginBottom: 12 }}>
+                    <Checkbox
+                      label="Skip while the last run is still going"
+                      checked={skipWhileRunning}
+                      onChange={(e) => setSkipWhileRunning(e.currentTarget.checked)}
+                    />
+                    <div style={{ fontSize: 12, color: 'var(--app-text-tertiary)', marginTop: 4, lineHeight: 1.5 }}>
+                      When it is time to run and the run this trigger started before has not ended, nothing starts until
+                      the next time. Left off, a new run starts on time even if the one before is still going.
+                    </div>
                   </div>
                   <div style={{ marginBottom: 12 }}>
                     <label

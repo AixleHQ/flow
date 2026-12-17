@@ -51,6 +51,20 @@ func (s *Server) serveCanvas(w http.ResponseWriter, r *http.Request, id string) 
 		w.Write(body)
 		return
 	}
+	if name, ok := strings.CutPrefix(r.URL.Path, "/_flow/viewer/"); ok {
+		f, found := assets.ViewerFile(name)
+		if !found {
+			plain(w, http.StatusNotFound, "Not found")
+			return
+		}
+		w.Header().Set("Content-Type", f.ContentType)
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Header().Set("Content-Length", strconv.Itoa(len(f.Body)))
+		if r.Method != http.MethodHead {
+			w.Write(f.Body)
+		}
+		return
+	}
 	rest, ok := strings.CutPrefix(r.URL.Path, "/v/")
 	if !ok {
 		plain(w, http.StatusNotFound, "Not found")
@@ -96,6 +110,15 @@ func (s *Server) serveCanvas(w http.ResponseWriter, r *http.Request, id string) 
 		return
 	}
 	defer obj.Body.Close()
+
+	// A document a page holds (a .docx, a PDF, a sheet, an image), asked for its view:
+	// Flow's viewer shows it on this origin, and the toolkit's comments work on it.
+	if r.URL.Query().Get("view") == "document" {
+		if kind := assets.ViewerKind(parts[2]); kind != "" {
+			s.serveViewer(w, r, id, kind, parts[2])
+			return
+		}
+	}
 
 	ct := storage.ContentType(key)
 	h := w.Header()
@@ -147,6 +170,22 @@ func (s *Server) serveHTML(w http.ResponseWriter, r *http.Request, id string, n 
 	}
 	io.Copy(w, rest)
 	w.Write(toolkitTag)
+}
+
+// serveViewer answers a document's view: the viewer's page, which reads the file from
+// the same address without the query. Only this page may fetch from its own origin; a
+// page's HTML keeps `connect-src 'none'`.
+func (s *Server) serveViewer(w http.ResponseWriter, r *http.Request, id, kind, file string) {
+	body := assets.ViewerHTML(kind, file)
+	h := w.Header()
+	h.Set("Content-Security-Policy", s.viewerCSP(id))
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "private, max-age=300")
+	h.Set("Content-Length", strconv.Itoa(len(body)))
+	if r.Method == http.MethodHead {
+		return
+	}
+	w.Write(body)
 }
 
 func (s *Server) takeHTMLRead() bool {

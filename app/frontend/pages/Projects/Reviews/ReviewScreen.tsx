@@ -1,6 +1,24 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Anchor, Badge, Button, Group, Radio, Stack, Text, Textarea, Title } from '@mantine/core';
-import { IconBrowser, IconChevronLeft, IconRotateClockwise } from '@tabler/icons-react';
+import {
+  ActionIcon,
+  Anchor,
+  Badge,
+  Button,
+  Popover,
+  SegmentedControl,
+  Spoiler,
+  Stack,
+  Tabs,
+  Text,
+  Textarea,
+} from '@mantine/core';
+import {
+  IconArrowUpRight,
+  IconBrowser,
+  IconChevronLeft,
+  IconInfoCircle,
+  IconRotateClockwise,
+} from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { PageReview, PageReviewSubmission, Project } from '@/types/generated';
@@ -10,10 +28,13 @@ import { formatDateMedium } from 'shared/lib/formatDate';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
 import { MAX_NOTES, needsText, noteFromCanvas } from 'shared/resources/reviews/canvasMessages';
+import { CanvasViewControls } from 'shared/resources/reviews/CanvasViewControls';
 import { type PendingNote, reviewDraftKey, useNoteDraft } from 'shared/resources/reviews/noteDraft';
 import { PendingNotes } from 'shared/resources/reviews/PendingNotes';
+import { ReviewNote } from 'shared/resources/reviews/ReviewNote';
 import { NOTE_LABEL_ORDER, NOTE_LABELS, plural, REVIEW_VERDICTS } from 'shared/resources/reviews/reviewNotes';
 import { ReviewSubmissionList } from 'shared/resources/reviews/ReviewSubmissionList';
+import { type CanvasDocument, PAGE_VIEW, useCanvasDocuments } from 'shared/resources/reviews/useCanvasDocuments';
 import {
   acceptCompanyProjectReviewPath,
   companyProjectBoardPath,
@@ -40,12 +61,18 @@ interface Props extends SharedProps {
   canvasUrl: string | null;
   canvasVersion: number | null;
   canvasOrigin: string;
+  documents: CanvasDocument[];
   pageId: number;
   canClose: boolean;
   cableStream: string;
 }
 
-type Verdict = 'looks_good' | 'needs_changes' | 'none';
+type Verdict = 'looks_good' | 'needs_changes';
+
+const VERDICTS: { value: Verdict; label: string }[] = [
+  { value: 'looks_good', label: 'Looks good' },
+  { value: 'needs_changes', label: 'Needs changes' },
+];
 
 const LIVE_PROPS = ['review', 'submissions', 'earlier', 'can_close'];
 
@@ -69,6 +96,26 @@ function verdictExplanation(review: PageReview): string {
   return `A member's verdict closes this review: Looks good ${outcome(review.onPass)}, Needs changes ${outcome(review.onFail)}. Notes alone do not.`;
 }
 
+// What the chosen verdict does to the task a gated review holds.
+function verdictOutcome(review: PageReview, verdict: Verdict): string {
+  const task = `task #${review.boardTaskNumber}`;
+  if (!review.onPass && !review.onFail) return `Closes this review and runs the workflow of ${task} again.`;
+  const column = verdict === 'looks_good' ? review.onPass : review.onFail;
+  return column
+    ? `Closes this review and moves ${task} to ${column}.`
+    : `Closes this review and runs ${task}'s column again.`;
+}
+
+// Pending notes per view of the canvas: the page's own, and each document's.
+function noteCounts(notes: PendingNote[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const n of notes) {
+    const view = n.anchor?.file ?? PAGE_VIEW;
+    counts[view] = (counts[view] ?? 0) + 1;
+  }
+  return counts;
+}
+
 const ReviewScreen = () => {
   const {
     project,
@@ -79,6 +126,7 @@ const ReviewScreen = () => {
     canvasUrl,
     canvasVersion,
     canvasOrigin,
+    documents,
     pageId,
     canClose,
     cableStream,
@@ -91,9 +139,15 @@ const ReviewScreen = () => {
     reviewDraftKey(currentUser?.id, review.id),
     { active: accepting, discard: !isOpen },
   );
-  const [verdict, setVerdict] = useState<Verdict>('none');
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  // Reviewing is commenting, so the mode starts on; off, the page works as its readers use it.
+  const [commenting, setCommenting] = useState(true);
+  const commentMode = accepting && commenting;
   const [submitting, setSubmitting] = useState(false);
+  const [tab, setTab] = useState<string | null>(!accepting && submissions.length > 0 ? 'feedback' : 'review');
   const frameUrl = frameableCanvasUrl(canvasUrl, canvasOrigin);
+  const canvasView = useCanvasDocuments({ frameRef: iframeRef, canvasOrigin, pageUrl: frameUrl, documents });
+  const { placeNote } = canvasView;
 
   useInertiaCableStream(cableStream, { only: LIVE_PROPS });
 
@@ -103,16 +157,19 @@ const ReviewScreen = () => {
       const frame = iframeRef.current?.contentWindow;
       if (!frame || event.source !== frame || event.origin !== canvasOrigin) return;
       const proposed = noteFromCanvas(event.data);
-      if (proposed) addNote(proposed);
+      if (proposed) addNote(placeNote(proposed));
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [accepting, canvasOrigin, addNote]);
+  }, [accepting, canvasOrigin, addNote, placeNote]);
 
   const postToCanvas = (message: object) => iframeRef.current?.contentWindow?.postMessage(message, canvasOrigin);
+  useEffect(() => {
+    iframeRef.current?.contentWindow?.postMessage({ type: 'flow:comment-mode', on: commentMode }, canvasOrigin);
+  }, [commentMode, canvasOrigin]);
 
   const incomplete = notes.some((n) => needsText(n.label) && !n.text.trim());
-  const hasContent = verdict !== 'none' || note.trim() !== '' || notes.length > 0;
+  const hasContent = verdict !== null || note.trim() !== '' || notes.length > 0;
 
   const submit = () => {
     if (!accepting || !hasContent || incomplete) return;
@@ -120,7 +177,7 @@ const ReviewScreen = () => {
     router.post(
       submitCompanyProjectReviewPath(project.id, review.id),
       {
-        verdict,
+        verdict: verdict ?? 'none',
         note: note.trim(),
         notes: notes.map(({ label, text, anchor }) => ({ label, text: text.trim(), anchor })),
         page_version: canvasVersion,
@@ -134,7 +191,8 @@ const ReviewScreen = () => {
           const flash = (page.props as { flash?: { alert?: unknown } }).flash;
           if (typeof flash?.alert === 'string') return;
           clear();
-          setVerdict('none');
+          setVerdict(null);
+          setTab('feedback');
         },
         onFinish: () => setSubmitting(false),
       },
@@ -163,116 +221,166 @@ const ReviewScreen = () => {
   } else if (review.mode === 'gated') {
     explanation = 'This review collects feedback and holds no task.';
   }
+  const verdictLine = verdict && review.gated && canClose ? verdictOutcome(review, verdict) : explanation;
 
   const count = notes.length;
+  const notesByView = noteCounts(notes);
 
   return (
     <>
       <Head title={`Review of ${review.pageTitle} — ${project.name}`} />
       <div className={classes.root}>
         <header className={classes.header}>
-          <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
-            <Button
+          <Button
+            component={Link}
+            href={companyProjectReviewsPath(project.id)}
+            variant="subtle"
+            size="xs"
+            leftSection={<IconChevronLeft size={14} />}
+          >
+            Reviews
+          </Button>
+          <Text component="h1" fw={600} size="md" m={0} truncate className={classes.title}>
+            Review of {review.pageTitle}
+          </Text>
+          <Text size="xs" c="dimmed" className={classes.nowrap}>
+            {canvasVersion !== null && canvasVersion !== review.pageVersion
+              ? `opened on version ${review.pageVersion} · showing version ${canvasVersion}`
+              : `version ${review.pageVersion}`}
+          </Text>
+          {isOpen ? (
+            <StatusBadge state="open" tone="info">
+              Open
+            </StatusBadge>
+          ) : (
+            <StatusBadge state="completed" />
+          )}
+          {!isOpen && closedVerdict && <StatusBadge tone={closedVerdict.tone}>{closedVerdict.label}</StatusBadge>}
+          {review.boardTaskNumber !== null && (
+            <Badge
               component={Link}
-              href={companyProjectReviewsPath(project.id)}
-              variant="subtle"
-              size="xs"
-              leftSection={<IconChevronLeft size={14} />}
+              href={companyProjectBoardPath(project.id, { n: review.boardTaskNumber })}
+              variant="outline"
+              color={isOpen && review.gated ? 'orange' : 'gray'}
+              tt="none"
+              className={classes.taskChip}
+              title={review.boardTaskTitle ?? undefined}
             >
-              Reviews
-            </Button>
-            <Stack gap={2} style={{ minWidth: 0 }}>
-              <Group gap="xs" wrap="wrap">
-                <Text component="h1" fw={600} size="md" m={0}>
-                  Review of {review.pageTitle}
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {canvasVersion !== null && canvasVersion !== review.pageVersion
-                    ? `opened on version ${review.pageVersion} · showing version ${canvasVersion}`
-                    : `version ${review.pageVersion}`}
-                </Text>
-                {isOpen ? (
-                  <StatusBadge state="open" tone="info">
-                    Open
-                  </StatusBadge>
-                ) : (
-                  <StatusBadge state="completed" />
-                )}
-                {isOpen && review.gated && review.boardTaskNumber !== null && (
-                  <Badge variant="outline" color="orange" tt="none">
-                    Holds task #{review.boardTaskNumber}
-                  </Badge>
-                )}
-                {!isOpen && closedVerdict && <StatusBadge tone={closedVerdict.tone}>{closedVerdict.label}</StatusBadge>}
-              </Group>
-              <Group gap={6} wrap="wrap">
-                <Text size="xs" c="dimmed">
-                  {meta.join(' · ')}
-                </Text>
+              {isOpen && review.gated ? `Holds task #${review.boardTaskNumber}` : `Task #${review.boardTaskNumber}`}
+            </Badge>
+          )}
+          <div className={classes.spacer} />
+          <Popover position="bottom-end" width={320} shadow="md" withArrow>
+            <Popover.Target>
+              <ActionIcon variant="subtle" color="gray" size="md" aria-label="Review details">
+                <IconInfoCircle size={16} />
+              </ActionIcon>
+            </Popover.Target>
+            <Popover.Dropdown>
+              <Stack gap={6}>
+                <Text size="sm">{meta.join(' · ')}</Text>
                 {review.workflowRunId !== null && (
                   <Anchor
                     component={Link}
                     href={companyProjectWorkflowRunPath(project.id, review.workflowRunId)}
-                    size="xs"
+                    size="sm"
                   >
                     Run #{review.workflowRunId}
+                    {review.stepName ? ` · step ${review.stepName}` : ''}
                   </Anchor>
-                )}
-                {review.stepName && (
-                  <Text size="xs" c="dimmed">
-                    Step: {review.stepName}
-                  </Text>
                 )}
                 {review.boardTaskNumber !== null && (
                   <Anchor
                     component={Link}
                     href={companyProjectBoardPath(project.id, { n: review.boardTaskNumber })}
-                    size="xs"
+                    size="sm"
                   >
                     Task #{review.boardTaskNumber}
                     {review.boardTaskTitle ? ` ${review.boardTaskTitle}` : ''}
                   </Anchor>
                 )}
                 {!isOpen && review.closedReason === 'session_ended' && (
-                  <Text size="xs" c="dimmed">
+                  <Text size="sm" c="dimmed">
                     Closed when the session that asked ended
                   </Text>
                 )}
                 {!isOpen && review.closedByName && (
-                  <Text size="xs" c="dimmed">
+                  <Text size="sm" c="dimmed">
                     Closed by {review.closedByName}
                   </Text>
                 )}
-              </Group>
-            </Stack>
-          </Group>
-          <Group gap="xs" wrap="nowrap">
-            <Button component={Link} href={companyProjectPagePath(project.id, pageId)} variant="default" size="xs">
-              Open page
+              </Stack>
+            </Popover.Dropdown>
+          </Popover>
+          <Button
+            component={Link}
+            href={companyProjectPagePath(project.id, pageId)}
+            variant="default"
+            size="xs"
+            rightSection={<IconArrowUpRight size={14} />}
+          >
+            Open page
+          </Button>
+          {!isOpen && canExecute && (
+            <Button
+              variant="default"
+              size="xs"
+              leftSection={<IconRotateClockwise size={14} />}
+              onClick={() => router.post(reopenCompanyProjectReviewPath(project.id, review.id))}
+            >
+              Open again
             </Button>
-            {!isOpen && canExecute && (
-              <Button
-                variant="default"
-                size="xs"
-                leftSection={<IconRotateClockwise size={14} />}
-                onClick={() => router.post(reopenCompanyProjectReviewPath(project.id, review.id))}
-              >
-                Open again
-              </Button>
-            )}
-          </Group>
+          )}
         </header>
 
         <div className={classes.body}>
           <div className={classes.main}>
-            {frameUrl ? (
+            {frameUrl && (accepting || documents.length > 0 || canvasView.annotations) && (
+              <div className={classes.viewBar}>
+                <CanvasViewControls
+                  documents={documents}
+                  current={canvasView.current}
+                  onShow={canvasView.show}
+                  annotations={canvasView.annotations}
+                  clean={canvasView.clean}
+                  onClean={canvasView.showClean}
+                  noteCounts={accepting ? notesByView : undefined}
+                />
+                <div className={classes.spacer} />
+                {accepting && (
+                  <SegmentedControl
+                    size="xs"
+                    aria-label="Clicks on the page"
+                    value={commenting ? 'comment' : 'use'}
+                    onChange={(value) => setCommenting(value === 'comment')}
+                    data={[
+                      { value: 'comment', label: 'Comment' },
+                      { value: 'use', label: 'Use page' },
+                    ]}
+                    title={
+                      commentMode
+                        ? 'Click anything to comment on it. Use page to follow its links.'
+                        : 'Clicks work as on the page. Comment to leave notes.'
+                    }
+                  />
+                )}
+              </div>
+            )}
+            {frameUrl && canvasView.src ? (
               <iframe
                 ref={iframeRef}
-                src={frameUrl}
-                title={`${review.pageTitle} — page under review`}
+                src={canvasView.src}
+                title={
+                  canvasView.shownDocument
+                    ? `${canvasView.shownDocument.name} — document under review`
+                    : `${review.pageTitle} — page under review`
+                }
                 sandbox="allow-scripts allow-same-origin"
                 className={classes.frame}
-                onLoad={() => accepting && postToCanvas({ type: 'flow:comment-mode', on: true })}
+                onLoad={() => {
+                  if (commentMode) postToCanvas({ type: 'flow:comment-mode', on: true });
+                  canvasView.onLoad();
+                }}
               />
             ) : (
               <div className={classes.empty}>
@@ -283,93 +391,85 @@ const ReviewScreen = () => {
                 />
               </div>
             )}
-
-            {accepting && (
-              <footer className={classes.footer} aria-label="Your review">
-                <div className={classes.footerGrid}>
-                  <Stack gap="xs">
-                    <Text size="sm" fw={600}>
-                      Your notes
-                    </Text>
-                    {notes.length === 0 && (
-                      <Text size="sm" c="dimmed">
-                        Click anything on the page to comment on it. Your notes wait here until you submit.
-                      </Text>
-                    )}
-                    <PendingNotes
-                      notes={notes}
-                      noun="note"
-                      label="Your notes"
-                      onChange={changeNote}
-                      onRemove={removeNote}
-                      onHighlight={(anchor) => postToCanvas({ type: 'flow:highlight', anchor })}
-                    />
-                    {count >= MAX_NOTES && (
-                      <Text size="xs" c="dimmed">
-                        A review holds at most {MAX_NOTES} notes; the page&apos;s further notes are ignored.
-                      </Text>
-                    )}
-                  </Stack>
-                  <Stack gap="sm">
-                    <Radio.Group label="Verdict" value={verdict} onChange={(value) => setVerdict(value as Verdict)}>
-                      <Group gap="md" mt={4}>
-                        <Radio value="looks_good" label="Looks good" />
-                        <Radio value="needs_changes" label="Needs changes" />
-                        <Radio value="none" label="No verdict" />
-                      </Group>
-                    </Radio.Group>
-                    <Textarea
-                      label="Note"
-                      placeholder="Anything that is not about one place on the page"
-                      autosize
-                      minRows={2}
-                      maxRows={6}
-                      value={note}
-                      onChange={(event) => setNote(event.currentTarget.value)}
-                    />
-                  </Stack>
-                  <Stack gap="xs">
-                    <Text size="xs" c="dimmed">
-                      {count > 0 ? summary(notes) : 'No notes yet'}
-                    </Text>
-                    <Button onClick={submit} loading={submitting} disabled={!hasContent || incomplete}>
-                      {count > 0 ? `Submit review (${plural(count, 'note')})` : 'Submit review'}
-                    </Button>
-                    <Text size="xs" c="dimmed">
-                      Submitting as {currentUser?.name}. {explanation}
-                    </Text>
-                  </Stack>
-                </div>
-              </footer>
-            )}
           </div>
 
-          <aside className={classes.aside} aria-label="Feedback">
-            <Stack gap="lg">
-              <Stack gap="xs">
-                <Title order={2} size="h5">
-                  Feedback ({submissions.length})
-                </Title>
-                {review.note && (
-                  <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
-                    {review.note}
-                  </Text>
-                )}
+          <aside className={classes.aside} aria-label="Review">
+            <Tabs value={tab} onChange={setTab} className={classes.tabs}>
+              <Tabs.List className={classes.tabList}>
+                <Tabs.Tab value="review">Review</Tabs.Tab>
+                <Tabs.Tab
+                  value="feedback"
+                  rightSection={
+                    submissions.length > 0 ? (
+                      <Badge size="xs" variant="light" color="gray" circle>
+                        {submissions.length}
+                      </Badge>
+                    ) : undefined
+                  }
+                >
+                  Submitted
+                </Tabs.Tab>
+                {earlier.length > 0 && <Tabs.Tab value="history">History</Tabs.Tab>}
+              </Tabs.List>
+
+              <Tabs.Panel value="review" className={classes.panel}>
+                <Stack gap="lg">
+                  {review.note && (
+                    <section aria-label="From the agent">
+                      <Text className={classes.sectionLabel}>From the agent</Text>
+                      <Spoiler maxHeight={accepting ? 180 : 10000} showLabel="Show all" hideLabel="Show less">
+                        <ReviewNote source={review.note} />
+                      </Spoiler>
+                    </section>
+                  )}
+                  {accepting && (
+                    <section aria-label="Your notes">
+                      <Text className={classes.sectionLabel}>{count > 0 ? `Your notes · ${count}` : 'Your notes'}</Text>
+                      {count === 0 && (
+                        <Text size="sm" c="dimmed">
+                          Click anything on the page, or on one of its documents, to leave a note there. Your notes wait
+                          here until you submit; then they are under Submitted, with everyone else&apos;s.
+                        </Text>
+                      )}
+                      <PendingNotes
+                        notes={notes}
+                        noun="note"
+                        label="Your notes"
+                        onChange={changeNote}
+                        onRemove={removeNote}
+                        onHighlight={canvasView.highlight}
+                      />
+                      {count >= MAX_NOTES && (
+                        <Text size="xs" c="dimmed" mt="xs">
+                          A review holds at most {MAX_NOTES} notes; the page&apos;s further notes are ignored.
+                        </Text>
+                      )}
+                    </section>
+                  )}
+                  {!review.note && !accepting && (
+                    <Text size="sm" c="dimmed">
+                      The agent left no note with this review.
+                    </Text>
+                  )}
+                </Stack>
+              </Tabs.Panel>
+
+              <Tabs.Panel value="feedback" className={classes.panel}>
                 <ReviewSubmissionList
                   submissions={submissions}
                   onAccept={canClose && accepting ? acceptVerdict : undefined}
+                  onHighlight={canvasView.highlight}
+                  emptyText="Nothing submitted yet. Notes from members here and from visitors on the page's own address arrive here once they submit."
                 />
-              </Stack>
+              </Tabs.Panel>
+
               {earlier.length > 0 && (
-                <Stack gap="xs">
-                  <Title order={2} size="h5">
-                    Earlier reviews of this page
-                  </Title>
-                  <Stack gap={6} component="ul" m={0} p={0} style={{ listStyle: 'none' }}>
+                <Tabs.Panel value="history" className={classes.panel}>
+                  <Stack gap={8} component="ul" m={0} p={0} style={{ listStyle: 'none' }} aria-label="Earlier reviews">
                     {earlier.map((previous) => {
                       const previousVerdict = previous.verdict ? REVIEW_VERDICTS[previous.verdict] : null;
                       return (
-                        <Group key={previous.id} component="li" gap="xs" justify="space-between" wrap="nowrap">
+                        <Stack key={previous.id} component="li" gap={2}>
                           <Anchor component={Link} href={companyProjectReviewPath(project.id, previous.id)} size="sm">
                             Version {previous.pageVersion}, {formatDateMedium(previous.createdAt)}
                           </Anchor>
@@ -377,13 +477,54 @@ const ReviewScreen = () => {
                             {previous.state === 'open' ? 'Open' : (previousVerdict?.label ?? 'Completed')} ·{' '}
                             {plural(previous.submissionsCount, 'response')}
                           </Text>
-                        </Group>
+                        </Stack>
                       );
                     })}
                   </Stack>
-                </Stack>
+                </Tabs.Panel>
               )}
-            </Stack>
+            </Tabs>
+
+            {accepting && (
+              <section className={classes.form} aria-label="Your review">
+                <Button.Group aria-label="Verdict">
+                  {VERDICTS.map((option) => (
+                    <Button
+                      key={option.value}
+                      fullWidth
+                      size="sm"
+                      variant={verdict === option.value ? 'filled' : 'default'}
+                      color={option.value === 'looks_good' ? 'teal' : 'orange'}
+                      aria-pressed={verdict === option.value}
+                      onClick={() => setVerdict((current) => (current === option.value ? null : option.value))}
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
+                </Button.Group>
+                <Text size="xs" c="dimmed">
+                  {verdictLine}
+                </Text>
+                <Textarea
+                  label="Overall note"
+                  placeholder="Anything that is not about one place"
+                  size="sm"
+                  autosize
+                  minRows={1}
+                  maxRows={4}
+                  value={note}
+                  onChange={(event) => setNote(event.currentTarget.value)}
+                />
+                <Button onClick={submit} loading={submitting} disabled={!hasContent || incomplete} fullWidth>
+                  {count > 0 ? `Submit review (${plural(count, 'note')})` : 'Submit review'}
+                </Button>
+                {count > 0 && (
+                  <Text size="xs" c="dimmed" ta="center">
+                    {summary(notes)}
+                  </Text>
+                )}
+              </section>
+            )}
           </aside>
         </div>
       </div>

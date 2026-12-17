@@ -1,7 +1,7 @@
 # Aixle Insights: relaying agent telemetry
 
-Status: implemented (the relay). Insights takes logs today and parses five runtimes' records;
-metrics, traces and the rest are Insights' to build (§7). Proxy log and transcript records, the
+Status: implemented (the relay). Insights parses the logs and traces of every runtime but
+OpenCode and stores no metrics (§7). Proxy log and transcript records, the
 Copilot CLI stop at cleanup and the single retry policy built 2026-12-06.
 
 Aixle Insights reports AI usage per organization, project and person. Companies that run
@@ -105,9 +105,41 @@ Every value is a string; Insights refuses a request whose `aixle_flow.session.id
 | `aixle_flow.session.id`, `aixle_flow.session.type` | the terminal session |
 | `aixle_flow.workflow_run.id`, `aixle_flow.step_run.id` | for a workflow step's session |
 | `aixle_flow.agent.type` | Flow's runtime id (`claude_code`, `kiro_cli`, …) |
+| `aixle_flow.agent.billing_mode` | how the session's tokens are paid for: `subscription` (a plan with a usage limit) or `api_usage` (per token) |
+| `aixle_flow.agent.subscription_type` | the plan, when the login names it; only beside `subscription` |
+| `aixle_flow.agent.inference_provider` | who bills the tokens, when the login says: `anthropic`, `aws_bedrock`, `openai`, `google`, `xai` |
 | `user.email` | the person the session ran for |
 | `insights.project.id` | the project's mapping, when set |
 | `vcs.repository.url.full` | the session's repository when it has exactly one, else the project's; userinfo removed |
+
+`user.email` is sent whether or not Insights knows the person; Insights decides what to do
+with an address that is not one of its members. Every session that runs an agent has a
+person: a workflow run is owned by the person or trigger author who started it (or the team
+member it was handed to), and a session without one gets no credential and does not start.
+The credential a session runs on is always that person's, in the session's company or their
+agency, so its owner's address is the same one.
+
+The three billing attributes describe the credential the session's container was handed at
+launch (`Agents::BaseAdapter#billing_profile`, kept in the session's metadata), not the
+person's credential now: a person who signs in another way later does not change what an
+earlier session ran on. They carry no part of the credential itself.
+
+| Runtime | Login | `billing_mode` | `subscription_type` | `inference_provider` |
+| --- | --- | --- | --- | --- |
+| Claude Code | claude.ai sign-in | `subscription` | `pro`, `max`, `team`, `enterprise` | `anthropic` |
+| Claude Code | API key, Claude Platform sign-in | `api_usage` | — | `anthropic` |
+| Claude Code | Amazon Bedrock | `api_usage` | — | `aws_bedrock` |
+| Codex | ChatGPT sign-in | `subscription` | the ChatGPT plan (`plus`, `pro`, `team`, …) | `openai` |
+| Codex | API key | `api_usage` | — | `openai` |
+| Gemini CLI | API key | `api_usage` | — | `google` |
+| Grok | xAI sign-in | `subscription` | — | `xai` |
+| Grok | API key | `api_usage` | — | `xai` |
+| Kiro, Cursor, Copilot CLI, Antigravity | any | `subscription` | — | — |
+| OpenCode | any | — | — | — |
+
+OpenCode fronts many providers, each with its own ways to pay, so its sessions send none of
+the three. A session that starts with no credential (a first sign-in inside an interactive
+session) sends none either.
 
 Everything else — the agent's other resource attributes, the scope, every record and its
 attributes — is the agent's.
@@ -203,21 +235,20 @@ string), `GET /partner/v1/connection/projects`, `POST /partner/v1/connection/rot
 `DELETE /partner/v1/connection` and `POST /partner/v1/aixle_flow/{logs,metrics,traces}`
 (connection Bearer). Each takes one resource per request, named `aixle-flow`, of at most
 1 000 records and 5 MB gzipped, 60 requests a minute per connection; Flow sends that (§4, §5).
-The logs endpoint stores the agents' own records, deduplicated on `aixle_flow.record.id`, and
-parses those of Claude Code, Codex, Gemini CLI, Kiro and Cursor; the others' are skipped, not
-refused. Metrics and traces are answered 200 and not stored.
+The logs endpoint stores the agents' own records, deduplicated on `aixle_flow.record.id`. It
+parses those of Claude Code, Codex, Gemini CLI, Kiro and Cursor, and the activity of Grok and
+Antigravity; the session log records (§6) give Grok's usage from its replies, Antigravity's
+from its transcript and Kiro's session cost from its transcripts' `creditSplit`, one running
+total per Kiro session. Traces are stored, and Copilot CLI's `chat` spans are its usage.
+Records Insights cannot read are skipped, not refused. A `user.email` that is not one of the
+organization's members is stored unattributed. Metrics are answered 200 and not stored.
 
 Still to come:
 
-- Storing and parsing metrics and traces. Copilot CLI reports only those two, and OpenCode's
-  usage is on its traces: until traces are parsed, Insights has none of their usage.
-- Parsing Copilot CLI, Grok and Antigravity, and the session log records (§6): usage and cost
-  from Grok's replies, which are the same calls as `grok_code.api_request`, so counted from
-  one of the two; credits per call from Kiro's; tokens per call from Antigravity's
-  transcript, activity from its hooks; Kiro's session cost from its transcripts'
-  `creditSplit`, a running total per Kiro session (`sess_<id>` in `aixle_flow.log.name`) that
-  already covers the calls its replies priced and keeps growing when a restored Flow session
-  continues the Kiro session.
+- Storing metrics. Until then Kiro's cost arrives once, at cleanup, from its transcripts: its
+  per-turn `kiro_cli_credits_consumed` metric reaches Insights and is dropped.
+- Parsing OpenCode, whose usage is on its traces.
+- Reading the billing attributes (§4) for its cost-saving recommendations.
 
 ## 8. Security and privacy
 

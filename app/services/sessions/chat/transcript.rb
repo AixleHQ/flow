@@ -39,6 +39,9 @@ module Sessions
         # bookkeeping, prompt snapshots, usage) is most of their bytes.
         def line_pattern = raise(NotImplementedError)
 
+        # A fixed string the line listing the CLI's commands has, if the format has one.
+        def commands_pattern = nil
+
         # `origin` names where the text starts (a file and an offset in it), for a format
         # whose lines carry no id of their own.
         def parse(text, origin: nil) = new.parse(text, origin: origin)
@@ -65,9 +68,10 @@ module Sessions
         @index = {}
         @updates = {}
         @hidden = Set.new
+        @commands = nil
         reset
         text.to_s.each_line { |line| read_line(line) }
-        Parsed.new(entries: @entries, updates: @updates.values)
+        Parsed.new(entries: @entries, updates: @updates.values, commands: @commands)
       end
 
       private

@@ -55,6 +55,9 @@ module Sessions
 
       CHUNKS = { "agent_message_chunk" => %w[message agent], "agent_thought_chunk" => %w[thinking] }.freeze
 
+      COMMANDS_UPDATE = "available_commands_update"
+      MAX_COMMANDS = 300
+
       STOP_NOTICES = { "max_tokens" => "the answer reached its length limit",
                        "max_turn_requests" => "the turn reached its limit of steps",
                        "refusal" => "the model refused to go on" }.freeze
@@ -63,8 +66,12 @@ module Sessions
 
       def self.line_pattern
         '"sessionUpdate":"(user_message_chunk|agent_message_chunk|agent_thought_chunk|tool_call|tool_call_update|plan|' \
-          'turn_end|notice)"'
+          "turn_end|notice|#{COMMANDS_UPDATE})\""
       end
+
+      # The line the CLI last listed its commands on. It is written when the session starts,
+      # so a read that keeps only the newest part of a long conversation looks for it apart.
+      def self.commands_pattern = "\"sessionUpdate\":\"#{COMMANDS_UPDATE}\""
 
       def self.stored?(name) = name.to_s == Bridge::LOG_NAME
 
@@ -88,8 +95,22 @@ module Sessions
         when "plan" then plan(line_id(line), todos(update["entries"]), at)
         when "turn_end" then turn_end(update["stopReason"].to_s, line, at)
         when "notice" then bridge_notice(update, line, at)
+        when COMMANDS_UPDATE then @commands = commands(update["availableCommands"])
         end
       end
+
+      def commands(list)
+        Array(list).filter_map do |command|
+          next unless command.is_a?(Hash) && command["name"].is_a?(String)
+
+          name = command["name"].delete_prefix("/").strip
+          next if name.empty?
+
+          { name: clip(name, MAX_SUMMARY), description: short(command["description"]), hint: short(command["hint"]) }
+        end.uniq { |command| command[:name] }.first(MAX_COMMANDS)
+      end
+
+      def short(value) = (clip(value.strip, MAX_SUMMARY) if value.is_a?(String) && value.strip.present?)
 
       def line_id(line)
         digest = Digest::SHA256.hexdigest("#{@origin}\n#{line}")[0, 16]

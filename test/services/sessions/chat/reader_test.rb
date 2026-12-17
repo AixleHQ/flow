@@ -67,6 +67,32 @@ module Sessions
         assert_equal [ "half" ], Reader.new(session, cursor: later.cursor).call.entries.map { |e| e[:text] }
       end
 
+      def listed(*names) = event({ sessionUpdate: "available_commands_update", availableCommands: names.map { |n| { name: n } } })
+
+      test "a first read brings the commands the CLI listed when it started, though the newest part of a long chat is all it keeps" do
+        session = running_session
+        @runtime.fs[PATH] = listed("compact", "review") + said("x" * 300) + said("latest")
+
+        first = Reader.new(session, max_bytes: 200).call
+
+        assert_equal %w[compact review], first.commands.pluck(:name)
+        assert_equal [ "latest" ], first.entries.map { |e| e[:text] }
+
+        @runtime.fs[PATH] += said("next")
+        assert_nil Reader.new(session, cursor: first.cursor).call.commands
+        @runtime.fs[PATH] += listed("compact")
+        assert_equal %w[compact], Reader.new(session, cursor: first.cursor).call.commands.pluck(:name)
+      end
+
+      test "a finished session's stored chat brings its commands too" do
+        session = create(:terminal_session, :agent_session, user: @user, state: "finished", interface: "chat")
+        store(session, Bridge::LOG_NAME, listed("init") + said("x" * 300) + said("latest"))
+
+        result = Reader.new(session, max_bytes: 200).call
+
+        assert_equal [ %w[init], [ "latest" ] ], [ result.commands.pluck(:name), result.entries.map { |e| e[:text] } ]
+      end
+
       test "a cursor naming anything but a transcript path is dropped before it reaches the shell" do
         @runtime.fs[PATH] = said("x")
         cursor = Reader.encode("/etc/passwd" => 1, "#{PATH}'; rm -rf /; '" => 2, PATH => "9")

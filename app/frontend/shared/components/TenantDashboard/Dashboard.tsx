@@ -23,7 +23,14 @@ import {
 import CompanyDetail from './CompanyDetail';
 import classes from './Dashboard.module.css';
 import FilterBar from './FilterBar';
-import { channelChoices, filterRows, isFiltered, type Filters } from './filters';
+import {
+  channelChoices,
+  DEFAULT_SEGMENTS,
+  filterRows,
+  filtersBySegmentOnly,
+  isFiltered,
+  type Filters,
+} from './filters';
 import {
   ACCOUNT_STATUS_LABELS,
   ACCOUNT_TYPE_LABELS,
@@ -36,7 +43,7 @@ import {
   formatWorkers,
 } from './format';
 import Tiles from './Tiles';
-import type { BillingClass, DashboardData, DashboardPaths, DashboardVariant } from './types';
+import type { AccountSegment, BillingClass, DashboardData, DashboardPaths, DashboardVariant, Snapshot } from './types';
 import { DEFAULT_SORT, searchOfView, viewFromSearch, type Sort, type SortKey } from './urlState';
 import { useTenantP95 } from './useTenantP95';
 
@@ -287,8 +294,29 @@ function formatTotal(field: keyof Totals, value: number) {
 
 /** The filters a link names, less those this copy of the page does not offer. */
 function offeredFilters(filters: Filters, variant: DashboardVariant, channels: string[]): Filters {
-  if (variant === 'agency') return { ...filters, types: [], methods: [], channels: [] };
+  if (variant === 'agency') return { ...filters, segments: [], types: [], methods: [], channels: [] };
   return { ...filters, channels: filters.channels.filter((channel) => channels.includes(channel)) };
+}
+
+const NO_SEGMENTS: AccountSegment[] = [];
+
+/**
+ * The platform's own count of active companies, measured or not, while nothing
+ * but the segment narrows the page; null once anything else does, when only the
+ * measured companies that match can be counted.
+ */
+function platformCount(snapshot: Snapshot, filters: Filters): { companies: number; agencyClients?: number } | null {
+  if (!isFiltered(filters)) return { companies: snapshot.companies, agencyClients: snapshot.agencyClients };
+  const { segments } = snapshot;
+  if (!segments || !filtersBySegmentOnly(filters)) return null;
+
+  return filters.segments.reduce(
+    (total, segment) => ({
+      companies: total.companies + segments[segment].companies,
+      agencyClients: total.agencyClients + segments[segment].agencyClients,
+    }),
+    { companies: 0, agencyClients: 0 },
+  );
 }
 
 interface Props {
@@ -310,7 +338,8 @@ export default function Dashboard({
   const ours = variant === 'platform';
   const valueColumns = ours ? PLATFORM_VALUE_COLUMNS : AGENCY_VALUE_COLUMNS;
   const channels = useMemo(() => channelChoices(data.tenants), [data.tenants]);
-  const [initial] = useState(() => viewFromSearch(window.location.search, today));
+  const defaultSegments = ours ? DEFAULT_SEGMENTS : NO_SEGMENTS;
+  const [initial] = useState(() => viewFromSearch(window.location.search, today, defaultSegments));
   const [grain, setGrain] = useState<Grain>(initial.grain);
   const [chosenPeriod, setChosenPeriod] = useState<string | null>(initial.period);
   const [custom, setCustom] = useState<DayRange>(initial.custom);
@@ -323,14 +352,14 @@ export default function Dashboard({
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      const search = searchOfView({ grain, period: chosenPeriod, custom, filters, sort });
+      const search = searchOfView({ grain, period: chosenPeriod, custom, filters, sort }, defaultSegments);
       if (search === window.location.search) return;
       const { pathname, hash } = window.location;
       // Turbo keeps its restoration id in the entry's state; without it Back no longer restores the page.
       window.history.replaceState(window.history.state, '', `${pathname}${search}${hash}`);
     }, URL_WRITE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [grain, chosenPeriod, custom, filters, sort]);
+  }, [grain, chosenPeriod, custom, filters, sort, defaultSegments]);
 
   const view = useMemo(() => {
     const lastDataDay = data.days.reduce((last, row) => (row.day > last ? row.day : last), '');
@@ -435,23 +464,24 @@ export default function Dashboard({
       const latest = latestClass.get(id);
       return latest !== undefined && UNBILLED.includes(latest);
     }).length;
-  const companies = filtering
+  const counted = platformCount(data.snapshot, filters);
+  const countedTenants = filtering
+    ? data.tenants.filter((tenant) => !!tenant.accountSegment && filters.segments.includes(tenant.accountSegment))
+    : data.tenants;
+  const companies = counted
     ? {
+        count: counted.companies,
+        accounts: countedTenants,
+        unbilled: unbilledAmong(filtering ? countedTenants.map((tenant) => tenant.id) : Array.from(latestClass.keys())),
+        channels:
+          counted.agencyClients === undefined
+            ? undefined
+            : { direct: counted.companies - counted.agencyClients, agencies: counted.agencyClients },
+      }
+    : {
         count: filtered.length,
         accounts: filtered,
         unbilled: unbilledAmong(filtered.map((row) => row.tenantId)),
-      }
-    : {
-        count: data.snapshot.companies,
-        accounts: data.tenants,
-        unbilled: unbilledAmong(Array.from(latestClass.keys())),
-        channels:
-          data.snapshot.agencyClients === undefined
-            ? undefined
-            : {
-                direct: data.snapshot.companies - data.snapshot.agencyClients,
-                agencies: data.snapshot.agencyClients,
-              },
       };
 
   const tiles = (
@@ -724,6 +754,14 @@ export default function Dashboard({
               <dd>Each company&apos;s as it stands now, whatever the period.</dd>
               <dt>No billing method (—)</dt>
               <dd>Nobody invoices the company: it is managed by Aixle, not paying yet, or self-hosted.</dd>
+              <dt>Segment</dt>
+              <dd>
+                Customer, Internal (our own accounts) or Partner, set on the company&apos;s record. An internal or
+                partner account in good standing reads Active Internal or Active Partner; one whose billing stopped
+                shows why.
+              </dd>
+              <dt>Pending Deletion</dt>
+              <dd>Nobody can sign in to the company, and it is deleted on the day its record shows.</dd>
               <dt>Channel</dt>
               <dd>The agency the company is a client of now, or Direct.</dd>
             </>
@@ -742,6 +780,9 @@ export default function Dashboard({
           <li>The search and the filters narrow the table, its total and the tiles to the companies that match.</li>
           {ours ? (
             <>
+              <li>
+                The page opens on customers only. Clear the Segment filter to count our own accounts and partners too.
+              </li>
               <li>People and Projects always count the whole platform.</li>
               {splitByChannel && (
                 <li>

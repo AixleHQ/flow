@@ -4,7 +4,9 @@
 # A review submission holds them, and a chat message can carry them as comments.
 module PageNote
   LABELS = %w[change remove question like].freeze
-  ANCHOR_KEYS = %w[selector flow_id quote prefix suffix node].freeze
+  # `file` names the page's document the note is on (documents/report.docx), shown in
+  # Flow's document viewer; without it the note is on the page itself.
+  ANCHOR_KEYS = %w[selector flow_id quote prefix suffix node file].freeze
   # A `like` or `remove` says enough on its own; a change or a question needs words.
   TEXTLESS_LABELS = %w[like remove].freeze
 

@@ -349,7 +349,7 @@ export function SessionShowContent({
   const header = (
     <DetailHeader
       crumbs={crumbs}
-      extraMeta={runsOnMeta}
+      extraMeta={[{ label: 'Interface', value: s.interface === 'chat' ? 'Chat' : 'Terminal' }, ...runsOnMeta]}
       title={sessionTitle(s, workflowContext)}
       state={s.state}
       statusLabel={SESSION_STATE_LABELS[s.state]}

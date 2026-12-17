@@ -1,0 +1,20 @@
+◆ [1;2mThought[0;2m for 0.0s[0m
+[2m[38;2;88;88;88m┃ [3m[39mThe user wants me to follow a specific
+[0;2m[38;2;88;88;88m┃ [3m[39mprobe protocol:[0m
+I'll run the probe command now, then
+stop after a one-word reply.
+[32m◆ [1m[39mRan [0mthe probe echo command
+[2m$ [0m[36mecho[34m probe-ok[39m
+
+  probe-ok
+◆ [1;2mThought[0;2m for 0.0s[0m
+[2m[38;2;88;88;88m┃ [3m[39mThe user asked me to reply with the[0m
+[2m[38;2;88;88;88m┃ [3m[39msingle word DONE-ONE and end my turn.[0m
+[2m[38;2;88;88;88m┃ [3m[39mDo NOT call any aixle-tools tool. The[0m
+[2m[38;2;88;88;88m┃ [3m[39mecho command succeeded. I should just[0m
+[2m[38;2;88;88;88m┃ [3m[39mreply DONE-ONE.[0m
+DONE-ONE
+[2mWorked for 3.6s[0m
+[2mminimal · /help
+[0m❯
+Grok 4.7 (high)[2m · [0malways-approve[2m · [0m15k …

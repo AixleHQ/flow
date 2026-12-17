@@ -55,6 +55,7 @@ const read = (body: Partial<ChatResponse>): ChatResponse => ({
   live: false,
   entries: [],
   updates: [],
+  commands: null,
   cursor: null,
   reset: true,
   ...body,
@@ -210,6 +211,66 @@ describe('SessionChat', () => {
       expect(sent).toEqual({ text: 'Add a summary line' });
       expect(box).toHaveValue('');
       expect(screen.getByText('Working')).toBeInTheDocument();
+    });
+
+    describe('the CLI’s commands', () => {
+      const commands = [
+        { name: 'review', description: 'Review the uncommitted changes', hint: 'instructions' },
+        { name: 'compact', description: 'Summarize the conversation', hint: null },
+      ];
+
+      it('offers them after a slash, takes the one picked, and sends it with what follows', async () => {
+        let sent: unknown = null;
+        answerFetch({
+          [`GET ${URL}`]: read({ live: true, entries: [entries[0], entries[5]], commands }),
+          [`POST ${MESSAGE}`]: (init?: RequestInit) => {
+            sent = JSON.parse(String(init?.body));
+            return new Response(null, { status: 204 });
+          },
+        });
+        renderPage(<SessionChat url={URL} agentType="codex" live input={{ message: MESSAGE, stop: STOP }} />);
+
+        const box = await screen.findByRole('textbox', { name: 'Message to Codex' });
+        expect(box).toHaveAttribute('placeholder', 'Message Codex, or / for commands');
+        await userEvent.type(box, '/rev');
+
+        expect(await screen.findByRole('option', { name: /^\/review/ })).toHaveTextContent(
+          '/review instructionsReview the uncommitted changes',
+        );
+        expect(screen.queryByRole('option', { name: /compact/ })).not.toBeInTheDocument();
+
+        await userEvent.keyboard('{Enter}');
+
+        expect(box).toHaveValue('/review ');
+        expect(sent).toBeNull();
+        expect(screen.getByText('Review the uncommitted changes')).toBeInTheDocument();
+
+        await userEvent.type(box, 'the last commit{Enter}');
+
+        expect(sent).toEqual({ text: '/review the last commit' });
+        const message = await screen.findByRole('article', { name: 'Message on its way to Codex' });
+        expect(within(message).getByText('/review')).toBeInTheDocument();
+      });
+
+      it('moves through them with the arrows, takes one with Tab, and closes on Escape', async () => {
+        answerFetch({ [`GET ${URL}`]: read({ live: true, entries: [entries[0], entries[5]], commands }) });
+        renderPage(<SessionChat url={URL} agentType="codex" live input={{ message: MESSAGE, stop: STOP }} />);
+
+        const box = await screen.findByRole('textbox', { name: 'Message to Codex' });
+        await userEvent.type(box, '/');
+        await screen.findByRole('option', { name: /compact/ });
+        await userEvent.keyboard('{ArrowDown}{Tab}');
+
+        expect(box).toHaveValue('/compact ');
+
+        await userEvent.clear(box);
+        await userEvent.type(box, '/co');
+        await screen.findByRole('option', { name: /compact/ });
+        await userEvent.keyboard('{Escape}');
+
+        expect(screen.queryByRole('option', { name: /compact/ })).not.toBeInTheDocument();
+        expect(box).toHaveValue('/co');
+      });
     });
 
     it('starts a new line on Shift+Enter instead of sending', async () => {

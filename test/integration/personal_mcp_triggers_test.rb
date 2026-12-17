@@ -135,6 +135,15 @@ class PersonalMCPTriggersTest < ActionDispatch::IntegrationTest
     assert_equal({ "cron" => "0 9 * * 1-5", "timezone" => "Europe/Berlin" }, trigger["schedule_config"])
   end
 
+  test "create_workflow_trigger sets a schedule to skip while its last run is still going" do
+    body = call_tool("create_workflow_trigger",
+                     { project_id: @project.id, workflow_id: @workflow.id, kind: "schedule",
+                       schedule_config: { cron: "*/10 * * * *", timezone: "UTC", skip_while_running: true } })
+
+    assert_not error?(body)
+    assert TriggerBinding.find(payload(body)["id"]).skip_while_running?
+  end
+
   test "create_workflow_trigger provisions a webhook endpoint and returns its url and secret" do
     body = call_tool("create_workflow_trigger",
                      { project_id: @project.id, workflow_id: @workflow.id, kind: "webhook",

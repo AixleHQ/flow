@@ -13,19 +13,40 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
-### Added
-
-- **Sessions & Runs**: a session can run as a chat: Aixle drives the agent CLI over its own protocol (ACP, Claude Code's stream-json, Codex's app-server) for all nine runtimes, and the session page shows the conversation — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan). Its owner writes to the agent from the chat, and **Stop** ends the agent's turn. A chat session's quota stops, refused logins and silent turns are caught as a terminal session's are.
-- **Sessions & Runs**: **Runs as** on the new-session form and on a workflow step picks chat or terminal for that session or step; unset, **Run sessions as** on the profile decides, and until that is set Engineering and QA people get the terminal, everyone else the chat. A session shows the way it runs, its chat or its terminal, from start to end. A session on a runner that runs the CLI on its own machine runs in the terminal.
-
 ### Changed
 
 - **Tasks**: `GET /api/v1/projects/:id/tasks` now answers at most 100 tasks per request, and 100 when `limit` is absent, where it used to return the whole board. Scripts and agents that read the full list page through it with `limit` and `offset` until `offset` reaches the `X-Total-Count` header. An unreadable `limit` or `offset` is treated as absent instead of failing with a server error.
-- **Profile**: calls your own AI assistant makes to Flow's MCP server now count in product analytics wherever it is on: which tool, how long it took, whether it failed and which assistant called. What was asked and what Flow answered is never sent.
 - Sentry receives less from the Rails app and the Temporal worker: no Rails log lines, no values written into SQL statements, no query strings, and `[token]` in place of a path segment that works as a credential (sign-in, reset, invitation, share and chat account links, webhook addresses). For operators: Sentry Logs keep one entry per web request, so a search or alert built there on Rails log lines has to move to the application logs.
+
+## [2.2.0] - 2026-12-16
+
+### Added
+
+- **Triggers & gates**: a schedule trigger can skip a time while the run it started before is still going: tick **Skip while the last run is still going** on the trigger, or pass `skip_while_running` in `schedule_config` through the MCP tools or a template. It is off by default, so a run that outlasts the gap between two times is still joined by the next one.
+- **Admin**: a company can be marked Pending Deletion from its admin page: nobody can sign in to it, its owners are emailed once, and it is deleted six months later unless an operator activates it again. A company that ever paid, or one a subscription still bills, is refused. Its members see on the sign-in page that the workspace is pending deletion and whom to write to.
+- **Admin**: each company has a segment — Customer, Internal or Partner — set on its admin page. The dashboard opens on customers only, with a Segment filter to show the others, and reads an internal or partner account in good standing as Active Internal or Active Partner.
+- **Admin**: where we host, a customer whose trial ended, or whose AWS Marketplace subscription was never confirmed, 90 days ago without ever paying is marked Pending Deletion by a daily sweep, which also deletes the companies whose six months are up. Operators: `SUPPORT_EMAIL` (default `support@aixle.com`) is the address members of such a workspace are told to write to.
+- **Sessions & Runs**: a session can run as a chat: Aixle drives the agent CLI over its own protocol (ACP, Claude Code's stream-json, Codex's app-server) for all nine runtimes, and the session page shows the conversation — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan). Its owner writes to the agent from the chat, where a `/` lists the CLI's commands with what each does, and **Stop** ends the agent's turn. A chat session's quota stops, refused logins and silent turns are caught as a terminal session's are.
+- **Sessions & Runs**: **Interface** on the new-session form and on a workflow step picks chat or terminal for that session or step; unset, **Session interface** on the profile decides, and until that is set Engineering and QA people get the terminal, everyone else the chat. A session shows the way it runs, its chat or its terminal, from start to end, and its header says which. A session on a runner that runs the CLI on its own machine runs in the terminal.
+- Self-hosting: building the web image with a `SENTRY_AUTH_TOKEN` build secret and the `SENTRY_ORG` and
+  `SENTRY_PROJECT` build arguments uploads the frontend's source maps to that Sentry project, so frontend
+  errors in Sentry show the original source. The image itself carries no source maps.
+- **Reviews**: reviewers can read and comment on a page's documents (Word, PDF, sheets and images in the version's `documents/` folder) as the files themselves, on Flow's review and page screens and on the page's own address. Each note names the file and its page or cell, and the agent gets it that way. A Word file shows its tracked changes marked, and a sheet keeps its column widths, hidden rows and columns, and cell formats. An agent's page tools return the page's, the task's, the run's and the review's screens in Flow for it to link, and the `flow-canvas` skill uses documents, notes for reviewers and Flow links only when a step's instructions or the person ask.
+
+### Changed
+
+- **Integrations**: Aixle Insights now learns how each exported session's agent is paid for: on a subscription (with the plan, such as Claude Max or ChatGPT Pro, when the login names it) or per token through an API key or Amazon Bedrock. Flow reads this from the login the session started on and sends no part of the login itself.
+- **Workflows**: the **Suggest models** window is simpler: each runtime tab lists every step as now → suggested model, with how much cheaper it is, the steps with nothing to change last, and the reasons under Why. A step whose model is below its bar is now offered the cheapest model that is enough, marked *costs more*.
+- **Profile**: calls your own AI assistant makes to Flow's MCP server now count in product analytics wherever it is on: which tool, how long it took, whether it failed and which assistant called. What was asked and what Flow answered is never sent.
+- **Reviews**: the review screen keeps the page and its review panel in one window. A verdict is optional: **Looks good** and **Needs changes** are toggles, and **No verdict** is gone. Your unsent notes are on **Review**, the feedback sent so far on **Submitted** (a note's place there shows it on the page), earlier reviews on **History**, and the run and step behind **Review details**. The page's screen in Flow puts its chat and review on the right, as the review screen and the page itself do, and the page itself shows the agent's review note as formatted text.
 
 ### Fixed
 
+- **Sign-in & onboarding**: a password sign-in that finds no workspace to let the person in no longer shows "Welcome back!" beside the screen that says so.
+- **Sessions & Runs**: an automatic step on Claude Code, Codex, Gemini CLI or Grok whose agent ends its turn without calling `finish_session` now gets the reminder Kiro, Copilot, Antigravity, Cursor and OpenCode agents already got, up to 3 times, and then fails with a message saying so, instead of staying running until someone cancels it. The 30-minute silence limit now judges a Codex step by its screen, so a terminal that only redraws an unchanged screen, as it does when someone opens it, no longer keeps a parked step alive.
+- **Sessions & Runs**: an OpenCode session started without a model runs on a model of the provider you signed in
+  with. OpenCode could pick its default from OpenCode Zen instead, which a Go subscription refuses as "billed from
+  your balance".
 - **Workflows**: a step whose earlier steps wrote thousands of files gets a count per folder in its context instead of one line per file, and stops copying those files as soon as its start runs out of time.
 - **Triggers & gates**: the Slack slash command (`/aixle run`, `/aixle status`) reaches Flow again when the Slack app is publicly distributed, instead of Slack answering that the app did not respond. Flow refused the certificate check Slack sends to such an app's command URL, and Slack then stopped sending the command.
 - **Tasks**: a task an agent creates in a column with an automatic workflow now starts that workflow,
@@ -2354,7 +2375,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.2...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.2.0...develop
+[2.2.0]: https://github.com/AixleHQ/flow/compare/v2.1.2...v2.2.0
 [2.1.2]: https://github.com/AixleHQ/flow/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/AixleHQ/flow/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/AixleHQ/flow/compare/v2.0.1...v2.1.0

@@ -94,15 +94,33 @@ module Usage
       return snapshot if @agency
 
       # The Companies tile counts every active company, measured or not, so its
-      # Direct / Agencies split has to come from the same count.
-      snapshot.merge(agency_clients: companies.where(id: AgencyAttachment.live.select(:company_id)).count)
+      # Direct / Agencies split has to come from the same count, and so do the
+      # counts per segment the page shows while it filters by segment alone.
+      clients = companies.where(id: AgencyAttachment.live.select(:company_id))
+      snapshot.merge(agency_clients: clients.count, segments: segment_counts(companies, clients))
+    end
+
+    def segment_counts(companies, clients)
+      totals = companies.group(:account_segment).count
+      client_totals = clients.group(:account_segment).count
+      Company::ACCOUNT_SEGMENTS.index_with do |segment|
+        { companies: totals.fetch(segment, 0), agency_clients: client_totals.fetch(segment, 0) }
+      end
+    end
+
+    # An agency is told the status alone, and not who an account is to us.
+    def classify(company)
+      classifier = Billing::AccountClassification.new(company)
+      return classifier.to_h unless @agency
+
+      { account_status: classifier.account_status(with_segment: false),
+        account_type: nil, billing_method: nil, account_segment: nil }
     end
 
     def tenants(company_ids)
       channels = @agency ? {} : Agencies::Spans.live_channels(company_ids)
       Company.where(id: company_ids).order(:name).map do |company|
-        classification = Billing::AccountClassification.of(company)
-        classification = classification.merge(account_type: nil, billing_method: nil) if @agency
+        classification = classify(company)
         row = { id: company.id, name: company.name, created_at: company.created_at.utc.iso8601, **classification }
         @agency ? row : row.merge(channel: channels[company.id])
       end

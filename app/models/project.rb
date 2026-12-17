@@ -164,7 +164,7 @@ class Project < ApplicationRecord
   def accessible_by?(user)
     return false unless user
 
-    membership = user.company_memberships.active.find_by(company_id: company_id)
+    membership = user.company_memberships.usable.find_by(company_id: company_id)
     return false unless membership
 
     owner_id == user.id ||
@@ -176,7 +176,7 @@ class Project < ApplicationRecord
   # for any number of users.
   def accessible_user_ids(user_ids)
     collaborator_ids = project_collaborators.where(user_id: user_ids).pluck(:user_id).to_set
-    CompanyMembership.active.where(company_id: company_id, user_id: user_ids)
+    CompanyMembership.usable.where(company_id: company_id, user_id: user_ids)
                      .select { |membership| owner_id == membership.user_id || opened_by_role?(membership) || collaborator_ids.include?(membership.user_id) }
                      .map(&:user_id).to_set
   end

@@ -29,5 +29,15 @@ module Pages
       assert extract, "the page agent gets its page's latest content to redraw"
       assert_includes extract.last, "chown -R"
     end
+
+    test "page.md gives the page's screen in Flow and the open review's, for links in what the agent writes" do
+      review = create(:page_review, page: @page)
+
+      inject!
+
+      page_md = @runtime.fs["#{Workspace.dir(@page)}/page.md"]
+      assert_includes page_md, "- In Flow: #{FlowLinks.page(@page)} (members only)"
+      assert_includes page_md, "- Review: open (feedback in reviews/#{review.id}.md; in Flow: #{FlowLinks.review(review)})"
+    end
   end
 end

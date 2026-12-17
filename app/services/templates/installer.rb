@@ -455,7 +455,10 @@ module Templates
         end
         attributes[:subject_title_template] = substitute(entry["subject_title_template"]) if entry["subject_title_template"]
         attributes[:subject_column_id] = @ids["columns"][entry["subject_column"]] if entry["subject_column"]
-        attributes[:schedule_config] = { "cron" => substitute(entry["cron"]), "timezone" => entry["timezone"].presence || "UTC" } if entry["cron"]
+        if entry["cron"]
+          attributes[:schedule_config] = { "cron" => substitute(entry["cron"]), "timezone" => entry["timezone"].presence || "UTC",
+                                           "skip_while_running" => entry["skip_while_running"] == true }
+        end
         if entry["kind"] == "email"
           return nil unless EmailTriggers::Config.configured?
 

@@ -48,6 +48,13 @@ interface NoticeEntry {
 }
 export type ChatEntry = MessageEntry | ThinkingEntry | ToolEntry | PlanEntry | NoticeEntry;
 
+/** A command the CLI takes after a `/`, as it listed it. */
+export interface ChatCommand {
+  name: string;
+  description: string | null;
+  hint: string | null;
+}
+
 /** A tool call from an earlier read, finished in this one. */
 interface ToolUpdate {
   id: string;
@@ -64,6 +71,8 @@ export interface ChatResponse {
   live: boolean;
   entries: ChatEntry[];
   updates: ToolUpdate[];
+  /** The CLI's commands as it last listed them; null when this read saw no list. */
+  commands: ChatCommand[] | null;
   cursor: string | null;
   reset: boolean;
 }
@@ -71,11 +80,19 @@ export interface ChatResponse {
 export interface ChatState {
   live: boolean;
   entries: ChatEntry[];
+  commands: ChatCommand[];
 }
 
 /** The conversation after one more read. The same object when the read changed nothing. */
 export function mergeChat(prev: ChatState | null, res: ChatResponse): ChatState {
-  if (prev && !res.reset && res.entries.length === 0 && res.updates.length === 0 && prev.live === res.live) {
+  if (
+    prev &&
+    !res.reset &&
+    res.entries.length === 0 &&
+    res.updates.length === 0 &&
+    !res.commands &&
+    prev.live === res.live
+  ) {
     return prev;
   }
   const entries = res.reset || !prev ? [] : [...prev.entries];
@@ -94,7 +111,30 @@ export function mergeChat(prev: ChatState | null, res: ChatResponse): ChatState 
     const entry = at === undefined ? null : entries[at];
     if (entry?.type === 'tool') entries[at!] = { ...entry, status: update.status, output: update.output };
   }
-  return { live: res.live, entries };
+  const commands = res.commands ?? (res.reset || !prev ? [] : prev.commands);
+  return { live: res.live, entries, commands };
+}
+
+/** The commands a message starting with `/` may be on its way to, the closest first. */
+export function commandsFor(text: string, commands: ChatCommand[]): ChatCommand[] {
+  if (!text.startsWith('/') || text.includes('\n')) return [];
+  const typed = text.slice(1).toLowerCase();
+  const starts = commands.filter((c) => c.name.toLowerCase().startsWith(typed));
+  // Past a space only a command's own subcommands fit (Gemini's `memory` → `memory show`);
+  // otherwise the text is the command's argument.
+  if (typed.includes(' ')) return starts;
+  const contains = commands.filter((c) => !starts.includes(c) && c.name.toLowerCase().includes(typed));
+  return [...starts, ...contains];
+}
+
+/** The command a message starts with, the longest the CLI listed that fits, and the rest. */
+export function leadingCommand(text: string, commands: ChatCommand[]): { name: string; rest: string } | null {
+  if (!text.startsWith('/')) return null;
+  const body = text.slice(1);
+  const found = commands
+    .filter((c) => body === c.name || body.startsWith(`${c.name} `) || body.startsWith(`${c.name}\n`))
+    .sort((a, b) => b.name.length - a.name.length)[0];
+  return found ? { name: found.name, rest: body.slice(found.name.length) } : null;
 }
 
 /** A call written again as it settles keeps the result an earlier read already had. */

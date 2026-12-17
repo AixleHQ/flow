@@ -192,7 +192,7 @@ class Web::WorkspacesController < Web::ApplicationController
       claimed_domain: claimed_domain&.to_h,
       # Someone already working in a workspace has one to go back to, rather than
       # only a way to sign out.
-      has_workspace: signed_in? && current_user.company_memberships.active.exists?,
+      has_workspace: signed_in? && current_user.company_memberships.usable.exists?,
       # A buyer reaching that screen has paid for a subscription that now has no
       # workspace to attach to, and the screen has to say so.
       marketplace_subscription: marketplace_license.present?,

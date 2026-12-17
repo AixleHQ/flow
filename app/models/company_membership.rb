@@ -40,6 +40,11 @@ class CompanyMembership < ApplicationRecord
   # Who can be put on a project: a member, or someone whose invitation is still
   # open. Project access itself still wants an active membership.
   scope :active_or_invited, -> { where(state: %w[active invited]) }
+  # What lets a person in: an active membership of a company not pending
+  # deletion. The rows stay as they are, so restoring the company gives every
+  # member their access back.
+  scope :usable, -> { active.where.not(company_id: Company.pending_deletion.select(:id)) }
+  scope :of_companies_pending_deletion, -> { where(company_id: Company.pending_deletion.select(:id)) }
   scope :direct, -> { where(agency_id: nil) }
   scope :delegated, -> { where.not(agency_id: nil) }
   # A soft-deleted user cannot sign in, so their membership protects nobody as

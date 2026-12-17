@@ -11,7 +11,7 @@ switched off with **Enabled** without deleting it.
 | Kind | Fires when | Worth knowing |
 | --- | --- | --- |
 | **Task enters column** | A card lands in the chosen column | The mode decides whether it runs on its own (**Auto**) or offers a button (**Manual**) |
-| **On schedule** | A cron expression matches, in the timezone you pick | Use it for recurring work with no card behind it — a nightly report, a weekly sweep |
+| **On schedule** | A cron expression matches, in the timezone you pick | Use it for recurring work with no card behind it — a nightly report, a weekly sweep. Tick **Skip while the last run is still going** so a run that takes longer than the gap is not joined by the next one |
 | **Chat message** | Someone addresses the Flow app in Slack or Microsoft Teams and the message matches your text pattern | Optionally limited to one channel or to direct messages; a cooldown stops a busy channel from starting a run per message. The thread gets a status card that follows the run |
 | **Incoming webhook** | An external system posts to the trigger's request URL | The workflow becomes a start API for anything that can send an HTTP request |
 | **Task tracker event** | An issue in a connected tracker is created, moves to a status, is assigned, or gets a comment | Needs a tracker attached — until then the type is greyed out and says where to add one; **Connect a board column** on the Trackers page sets one up for you |

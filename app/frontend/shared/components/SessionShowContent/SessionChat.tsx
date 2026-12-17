@@ -10,8 +10,10 @@ import { ChatComposer, type ChatInputUrls } from './ChatComposer';
 import {
   type AgentTurn,
   buildTurns,
+  type ChatCommand,
   type ChatResponse,
   type ChatState,
+  leadingCommand,
   mergeChat,
   nextPollDelay,
   shortTime,
@@ -24,13 +26,16 @@ function UserTurn({
   text,
   at,
   agent,
+  commands,
   sending = false,
 }: {
   text: string;
   at: string | null;
   agent: string;
+  commands: ChatCommand[];
   sending?: boolean;
 }) {
+  const command = leadingCommand(text, commands);
   return (
     <article
       className={sending ? `${classes.user} ${classes.sending}` : classes.user}
@@ -38,7 +43,16 @@ function UserTurn({
       title={shortTime(at) ?? undefined}
     >
       <Spoiler maxHeight={132} showLabel="Show all" hideLabel="Show less" classNames={{ control: classes.more }}>
-        <div className={classes.userText}>{text}</div>
+        <div className={classes.userText}>
+          {command ? (
+            <>
+              <span className={classes.commandPill}>/{command.name}</span>
+              {command.rest}
+            </>
+          ) : (
+            text
+          )}
+        </div>
       </Spoiler>
     </article>
   );
@@ -81,6 +95,7 @@ function AgentReply({
 }
 
 const SENT_SHOWN_FOR = 45_000;
+const NO_COMMANDS: ChatCommand[] = [];
 
 /** The agent has the turn but has written nothing of it yet. */
 function AgentWorking({ agentType }: { agentType: string | null }) {
@@ -197,6 +212,7 @@ export function SessionChat({
   }, [url, live]);
 
   const turns = useMemo(() => buildTurns(data?.entries ?? []), [data]);
+  const commands = data?.commands ?? NO_COMMANDS;
   const isLive = !!data?.live;
   const said = turns.filter((turn) => turn.kind === 'user').length;
   const waiting = sent !== null && said <= sent.after;
@@ -263,7 +279,9 @@ export function SessionChat({
       <>
         {turns.map((turn, i) => {
           if (turn.kind === 'user') {
-            return <UserTurn key={turn.id} text={turn.entry.text} at={turn.entry.at} agent={agent} />;
+            return (
+              <UserTurn key={turn.id} text={turn.entry.text} at={turn.entry.at} agent={agent} commands={commands} />
+            );
           }
           if (turn.kind === 'notice') {
             return (
@@ -276,7 +294,7 @@ export function SessionChat({
             <AgentReply key={turn.id} turn={turn} agentType={agentType} live={isLive} last={i === turns.length - 1} />
           );
         })}
-        {waiting && sent && <UserTurn text={sent.text} at={null} agent={agent} sending />}
+        {waiting && sent && <UserTurn text={sent.text} at={null} agent={agent} commands={commands} sending />}
         {isLive && awaitingAgent && <AgentWorking agentType={agentType} />}
       </>
     );
@@ -305,6 +323,7 @@ export function SessionChat({
           urls={input}
           agentType={agentType}
           working={working}
+          commands={commands}
           onSent={onSent}
           onStopped={() => setSent(null)}
         />

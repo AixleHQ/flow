@@ -112,11 +112,11 @@ describe('SessionNewForm', () => {
       props: { currentUser: buildSharedUser({ configuredAgents: ['claude_code'], sessionView: 'terminal' }) },
     });
 
-    const runsAs = () => screen.getByRole('radiogroup', { name: 'Runs as' });
-    expect(within(runsAs()).getByRole('radio', { name: /Terminal/ })).toHaveAttribute('aria-checked', 'true');
+    const sessionInterface = () => screen.getByRole('radiogroup', { name: 'Interface' });
+    expect(within(sessionInterface()).getByRole('radio', { name: /Terminal/ })).toHaveAttribute('aria-checked', 'true');
 
     await user.click(screen.getByText('Claude Code'));
-    await user.click(within(runsAs()).getByRole('radio', { name: /Chat/ }));
+    await user.click(within(sessionInterface()).getByRole('radio', { name: /Chat/ }));
     await user.click(screen.getByRole('button', { name: /start session/i }));
 
     await waitFor(() => expect(fetchSpy).toHaveBeenCalled());

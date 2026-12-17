@@ -373,6 +373,16 @@ module Agents
       models.present? ? { models: models, source: :api } : { models: FALLBACK_MODELS, source: :fallback }
     end
 
+    # The API key wins, as in #default_env_vars: the CLI is handed XAI_API_KEY beside the
+    # signed-in session.
+    def billing_profile(credentials)
+      if api_key(credentials).present?
+        { "billing_mode" => "api_usage", "inference_provider" => "xai" }
+      elsif oauth_session_token(credentials).present?
+        { "billing_mode" => "subscription", "inference_provider" => "xai" }
+      end
+    end
+
     # Plan-usage windows read from Grok's billing endpoint — the same view the CLI
     # shows for a signed-in (OAuth) session. An API-key login bills per token and
     # has no subscription windows, so it returns nil and the card omits the row.

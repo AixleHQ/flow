@@ -3,7 +3,7 @@
 class PageReviewSubmissionResource < ApplicationResource
   attributes :id, :reviewer_name, :verified, :verdict, :note, :via, :page_version
 
-  typelize "Array<{ label: 'change' | 'remove' | 'question' | 'like'; text?: string; anchor?: { selector?: string; flowId?: string; quote?: string; prefix?: string; suffix?: string; node?: string } | null }>"
+  typelize "Array<{ label: 'change' | 'remove' | 'question' | 'like'; text?: string; anchor?: { selector?: string; flowId?: string; quote?: string; prefix?: string; suffix?: string; node?: string; file?: string } | null }>"
   attribute :notes do |submission|
     Array(submission.notes)
   end

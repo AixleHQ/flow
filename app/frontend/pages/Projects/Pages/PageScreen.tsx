@@ -20,9 +20,12 @@ import { notifyApiFailure } from 'shared/lib/apiFetch';
 import { canvasLinkSuffix, frameableCanvasUrl } from 'shared/lib/canvasFrame';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
-import { noteFromCanvas } from 'shared/resources/reviews/canvasMessages';
+import { type CanvasAnchor, noteFromCanvas } from 'shared/resources/reviews/canvasMessages';
+import { CanvasViewControls } from 'shared/resources/reviews/CanvasViewControls';
 import { chatDraftKey, useNoteDraft } from 'shared/resources/reviews/noteDraft';
+import { ReviewNote } from 'shared/resources/reviews/ReviewNote';
 import { ReviewSubmissionList } from 'shared/resources/reviews/ReviewSubmissionList';
+import { type CanvasDocument, useCanvasDocuments } from 'shared/resources/reviews/useCanvasDocuments';
 import {
   companyProjectPagePath,
   companyProjectPagesPath,
@@ -55,16 +58,25 @@ interface Props extends SharedProps {
   canvasVersion: number | null;
   canvasUrl: string | null;
   canvasOrigin: string;
+  documents: CanvasDocument[];
   openReview: OpenReview | null;
   reach: PageReach | null;
   steps?: SetupStep[];
   cableStream: string;
 }
 
-const LIVE_PROPS = ['page', 'messages', 'versions', 'open_review', 'canvas_version', 'canvas_url'];
+const LIVE_PROPS = ['page', 'messages', 'versions', 'open_review', 'canvas_version', 'canvas_url', 'documents'];
 const visit = { preserveScroll: true, preserveState: true } as const;
 
-function ReviewPanel({ projectId, review }: { projectId: number; review: OpenReview }) {
+function ReviewPanel({
+  projectId,
+  review,
+  onHighlight,
+}: {
+  projectId: number;
+  review: OpenReview;
+  onHighlight: (anchor: CanvasAnchor) => void;
+}) {
   return (
     <div className={classes.reviewPanel}>
       <Stack gap="sm">
@@ -81,12 +93,8 @@ function ReviewPanel({ projectId, review }: { projectId: number; review: OpenRev
             Holds task #{review.boardTaskNumber}
           </Badge>
         )}
-        {review.note && (
-          <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
-            {review.note}
-          </Text>
-        )}
-        <ReviewSubmissionList submissions={review.submissions} />
+        {review.note && <ReviewNote source={review.note} />}
+        <ReviewSubmissionList submissions={review.submissions} onHighlight={onHighlight} />
       </Stack>
     </div>
   );
@@ -102,6 +110,7 @@ const PageScreen = () => {
     canvasVersion,
     canvasUrl,
     canvasOrigin,
+    documents,
     openReview,
     reach,
     steps,
@@ -120,13 +129,20 @@ const PageScreen = () => {
 
   // A refresh re-signs the canvas URL; keep the frame on its address until the version changes,
   // so a chat message does not reload the drawing under the reader.
-  const [frame, setFrame] = useState({ version: canvasVersion, url: canvasUrl });
+  const [frame, setFrame] = useState({ version: canvasVersion, url: canvasUrl, documents });
   if (frame.version !== canvasVersion || (frame.url === null) !== (canvasUrl === null)) {
-    setFrame({ version: canvasVersion, url: canvasUrl });
+    setFrame({ version: canvasVersion, url: canvasUrl, documents });
   }
   const frameUrl = frameableCanvasUrl(frame.url, canvasOrigin);
   const linkSuffix = canvasLinkSuffix(window.location);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const canvasView = useCanvasDocuments({
+    frameRef: iframeRef,
+    canvasOrigin,
+    pageUrl: frameUrl && frameUrl + linkSuffix,
+    documents: frame.documents,
+  });
+  const { placeNote } = canvasView;
 
   useInertiaCableStream(cableStream, { only: LIVE_PROPS });
 
@@ -168,12 +184,12 @@ const PageScreen = () => {
       }
       const comment = noteFromCanvas(event.data);
       if (!comment) return;
-      addNote(comment);
+      addNote(placeNote(comment));
       setTab('chat');
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [chatOpen, canvasOrigin, canvasVersion, project.id, page.id, addNote]);
+  }, [chatOpen, canvasOrigin, canvasVersion, project.id, page.id, addNote, placeNote]);
 
   const postToCanvas = (message: object) => iframeRef.current?.contentWindow?.postMessage(message, canvasOrigin);
   useEffect(() => {
@@ -190,7 +206,7 @@ const PageScreen = () => {
       n === page.latestVersion ? {} : { v: n },
       {
         ...visit,
-        only: ['canvas_version', 'canvas_url'],
+        only: ['canvas_version', 'canvas_url', 'documents'],
       },
     );
   };
@@ -313,37 +329,6 @@ const PageScreen = () => {
         )}
 
         <div className={classes.body}>
-          {showSide && (
-            <aside className={classes.side} aria-label="Chat">
-              <Tabs value={tab} onChange={setTab} classNames={{ root: classes.sideTabs, panel: classes.sidePanel }}>
-                <Tabs.List>
-                  <Tabs.Tab value="chat">Chat</Tabs.Tab>
-                  {openReview && <Tabs.Tab value="review">Review ({openReview.submissions.length})</Tabs.Tab>}
-                </Tabs.List>
-                <Tabs.Panel value="chat">
-                  <PageChat
-                    projectId={project.id}
-                    page={page}
-                    messages={messages}
-                    canvasVersion={canvasVersion}
-                    canWrite={canExecute}
-                    draft={draft}
-                    onShowVersion={showVersion}
-                    onHighlight={(anchor) => {
-                      setRequestedView('canvas');
-                      postToCanvas({ type: 'flow:highlight', anchor });
-                    }}
-                  />
-                </Tabs.Panel>
-                {openReview && (
-                  <Tabs.Panel value="review">
-                    <ReviewPanel projectId={project.id} review={openReview} />
-                  </Tabs.Panel>
-                )}
-              </Tabs>
-            </aside>
-          )}
-
           <section className={classes.canvas} aria-label="Canvas">
             {(hasCanvas || page.app) && (
               <div className={classes.canvasBar}>
@@ -364,6 +349,16 @@ const PageScreen = () => {
                     <Text size="xs" c="dimmed">
                       {canvasVersion ? `Version ${canvasVersion} of ${page.latestVersion}` : 'No version yet'}
                     </Text>
+                  )}
+                  {view === 'canvas' && frameUrl && (
+                    <CanvasViewControls
+                      documents={frame.documents}
+                      current={canvasView.current}
+                      onShow={canvasView.show}
+                      annotations={canvasView.annotations}
+                      clean={canvasView.clean}
+                      onClean={canvasView.showClean}
+                    />
                   )}
                   {view === 'app' && !hasCanvas && (
                     <Text size="xs" c="dimmed">
@@ -415,15 +410,20 @@ const PageScreen = () => {
                 )}
               </div>
             )}
-            {frameUrl ? (
+            {frameUrl && canvasView.src ? (
               <iframe
                 ref={iframeRef}
-                src={frameUrl + linkSuffix}
+                src={canvasView.src}
                 hidden={view !== 'canvas'}
-                title={`${page.title} — canvas`}
+                title={
+                  canvasView.shownDocument ? `${canvasView.shownDocument.name} — document` : `${page.title} — canvas`
+                }
                 sandbox="allow-scripts allow-same-origin"
                 className={classes.frame}
-                onLoad={() => commentMode && postToCanvas({ type: 'flow:comment-mode', on: true })}
+                onLoad={() => {
+                  if (commentMode) postToCanvas({ type: 'flow:comment-mode', on: true });
+                  canvasView.onLoad();
+                }}
               />
             ) : (
               view === 'canvas' && (
@@ -444,6 +444,44 @@ const PageScreen = () => {
               <PageAppFrame projectId={project.id} page={page} active={view === 'app'} reload={appReload} />
             )}
           </section>
+
+          {showSide && (
+            <aside className={classes.side} aria-label="Chat">
+              <Tabs value={tab} onChange={setTab} classNames={{ root: classes.sideTabs, panel: classes.sidePanel }}>
+                <Tabs.List>
+                  <Tabs.Tab value="chat">Chat</Tabs.Tab>
+                  {openReview && <Tabs.Tab value="review">Review ({openReview.submissions.length})</Tabs.Tab>}
+                </Tabs.List>
+                <Tabs.Panel value="chat">
+                  <PageChat
+                    projectId={project.id}
+                    page={page}
+                    messages={messages}
+                    canvasVersion={canvasVersion}
+                    canWrite={canExecute}
+                    draft={draft}
+                    onShowVersion={showVersion}
+                    onHighlight={(anchor) => {
+                      setRequestedView('canvas');
+                      canvasView.highlight(anchor);
+                    }}
+                  />
+                </Tabs.Panel>
+                {openReview && (
+                  <Tabs.Panel value="review">
+                    <ReviewPanel
+                      projectId={project.id}
+                      review={openReview}
+                      onHighlight={(anchor) => {
+                        setRequestedView('canvas');
+                        canvasView.highlight(anchor);
+                      }}
+                    />
+                  </Tabs.Panel>
+                )}
+              </Tabs>
+            </aside>
+          )}
         </div>
 
         <PageSettingsDrawer

@@ -40,7 +40,8 @@ module InternalTools
       data = payload(call(RequestReview, step_session("non_interactive"), page_id: @page.public_id, note: "Check Q3"))
 
       review = PageReview.find(data["review_id"])
-      assert_equal [ "gated", true, @page.url ], data.values_at("mode", "gate", "url")
+      assert_equal [ "gated", true, @page.url, FlowLinks.review(review), FlowLinks.page(@page) ],
+                   data.values_at("mode", "gate", "url", "review_url", "flow_url")
       assert_equal [ "Check Q3", @task ], [ review.note, review.gate.board_task ]
     end
 

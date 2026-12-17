@@ -181,6 +181,11 @@ module Agents
            .compact
     end
 
+    # A Google sign-in runs on the account's plan quota.
+    def billing_profile(credentials)
+      { "billing_mode" => "subscription" } if credentials["access_token"].present?
+    end
+
     # Rebuilds the exact shape `agy` itself writes, so a container seeded from a
     # stored credential looks identical to one that just logged in live.
     def generate_config(credentials, _workflow_config = {})

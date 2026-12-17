@@ -21,6 +21,8 @@ module Auth
         requests: names(requests),
         suspended: names(memberships.select(&:suspended?)),
         removed: names(memberships.select(&:revoked?)),
+        pending_deletion: names(pending_deletion),
+        support_email: Settings.support_email,
         domain: domain,
         can_create_workspace: can_create_workspace?
       }
@@ -32,6 +34,12 @@ module Auth
     def memberships
       @memberships ||= @user.company_memberships.not_active.joins(:company).merge(Company.active)
                             .includes(:company).order(:id).to_a
+    end
+
+    # A member of a company marked for deletion: nobody can enter it, and the
+    # person is told why rather than shown nothing.
+    def pending_deletion
+      @user.company_memberships.active.of_companies_pending_deletion.includes(:company).order(:id).to_a
     end
 
     def invitations

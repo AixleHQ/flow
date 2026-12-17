@@ -18,9 +18,12 @@ module Sessions
   #
   # An id belongs to its entry for good: a later read that returns it again replaces it. An
   # update (id, status, output) finishes a tool call returned by an earlier read.
+  #
+  # Beside the entries, a read carries the commands the CLI takes after a `/` ({ name,
+  # description, hint }), as it last listed them, or nil when the read saw no list.
   module Chat
-    Parsed = Data.define(:entries, :updates) do
-      def initialize(entries:, updates: []) = super
+    Parsed = Data.define(:entries, :updates, :commands) do
+      def initialize(entries:, updates: [], commands: nil) = super
     end
 
     def self.transcript_for_session(session)

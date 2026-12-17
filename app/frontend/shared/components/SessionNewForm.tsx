@@ -450,9 +450,9 @@ export const SessionNewForm = ({
       </Box>
 
       <Box>
-        <FormSection icon={<IconMessages size={14} />}>Runs as</FormSection>
+        <FormSection icon={<IconMessages size={14} />}>Interface</FormSection>
         <ModeCards
-          aria-label="Runs as"
+          aria-label="Interface"
           value={sessionInterface}
           onChange={setSessionInterface}
           options={[

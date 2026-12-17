@@ -17,7 +17,7 @@ class ContextBuilders::PagesTest < ActiveSupport::TestCase
     content = builder.build.first.content
 
     assert builder.applicable?
-    assert_includes content, %(- "Spec" — `/workspace/pages/#{read.public_id}/`, read, version 1)
+    assert_includes content, %(- "Spec" — `/workspace/pages/#{read.public_id}/`, read, version 1; in Flow: #{FlowLinks.page(read)})
     assert_includes content, %(- "Pricing" — `/workspace/pages/#{edit.public_id}/`, edit (change `content/`, then `page_publish`))
     assert_includes content, "shaped by visitors"
     assert_includes content, "Never write a page's password anywhere."

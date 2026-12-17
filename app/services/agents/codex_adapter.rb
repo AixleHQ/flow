@@ -294,6 +294,19 @@ module Agents
       []
     end
 
+    # A ChatGPT login runs on the account's plan, which its id_token names (the claim the
+    # CLI reads it from); an API key alone is pay-as-you-go.
+    def billing_profile(credentials)
+      tokens = credentials["tokens"]
+      if tokens.is_a?(Hash) && (tokens["access_token"].present? || tokens["refresh_token"].present?)
+        plan = jwt_claims(tokens["id_token"]).dig("https://api.openai.com/auth", "chatgpt_plan_type")
+        { "billing_mode" => "subscription", "subscription_type" => (plan if plan.is_a?(String) && plan.present?),
+          "inference_provider" => "openai" }.compact
+      elsif credentials["OPENAI_API_KEY"].present?
+        { "billing_mode" => "api_usage", "inference_provider" => "openai" }
+      end
+    end
+
     # ChatGPT-backed Codex logins expose percentage-based primary and secondary
     # quota windows. API-key logins are pay-as-you-go and have no subscription
     # windows to report.

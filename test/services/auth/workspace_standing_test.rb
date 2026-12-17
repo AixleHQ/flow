@@ -51,6 +51,16 @@ class Auth::WorkspaceStandingTest < ActiveSupport::TestCase
     assert_equal [ "Former Ltd" ], standing[:removed]
   end
 
+  test "a workspace pending deletion is named, with the address to write to" do
+    company = create(:company, name: "Closing Co")
+    create(:company_membership, user: user, company: company)
+    company.schedule_deletion
+    company.save!
+
+    assert_equal [ "Closing Co" ], standing[:pending_deletion]
+    assert_equal Settings.support_email, standing[:support_email]
+  end
+
   test "a workspace that is not running is no way in, so it is not named" do
     create(:company_membership, :invited, user: user, company: create(:company, state: "archived"))
 
