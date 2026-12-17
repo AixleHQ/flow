@@ -220,7 +220,7 @@ describe('LiveTerminal', () => {
     it('says why when the container refuses it', async () => {
       answerFetch({
         [`POST ${UPLOAD_URL.split('?')[0]}`]: jsonResponse(
-          { code: 'refused', message: 'Images are limited to 10.0 MB' },
+          { code: 'too_large', message: 'Images are limited to 10.0 MB' },
           413,
         ),
       });

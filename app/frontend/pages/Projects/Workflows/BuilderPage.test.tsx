@@ -1905,7 +1905,7 @@ describe('Projects/Workflows/BuilderPage drafts', () => {
     answerFetch({
       [CHECK_ROUTE]: { issues: [] },
       [DRAFT_ROUTE]: jsonResponse(
-        { code: 'validation_failed', message: 'This workflow already has a draft — open it instead' },
+        { code: 'draft_refused', message: 'This workflow already has a draft — open it instead' },
         422,
       ),
     });

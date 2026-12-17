@@ -72,7 +72,7 @@ describe('Projects/Board/TaskActivityEntry', () => {
 
   it('closes again and says so when the changes cannot be loaded', async () => {
     answerFetch({
-      [detailPath]: new Response(JSON.stringify({ code: 'refused', message: 'Not found' }), { status: 404 }),
+      [detailPath]: new Response(JSON.stringify({ code: 'not_found', message: 'Record not found' }), { status: 404 }),
     });
     renderPage(
       <TaskActivityEntry activity={buildBoardActivity({ changedFields: ['Title'] })} projectId={7} taskId={1} />,
@@ -80,7 +80,7 @@ describe('Projects/Board/TaskActivityEntry', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Show changes: Title' }));
 
-    expect(await screen.findByText('Not found')).toBeInTheDocument();
+    expect(await screen.findByText('Record not found')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Show changes: Title' })).toHaveAttribute('aria-expanded', 'false');
   });
 });

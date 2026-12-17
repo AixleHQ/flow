@@ -100,7 +100,9 @@ describe('ConnectColumnDrawer', () => {
       .spyOn(globalThis, 'fetch')
       .mockImplementation((_input, init) =>
         Promise.resolve(
-          init?.method === 'POST' ? json({ id: 1 }, 201) : json({ code: 'refused', message: 'Forbidden' }, 422),
+          init?.method === 'POST'
+            ? json({ id: 1 }, 201)
+            : json({ code: 'permission_denied', message: 'Forbidden' }, 422),
         ),
       );
     renderPage(

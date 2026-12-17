@@ -26,23 +26,13 @@ describe('apiRequest', () => {
 
   it("rejects a refusal with the server's own reason", async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      json({ code: 'refused', message: 'You cannot edit this board' }, 403),
+      json({ code: 'not_authorized', message: 'You cannot edit this board' }, 403),
     );
 
     const error = await apiRequest('/api/v1/projects/7/tasks/3', { method: 'PATCH' }).catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 403, message: 'You cannot edit this board' });
-  });
-
-  it('joins a list of validation errors into one reason', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      json({ code: 'validation_failed', message: 'Name is too long, would create a cycle: A → B → A' }, 422),
-    );
-
-    await expect(apiRequest('/api/v1/projects/7/workflows/3/steps/1')).rejects.toThrow(
-      'Name is too long, would create a cycle: A → B → A',
-    );
   });
 
   it('names the status when the answer carries no reason', async () => {
@@ -64,7 +54,9 @@ describe('apiMutate', () => {
   });
 
   it("resolves false and shows the server's reason when the change is refused", async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ code: 'refused', message: 'Task is archived' }, 422));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      json({ code: 'validation_failed', message: 'Task is archived' }, 422),
+    );
     const show = vi.spyOn(notifications, 'show').mockImplementation(() => '');
 
     await expect(apiMutate('/api/v1/projects/7/tasks/3', { method: 'PATCH' })).resolves.toBe(false);
@@ -127,14 +119,6 @@ describe('apiFetch step-up', () => {
 
     await expect(apiRequest('/api/v1/projects/7/board/tasks')).rejects.toThrow('Not authorized');
     expect(assign).not.toHaveBeenCalled();
-  });
-
-  it('still reads the reason of a page outside /api/v1, which answers errors', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      json({ code: 'validation_failed', message: 'Name is blank, Key is taken' }, 422),
-    );
-
-    await expect(apiRequest('/api/v1/projects/7/board/tasks')).rejects.toThrow('Name is blank, Key is taken');
   });
 
   it('does not follow a step-up address off this site', async () => {

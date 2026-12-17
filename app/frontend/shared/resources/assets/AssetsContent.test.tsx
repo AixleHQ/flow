@@ -622,7 +622,7 @@ describe('AssetsContent', () => {
   it('shows the message the server rejected the asset with, and keeps the modal open', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValueOnce(
       new Response(
-        JSON.stringify({ code: 'refused', message: 'Folder must not contain slashes or control characters' }),
+        JSON.stringify({ code: 'validation_failed', message: 'Folder must not contain slashes or control characters' }),
         {
           status: 422,
           headers: { 'Content-Type': 'application/json' },
@@ -906,7 +906,9 @@ describe('AssetsContent', () => {
 
     it('shows the server error when the create request fails', async () => {
       vi.mocked(globalThis.fetch).mockResolvedValueOnce(
-        new Response(JSON.stringify({ code: 'refused', message: 'Parent folder does not exist.' }), { status: 422 }),
+        new Response(JSON.stringify({ code: 'invalid_path', message: 'Parent folder does not exist.' }), {
+          status: 422,
+        }),
       );
       renderPage(<AssetsContent {...baseProps} assets={[]} />);
 

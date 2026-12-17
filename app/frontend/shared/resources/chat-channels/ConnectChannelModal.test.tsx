@@ -159,7 +159,7 @@ describe('ConnectChannelModal', () => {
   it('shows why no code could be issued and keeps the channel typed', async () => {
     const fetchSpy = answerFetch({
       [`POST ${CODES}`]: jsonResponse(
-        { code: 'validation_failed', message: 'Name the channel to connect: its name, such as #deploys' },
+        { code: 'connect_code_refused', message: 'Name the channel to connect: its name, such as #deploys' },
         422,
       ),
     });
