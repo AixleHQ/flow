@@ -141,6 +141,62 @@ describe('useBoardDnd', () => {
     expect(result.current.tasks.find((t) => t.id === dragged.id)?.boardColumnId).toBe(200);
   });
 
+  describe('reordering within a column', () => {
+    // The server numbers a column from 1 and keeps gaps; the board must show what it will persist.
+    const column = () => [
+      buildBoardTask({ id: 1, title: 'Wire up authentication', boardColumnId: 100, position: 1 }),
+      buildBoardTask({ id: 2, title: 'Render dashboard charts', boardColumnId: 100, position: 2 }),
+      buildBoardTask({ id: 3, title: 'Write the release notes', boardColumnId: 100, position: 3 }),
+      buildBoardTask({ id: 4, title: 'Triage the inbox', boardColumnId: 100, position: 4 }),
+    ];
+    const order = (tasks: BoardTask[]) => [...tasks].sort((a, b) => a.position - b.position).map((t) => t.id);
+
+    const dropOn = async (draggedId: number, overId: number) => {
+      const fetchSpy = answerFetch({ 'PATCH /api/v1/projects/:project/tasks/:task/move': {} });
+      const tasks = column();
+      const dragged = tasks.find((t) => t.id === draggedId)!;
+      const over = tasks.find((t) => t.id === overId)!;
+      const { result } = renderHook(() => useBoardHarness(tasks));
+      act(() => result.current.handleDragStart(pickUp(dragged)));
+      await act(async () => {
+        await result.current.handleDragEnd(dropOnCard(dragged, over));
+      });
+      await waitFor(() => expect(moveCalls(fetchSpy.mock.calls, draggedId)).toHaveLength(1));
+      return { result, body: moveBody(moveCalls(fetchSpy.mock.calls, draggedId)[0]) };
+    };
+
+    it('puts a card dropped on the card below it after that card', async () => {
+      const { result, body } = await dropOn(2, 3);
+
+      expect(order(result.current.tasks)).toEqual([1, 3, 2, 4]);
+      expect(body).toEqual({ columnId: 100, position: 3 });
+    });
+
+    it('puts a card dropped on a card further down after that card', async () => {
+      const { result } = await dropOn(1, 4);
+
+      expect(order(result.current.tasks)).toEqual([2, 3, 4, 1]);
+    });
+
+    it('puts a card dropped on the card above it before that card', async () => {
+      const { result, body } = await dropOn(3, 2);
+
+      expect(order(result.current.tasks)).toEqual([1, 3, 2, 4]);
+      expect(body).toEqual({ columnId: 100, position: 2 });
+    });
+
+    it("keeps the positions in the server's numbering, which starts at 1", async () => {
+      const { result } = await dropOn(2, 3);
+
+      expect(result.current.tasks.map((t) => [t.id, t.position])).toEqual([
+        [1, 1],
+        [2, 3],
+        [3, 2],
+        [4, 4],
+      ]);
+    });
+  });
+
   it('restores the pre-drag board when the move request fails', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
     const task = buildBoardTask({ id: 1, title: 'Wire up authentication', boardColumnId: 100, position: 0 });
@@ -258,5 +314,42 @@ describe('useBoardDnd', () => {
     });
 
     await waitFor(() => expect(result.current.columns.map((c) => c.id)).toEqual([100, 200, 300]));
+  });
+
+  describe('the click that ends a drag', () => {
+    // False when the click was cancelled, so the browser would not follow a card's link.
+    const click = (detail: number) =>
+      document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+    const press = () => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+
+    const dragAndDrop = async () => {
+      const task = buildBoardTask({ id: 1, boardColumnId: 100, position: 0 });
+      const { result } = renderHook(() => useBoardHarness([task]));
+      act(() => result.current.handleDragStart(pickUp(task)));
+      await act(async () => {
+        await result.current.handleDragEnd(dropOnCard(task, task));
+      });
+    };
+
+    afterEach(press);
+
+    it('does not follow the link of the dropped card', async () => {
+      await dragAndDrop();
+
+      expect(click(1)).toBe(false);
+    });
+
+    it('leaves the next ordinary click alone', async () => {
+      await dragAndDrop();
+      press();
+
+      expect(click(1)).toBe(true);
+    });
+
+    it('leaves a keyboard click on a card alone', async () => {
+      await dragAndDrop();
+
+      expect(click(0)).toBe(true);
+    });
   });
 });

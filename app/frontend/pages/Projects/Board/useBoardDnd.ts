@@ -5,6 +5,7 @@ import { type Dispatch, type SetStateAction, useCallback, useRef, useState } fro
 import { apiMutate } from 'shared/lib/apiFetch';
 import { moveApiV1ProjectTaskPath, reorderApiV1ProjectColumnsPath } from 'shared/routes';
 
+import { cancelDragClick } from './cancelDragClick';
 import type { PendingMove } from './useBoardTaskPages';
 
 const jsonHeaders = { 'Content-Type': 'application/json' };
@@ -76,6 +77,7 @@ export function useBoardDnd<T extends DndTask, C extends DndColumn>({
   tasksRef.current = tasks;
 
   const handleDragStart = useCallback((event: DragStartEvent) => {
+    cancelDragClick();
     const data = event.active.data.current;
     if (data?.type === 'column') {
       dragTypeRef.current = 'column';
@@ -205,28 +207,21 @@ export function useBoardDnd<T extends DndTask, C extends DndColumn>({
         const dragged = next.find((t) => t.id === origTask.id);
         if (!dragged) return prev;
 
+        // Same shifts as TaskService#place, so the card is on screen where the server will put it
+        // and the positions stay in the server's numbering. Inserting before the target instead
+        // leaves a card dropped on the one below it where it was until the response arrives.
         for (const t of next) {
-          if (t.id === origTask.id) continue;
-          if (t.boardColumnId === targetColumnId) {
+          if (t.id === origTask.id || t.boardColumnId !== targetColumnId) continue;
+          if (!sameColumn) {
             if (t.position >= position) t.position += 1;
+          } else if (origTask.position < position) {
+            if (t.position > origTask.position && t.position <= position) t.position -= 1;
+          } else if (t.position >= position && t.position < origTask.position) {
+            t.position += 1;
           }
         }
         dragged.boardColumnId = targetColumnId;
         dragged.position = position;
-
-        const colTasks = next.filter((t) => t.boardColumnId === targetColumnId).sort((a, b) => a.position - b.position);
-        colTasks.forEach((t, i) => {
-          t.position = i;
-        });
-
-        if (!sameColumn) {
-          const oldColTasks = next
-            .filter((t) => t.boardColumnId === origTask.boardColumnId)
-            .sort((a, b) => a.position - b.position);
-          oldColTasks.forEach((t, i) => {
-            t.position = i;
-          });
-        }
 
         return next;
       });
