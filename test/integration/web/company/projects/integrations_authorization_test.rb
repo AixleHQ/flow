@@ -55,6 +55,14 @@ class Web::Company::Projects::IntegrationsAuthorizationTest < ActionDispatch::In
     end
   end
 
+  # With no installations listed for the person, the pick ends in a non-authz
+  # alert, which proves the allowed role got past the policy.
+  test "github_app_link_pick is a project write" do
+    assert_project_write(allowed: :redirect) do
+      post github_app_link_pick_company_project_integrations_path(@project), params: { installation_id: 1 }
+    end
+  end
+
   # update carries a non-authz alert for a provider without editable settings
   # (the seeded integration is a GitHub one), which proves the allowed role got
   # past the policy — same shape as the #create case above.

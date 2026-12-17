@@ -15,10 +15,11 @@ module Github
     # state (GithubSetupController). Where the App's OAuth credentials are
     # configured, it connects only an installation the person completing the
     # install can see: the App's JWT can read every installation, so its
-    # existence proves nothing about who installed it.
-    def create(installation_id:, oauth_code: nil)
-      if Github::InstallationOwnership.enforced? &&
-         !Github::InstallationOwnership.new(code: oauth_code).includes?(installation_id)
+    # existence proves nothing about who installed it. `ownership` replaces the
+    # code when the person's installations were already listed.
+    def create(installation_id:, oauth_code: nil, ownership: nil)
+      ownership ||= Github::InstallationOwnership.new(code: oauth_code)
+      if Github::InstallationOwnership.enforced? && !ownership.includes?(installation_id)
         return refused("Could not confirm you have access to this GitHub installation")
       end
 

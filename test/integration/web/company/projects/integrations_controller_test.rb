@@ -310,6 +310,100 @@ class Web::Company::Projects::IntegrationsControllerTest < ActionDispatch::Integ
     assert_inertia_props { |props| props[:github][:appConfigured] == false }
   end
 
+  def verify_github_installation_owners!
+    Settings.github.stubs(:client_id).returns("Iv1.client")
+    Settings.github.stubs(:client_secret).returns("client-secret")
+    Settings.github.stubs(:verify_installation_owner).returns(true)
+  end
+
+  # Real cache: the installations GitHub listed are held there between the
+  # setup callback and the pick.
+  def remember_github_choices(installations)
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    Github::InstallationChoices.store(user: @user, project: @project, installations: installations)
+  end
+
+  def github_choice(id, login)
+    { "id" => id, "account_login" => login, "account_type" => "Organization", "repository_selection" => "all" }
+  end
+
+  test "github_app_link sends the person to GitHub's authorization with a signed link state" do
+    stub_github_app
+    verify_github_installation_owners!
+
+    get github_app_link_company_project_integrations_path(@project)
+
+    authorization = URI(response.location)
+    query = Rack::Utils.parse_query(authorization.query)
+    assert_equal "https://github.com/login/oauth/authorize", "#{authorization.scheme}://#{authorization.host}#{authorization.path}"
+    assert_equal company_integrations_github_setup_url(protocol: Settings.protocol, host: Settings.domain), query["redirect_uri"]
+    state = Oauth::State.decode(query["state"])
+    assert_equal [ "github_setup", @project.id, @user.id, { "mode" => "link" } ],
+                 state.values_at("provider", "owner_id", "user_id", "context")
+  end
+
+  test "github_app_link is refused where GitHub cannot list a person's installations" do
+    stub_github_app
+
+    get github_app_link_company_project_integrations_path(@project)
+
+    assert_redirected_to company_project_integrations_path(@project)
+    assert_equal "Linking an installed GitHub App is not available on this deployment", flash[:alert]
+  end
+
+  test "index offers linking an installed app only with the installation check set up" do
+    stub_github_app
+    get company_project_integrations_path(@project)
+    assert_inertia_props { |props| props[:github][:linkAvailable] == false }
+
+    verify_github_installation_owners!
+    get company_project_integrations_path(@project)
+    assert_inertia_props { |props| props[:github][:linkAvailable] == true }
+  end
+
+  test "index hands the page the installations to pick from when sent back to choose" do
+    stub_github_app
+    remember_github_choices([ github_choice(1, "acme"), github_choice(2, "globex") ])
+
+    get company_project_integrations_path(@project)
+    assert_inertia_props { |props| props[:github][:linkChoices].empty? }
+
+    get company_project_integrations_path(@project, github_link: "choose")
+    assert_inertia_props { |props| props[:github][:linkChoices].map { |choice| choice[:accountLogin] } == %w[acme globex] }
+  end
+
+  test "github_app_link_pick connects the installation picked from the ones GitHub listed" do
+    stub_github_app
+    verify_github_installation_owners!
+    Github::TokenService.stubs(:new).returns(
+      FakeGithub::TokenService.new(installation: { account_login: "globex", account_type: "Organization",
+                                                   target_type: "Organization" })
+    )
+    remember_github_choices([ github_choice(1, "acme"), github_choice(2, "globex") ])
+
+    assert_difference("Integration.count", 1) do
+      post github_app_link_pick_company_project_integrations_path(@project), params: { installation_id: 2 }
+    end
+
+    assert_redirected_to company_project_integrations_path(@project)
+    assert_equal "GitHub connected", flash[:notice]
+    assert_equal [ 2 ], Integration.where(project: @project, status: "active").pluck(:github_installation_id)
+    assert_empty Github::InstallationChoices.read(user: @user, project: @project)
+  end
+
+  test "github_app_link_pick refuses an installation GitHub did not list" do
+    stub_github_app
+    verify_github_installation_owners!
+    remember_github_choices([ github_choice(1, "acme") ])
+
+    assert_no_difference("Integration.count") do
+      post github_app_link_pick_company_project_integrations_path(@project), params: { installation_id: 2 }
+    end
+
+    assert_redirected_to company_project_integrations_path(@project)
+    assert_equal "The list of installations expired — link the GitHub App again.", flash[:alert]
+  end
+
   # App installations arrive only on GitHub's post-install redirect.
   test "create github outside PAT mode connects nothing" do
     other = create(:project, company: @company, owner: @user)
