@@ -446,6 +446,168 @@ describe('useBoardTaskPages', () => {
     expect(result.current.hasMore[100]).toBe(true);
   });
 
+  it('keeps the scrolled-to pages when their refresh fails', async () => {
+    const fetchSpy = stubTasksResponse({ 100: [task(3, 100, 2), task(4, 100, 3)] }, { 100: 4 });
+    const { result, rerender } = renderHook(
+      ({ tasks }: { tasks: BoardTask[] }) =>
+        useBoardTaskPages<BoardTask>({
+          projectId: PROJECT_ID,
+          enabled: true,
+          columns: [BACKLOG, IN_PROGRESS],
+          initialTasks: tasks,
+          pageSize: PAGE_SIZE,
+          filters: NO_FILTERS,
+          normalize: (t) => t,
+        }),
+      { initialProps: { tasks: initialTasks } },
+    );
+    act(() => result.current.loadMore(100));
+    await waitFor(() => expect(result.current.tasks).toHaveLength(5));
+
+    const answered = vi.fn();
+    fetchSpy.mockImplementation(async () => {
+      setTimeout(answered, 20);
+      return new Response('', { status: 502 });
+    });
+    rerender({ tasks: [...initialTasks] });
+
+    await waitFor(() => expect(answered).toHaveBeenCalled());
+    expect(result.current.tasks.map((t) => t.id).sort()).toEqual([1, 2, 3, 4, 9]);
+  });
+
+  it('reads a column larger than one response in chunks the server accepts, and keeps every card', async () => {
+    const SERVER_MAX = 100;
+    const column = Array.from({ length: 250 }, (_, i) => task(1000 + i, 100, i));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+      const query = new URL(String(input), 'http://localhost').searchParams;
+      const columnId = Number(query.get('board_column_id'));
+      const items = columnId === 100 ? column : [];
+      const offset = Number(query.get('offset'));
+      const limit = Math.min(Number(query.get('limit')), SERVER_MAX);
+      return new Response(JSON.stringify(items.slice(offset, offset + limit)), {
+        status: 200,
+        headers: { 'X-Total-Count': String(items.length) },
+      });
+    });
+
+    // A filter makes the server decide membership; the refresh asks for what the column holds.
+    const { result } = renderHook(() =>
+      useBoardTaskPages<BoardTask>({
+        projectId: PROJECT_ID,
+        enabled: true,
+        columns: [BACKLOG],
+        initialTasks: column,
+        pageSize: 250,
+        filters: { ...NO_FILTERS, search: 'Task' },
+        normalize: (t) => t,
+      }),
+    );
+
+    await waitFor(() => expect(result.current.tasks).toHaveLength(250));
+    expect(result.current.tasks.map((t) => t.id)).toEqual(column.map((t) => t.id));
+    const asked = fetchSpy.mock.calls.map((call) => {
+      const query = new URL(urlOf(call), 'http://localhost').searchParams;
+      return [Number(query.get('offset')), Number(query.get('limit'))];
+    });
+    expect(asked).toEqual([
+      [0, 100],
+      [100, 100],
+      [200, 50],
+    ]);
+  });
+
+  describe('a filtered column read in several requests', () => {
+    const column = Array.from({ length: 250 }, (_, i) => task(1000 + i, 100, i));
+    const page = (items: BoardTask[], url: RequestInfo | URL) => {
+      const query = new URL(String(url), 'http://localhost').searchParams;
+      const offset = Number(query.get('offset'));
+      return new Response(JSON.stringify(items.slice(offset, offset + Number(query.get('limit')))), {
+        status: 200,
+        headers: { 'X-Total-Count': String(items.length) },
+      });
+    };
+    const offsetOf = (url: RequestInfo | URL) =>
+      Number(new URL(String(url), 'http://localhost').searchParams.get('offset'));
+    const badGateway = () => new Response('', { status: 502 });
+    const renderFiltered = (columns = [BACKLOG]) =>
+      renderHook(
+        ({ tasks, search }: { tasks: BoardTask[]; search: string }) =>
+          useBoardTaskPages<BoardTask>({
+            projectId: PROJECT_ID,
+            enabled: true,
+            columns,
+            initialTasks: tasks,
+            pageSize: 250,
+            filters: { ...NO_FILTERS, search },
+            normalize: (t) => t,
+          }),
+        { initialProps: { tasks: column, search: 'Task' } },
+      );
+
+    it('shows a card once when another is added above it between two requests', async () => {
+      const shifted = [task(1, 100, -1), ...column];
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+        page(offsetOf(url) === 0 ? column : shifted, url),
+      );
+
+      const { result } = renderFiltered();
+
+      await waitFor(() => expect(result.current.tasks.length).toBeGreaterThan(200));
+      const ids = result.current.tasks.map((t) => t.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    it('keeps what it read, and offers the rest, when a later request fails', async () => {
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+        offsetOf(url) === 200 ? badGateway() : page(column, url),
+      );
+
+      const { result } = renderFiltered();
+
+      await waitFor(() => expect(result.current.tasks).toHaveLength(200));
+      expect(result.current.counts).toEqual({ 100: 250 });
+      expect(result.current.hasMore).toEqual({ 100: true });
+    });
+
+    it('does not shrink when a later request of a refresh fails', async () => {
+      const inBacklog = (url: RequestInfo | URL) => String(url).includes('board_column_id=100');
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async (url) => page(inBacklog(url) ? column : [task(1, 200, 0)], url));
+      const { result, rerender } = renderFiltered([BACKLOG, IN_PROGRESS]);
+      await waitFor(() => expect(result.current.tasks).toHaveLength(251));
+
+      fetchSpy.mockImplementation(async (url) => {
+        if (!inBacklog(url)) return page([task(2, 200, 0)], url);
+        return offsetOf(url) === 100 ? badGateway() : page(column, url);
+      });
+      rerender({ tasks: [...column], search: 'Task' });
+
+      await waitFor(() => expect(result.current.tasks.map((t) => t.id)).toContain(2));
+      const backlog = result.current.tasks.filter((t) => t.boardColumnId === 100);
+      expect(backlog.map((t) => t.id)).toEqual(column.map((t) => t.id));
+    });
+
+    it('keeps its cards when a refresh fails, but not under another filter', async () => {
+      const inBacklog = (url: RequestInfo | URL) => String(url).includes('board_column_id=100');
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async (url) => page(inBacklog(url) ? column : [task(1, 200, 0)], url));
+      const { result, rerender } = renderFiltered([BACKLOG, IN_PROGRESS]);
+      await waitFor(() => expect(result.current.tasks).toHaveLength(251));
+
+      // The other column's new card shows that the refresh, failure included, has landed.
+      fetchSpy.mockImplementation(async (url) => (inBacklog(url) ? badGateway() : page([task(2, 200, 0)], url)));
+      rerender({ tasks: [...column], search: 'Task' });
+      await waitFor(() => expect(result.current.tasks.map((t) => t.id)).toContain(2));
+      expect(result.current.tasks).toHaveLength(251);
+      expect(result.current.counts).toEqual({ 100: 250, 200: 1 });
+
+      rerender({ tasks: [...column], search: 'Other' });
+      await waitFor(() => expect(result.current.tasks.map((t) => t.id)).toEqual([2]));
+    });
+  });
+
   it('settles instead of re-deriving forever when the caller rebuilds its task array each render', async () => {
     let renderCount = 0;
     const { result } = renderHook(() => {
