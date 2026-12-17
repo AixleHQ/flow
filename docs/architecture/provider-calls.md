@@ -37,17 +37,20 @@ it already had. The gitlab gem makes one attempt on a 429 inside a web request.
 
 A request has a time limit for all its provider calls together
 (`Settings.provider_calls`): 30 seconds for a page, 90 seconds for an agent's tool
-call, and 90 seconds for connecting an Azure DevOps organization (`connect_deadline`
-on the action), whose chain of calls a slow but working Azure would otherwise fail
+call, and 90 seconds for inspecting and connecting an Azure DevOps organization
+(`connect_deadline` on those actions), whose chain of calls a slow but working Azure would otherwise fail
 every time. That chain can be run again after it stops partway: the projects are
 approved only at its end. Each call gets the lesser of its own timeout and the time left; with no time
-left it is not sent and fails as a timeout, a write included, since it never left.
+left it is not sent and fails as a timeout, a write included, since it never left. A
+write is not started with less than 10 seconds left (`WRITE_FLOOR`, or its own timeout
+when that is shorter): cut shorter, a write that lands would time out as an unknown
+outcome, and the caller could send it again.
 `Http::RetryWait` never sleeps past the deadline.
 
 It is applied by `Http::Deadline::Middleware` in every Faraday connection of these
 clients and of the Azure connect flow (`TenantDiscovery`, `OwnershipProof`, token
 acquisition), in Octokit's middleware (`config/initializers/octokit.rb`, which also
-gives Octokit 5 seconds to connect and 20 to read), by an HTTParty connection adapter
+gives Octokit an explicit 5 seconds to connect and 60 to read), by an HTTParty connection adapter
 in the gitlab gem, and directly in YouTrack's and the MCP registry's `Net::HTTP`. A
 deadline cuts timeouts, not sleeps, so under any deadline the gitlab gem makes one try
 on a 429 instead of sleeping out GitLab's `Retry-After`.
@@ -74,3 +77,5 @@ Decided: an agent's tool call gets the 90-second deadline and no waiting budget.
   reads (`AzureDevops::PullRequestService#confirm_completion`); it runs in agent tools,
   where the deadline bounds the reads but not the sleep.
 - File transfers (`Trackers::FileTransfer`) keep their own timeouts.
+- The gitlab gem's connection adapter does not see the request's method, so a GitLab
+  write through the gem gets no write floor.

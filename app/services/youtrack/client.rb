@@ -94,8 +94,10 @@ module Youtrack
     end
 
     def perform(method, uri, body)
-      http = SafeHttp.http_for(uri, open_timeout: Http::Deadline.timeout(Config.open_timeout),
-                                    read_timeout: Http::Deadline.timeout(Config.read_timeout), trusted_hosts: Config.trusted_hosts)
+      write = method != :get
+      http = SafeHttp.http_for(uri, open_timeout: Http::Deadline.timeout(Config.open_timeout, write: write),
+                                    read_timeout: Http::Deadline.timeout(Config.read_timeout, write: write),
+                                    trusted_hosts: Config.trusted_hosts)
       http.verify_mode = OpenSSL::SSL::VERIFY_PEER
       text = +""
       response = http.start do |connection|

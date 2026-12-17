@@ -6,7 +6,7 @@ module AzureDevops
   # provider message, so the codes stay stable while Azure's wording does not.
   # The codes are the ones in §10 of docs/design/azure-devops-integration.md.
   class Error < StandardError
-    TRANSIENT_CODES = %w[rate_limited timeout provider_error token_endpoint_unreachable].freeze
+    TRANSIENT_CODES = %w[rate_limited timeout token_endpoint_unreachable].freeze
 
     attr_reader :code, :status, :details
 
@@ -18,7 +18,9 @@ module AzureDevops
     end
 
     # Azure could not be asked just now, which says nothing about the connection.
-    def transient? = TRANSIENT_CODES.include?(code)
+    # A `provider_error` is transient only as a 5xx: Azure answers a refused credential with a
+    # 2xx sign-in page, which is a provider_error too.
+    def transient? = TRANSIENT_CODES.include?(code) || (code == "provider_error" && status.to_i.between?(500, 599))
 
     def to_h
       { error: code, message: message, details: details }.compact

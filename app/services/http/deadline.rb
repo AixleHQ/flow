@@ -29,11 +29,17 @@ module Http
       deadline && [ deadline - now, 0.0 ].max
     end
 
+    # A write is not started with less time than this left (or its own timeout, when that
+    # is shorter): cut shorter, one that would have landed times out with an outcome nobody
+    # knows, and the caller may send it twice.
+    WRITE_FLOOR = 10.0
+
     # The timeout a call may use: its own (nil for none), cut to the time left.
-    def timeout(own)
+    def timeout(own, write: false)
       remaining = left
       return own if remaining.nil?
       raise Expired if remaining <= 0
+      raise Expired if write && remaining < [ own&.to_f || WRITE_FLOOR, WRITE_FLOOR ].min
 
       own ? [ own.to_f, remaining ].min : remaining
     end
@@ -43,12 +49,15 @@ module Http
     # Applies the deadline to every request of a Faraday connection, Octokit's included.
     # It sits after any retry middleware, so each attempt is cut to the time left.
     class Middleware < Faraday::Middleware
+      READS = %i[get head options].freeze
+
       def on_request(env)
         return if Current.provider_deadline.nil?
 
         options = env.request
-        options.timeout = Deadline.timeout(options.timeout)
-        options.open_timeout = Deadline.timeout(options.open_timeout)
+        write = READS.exclude?(env.method)
+        options.timeout = Deadline.timeout(options.timeout, write: write)
+        options.open_timeout = Deadline.timeout(options.open_timeout, write: write)
       end
     end
   end

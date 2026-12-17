@@ -107,4 +107,15 @@ class Jira::ClientTest < ActiveSupport::TestCase
     assert_equal "Jira did not answer in time: this request ran out of time for calls to it", error.message
     assert_not_requested comment
   end
+
+  test "a write is not started with too little of the request's time left to finish, a read still is" do
+    comment = stub_request(:post, jira_url("cloud-1", "api", "2", "issue", "1", "comment")).to_return(status: 201, body: "{}")
+    issue = stub_request(:get, jira_url("cloud-1", "api", "2", "issue", "1")).to_return(status: 200, body: "{}")
+    Current.provider_deadline = Http::Deadline.now + (Http::Deadline::WRITE_FLOOR / 2)
+
+    assert_equal "timeout", assert_raises(Jira::Error) { client.post("api", "2", "issue", "1", "comment", body: { body: "x" }) }.code
+    assert_equal({}, client.get("api", "2", "issue", "1"))
+    assert_not_requested comment
+    assert_requested issue
+  end
 end

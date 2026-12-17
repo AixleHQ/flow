@@ -314,8 +314,8 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
     @installation.update!(allowed_project_ids: [ @azure_project_id, second_project_id ])
     integration = create_connected_integration(azure_project_ids: [ @azure_project_id, second_project_id ])
     stub_request(:get, %r{/_apis/projects/#{@azure_project_id}}).to_return(
-      answer_after_the_whole_limit(status: 200, headers: { "Content-Type" => "application/json" },
-                                   body: { id: @azure_project_id, name: "Customer Platform" }.to_json)
+      answer_after_the_whole_limit({ status: 200, headers: { "Content-Type" => "application/json" },
+                                     body: { id: @azure_project_id, name: "Customer Platform" }.to_json })
     )
     WebMock.reset_executed_requests!
 
@@ -330,7 +330,8 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
     create_connected_integration
     stub_request(:get, %r{/#{@installation.organization_slug}/_apis/git/repositories}).to_return(
       answer_after_the_whole_limit(
-        status: 302, headers: { "WWW-Authenticate" => "Bearer authorization_uri=#{AZURE_TOKEN_HOST}/#{@installation.tenant_id}" }
+        { status: 302, headers: { "WWW-Authenticate" => "Bearer authorization_uri=#{AZURE_TOKEN_HOST}/#{@installation.tenant_id}" } },
+        limit: Http::Deadline.connect_limit
       )
     )
     WebMock.reset_executed_requests!
@@ -341,6 +342,17 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
     assert_response :unprocessable_content
     assert_equal "timeout", response.parsed_body["error"]
     assert_not_requested :get, %r{/_apis/projects}
+  end
+
+  test "a test answered with a sign-in page marks the connection, which a wait would not fix" do
+    integration = create_connected_integration
+    stub_request(:get, %r{/_apis/projects/#{@azure_project_id}})
+      .to_return(status: 203, headers: { "Content-Type" => "text/html" }, body: "<html>Sign in</html>")
+
+    post test_connection_company_project_integration_path(@project, integration)
+
+    assert_match(/Connection failed/, flash[:alert])
+    assert integration.reload.error?
   end
 
   test "a failed test marks the connection without destroying it or its repositories" do
@@ -446,9 +458,9 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
 
   # An answer that took the request's whole limit for provider calls (Http::Deadline),
   # without the test waiting for it.
-  def answer_after_the_whole_limit(response)
+  def answer_after_the_whole_limit(response, limit: Http::Deadline.web_limit)
     lambda do |_request|
-      Current.provider_deadline -= Http::Deadline.web_limit
+      Current.provider_deadline -= limit
       response
     end
   end
