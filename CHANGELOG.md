@@ -16,6 +16,7 @@ governance, community health — carry none.
 ### Fixed
 
 - **Integrations**: a member who is not an owner of a GitHub organization can now connect the GitHub App an owner installed there: **Connect → GitHub → The app is already installed on my organization** asks GitHub which installations of the app they can see and connects the one they pick. Before, GitHub never sent them back to Flow, and the project stayed with no GitHub connection. Flow also says what to do when GitHub returns someone who only requested the app.
+- **Sessions & Runs**: a session no longer fails with `Phase start_container failed: Kubeclient::HttpError: Timed out connecting to server` (Sentry `PALAD-AI-TEMPORAL-2J`) when one connection to the Kubernetes API is lost while it starts. A read of the API on the way to a running session (the namespace's objects, the pod, its service and routes) is tried up to three times when the API cannot be reached or answers 429 or a 5xx, and every call gives up on a connection after 5 seconds instead of 60.
 
 ### Changed
 
