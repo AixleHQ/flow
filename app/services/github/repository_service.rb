@@ -6,7 +6,7 @@ module Github
     # whole listing for any real account, but never an unbounded walk inside a
     # web request — Octokit's own auto_paginate has no limit.
     MAX_PAGES = 10
-    UNANSWERED = [ Octokit::ServerError, Faraday::TimeoutError, Faraday::ConnectionFailed ].freeze
+    UNANSWERED = [ Octokit::ServerError, Github::TokenService::UnavailableError, *Github::TokenService::UNANSWERED ].freeze
 
     def initialize(integration)
       @integration = integration
@@ -38,7 +38,7 @@ module Github
 
     def find_repo(full_name)
       map_repo(client.repository(full_name))
-    rescue Octokit::Error, Faraday::TimeoutError, Faraday::ConnectionFailed => e
+    rescue Octokit::Error, *UNANSWERED => e
       Rails.logger.warn("[Github::RepositoryService] Failed to find repo #{full_name}: #{e.message}")
       nil
     end
@@ -52,7 +52,7 @@ module Github
       nil
     rescue Octokit::Conflict
       nil # an empty repository: there is nothing to read yet, and nothing was refused
-    rescue Octokit::Error, Faraday::TimeoutError, Faraday::ConnectionFailed => e
+    rescue Octokit::Error, *UNANSWERED => e
       return github_reason(e) if refused?(e)
 
       Rails.logger.warn("[Github::RepositoryService] Could not check access to #{full_name}: #{e.message}")
@@ -61,7 +61,7 @@ module Github
 
     def list_branches(full_name)
       paged { |c| c.branches(full_name, per_page: 100) }.map(&:name)
-    rescue Octokit::Error, Faraday::TimeoutError, Faraday::ConnectionFailed => e
+    rescue Octokit::Error, *UNANSWERED => e
       raise ::RepositoryService::AccessRefused, "GitHub refused access to #{full_name}: #{github_reason(e)}" if refused?(e)
 
       Rails.logger.warn("[Github::RepositoryService] Failed to list branches for #{full_name}: #{e.message}")

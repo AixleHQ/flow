@@ -14,8 +14,8 @@ module ProviderCallBudget
   end
 
   class_methods do
-    # For an action that makes a long chain of provider calls, such as connecting an Azure
-    # organization: under the page limit a slow but working provider would fail it every time.
+    # For an action that makes a long chain of provider calls, such as connecting or testing
+    # a connection: under the page limit a slow but working provider would fail it every time.
     def connect_deadline(only:)
       before_action(only: only) { Http::Deadline.start!(Http::Deadline.connect_limit) }
     end

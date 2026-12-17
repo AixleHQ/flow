@@ -390,6 +390,18 @@ module PullRequests
         assert_equal "outcome_unknown", error.code
       end
 
+      test "a write the request had no time left to send was never sent, so its outcome is known" do
+        created = stub_request(:post, "#{REPO}/pulls")
+        Current.provider_deadline = Http::Deadline.now + (Http::Deadline::WRITE_FLOOR / 2)
+
+        error = assert_raises(PullRequests::Error) do
+          @provider.create(@repository, source_branch: "feature/login", target_branch: "main", title: "x", draft: true)
+        end
+
+        assert_equal "provider_error", error.code
+        assert_not_requested created
+      end
+
       test "a rate limit is reported as such" do
         stub_request(:get, "#{REPO}/pulls/7")
           .to_return(status: 403, headers: { "Content-Type" => "application/json", "X-RateLimit-Remaining" => "0" },

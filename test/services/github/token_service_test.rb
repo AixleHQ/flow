@@ -146,6 +146,14 @@ module Github
       end
     end
 
+    test "a GitHub that does not answer in time is an outage, not a bad credential" do
+      stub_request(:get, "https://api.github.com/app/installations/12345").to_timeout
+      stub_request(:post, "https://api.github.com/app/installations/12345/access_tokens").to_timeout
+
+      assert_raises(Github::TokenService::UnavailableError) { Github::TokenService.new(@integration).verify_installation }
+      assert_raises(Github::TokenService::UnavailableError) { Github::TokenService.new(@integration).generate_installation_token }
+    end
+
     test "app_configured? needs the App's id, slug and private key" do
       Settings.github.stubs(:app_slug).returns("aixle-app")
       Settings.github.stubs(:private_key).returns("")

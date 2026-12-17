@@ -128,6 +128,8 @@ module AzureDevops
       verify_scope!(repo, resolved)
       summarize(repo, resolved)
     rescue Error => e
+      raise if e.transient?
+
       Rails.logger.debug { "[AzureDevops::RepositoryService] #{identifier} not in #{project_id}: #{e.code}" }
       nil
     end

@@ -315,7 +315,8 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
     integration = create_connected_integration(azure_project_ids: [ @azure_project_id, second_project_id ])
     stub_request(:get, %r{/_apis/projects/#{@azure_project_id}}).to_return(
       answer_after_the_whole_limit({ status: 200, headers: { "Content-Type" => "application/json" },
-                                     body: { id: @azure_project_id, name: "Customer Platform" }.to_json })
+                                     body: { id: @azure_project_id, name: "Customer Platform" }.to_json },
+                                   limit: Http::Deadline.connect_limit)
     )
     WebMock.reset_executed_requests!
 

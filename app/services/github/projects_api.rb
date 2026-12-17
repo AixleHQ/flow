@@ -372,6 +372,8 @@ module Github
 
     def token
       @token ||= Github::TokenService.new(@integration).generate_installation_token
+    rescue Github::TokenService::UnavailableError => e
+      raise Trackers::Error.new(e.message, code: "timeout")
     rescue Github::TokenService::ConfigurationError, Github::TokenService::AuthenticationError => e
       raise Trackers::Error.new("GitHub refused this connection: #{e.message}", code: "not_authorized")
     end

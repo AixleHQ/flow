@@ -7,7 +7,8 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   GOOGLE_ACTIVITY_LIMIT = 20
   AZURE_ACTIVITY_LIMIT = 20
 
-  connect_deadline only: %i[azure_devops_inspect azure_devops_connect azure_devops_federated_inspect azure_devops_federated_connect]
+  connect_deadline only: %i[create update test_connection azure_devops_inspect azure_devops_connect
+                            azure_devops_federated_inspect azure_devops_federated_connect]
 
   PROVIDER_ASSOCIATIONS = {
     [ { azure_devops_installation: :approved_by }, :azure_devops_subscriptions ] => :azure_devops?,

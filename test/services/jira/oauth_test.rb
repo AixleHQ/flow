@@ -43,6 +43,14 @@ class Jira::OauthTest < ActiveSupport::TestCase
     assert_match(/invalid refresh token/, error.message)
   end
 
+  test "a refresh is not started with less time left than it may take, since Atlassian rotates the refresh token" do
+    refresh = stub_request(:post, "#{JIRA_AUTH}/oauth/token")
+    Current.provider_deadline = Http::Deadline.now + 5
+
+    assert_equal "provider_error", assert_raises(Jira::Error) { Jira::Oauth.refresh("rt-old") }.code
+    assert_not_requested refresh
+  end
+
   test "a service account's token comes from the client-credentials grant" do
     stub_request(:post, "#{JIRA_AUTH}/oauth/token")
       .with(body: { grant_type: "client_credentials", client_id: "sa-client", client_secret: "sa-secret" }.to_json)

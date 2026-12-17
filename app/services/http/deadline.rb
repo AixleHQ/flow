@@ -48,16 +48,24 @@ module Http
 
     # Applies the deadline to every request of a Faraday connection, Octokit's included.
     # It sits after any retry middleware, so each attempt is cut to the time left.
+    #
+    # `whole: true` is for OAuth token requests: a refresh rotates the refresh token, and a
+    # code is spent on first use, so one cut short after the provider acted loses the
+    # credential. Such a request is sent with its own timeout or not at all.
     class Middleware < Faraday::Middleware
       READS = %i[get head options].freeze
 
       def on_request(env)
         return if Current.provider_deadline.nil?
 
-        options = env.request
-        write = READS.exclude?(env.method)
-        options.timeout = Deadline.timeout(options.timeout, write: write)
-        options.open_timeout = Deadline.timeout(options.open_timeout, write: write)
+        request = env.request
+        if options[:whole]
+          raise Expired if Deadline.left < [ request.timeout, request.open_timeout ].compact.sum
+        else
+          write = READS.exclude?(env.method)
+          request.timeout = Deadline.timeout(request.timeout, write: write)
+          request.open_timeout = Deadline.timeout(request.open_timeout, write: write)
+        end
       end
     end
   end

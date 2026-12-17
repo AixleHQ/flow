@@ -20,6 +20,16 @@ module AzureDevops
 
     def repositories_url(project_id) = %r{#{Regexp.escape(AZURE_API_HOST)}/#{@organization}/#{project_id}/_apis/git/repositories}
 
+    test "a throttled Azure says why it lists no branches instead of offering none" do
+      Current.retry_wait_left = 1.0
+      stub_request(:get, %r{#{repositories_url(@first)}/repo-guid}).to_return(status: 429, headers: { "Retry-After" => "30" }, body: "")
+
+      error = assert_raises(::RepositoryService::ListingFailed) { @service.list_branches("repo-guid") }
+
+      assert_equal "Azure DevOps is rate limiting this connection, so no branches could be listed. Try again in a minute.",
+                   error.message
+    end
+
     def stub_repositories(project_id, name)
       repo = { id: SecureRandom.uuid, name: name, defaultBranch: "refs/heads/main", project: { id: project_id, name: "Proj #{name}" } }
       stub_request(:get, repositories_url(project_id))
