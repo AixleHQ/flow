@@ -112,6 +112,7 @@ module Linear
         f.options.open_timeout = AppConfig.open_timeout
         f.options.timeout = AppConfig.read_timeout
         # No redirect middleware: a followed redirect would resend the credential.
+        f.use Http::Deadline::Middleware
         f.adapter Faraday.default_adapter
       end
     end

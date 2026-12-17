@@ -76,6 +76,36 @@ module Github
       assert_equal [], Github::RepositoryService.new(@integration).list_available
     end
 
+    test "list_available says GitHub is rate limiting, and keeps the pages it read" do
+      next_page = "https://api.github.com/installation/repositories?per_page=100&page=2"
+      stub_request(:get, "https://api.github.com/installation/repositories").with(query: { per_page: 100 })
+        .to_return(status: 200, headers: { "Content-Type" => "application/json", "Link" => %(<#{next_page}>; rel="next") },
+                   body: { repositories: [ { full_name: "org/app", default_branch: "main" } ] }.to_json)
+      stub_request(:get, next_page)
+        .to_return(status: 429, headers: { "Content-Type" => "application/json", "Retry-After" => "60" },
+                   body: { message: "API rate limit exceeded" }.to_json)
+
+      error = assert_raises(::RepositoryService::ListingFailed) { Github::RepositoryService.new(@integration).list_available }
+
+      assert_equal "GitHub is rate limiting this connection, so the list is incomplete. Try again in a minute.", error.message
+      assert_equal [ "org/app" ], error.partial.pluck(:full_name)
+    end
+
+    test "list_available says GitHub did not answer instead of listing nothing" do
+      stub_request(:get, "https://api.github.com/installation/repositories").with(query: { per_page: 100 }).to_timeout
+
+      error = assert_raises(::RepositoryService::ListingFailed) { Github::RepositoryService.new(@integration).list_available }
+
+      assert_equal "GitHub did not answer, so no repositories could be listed. Try again in a minute.", error.message
+    end
+
+    test "nothing is sent to GitHub once the web request has run out of time" do
+      Current.provider_deadline = Http::Deadline.now - 1
+
+      assert_raises(::RepositoryService::ListingFailed) { Github::RepositoryService.new(@integration).list_available }
+      assert_not_requested :post, "https://api.github.com/app/installations/12345/access_tokens"
+    end
+
     test "find_repo returns the parsed repo info" do
       stub_request(:get, "https://api.github.com/repos/org/app")
         .to_return(

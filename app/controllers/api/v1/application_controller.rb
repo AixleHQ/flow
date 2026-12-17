@@ -8,7 +8,7 @@ module Api
       include AuthorizationConcern
       include PaginationConcern
       include ApiErrorRendering
-      include RetryWaitBudget
+      include ProviderCallBudget
 
       # Cookie-authenticated, so CSRF-protected like the web tree: SameSite=Lax
       # leaves same-site origins (sibling subdomains, anything served under the

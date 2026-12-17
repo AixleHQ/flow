@@ -393,6 +393,7 @@ module AzureDevops
     def transport(faraday)
       faraday.options.open_timeout = AppConfig.open_timeout
       faraday.options.timeout = AppConfig.read_timeout
+      faraday.use Http::Deadline::Middleware
       faraday.adapter Faraday.default_adapter
     end
   end

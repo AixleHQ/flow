@@ -20,7 +20,8 @@ module Gitlab
     # names, up to twice, with no ceiling. In a web request that is a held thread, so
     # there one try is all it makes (`ratelimit_retries` counts the first try).
     def self.http_options
-      options = { open_timeout: AppConfig.open_timeout, read_timeout: AppConfig.read_timeout }
+      options = { open_timeout: AppConfig.open_timeout, read_timeout: AppConfig.read_timeout,
+                  connection_adapter: Http::Deadline::HttpartyAdapter }
       options[:ratelimit_retries] = 1 if Http::RetryWait.bounded?
       options
     end

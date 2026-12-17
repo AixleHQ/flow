@@ -51,6 +51,7 @@ module Gitlab
       Faraday.new(url: Host.web_base) do |f|
         f.options.open_timeout = AppConfig.open_timeout
         f.options.timeout = AppConfig.read_timeout
+        f.use Http::Deadline::Middleware
         f.adapter Faraday.default_adapter
       end
     end

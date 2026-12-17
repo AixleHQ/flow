@@ -1,0 +1,52 @@
+# frozen_string_literal: true
+
+module Http
+  # How long one web request may spend in all on calls to providers. Each call gets the
+  # lesser of its own timeout and the time left (ProviderCallBudget starts the clock);
+  # with no time left a call is not sent and the client reports the timeout it reports
+  # for a provider that did not answer. A job has no deadline.
+  module Deadline
+    # The call was never sent: the request had used up its time. A Faraday::TimeoutError,
+    # so a client that does not know this class reports it as a timeout.
+    class Expired < Faraday::TimeoutError
+      def initialize(message = "This request ran out of time for calls to the provider") = super
+    end
+
+    module_function
+
+    def web_limit = (Settings.provider_calls&.web_limit || 30).to_f
+
+    def start!(seconds = web_limit)
+      Current.provider_deadline = now + seconds
+    end
+
+    # Seconds left, or nil when nothing limits the current work.
+    def left
+      deadline = Current.provider_deadline
+      deadline && [ deadline - now, 0.0 ].max
+    end
+
+    # The timeout a call may use: its own (nil for none), cut to the time left.
+    def timeout(own)
+      remaining = left
+      return own if remaining.nil?
+      raise Expired if remaining <= 0
+
+      own ? [ own.to_f, remaining ].min : remaining
+    end
+
+    def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+    # Applies the deadline to every request of a Faraday connection, Octokit's included.
+    # It sits after any retry middleware, so each attempt is cut to the time left.
+    class Middleware < Faraday::Middleware
+      def on_request(env)
+        return if Current.provider_deadline.nil?
+
+        options = env.request
+        options.timeout = Deadline.timeout(options.timeout)
+        options.open_timeout = Deadline.timeout(options.open_timeout)
+      end
+    end
+  end
+end

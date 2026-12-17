@@ -443,6 +443,7 @@ module Github
       @connection ||= Faraday.new(url: API_HOST) do |f|
         f.options.open_timeout = OPEN_TIMEOUT
         f.options.timeout = READ_TIMEOUT
+        f.use Http::Deadline::Middleware
         f.adapter Faraday.default_adapter
       end
     end

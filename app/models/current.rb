@@ -10,6 +10,7 @@
 #
 # `retry_wait_left` is what a web request may still spend sleeping between retries of a
 # provider call (Http::RetryWait); nil in a job, which waits as long as the provider asks.
+# `provider_deadline` is when its provider calls must be done by (Http::Deadline); nil in a job.
 #
 # `analytics_actor` and `analytics_via` are who is acting and through what
 # (Analytics::VIAS), set by the web and MCP entry points so a model change made
@@ -18,6 +19,6 @@
 class Current < ActiveSupport::CurrentAttributes
   attribute :user_session
   attribute :feature_snapshot
-  attribute :retry_wait_left
+  attribute :retry_wait_left, :provider_deadline
   attribute :analytics_actor, :analytics_via, :analytics_origin
 end

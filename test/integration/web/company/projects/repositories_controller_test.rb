@@ -104,6 +104,29 @@ class Web::Company::Projects::RepositoriesControllerTest < ActionDispatch::Integ
     assert_equal reason, props["availableReposError"]
   end
 
+  # Through the real GitHub adapter: the WebMock stubs are GitHub's side of the picker.
+  test "the repository picker stops listing once a slow GitHub has used up the request's time" do
+    integration = build(:integration, :github_pat, :active, company: @company, connected_by: @user)
+    integration.credentials_data = { personal_access_token: "ghp_developer_token" }
+    integration.save!
+    second_page = "https://api.github.com/user/repos?affiliation=owner,collaborator,organization_member&per_page=100&page=2"
+    stub_request(:get, "https://api.github.com/user/repos")
+      .with(query: { affiliation: "owner,collaborator,organization_member", per_page: 100 })
+      .to_return(lambda { |_request|
+        Current.provider_deadline -= Http::Deadline.web_limit
+        { status: 200, headers: { "Content-Type" => "application/json", "Link" => %(<#{second_page}>; rel="next") },
+          body: [ { full_name: "acme/api", default_branch: "main" } ].to_json }
+      })
+
+    get company_project_repositories_path(@project, integration_id: integration.id),
+        headers: picker_reload("availableRepos,availableReposError")
+
+    props = response.parsed_body["props"]
+    assert_equal [ "acme/api" ], props["availableRepos"].pluck("fullName")
+    assert_equal "GitHub did not answer, so the list is incomplete. Try again in a minute.", props["availableReposError"]
+    assert_not_requested :get, second_page
+  end
+
   test "the repository picker carries no error when the repositories are listed" do
     integration = create(:integration, :active, company: @company, connected_by: @user)
     RepositoryService.stubs(:for).with(integration).returns(FakeGithub::RepositoryService.new(integration))

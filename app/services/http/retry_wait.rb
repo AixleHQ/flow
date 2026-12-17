@@ -3,8 +3,8 @@
 module Http
   # Where a vendor client sleeps between retries of a throttled or failing read. A web
   # request holds one of the server's few threads, so it may spend only WEB_BUDGET
-  # seconds in all sleeping (RetryWaitBudget sets it); a job has no budget and waits
-  # as long as the provider asks.
+  # seconds in all sleeping (ProviderCallBudget sets it), and never past its
+  # Http::Deadline; a job has no budget and waits as long as the provider asks.
   module RetryWait
     WEB_BUDGET = 5.0
 
@@ -15,6 +15,7 @@ module Http
     def wait(seconds, sleeper: Kernel.method(:sleep))
       left = Current.retry_wait_left
       return false if left && seconds > left
+      return false if (time = Deadline.left) && seconds >= time
 
       Current.retry_wait_left = left - seconds if left
       sleeper.call(seconds)

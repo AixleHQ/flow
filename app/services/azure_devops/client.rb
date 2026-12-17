@@ -217,6 +217,7 @@ module AzureDevops
         f.options.timeout = AppConfig.read_timeout
         # No redirect middleware on purpose: a followed redirect would resend the
         # Authorization header to whatever host Azure named.
+        f.use Http::Deadline::Middleware
         f.adapter Faraday.default_adapter
       end
     end

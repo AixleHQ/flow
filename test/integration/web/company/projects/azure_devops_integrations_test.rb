@@ -309,6 +309,40 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
     assert_requested throttled, times: 1
   end
 
+  test "a test that a slow Azure has used up the request's time for stops there and leaves the connection working" do
+    second_project_id = SecureRandom.uuid
+    @installation.update!(allowed_project_ids: [ @azure_project_id, second_project_id ])
+    integration = create_connected_integration(azure_project_ids: [ @azure_project_id, second_project_id ])
+    stub_request(:get, %r{/_apis/projects/#{@azure_project_id}}).to_return(
+      answer_after_the_whole_limit(status: 200, headers: { "Content-Type" => "application/json" },
+                                   body: { id: @azure_project_id, name: "Customer Platform" }.to_json)
+    )
+    WebMock.reset_executed_requests!
+
+    post test_connection_company_project_integration_path(@project, integration)
+
+    assert_match(/\AConnection failed: Azure/, flash[:alert])
+    assert_not_requested :get, %r{/_apis/projects/#{second_project_id}}
+    assert integration.reload.active?
+  end
+
+  test "inspecting an organization stops once a slow Azure has used up the request's time" do
+    create_connected_integration
+    stub_request(:get, %r{/#{@installation.organization_slug}/_apis/git/repositories}).to_return(
+      answer_after_the_whole_limit(
+        status: 302, headers: { "WWW-Authenticate" => "Bearer authorization_uri=#{AZURE_TOKEN_HOST}/#{@installation.tenant_id}" }
+      )
+    )
+    WebMock.reset_executed_requests!
+
+    post azure_devops_inspect_company_project_integrations_path(@project),
+         params: { organization: @installation.organization_slug }, as: :json
+
+    assert_response :unprocessable_content
+    assert_equal "timeout", response.parsed_body["error"]
+    assert_not_requested :get, %r{/_apis/projects}
+  end
+
   test "a failed test marks the connection without destroying it or its repositories" do
     integration = create_connected_integration
     repository = create(:repository, :azure_devops, integration: integration, scope: @project)
@@ -402,12 +436,21 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
 
   private
 
-  def create_connected_integration
+  def create_connected_integration(azure_project_ids: [ @azure_project_id ])
     stub_azure_token(tenant_id: @installation.tenant_id)
-    stub_project_get
+    azure_project_ids.each { |id| stub_project_get(id) }
     AzureDevops::IntegrationService.new(company: @company, connected_by: @user, project: @project)
                                    .create_with_installation(installation_id: @installation.id,
-                                                             azure_project_ids: [ @azure_project_id ])
+                                                             azure_project_ids: azure_project_ids)
+  end
+
+  # An answer that took the request's whole limit for provider calls (Http::Deadline),
+  # without the test waiting for it.
+  def answer_after_the_whole_limit(response)
+    lambda do |_request|
+      Current.provider_deadline -= Http::Deadline.web_limit
+      response
+    end
   end
 
   def stub_projects_list
@@ -422,10 +465,10 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
     )
   end
 
-  def stub_project_get
-    stub_request(:get, %r{/_apis/projects/#{@azure_project_id}}).to_return(
+  def stub_project_get(id = @azure_project_id)
+    stub_request(:get, %r{/_apis/projects/#{id}}).to_return(
       status: 200, headers: { "Content-Type" => "application/json" },
-      body: { id: @azure_project_id, name: "Customer Platform" }.to_json
+      body: { id: id, name: "Customer Platform" }.to_json
     )
   end
 end

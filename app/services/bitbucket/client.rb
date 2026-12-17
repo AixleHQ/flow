@@ -186,6 +186,7 @@ module Bitbucket
         f.options.params_encoder = Faraday::FlatParamsEncoder
         # No redirect middleware: a followed redirect would resend the token to
         # whatever host Bitbucket named.
+        f.use Http::Deadline::Middleware
         f.adapter Faraday.default_adapter
       end
     end
