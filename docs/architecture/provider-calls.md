@@ -37,7 +37,10 @@ it already had. The gitlab gem makes one attempt on a 429 inside a web request.
 
 A request has a time limit for all its provider calls together
 (`Settings.provider_calls`): 30 seconds for a page, 90 seconds for an agent's tool
-call. Each call gets the lesser of its own timeout and the time left; with no time
+call, and 90 seconds for connecting an Azure DevOps organization (`connect_deadline`
+on the action), whose chain of calls a slow but working Azure would otherwise fail
+every time. That chain can be run again after it stops partway: the projects are
+approved only at its end. Each call gets the lesser of its own timeout and the time left; with no time
 left it is not sent and fails as a timeout, a write included, since it never left.
 `Http::RetryWait` never sleeps past the deadline.
 
@@ -45,7 +48,9 @@ It is applied by `Http::Deadline::Middleware` in every Faraday connection of the
 clients and of the Azure connect flow (`TenantDiscovery`, `OwnershipProof`, token
 acquisition), in Octokit's middleware (`config/initializers/octokit.rb`, which also
 gives Octokit 5 seconds to connect and 20 to read), by an HTTParty connection adapter
-in the gitlab gem, and directly in YouTrack's and the MCP registry's `Net::HTTP`.
+in the gitlab gem, and directly in YouTrack's and the MCP registry's `Net::HTTP`. A
+deadline cuts timeouts, not sleeps, so under any deadline the gitlab gem makes one try
+on a 429 instead of sleeping out GitLab's `Retry-After`.
 
 Jobs and Temporal activities have no deadline and no waiting budget: they wait as
 long as the provider asks.

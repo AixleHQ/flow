@@ -323,9 +323,12 @@ gitlab:
 # An agent's tool call (the MCP server) may wait between retries as long as the
 # provider asks, but stops before the agent's MCP client gives up on the call
 # (about two minutes), when a write it retried could land twice.
+# Connecting an Azure DevOps organization makes a long chain of calls and gets
+# connect_limit instead of web_limit.
 provider_calls:
   web_limit: 30
   mcp_limit: 90
+  connect_limit: 90
 
 # Bitbucket Cloud (docs/design/bitbucket-integration.md). App mode is offered
 # exactly when the three forge values are set; token mode needs nothing here.

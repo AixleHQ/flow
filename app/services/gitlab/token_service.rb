@@ -17,12 +17,13 @@ module Gitlab
     end
 
     # The gem answers a 429 by sleeping Retry-After seconds, as many seconds as GitLab
-    # names, up to twice, with no ceiling. In a web request that is a held thread, so
-    # there one try is all it makes (`ratelimit_retries` counts the first try).
+    # names, up to twice, with no ceiling, and Http::Deadline cannot cut a sleep. In a
+    # web request or an agent's tool call one try is all it makes (`ratelimit_retries`
+    # counts the first try).
     def self.http_options
       options = { open_timeout: AppConfig.open_timeout, read_timeout: AppConfig.read_timeout,
                   connection_adapter: Http::Deadline::HttpartyAdapter }
-      options[:ratelimit_retries] = 1 if Http::RetryWait.bounded?
+      options[:ratelimit_retries] = 1 if Http::RetryWait.bounded? || Current.provider_deadline
       options
     end
 

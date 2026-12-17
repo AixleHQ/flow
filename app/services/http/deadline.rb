@@ -17,6 +17,7 @@ module Http
 
     def web_limit = (Settings.provider_calls&.web_limit || 30).to_f
     def mcp_limit = (Settings.provider_calls&.mcp_limit || 90).to_f
+    def connect_limit = (Settings.provider_calls&.connect_limit || 90).to_f
 
     def start!(seconds = web_limit)
       Current.provider_deadline = now + seconds
