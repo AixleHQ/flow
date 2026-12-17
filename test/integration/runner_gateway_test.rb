@@ -6,8 +6,6 @@ require "test_helper"
 # §9.2, §9.3): `manual` registration, refresh rotation and unregistration, and
 # the checks every request goes through.
 class RunnerGatewayTest < ActionDispatch::IntegrationTest
-  include ProcessModeHelper::RunnerGateway
-
   REGISTRATION = { name: "build-01", os: "linux", arch: "amd64", facts: { "docker" => "27.1.0" } }.freeze
 
   setup do

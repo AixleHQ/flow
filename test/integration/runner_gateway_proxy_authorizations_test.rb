@@ -7,8 +7,6 @@ require "test_helper"
 # streams the request itself. The refusals are the ones of `ANY /runner/v1/proxy/*`
 # (runner_gateway_proxy_test.rb), with the same header.
 class RunnerGatewayProxyAuthorizationsTest < ActionDispatch::IntegrationTest
-  include ProcessModeHelper::RunnerGateway
-
   REGISTRATION = { os: "linux", arch: "amd64", facts: {} }.freeze
 
   setup do
