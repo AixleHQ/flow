@@ -218,10 +218,10 @@ These start a workflow as **you**, without a trigger:
   workflow** (Aixle Flow). Pick a workflow, add notes if you like, and **Run**.
   The message's text (and your notes) is the request, and the status card
   follows the run in that message's thread.
-- **`/aixle run`** (the command name is the one your Slack app registers): the
+- **`/flow run`** (the command name is the one your Slack app registers): the
   same window. The run gets a thread of its own in the channel, opened by a
   line saying who started which workflow.
-- **`/aixle status`** lists, only to you, the last ten runs started from that
+- **`/flow status`** lists, only to you, the last ten runs started from that
   channel in the past 30 days, from projects you can open in Flow.
 
 The list holds the workflows of the connected company you may start in Flow
@@ -466,9 +466,11 @@ installs that same app into its own workspace.
      there too.
    - Add a shortcut **On messages**: name **Run workflow**, callback ID
      `run_workflow`.
-5. Under **Slash Commands**, create a command (for example `/aixle`) with the
+5. Under **Slash Commands**, create a command (for example `/flow`) with the
    Request URL `https://<DOMAIN>/webhooks/slack/commands`. Its `run` and
-   `status` arguments are the ones Flow answers.
+   `status` arguments are the ones Flow answers. Pick a name no other app in
+   the workspace registers: when two apps share a command, Enter sends it to
+   whichever one Slack lists first.
 6. To let workspaces other than the app's own install it, turn on public
    distribution under **Manage Distribution**.
 7. Copy the app's credentials from **Basic Information** into the deployment:

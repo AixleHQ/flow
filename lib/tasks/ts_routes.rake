@@ -24,8 +24,10 @@ namespace :ts do
     source = CompanyScopedTsRoutes.new(
       # No exclusions - include all named routes
       include: [ /.*/ ],
-      # Still exclude any internal Rails routes you don't need
-      exclude: [ /rails_/ ]
+      # Still exclude any internal Rails routes you don't need. Runner machines
+      # call /runner/v1/*, never the frontend, and ts_routes emits invalid
+      # TypeScript for its optional glob segment (`proxy/:route(/*path)`).
+      exclude: [ /rails_/, /\Arunner_gateway_/ ]
     ).generate
 
     # Ensure directory exists

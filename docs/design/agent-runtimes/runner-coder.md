@@ -822,7 +822,7 @@ Coder's extend endpoint also accepts an earlier deadline, as long as it is at le
 Live steps:
 
 1. **A busy workspace stays up.** Start a session that runs longer than the workspace's remaining time, then have its deadline shortened to 31 minutes. The session outlives the original deadline and finishes. The deadline (`coder schedule show`, or the build in the Coder UI) moves about every 20 minutes and is never less than 30 minutes ahead, and the workspace is not stopped.
-2. **An idle environment stops.** After the session, QA asks for the deadline to be shortened again. The idle workspace stops, and within 2.5 minutes after that the environment is `failed` with "was not heard", then `gone`. No push is logged for it after the release.
+2. **An idle environment stops.** After the session, QA asks for the deadline to be shortened again. The idle workspace stops, and within 2.5 minutes after that the environment goes `tearing_down`, then `gone`, with "was not heard for 90 seconds while idle". This is the existing retirement of an idle, unheard environment (§18). No push is logged for it after the release.
 3. **The next session runs.** A session started after step 2 builds a new environment (new `key`) and runs. A session started within the warm window takes the same environment (`key` and `external_id` unchanged).
 
 **Step 4 is checked by the unit tests of this section only, not on staging:** the maximum deadline reached (`:at_max_deadline`), a manual shutdown (`:manual`), and an unreachable Coder (pushes resume and the session finishes). Staging cannot set a maximum deadline, and the production Coder is not stopped.

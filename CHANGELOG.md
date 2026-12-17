@@ -13,10 +13,15 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Integrations**: a member who is not an owner of a GitHub organization can now connect the GitHub App an owner installed there: **Connect → GitHub → The app is already installed on my organization** asks GitHub which installations of the app they can see and connects the one they pick. Before, GitHub never sent them back to Flow, and the project stayed with no GitHub connection. Flow also says what to do when GitHub returns someone who only requested the app.
+
 ### Changed
 
 - **Tasks**: `GET /api/v1/projects/:id/tasks` now answers at most 100 tasks per request, and 100 when `limit` is absent, where it used to return the whole board. Scripts and agents that read the full list page through it with `limit` and `offset` until `offset` reaches the `X-Total-Count` header. An unreadable `limit` or `offset` is treated as absent instead of failing with a server error.
 - Sentry receives less from the Rails app and the Temporal worker: no Rails log lines, no values written into SQL statements, no query strings, and `[token]` in place of a path segment that works as a credential (sign-in, reset, invitation, share and chat account links, webhook addresses). For operators: Sentry Logs keep one entry per web request, so a search or alert built there on Rails log lines has to move to the application logs.
+- **Triggers & gates**: where we host Flow, the Slack slash command is `/flow` (`/flow run`, `/flow status`) instead of `/aixle`. In a workspace where another app also registers `/aixle`, Slack sent the command to that app and answered that the app did not respond; the 2.2.0 entry put this down to Slack's certificate check. A self-hosted Slack app keeps the name it registered, and *Connecting Slack* now asks for a name no other app in the workspace uses.
 
 ## [2.2.0] - 2026-12-16
 
@@ -38,6 +43,7 @@ governance, community health — carry none.
 - **Integrations**: Aixle Insights now learns how each exported session's agent is paid for: on a subscription (with the plan, such as Claude Max or ChatGPT Pro, when the login names it) or per token through an API key or Amazon Bedrock. Flow reads this from the login the session started on and sends no part of the login itself.
 - **Workflows**: the **Suggest models** window is simpler: each runtime tab lists every step as now → suggested model, with how much cheaper it is, the steps with nothing to change last, and the reasons under Why. A step whose model is below its bar is now offered the cheapest model that is enough, marked *costs more*.
 - **Profile**: calls your own AI assistant makes to Flow's MCP server now count in product analytics wherever it is on: which tool, how long it took, whether it failed and which assistant called. What was asked and what Flow answered is never sent.
+- Runners: a `coder` runner's workspace is no longer stopped by the template's autostop while a session runs on it. The platform moves the workspace's autostop deadline forward through the Coder API while the environment is in use, so the template's autostop can stay on. An idle workspace still stops by the autostop, and the next session then builds a new one.
 - **Reviews**: the review screen keeps the page and its review panel in one window. A verdict is optional: **Looks good** and **Needs changes** are toggles, and **No verdict** is gone. Your unsent notes are on **Review**, the feedback sent so far on **Submitted** (a note's place there shows it on the page), earlier reviews on **History**, and the run and step behind **Review details**. The page's screen in Flow puts its chat and review on the right, as the review screen and the page itself do, and the page itself shows the agent's review note as formatted text.
 
 ### Fixed
