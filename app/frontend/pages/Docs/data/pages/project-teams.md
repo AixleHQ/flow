@@ -54,8 +54,10 @@ An agent goes on hold when a run stops on its quota: until the usage window
 resets, as the provider reports it, or the date the CLI's own message gives,
 else for an hour. Signing in to that agent again from Profile clears the hold.
 A step that pins no runtime passes over an agent on hold for the next one in
-its owner's order, in a team or not. A step pinned to that agent still starts,
-and still stops on the quota, unless a team hands it on.
+its owner's order, in a team or not. A step pinned to that agent waits for a
+worker like any other step, then fails before its agent starts, with *Kiro CLI
+account limit reached: Anna's account is on hold until …*, and a team hands it
+on as it would any quota stop.
 
 **When nobody can take the run, it fails at once**, before any agent starts,
 and spends nothing. Its error names every member and why they were skipped —

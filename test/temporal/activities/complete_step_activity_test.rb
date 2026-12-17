@@ -64,6 +64,21 @@ module Activities
                      event.data)
       end
 
+      test "a step refused at its worker for a login on a quota hold is a quota stop that keeps the hold as it was" do
+        @credential.update_column(:quota_exhausted_until, Time.utc(2027, 1, 1))
+        message = AgentCredential::QuotaHeld.new(@credential).message
+        session = create(:terminal_session, :failed, user: @user, agent_type: "claude_code", error_message: message)
+        step_run = create(:step_run, workflow_run: @run, step: @step, terminal_session: session)
+
+        result = run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
+
+        assert result["quota_error"]
+        assert_equal [ "failed", QUOTA_CATEGORY, message ], [ step_run.reload.state, step_run.error_category, step_run.error_message ]
+        assert_equal [ QUOTA_CATEGORY, @credential.id ], [ @run.reload.failure_reason, @run.failed_agent_credential_id ]
+        assert_equal Time.utc(2027, 1, 1), @credential.reload.quota_exhausted_until
+        assert TriggerEvent.exists?(event_type: ProjectTeams::QuotaEvent::EVENT_TYPE)
+      end
+
       # --- auth error path ---
 
       test "fails the step when the session's terminal shows an expired login" do
