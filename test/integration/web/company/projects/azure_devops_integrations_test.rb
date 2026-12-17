@@ -321,7 +321,7 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
 
     post test_connection_company_project_integration_path(@project, integration)
 
-    assert_match(/\AConnection failed: Azure/, flash[:alert])
+    assert_equal "Connection failed: Azure did not answer in time: this page ran out of time for calls to it", flash[:alert]
     assert_not_requested :get, %r{/_apis/projects/#{second_project_id}}
     assert integration.reload.active?
   end

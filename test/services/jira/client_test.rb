@@ -96,4 +96,15 @@ class Jira::ClientTest < ActiveSupport::TestCase
     assert_raises(Jira::Error::OutcomeUnknown) { client.put("api", "2", "issue", "1", body: {}) }
     assert_equal({}, client.get("api", "2", "issue", "1"))
   end
+
+  test "a write the web request had no time left for was never sent, so it is a timeout" do
+    comment = stub_request(:post, jira_url("cloud-1", "api", "2", "issue", "1", "comment")).to_return(status: 201, body: "{}")
+    Current.provider_deadline = Http::Deadline.now - 1
+
+    error = assert_raises(Jira::Error) { client.post("api", "2", "issue", "1", "comment", body: { body: "x" }) }
+
+    assert_equal "timeout", error.code
+    assert_equal "Jira did not answer in time: this page ran out of time for calls to it", error.message
+    assert_not_requested comment
+  end
 end
