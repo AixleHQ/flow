@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
 module Http
-  # How long one web request may spend in all on calls to providers. Each call gets the
-  # lesser of its own timeout and the time left (ProviderCallBudget starts the clock);
-  # with no time left a call is not sent and the client reports the timeout it reports
-  # for a provider that did not answer. A job has no deadline.
+  # How long one request, a page or an agent's tool call, may spend in all on calls to
+  # providers (ProviderCallBudget and MCPController start the clock). Each call gets the
+  # lesser of its own timeout and the time left; with no time left a call is not sent and
+  # the client reports the timeout it reports for a provider that did not answer. A job
+  # has no deadline.
   module Deadline
     # The call was never sent: the request had used up its time. A Faraday::TimeoutError,
     # so a client that does not know this class reports it as a timeout.
@@ -15,6 +16,7 @@ module Http
     module_function
 
     def web_limit = (Settings.provider_calls&.web_limit || 30).to_f
+    def mcp_limit = (Settings.provider_calls&.mcp_limit || 90).to_f
 
     def start!(seconds = web_limit)
       Current.provider_deadline = now + seconds

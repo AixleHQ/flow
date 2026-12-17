@@ -104,7 +104,7 @@ class Jira::ClientTest < ActiveSupport::TestCase
     error = assert_raises(Jira::Error) { client.post("api", "2", "issue", "1", "comment", body: { body: "x" }) }
 
     assert_equal "timeout", error.code
-    assert_equal "Jira did not answer in time: this page ran out of time for calls to it", error.message
+    assert_equal "Jira did not answer in time: this request ran out of time for calls to it", error.message
     assert_not_requested comment
   end
 end

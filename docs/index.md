@@ -22,6 +22,7 @@ a document is added, removed, or moved here, update this index in the same chang
 - **[architecture/implementation-patterns.md](./architecture/implementation-patterns.md)** — Naming, structure, API controllers, authorization, anti-patterns
 - **[architecture/workflows.md](./architecture/workflows.md)** — Workflow engine: concepts, data models, execution flow, internal tools
 - **[architecture/container-runtime.md](./architecture/container-runtime.md)** — Pluggable Docker/K8s runtime + ContainerService refactoring (historical)
+- **[architecture/provider-calls.md](./architecture/provider-calls.md)** — Calls to code hosts and trackers: the shared retry policy (`Http::VendorClient`), the 5-second waiting budget of a web request, the deadline for all provider calls of a page (30 s) or an agent's tool call (90 s), and what is not covered
 - **[architecture/temporal-error-handling.md](./architecture/temporal-error-handling.md)** — Temporal error classification and retry strategy
 - **[architecture/temporal-versioning.md](./architecture/temporal-versioning.md)** — Changing workflow code safely: what needs `patched`, the patches in use, the recorded-history replay test, workflow task failure reporting
 - **[architecture/feature-flags.md](./architecture/feature-flags.md)** — Platform feature flags: declaring a flag, reading it in Ruby and in the frontend, scopes, runtime values and the cached read, setting a flag through ENV (`FEATURE_<KEY>` and a flag's own `env:` variable), testing, removing a flag

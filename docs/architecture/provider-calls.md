@@ -1,0 +1,71 @@
+# Calls to providers: retries, waits and deadlines
+
+Built. How Flow calls code hosts and trackers (GitHub, GitLab, Azure DevOps,
+Bitbucket, Jira, Linear, YouTrack) and how long one call, and one request, may take.
+The problem is described in sections 5.8 and 8.2 of the technical debt and
+architecture review of 2026-12-10.
+
+## One retry policy: `Http::VendorClient`
+
+The REST and GraphQL clients (`jira/client.rb`, `azure_devops/client.rb`,
+`bitbucket/client.rb`, `gitlab/rest.rb`, `youtrack/client.rb`, `linear/client.rb`,
+`github/projects_api.rb`) inherit `Http::VendorClient`
+(`app/services/http/vendor_client.rb`). It owns:
+
+- **What is retried.** Only a read. A throttled read (429) is retried after the
+  provider's `Retry-After`, kept between 0.5 and 30 seconds; Jira only up to 10
+  seconds, and Linear, GitHub and YouTrack do not wait out a rate limit at all. A
+  read that met a server error is retried with a growing delay. Two retries at most.
+- **A write whose outcome is unknown.** A write that timed out or met a server error
+  may have landed, so it raises the client's `OutcomeUnknown`; the caller recovers
+  with a read, never by sending it again.
+- **One 401** is retried once after the client gets a fresh credential, where it can.
+- **One log line per call**, with the provider's request id and never a header or a body.
+
+A client sends the call and turns a final answer into its own error class; the error
+codes callers branch on are the client's own. The gitlab gem (repositories) and
+Octokit (repositories, checks, tokens) are not on this class; the deadline below
+still applies to them.
+
+## Waiting between retries: `Http::RetryWait`
+
+A web request (`Web` and `Api::V1`, through `ProviderCallBudget`) may spend 5 seconds
+in all sleeping between retries. A wait it cannot afford ends the call with the error
+it already had. The gitlab gem makes one attempt on a 429 inside a web request.
+
+## The deadline of a request: `Http::Deadline`
+
+A request has a time limit for all its provider calls together
+(`Settings.provider_calls`): 30 seconds for a page, 90 seconds for an agent's tool
+call. Each call gets the lesser of its own timeout and the time left; with no time
+left it is not sent and fails as a timeout, a write included, since it never left.
+`Http::RetryWait` never sleeps past the deadline.
+
+It is applied by `Http::Deadline::Middleware` in every Faraday connection of these
+clients and of the Azure connect flow (`TenantDiscovery`, `OwnershipProof`, token
+acquisition), in Octokit's middleware (`config/initializers/octokit.rb`, which also
+gives Octokit 5 seconds to connect and 20 to read), by an HTTParty connection adapter
+in the gitlab gem, and directly in YouTrack's and the MCP registry's `Net::HTTP`.
+
+Jobs and Temporal activities have no deadline and no waiting budget: they wait as
+long as the provider asks.
+
+## Agent tools (MCP)
+
+Decided: an agent's tool call gets the 90-second deadline and no waiting budget.
+
+- The MCP server runs on its own Puma (`config/puma_mcp.rb`), so a slow tool does not
+  take a thread from people's pages, and an agent would rather a throttled read
+  succeed after a wait than fail fast. So a tool waits as long as the provider asks.
+- The agents' MCP clients give up on a tool call after about two minutes. A tool
+  that runs past that has its answer thrown away, and the agent may send a write
+  again that has already landed. The deadline ends the provider calls before then.
+
+## Not covered
+
+- Teams' bot and Graph clients sleep up to 5 seconds once before their one retry,
+  and are reached from the Teams webhook, which has no deadline.
+- Azure's pull request completion re-reads the pull request with a sleep between
+  reads (`AzureDevops::PullRequestService#confirm_completion`); it runs in agent tools,
+  where the deadline bounds the reads but not the sleep.
+- File transfers (`Trackers::FileTransfer`) keep their own timeouts.

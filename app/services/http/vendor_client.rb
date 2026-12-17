@@ -75,7 +75,7 @@ module Http
       log(label, response, started)
       response
     rescue Deadline::Expired
-      raise timeout_error("#{vendor} did not answer in time: this page ran out of time for calls to it")
+      raise timeout_error("#{vendor} did not answer in time: this request ran out of time for calls to it")
     rescue *unsent_errors => e
       raise timeout_error("#{vendor} could not be reached (#{e.class.name.demodulize})")
     rescue *transport_errors => e
