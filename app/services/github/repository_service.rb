@@ -65,6 +65,10 @@ module Github
       raise ::RepositoryService::AccessRefused, "GitHub refused access to #{full_name}: #{github_reason(e)}" if refused?(e)
 
       Rails.logger.warn("[Github::RepositoryService] Failed to list branches for #{full_name}: #{e.message}")
+      if rate_limited?(e) || UNANSWERED.any? { |klass| e.is_a?(klass) }
+        raise ::RepositoryService::ListingFailed.unavailable("GitHub", rate_limited: rate_limited?(e), listing: "branches")
+      end
+
       []
     end
 

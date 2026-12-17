@@ -167,10 +167,11 @@ module Gitlab
       assert_nil Gitlab::RepositoryService.new(@integration).find_repo("group/app")
     end
 
-    test "list_branches returns no branches when GitLab times out" do
+    test "list_branches says GitLab did not answer instead of listing no branches" do
       stub_request(:get, BRANCHES).with(query: hash_including({})).to_raise(Net::OpenTimeout)
 
-      assert_empty Gitlab::RepositoryService.new(@integration).list_branches("group/app")
+      error = assert_raises(::RepositoryService::ListingFailed) { Gitlab::RepositoryService.new(@integration).list_branches("group/app") }
+      assert_equal "GitLab did not answer, so no branches could be listed. Try again in a minute.", error.message
     end
 
     test "remove does not raise when GitLab times out" do

@@ -63,6 +63,10 @@ module AzureDevops
       refs.filter_map { |ref| ref["name"].to_s.delete_prefix("refs/heads/").presence }.sort
     rescue Error => e
       Rails.logger.warn("[AzureDevops::RepositoryService] branches for #{identifier} failed: #{e.code}")
+      if e.transient?
+        raise ::RepositoryService::ListingFailed.unavailable("Azure DevOps", rate_limited: e.is_a?(RateLimited), listing: "branches")
+      end
+
       []
     end
 

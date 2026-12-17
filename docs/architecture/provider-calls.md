@@ -77,5 +77,5 @@ Decided: an agent's tool call gets the 90-second deadline and no waiting budget.
   reads (`AzureDevops::PullRequestService#confirm_completion`); it runs in agent tools,
   where the deadline bounds the reads but not the sleep.
 - File transfers (`Trackers::FileTransfer`) keep their own timeouts.
-- The gitlab gem's connection adapter does not see the request's method, so a GitLab
-  write through the gem gets no write floor.
+- The gitlab gem's connection adapter does not see the request's method, so every
+  call through the gem keeps the write floor, reads included.

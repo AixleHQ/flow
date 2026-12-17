@@ -46,6 +46,10 @@ module Gitlab
     def list_branches(full_name)
       client = token_service.client
       client.branches(full_name, per_page: 100).paginate_with_limit(MAX_BRANCHES).map(&:name)
+    rescue *TRANSIENT => e
+      Rails.logger.warn("[Gitlab::RepositoryService] Failed to list branches for #{full_name}: #{e.message}")
+      raise ::RepositoryService::ListingFailed.unavailable("GitLab", rate_limited: e.is_a?(::Gitlab::Error::TooManyRequests),
+                                                                     listing: "branches")
     rescue *UNREACHABLE => e
       Rails.logger.warn("[Gitlab::RepositoryService] Failed to list branches for #{full_name}: #{e.message}")
       []

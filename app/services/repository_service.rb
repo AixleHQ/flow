@@ -6,14 +6,14 @@ class RepositoryService
   class AccessRefused < StandardError; end
 
   # The code host could not be asked just now (it is rate limiting, or did not answer).
-  # The picker shows the message instead of an empty list; `partial` is what was read
-  # before it failed.
+  # The picker shows the message instead of an empty list of repositories or branches;
+  # `partial` is what was read before it failed.
   class ListingFailed < StandardError
     attr_reader :partial
 
-    def self.unavailable(host, rate_limited:, partial: [])
+    def self.unavailable(host, rate_limited:, partial: [], listing: "repositories")
       reason = rate_limited ? "is rate limiting this connection" : "did not answer"
-      outcome = partial.empty? ? "so no repositories could be listed" : "so the list is incomplete"
+      outcome = partial.empty? ? "so no #{listing} could be listed" : "so the list is incomplete"
       new("#{host} #{reason}, #{outcome}. Try again in a minute.", partial: partial)
     end
 

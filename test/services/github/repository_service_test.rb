@@ -182,11 +182,12 @@ module Github
       assert_equal "GitHub refused access to corp/kb: #{CLASSIC_TOKEN_FORBIDDEN}", error.message
     end
 
-    test "list_branches is empty when GitHub could not be asked" do
+    test "list_branches says GitHub did not answer instead of listing no branches" do
       stub_request(:get, "https://api.github.com/repos/org/app/branches?per_page=100")
         .to_return(status: 503, headers: { "Content-Type" => "application/json" }, body: { message: "Unavailable" }.to_json)
 
-      assert_equal [], Github::RepositoryService.new(@integration).list_branches("org/app")
+      error = assert_raises(::RepositoryService::ListingFailed) { Github::RepositoryService.new(@integration).list_branches("org/app") }
+      assert_equal "GitHub did not answer, so no branches could be listed. Try again in a minute.", error.message
     end
 
     test "list_branches follows the pages, and stops at the cap" do

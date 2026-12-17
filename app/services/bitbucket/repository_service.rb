@@ -45,6 +45,10 @@ module Bitbucket
       api.branches(*address(ref), limit: MAX_BRANCHES)
     rescue Error => e
       Rails.logger.warn("[Bitbucket::RepositoryService] Failed to list branches of #{ref}: #{e.code}")
+      if TRANSIENT.include?(e.code)
+        raise ::RepositoryService::ListingFailed.unavailable("Bitbucket", rate_limited: e.code == "rate_limited", listing: "branches")
+      end
+
       []
     end
 

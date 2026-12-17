@@ -104,6 +104,22 @@ class Web::Company::Projects::RepositoriesControllerTest < ActionDispatch::Integ
     assert_equal reason, props["availableReposError"]
   end
 
+  test "the branch picker says why the code host could not list branches, without listing the repositories again" do
+    integration = create(:integration, :active, company: @company, connected_by: @user)
+    reason = "GitHub did not answer, so no branches could be listed. Try again in a minute."
+    host = Struct.new(:error) do
+      def list_available = raise("the branch reload listed the repositories")
+      def list_branches(_full_name) = raise(error)
+    end
+    RepositoryService.stubs(:for).with(integration).returns(host.new(RepositoryService::ListingFailed.new(reason)))
+
+    get company_project_repositories_path(@project, integration_id: integration.id, repo: "corp/kb"),
+        headers: picker_reload("availableBranches,availableBranchesError")
+
+    assert_equal [], response.parsed_body.dig("props", "availableBranches")
+    assert_equal reason, response.parsed_body.dig("props", "availableBranchesError")
+  end
+
   # Through the real GitHub adapter: the WebMock stubs are GitHub's side of the picker.
   test "the repository picker stops listing once a slow GitHub has used up the request's time" do
     integration = build(:integration, :github_pat, :active, company: @company, connected_by: @user)
