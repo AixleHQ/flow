@@ -79,7 +79,7 @@ module ModelSuggestions
 
       implement = result[:steps].find { |s| s[:key] == "new-1" }
       assert_equal [ "hard", %w[coding] ], [ implement[:rung], implement[:decidingGroups] ]
-      assert_equal %w[code_write autonomy], implement[:kinds].pluck(:id)
+      assert_equal [ [ "code_write", 0.9 ], [ "autonomy", 0.8 ] ], implement[:kinds].pluck(:id, :probability)
       assert_equal({ fits: false, reason: "below", weakAt: [] }, implement[:verdicts]["mid-1"])
       assert_equal({ level: 2350, model: "big-1" }, result[:bars]["hard"])
     end
