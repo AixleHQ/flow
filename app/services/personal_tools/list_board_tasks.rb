@@ -4,7 +4,7 @@ module PersonalTools
   class ListBoardTasks < Base
     tool do
       display_name "List Board Tasks"
-      description "List a project's tasks one page at a time, optionally narrowed to one board and filtered by " \
+      description "List a project's tasks one page at a time. Filter by board, " \
                   "search text, column, tag or field values. Each row carries the task's `number`, the #N " \
                   "people see on the board, and the boards that show it. Rows carry no description — read one " \
                   "with get_board_task. Archived tasks are left out, as on the board, unless include_archived " \

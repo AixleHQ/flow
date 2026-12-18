@@ -64,10 +64,26 @@ class Boards::ResolverTest < ActiveSupport::TestCase
     lines = capture_log { assert_raises(Boards::BoardRequired) { resolver.require!(nil) } }
     assert_includes lines, '"event":"board_required"'
 
-    retried = capture_log { Boards::Telemetry.called(tool: "create_board_column", caller_id: 7, project: @project, ok: true) }
+    retried = capture_log { Boards::Telemetry.track(tool: "create_board_column", caller_id: 7) { { exit_code: 0 } } }
+    again = capture_log { Boards::Telemetry.track(tool: "create_board_column", caller_id: 7) { { exit_code: 0 } } }
 
     assert_includes retried, '"event":"board_required_retry"'
     assert_includes retried, '"outcome":"ok"'
+    assert_not_includes again, "_retry"
+  end
+
+  test "a retry that fails again is logged as an error" do
+    create(:board, project: @project, name: "QA", key: "QA")
+    resolver = Boards::Resolver.new(@project, tool: "board_create_task", caller_id: 9)
+    capture_log { assert_raises(Boards::BoardRequired) { resolver.require!(nil) } }
+
+    retried = capture_log do
+      assert_raises(Boards::BoardRequired) do
+        Boards::Telemetry.track(tool: "board_create_task", caller_id: 9) { resolver.require!(nil) }
+      end
+    end
+
+    assert_includes retried, '"outcome":"error"'
   end
 
   private

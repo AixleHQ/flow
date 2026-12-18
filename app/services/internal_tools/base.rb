@@ -55,7 +55,7 @@ module InternalTools
     end
 
     def board_resolver(project)
-      Boards::Resolver.new(project, tool: self.class.name.demodulize.underscore, caller_id: session&.id)
+      Boards::Resolver.new(project, tool: self.class.default_tool_name, caller_id: session&.id)
     end
 
     # The board the call names in `board`, nil when it names none.

@@ -103,6 +103,9 @@ class RecentActivityService
     when "review_completed"      then "Review closed for \"#{task_title}\""
     when "page_chat_enabled"     then "Page chat turned on for \"#{task_title}\""
     when "step_completed_by_person" then "Step completed by a person on \"#{task_title}\""
+    when "board_created"         then "Board \"#{activity.metadata&.dig("name")}\" created"
+    when "board_updated"         then "Board \"#{activity.metadata&.dig("name")}\" changed"
+    when "board_deleted"         then "Board \"#{activity.metadata&.dig("name")}\" deleted"
     else                              "Activity on \"#{task_title}\""
     end
 

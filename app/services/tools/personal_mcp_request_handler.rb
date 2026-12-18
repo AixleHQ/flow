@@ -101,7 +101,7 @@ module Tools
       ) do |server_context:, **arguments|
         handler = defn.handler_class.new(params: arguments.deep_stringify_keys, user: current_user,
                                          credential: current_credential)
-        result = handler.execute
+        result = Boards::Telemetry.track(tool: defn.name, caller_id: current_user.id) { handler.execute }
         MCP::Tool::Response.new(
           CallExecutor.response_content(result),
           error: (result[:exit_code] || result["exit_code"]) != 0

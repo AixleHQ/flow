@@ -84,6 +84,24 @@ every board that holds it.
 A board made from a column preset keeps `preset_origin` until any of its
 columns changes.
 
+### Composing boards
+
+`Boards::Compose` creates a board and changes its name, key and columns, for
+the page, REST, the personal MCP tools and templates alike. A board starts from
+existing columns (`column_ids`, any of the project's), new ones
+(`new_columns`), or both; it needs at least one. Saving the columns replaces
+the board's placements with the list as sent, in that order. An update carries
+the `lock_version` the caller loaded and is refused as `board_conflict` when
+the board changed since. Every change records `board_created` or
+`board_updated` in the project's activity.
+
+`Boards::Destroy` deletes a board under a project row lock, so two requests
+cannot delete a project's last two boards at once; the last board is refused.
+It deletes the placements only: the columns, their tasks and workflows stay,
+and a column the board alone held is then on no board. The `board_deleted`
+event keeps the name and key, so an old link to the board's key can say who
+deleted it.
+
 ## 5. Realtime
 
 `BoardRefresh` collects refresh requests during a request or job and sends each
@@ -99,7 +117,29 @@ Tasks list. A refresh never bumps a board's `lock_version`: it moves only when
 the board's settings are saved, so a task move does not make an open Board
 settings dialog fail.
 
-## 6. Release migration and rollback
+## 6. Pages
+
+- **Board** (`/board`, `/board/:key`): one board. A project with one board
+  keeps `/board`; with more, `/board` opens the board the person opened last
+  (`board_visits`), else the first. An unknown key opens the last board with a
+  notice, which names who deleted the board when its key belongs to a deleted
+  one. `?n=` with a task the board does not show opens the task on a board that
+  does.
+- **Column map** (`/board/map`): every column once, in column order, with the
+  boards that hold it, and the moves between columns over the last 7, 14 or 30
+  days (`Boards::Moves`): observed moves grouped by from, to, who moved
+  (a workflow run, a person, or automation) and workflow, each with its count
+  and latest tasks; and the moves pending gates would make.
+- **Tasks** (`/tasks`): every task of the project in one list, filtered by the
+  saved-view filters (`Boards::TaskFilter`: board, no board, column, assignee,
+  team, epic, type, priority, search, task fields, archived) and sorted by last
+  change. Saved views belong to the project, so one view works on the board
+  and in the list.
+- **Journey** (task drawer and page): the columns the task went through,
+  newest first, from `board_transitions`, each with who moved it and the
+  workflow run that did, and the column it was created in (`Boards::Journey`).
+
+## 7. Release migration and rollback
 
 Eight migrations, from `20261218111755` to `20261218111818`:
 
@@ -125,11 +165,13 @@ view filters the one-board release does not know, and the transitions into
 deleted columns. To roll back, run the down migrations with the new image,
 newest first, then deploy the previous images.
 
-## 7. Telemetry
+## 8. Telemetry
 
 - Sentry issues raised by board resolution carry the tag `area: boards`.
 - A `board_required` or `column_required` refusal is logged with the project,
   the tool and the caller; the same caller's next call of that tool within five
-  minutes is logged as `<code>_retry` with its outcome.
+  minutes is logged as `<code>_retry` with its outcome. Both tool executors (the
+  personal MCP server and a session's in-process tools) wrap every call in
+  `Boards::Telemetry.track` for this.
 - `board_created` goes to product analytics with the source: `ui`, `mcp` or
   `template`.

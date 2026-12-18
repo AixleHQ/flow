@@ -37,13 +37,26 @@ MCP servers, and **assets**, which can also be company-wide.
 
 ## 2. Board
 
-One board per project, created by `setup_board` from a preset — `simple_kanban`
-(3 columns), `dev_team` (7) or `full_sdlc` (19). A new project has no board.
+A new project has no board. `setup_board` creates the first one, "Default" (key
+`DEF`), from a preset — `simple_kanban` (3 columns), `dev_team` (7) or
+`full_sdlc` (19). After that a project can have several boards.
 
-**BoardColumn**: `name`, `position`, `purpose` (what the stage means — shown to
-agents). A column with tasks cannot be deleted.
+**Board**: `name`, `key` (2–5 capital letters or digits, unique in the project,
+`MAP` reserved; it addresses the board in URLs and tool calls), `version` (sent
+back on `update_board`). A board is an ordered selection of the project's
+columns: `list_boards`, `create_board`, `update_board`, `delete_board` (deletes
+the grouping only; its columns and tasks stay). Tools that change one board's
+layout (create and reorder columns) need `board` once the project has more than
+one; every other tool works on the whole project.
 
-**BoardTask**: `title`, `description` (markdown), `task_type` (epic, story, bug,
+**BoardColumn**: belongs to the project, and sits on any number of boards (its
+tasks show on each) or on none. `name` (unique in the project, case and spaces
+around it ignored), `purpose` (what the stage means — shown to agents). A column
+runs at most one workflow, whichever board a card is moved on. A column with
+tasks cannot be deleted.
+
+**BoardTask**: belongs to the project and to one column; its `#N` number is
+per project. `title`, `description` (markdown), `task_type` (epic, story, bug,
 not_specified), `priority` (low, medium, high, critical), `tags`, `assignee_id`,
 `parent_task_id` (one level: epic → story), `archived_at`. Tasks carry threaded
 comments (with tags such as `tech_design`, `code_review`), file attachments, and
@@ -59,7 +72,7 @@ open them with `board_create_gate`; CI webhooks and a reconciliation sweep resol
 them. A `review` gate is put on the task when an automatic step opens a page review
 with `request_review`; a project member's verdict (approved passes, changes
 requested fails) resolves it, and it has no TTL. Either kind may name `on_pass` and
-`on_fail` columns of the task's board (exact names). When the task's last pending
+`on_fail` columns of the task's project (exact names). When the task's last pending
 gate ends, the gates that ended since the task last acted decide together: a
 failure outweighs passes, the latest gate on the deciding side that names a column
 moves the task there and that column's workflow starts; with no column named, or

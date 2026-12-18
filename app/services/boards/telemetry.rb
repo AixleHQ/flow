@@ -24,16 +24,23 @@ module Boards
       Rails.cache.write(retry_key(tool, caller_id), error.code, expires_in: RETRY_WINDOW) if tool && caller_id
     end
 
-    # Called after each call of a board tool: logs the outcome of a retry.
-    def called(tool:, caller_id:, project:, ok:)
-      return unless tool && caller_id
+    # Wraps one tool call ({exit_code:, ...} result). A call that follows a
+    # counted refusal of the same tool by the same caller is logged as its
+    # retry, with the outcome.
+    def track(tool:, caller_id:)
+      code = tool.to_s.include?("board") && caller_id ? Rails.cache.read(retry_key(tool, caller_id)) : nil
+      result = nil
+      begin
+        result = yield
+      ensure
+        retried(code, tool, caller_id, result) if code
+      end
+    end
 
-      code = Rails.cache.read(retry_key(tool, caller_id))
-      return unless code
-
+    def retried(code, tool, caller_id, result)
+      ok = result.is_a?(Hash) && (result[:exit_code] || result["exit_code"]).to_i.zero?
       Rails.cache.delete(retry_key(tool, caller_id)) if ok
-      Rails.logger.info({ event: "#{code}_retry", project_id: project&.id, tool: tool, caller_id: caller_id,
-                          outcome: ok ? "ok" : "error" }.to_json)
+      Rails.logger.info({ event: "#{code}_retry", tool: tool, caller_id: caller_id, outcome: ok ? "ok" : "error" }.to_json)
     end
 
     def retry_key(tool, caller_id) = "boards/refused/#{caller_id}/#{tool}"

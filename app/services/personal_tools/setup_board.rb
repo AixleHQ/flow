@@ -9,9 +9,9 @@ module PersonalTools
   class SetupBoard < Base
     tool do
       display_name "Setup Board"
-      description "Create a project's first board, \"#{Board::FIRST_BOARD_NAME}\" (key #{Board::FIRST_BOARD_KEY}), " \
-                  "from a preset — required before any other board tool works, " \
-                  "since a project starts without one. Presets: simple_kanban (Backlog / In Progress / Done), " \
+      description "Create a project's first board from a preset. It is named " \
+                  "\"#{Board::FIRST_BOARD_NAME}\" (key #{Board::FIRST_BOARD_KEY}) and is required before any " \
+                  "other board tool works, since a project starts without one. Presets: simple_kanban (Backlog / In Progress / Done), " \
                   "dev_team (7 columns: backlog through tech design, implementation, code review, QA, release), " \
                   "full_sdlc (19 columns: design, tech design, dev, QA, UAT, release). Rejected if the " \
                   "project already has a board — edit it with the column tools."

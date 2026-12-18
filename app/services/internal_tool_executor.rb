@@ -17,7 +17,7 @@ class InternalToolExecutor
       validate_params!(tool, params)
       handler_class = resolve_handler(tool)
       handler = handler_class.new(params: params || {}, session: session, mcp_server: mcp_server)
-      handler.execute
+      Boards::Telemetry.track(tool: tool.name, caller_id: session.try(:id)) { handler.execute }
     rescue InternalTools::WorkflowContextError, Boards::Error => e
       { exit_code: 1, stdout: "", stderr: e.message }
     rescue StandardError => e

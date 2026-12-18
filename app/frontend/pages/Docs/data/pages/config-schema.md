@@ -653,8 +653,8 @@ then logged; the change it reports stands regardless.
 | ----------------------------- | -------- | ------- | ------- |
 | `FEEDBACK_SLACK_BOT_TOKEN`    | no       | unset   | Bot token (`xoxb-…`) of a Slack app with the `chat:write` and `files:write` scopes. An incoming webhook will not do: it cannot carry files. Set together with `FEEDBACK_SLACK_CHANNEL_ID`. |
 | `FEEDBACK_SLACK_CHANNEL_ID`   | no       | unset   | The channel the bot posts to, by id (`C…`). The bot has to be a member: invite it to a private channel, or every delivery is refused with `not_in_channel`. |
-| `FEEDBACK_BOARD_PROJECT_ID`   | no       | unset   | Project whose board gets a card per message, tagged `feedback`. Set together with `FEEDBACK_BOARD_COLUMN_ID`. |
-| `FEEDBACK_BOARD_COLUMN_ID`    | no       | unset   | The column of that project's board the cards are created in. A column of another board fails each delivery rather than guessing. |
+| `FEEDBACK_BOARD_PROJECT_ID`   | no       | unset   | Project that gets a task per message, tagged `feedback`. Set together with `FEEDBACK_BOARD_COLUMN_ID`. |
+| `FEEDBACK_BOARD_COLUMN_ID`    | no       | unset   | The column of that project the tasks are created in. A column of another project fails each delivery rather than guessing. |
 
 ## Storage (S3)
 

@@ -572,6 +572,57 @@ class PersonalMCPBoardTest < ActionDispatch::IntegrationTest
     assert_equal "elsewhere", comment.reload.body
   end
 
+  test "list_boards gives every board with its version and columns, and the columns on no board" do
+    second_board
+    icebox = create(:board_column, project: @project, name: "Icebox")
+
+    listed = payload(call_tool("list_boards", { project_id: @project.id }))
+
+    assert_equal [ [ @board.key, [ "To Do", "Done" ] ], [ "OPS", %w[Triage Done] ] ],
+                 listed["boards"].map { |b| [ b["key"], b["columns"].pluck("name") ] }
+    assert_equal @board.reload.lock_version, listed["boards"].first["version"]
+    assert_equal [ { "id" => icebox.id, "name" => "Icebox" } ], listed["not_on_any_board"]
+  end
+
+  test "create_board, update_board and delete_board shape boards over the project's columns" do
+    created = payload(call_tool("create_board", { project_id: @project.id, name: "QA", column_ids: [ @done.id ],
+                                                  new_columns: [ { name: "Testing" } ] }))
+    assert_equal [ "QA", %w[Done Testing] ], [ created["key"], created["columns"].pluck("name") ]
+
+    stale = created["version"]
+    updated = payload(call_tool("update_board", { project_id: @project.id, board: "QA", version: stale,
+                                                  name: "Quality", column_ids: [ @todo.id ] }))
+    assert_equal [ "Quality", [ "To Do" ] ], [ updated["name"], updated["columns"].pluck("name") ]
+
+    conflict = call_tool("update_board", { project_id: @project.id, board: "QA", version: stale, name: "Q" })
+    assert tool_error?(conflict)
+    assert_equal "Quality changed since you loaded it. Reload and try again.", error_text(conflict)
+
+    deleted = payload(call_tool("delete_board", { project_id: @project.id, board: "QA" }))
+    assert_equal({ "deleted" => "QA", "columns_on_no_board" => [] }, deleted)
+    assert @project.board_columns.exists?(name: "Testing")
+    assert_equal "Cannot delete the last board of this project.",
+                 error_text(call_tool("delete_board", { project_id: @project.id, board: @board.key }))
+  end
+
+  test "create_board refuses what the New board dialog refuses" do
+    taken = call_tool("create_board", { project_id: @project.id, name: "Ops", key: @board.key, column_ids: [ @done.id ] })
+    no_columns = call_tool("create_board", { project_id: @project.id, name: "Ops" })
+
+    assert_equal "#{@board.key} is already used by #{@board.name}.", error_text(taken)
+    assert_equal "Add at least one column.", error_text(no_columns)
+  end
+
+  test "a viewer lists boards but cannot create one" do
+    viewer = create(:user, :viewer, company: @company)
+    @project.add_collaborator(viewer)
+    token = viewer.regenerate_mcp_token!
+
+    assert_not tool_error?(call_tool("list_boards", { project_id: @project.id }, token: token))
+    assert tool_error?(call_tool("create_board", { project_id: @project.id, name: "QA", column_ids: [ @done.id ] },
+                                 token: token))
+  end
+
   test "setup_board builds the board a fresh project does not have" do
     fresh = create(:project, company: @company, owner: @user)
     assert_empty fresh.boards
