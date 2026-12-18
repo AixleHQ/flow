@@ -79,21 +79,70 @@ class Templates::ValidatorTest < ActiveSupport::TestCase
                    "tool log: get_session_log is not a tool a step can list" ], errors
   end
 
-  test "a gate route names a column of the template's board, exactly" do
+  test "a gate route names a column of the template, exactly" do
     errors = errors_for do |d|
       step = d["workflows"].first["steps"].first
       step["instructions"] += ' Then request_review(on_pass: "Code Review", on_fail: "Tech design").'
       step["sub_steps"].first["instructions"] = "If tests fail, board_create_gate with on_fail: `Backlog`."
     end
 
-    assert_equal [ 'workflow delivery step design: on_fail names column "Tech design", which is not on the ' \
-                   "template's board" ], errors
+    assert_equal [ 'workflow delivery step design: on_fail names column "Tech design", which is not one of the ' \
+                   "template's columns" ], errors
   end
 
   test "board columns need names that differ, as a project's columns do" do
     errors = errors_for { |d| d["board"]["columns"] << { "key" => "done_again", "name" => " done " } }
 
     assert_equal [ "board.columns: duplicate name Done" ], errors
+  end
+
+  # The fixture's board as `columns` and `boards`, with a second board sharing Code Review.
+  def with_boards(definition)
+    definition["columns"] = definition.delete("board")["columns"] + [ { "key" => "staging", "name" => "Staging" } ]
+    definition["boards"] = [ { "name" => "Dev Team", "key" => "DEV", "columns" => %w[backlog design review done] },
+                             { "name" => "Release", "key" => "REL", "columns" => %w[review staging] } ]
+  end
+
+  test "boards hold the template's columns under keys and names a project can take" do
+    assert_empty errors_for { |d| with_boards(d) }
+
+    errors = errors_for do |d|
+      with_boards(d)
+      d["columns"] << { "key" => "staging_again", "name" => "STAGING" }
+      d["boards"] << { "name" => "release", "key" => "REL", "columns" => %w[shipped] }
+      d["boards"] << { "name" => "Map", "key" => "MAP", "columns" => %w[done] }
+    end
+
+    assert_equal [ "columns: duplicate name Staging", "boards: duplicate key REL", "boards: duplicate name Release",
+                   "board REL columns: unknown key shipped", "board MAP: key MAP is reserved" ], errors
+  end
+
+  test "columns and boards come together, and a repeated one-board object must say what boards says" do
+    assert_match(/missing required `dependentRequired`/, errors_for { |d| with_boards(d) && d.delete("boards") }.join)
+
+    errors = errors_for do |d|
+      board = d["board"]
+      with_boards(d)
+      d["boards"].pop
+      d["board"] = board.merge("name" => "Something else")
+    end
+    assert_equal [ "board: must repeat the template's only board and its columns, or be left out" ], errors
+
+    assert_empty(errors_for do |d|
+      board = d["board"]
+      with_boards(d)
+      d["boards"].pop
+      d["board"] = board
+    end)
+  end
+
+  test "a column runs one workflow, so a template binds at most one to each column" do
+    errors = errors_for do |d|
+      d["workflows"] << d["workflows"].first.merge("key" => "delivery_again", "name" => "Delivery again")
+      d["triggers"] << { "kind" => "column", "workflow" => "delivery_again", "column" => "design", "trigger_mode" => "manual" }
+    end
+
+    assert_equal [ "triggers: column design has more than one column trigger; a column runs one workflow" ], errors
   end
 
   test "a docker image without a digest is refused" do

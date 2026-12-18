@@ -23,20 +23,26 @@ module Templates
       def to_h = super.compact
     end
 
+    # board_action: create (every template board as it is) | choose (a choice per template
+    # board, see BoardPlanner) | skip (boards not writable) | none (no board in the template).
     Plan = Struct.new(:catalog_template, :package, :target_kind, :company, :project, :project_name, :inputs,
-                      :items, :board_action, :column_map, :warnings, :checklist, :platform_tools,
-                      :internal_servers, :pages, keyword_init: true) do
+                      :items, :board_action, :boards, :project_boards, :column_map, :workflow_conflicts, :warnings,
+                      :checklist, :platform_tools, :internal_servers, :pages, keyword_init: true) do
       def conflicts = items.select { |item| item.action == "conflict" }
       def resolved? = conflicts.empty?
       def item(section, key) = items.find { |i| i.section == section && i.key == key }
 
+      def choices_open? = boards.any? { |choice| !choice.ready? } || workflow_conflicts.any? { |c| c.choice.nil? }
+      def workflow_conflict(column_key) = workflow_conflicts.find { |conflict| conflict.column == column_key }
+
       # What the user confirmed: which package, where, and every create / reuse /
-      # copy decision. Input values and the new project's name are left out —
-      # they are typed on the same page, and inputs only matter here through the
-      # decisions they change, which are in.
+      # copy decision. Input values, the new project's name and the board and
+      # workflow choices are left out — they are typed on the same page, and are
+      # checked again when the install runs.
       def digest
         decisions = [ catalog_template.package_digest, target_kind, project&.id,
                       items.map(&:to_h), board_action, column_map.sort ]
+        decisions << workflow_conflicts.map { |c| [ c.column, c.project_workflow.id ] } if workflow_conflicts.any?
         decisions << pages if pages
         Digest::SHA256.hexdigest(decisions.to_json)
       end
@@ -49,16 +55,22 @@ module Templates
     # @param target [Hash] { company:, project_name: } for a new project, or { project: }
     # @param expected [Hash] { version:, commit_sha: } the page the user saw; nil skips the check
     # @param resolutions [Hash{String => String}] "agents.architect" => "use_existing" | "copy",
-    #   and "columns.<key>" => a board column id of the target project
+    #   and "columns.<key>" => a column id of the target project
+    # @param boards [Hash{String => Hash}] template board key => { "action" => "new" | "merge",
+    #   "target_board" => a project board key, "name", "key" }, for a project that has boards
+    # @param workflow_choice [Hash{String => String}] column key => "project" | "template", for a
+    #   reused column that runs another workflow
     # @param provided_secrets [Array<String>] names of the secrets the user is supplying now
     # @param require_inputs [Boolean] false lets a required input stay blank: the install page
     #   shows the plan before the user has typed the inputs, which only the install itself needs
     # @param replace [Boolean] update an earlier install in its project: a row or workflow of the
     #   same name takes the package's content instead of being a conflict, and the workflow's
     #   triggers are left as they are
-    def initialize(catalog_template:, user:, target:, inputs: {}, resolutions: {}, expected: nil, provided_secrets: [],
-                   require_inputs: true, replace: false)
+    def initialize(catalog_template:, user:, target:, inputs: {}, resolutions: {}, boards: {}, workflow_choice: {},
+                   expected: nil, provided_secrets: [], require_inputs: true, replace: false)
       @catalog_template = catalog_template
+      @boards = boards
+      @workflow_choice = workflow_choice
       @replace = replace
       @require_inputs = require_inputs
       @user = user
@@ -80,12 +92,13 @@ module Templates
     def call
       check_installable!
       package = Validator.validate!(@catalog_template.to_package)
-      project, company, target_kind = resolve_target!(package)
+      project, company, target_kind = resolve_target!
 
       plan = Plan.new(
         catalog_template: @catalog_template, package: package, target_kind: target_kind,
         company: company, project: project, project_name: new_project_name(company),
         inputs: resolve_inputs!(package), items: [], warnings: [], checklist: [], column_map: {}, pages: nil,
+        boards: [], project_boards: [], workflow_conflicts: [],
         platform_tools: resolve_platform_tools!(package), internal_servers: resolve_internal_servers!(package)
       )
       plan_resources(plan)
@@ -113,11 +126,8 @@ module Templates
       raise StaleTemplate, "This template changed since you opened it — review the new version first" if stale
     end
 
-    def resolve_target!(package)
+    def resolve_target!
       if (project = @target[:project])
-        if package.kind == "project" && !@replace
-          raise NotAllowed, "A whole-project template always installs as a new project"
-        end
         check_owning_company!(project.company)
         raise NotAllowed, "You cannot add resources to this project" unless policy(project: project).install_into_project?
 
@@ -304,33 +314,16 @@ module Templates
 
     # ---- board ------------------------------------------------------------
 
-    # board_action: create | merge | skip (board not writable) | none (no board in the template).
-    # column_map: column key → an existing column id, "create", or nil (unavailable).
     def plan_board(plan)
-      columns = Array(plan.package.board&.dig("columns"))
-      project_columns = plan.project&.board_columns
-      plan.board_action =
-        if plan.package.board.nil? then "none"
-        elsif plan.project.nil? then "create"
-        elsif !Web::Company::Projects::BoardsPolicy.new(ProjectContext.new(@user, {}, project: plan.project), plan.project).update?
-          "skip"
-        elsif plan.project.boards.exists? then "merge"
-        else "create"
-        end
-      plan.warnings << "You cannot change this project's board, so the board part of this template is skipped." if plan.board_action == "skip"
-
-      columns.each do |column|
-        existing = project_columns&.find_by(id: @resolutions["columns.#{column['key']}"]) if @resolutions["columns.#{column['key']}"].present?
-        existing ||= project_columns&.named(column["name"])&.first if plan.board_action == "merge"
-        plan.column_map[column["key"]] = existing&.id || (%w[create merge].include?(plan.board_action) ? "create" : nil)
-      end
+      BoardPlanner.new(plan, user: @user, choices: @boards, workflow_choice: @workflow_choice,
+                             resolutions: @resolutions, replace: @replace).call
     end
 
     # A step routes a gate by the column's name (Gates::Route), which the agent's gate call
-    # refuses when the project has no such column. A template with a board is a project
-    # template: it creates every column it routes to (Validator#check_gate_routes).
+    # refuses when the project has no such column. A template with boards creates or
+    # reuses every column it routes to (Validator#check_gate_routes).
     def plan_routes(plan)
-      return if plan.package.board
+      return if plan.package.boards?
 
       in_project = plan.project&.board_columns&.pluck(:name).to_a
       (Validator.gate_routes(plan.package).map(&:column).uniq - in_project).each do |name|
@@ -384,6 +377,7 @@ module Templates
       end
       plan.package.section("triggers").each_with_index do |trigger, index|
         next if plan.item("workflows", trigger["workflow"])&.action == "replace"
+        next if trigger["kind"] == "column" && plan.workflow_conflict(trigger["column"])&.choice == "project"
 
         plan.checklist << { kind: "trigger", ref: "trigger:#{index}", detail: trigger.slice("kind", "workflow", "column", "trigger_mode") }
       end

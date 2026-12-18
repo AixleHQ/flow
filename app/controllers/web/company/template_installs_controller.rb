@@ -30,9 +30,10 @@ class Web::Company::TemplateInstallsController < Web::Company::ApplicationContro
   private
 
   # Keyed by template data — secret names are UPPER_CASE, resolution refs are
-  # "agents.<key>" — so they must reach the installer verbatim, not underscored.
+  # "agents.<key>", board keys are upper-case — so they must reach the installer
+  # verbatim, not underscored.
   def preserved_param_paths
-    [ [ :secrets ], [ :inputs ], [ :resolutions ] ]
+    [ [ :secrets ], [ :inputs ], [ :resolutions ], [ :boards ], [ :workflow_choice ] ]
   end
 
   # A guest who pressed Install signs in and comes back to this template at the
@@ -50,15 +51,16 @@ class Web::Company::TemplateInstallsController < Web::Company::ApplicationContro
 
   def build_installer(template, idempotency_key:, secrets: nil, confirmed_digest: nil)
     Templates::Installer.new(
-      catalog_template: template, user: current_user, target: target(template), idempotency_key: idempotency_key,
+      catalog_template: template, user: current_user, target: target, idempotency_key: idempotency_key,
       inputs: hash_param(:inputs), secrets: hash_param(:secrets, secrets), resolutions: hash_param(:resolutions),
+      boards: board_choices, workflow_choice: hash_param(:workflow_choice),
       expected: { version: params[:version].presence }.compact, confirmed_digest: confirmed_digest.presence,
       actor: version_actor
     )
   end
 
-  def target(template)
-    if params[:project_id].present? && template.kind != "project"
+  def target
+    if params[:project_id].present?
       { project: writable_projects.find(params[:project_id]) }
     else
       { company: current_company, project_name: params[:project_name] }
@@ -70,9 +72,20 @@ class Web::Company::TemplateInstallsController < Web::Company::ApplicationContro
   end
 
   def hash_param(key, value = params[key])
+    raw_hash(value).transform_values(&:to_s)
+  end
+
+  # template board key => { "action", "target_board", "name", "key" }
+  def board_choices
+    raw_hash(params[:boards]).transform_values do |choice|
+      raw_hash(choice).slice("action", "target_board", "name", "key").transform_values(&:to_s)
+    end
+  end
+
+  def raw_hash(value)
     return {} unless value.respond_to?(:to_unsafe_h) || value.is_a?(Hash)
 
-    (value.respond_to?(:to_unsafe_h) ? value.to_unsafe_h : value).to_h.transform_values(&:to_s)
+    (value.respond_to?(:to_unsafe_h) ? value.to_unsafe_h : value).to_h.stringify_keys
   end
 
   def page_props(template, installer)
@@ -87,11 +100,13 @@ class Web::Company::TemplateInstallsController < Web::Company::ApplicationContro
       template: Templates::Presenter.detail(template),
       idempotency_key: installer.idempotency_key,
       company_name: current_company.name,
-      projects: template.kind == "project" ? [] : writable_projects.map { |p| { id: p.id, name: p.name } },
+      projects: writable_projects.map { |p| { id: p.id, name: p.name } },
       # Keyed by template data (input keys, "agents.<key>"), so sent as pairs:
       # Inertia camelizes every hash key it ships, which would mangle them.
       selection: { project_id: params[:project_id].presence&.to_i, project_name: params[:project_name],
-                   inputs: pairs(hash_param(:inputs)), resolutions: pairs(hash_param(:resolutions)) }
+                   inputs: pairs(hash_param(:inputs)), resolutions: pairs(hash_param(:resolutions)),
+                   boards: board_choices.map { |key, choice| choice.merge("board" => key) },
+                   workflow_choice: pairs(hash_param(:workflow_choice)) }
     }
   end
 
@@ -101,6 +116,7 @@ class Web::Company::TemplateInstallsController < Web::Company::ApplicationContro
     { namespace: template&.namespace || params[:namespace], slug: template&.slug || params[:slug],
       project_id: params[:project_id].presence,
       project_name: params[:project_name].presence, inputs: hash_param(:inputs).presence,
-      resolutions: hash_param(:resolutions).presence }.compact
+      resolutions: hash_param(:resolutions).presence, boards: board_choices.presence,
+      workflow_choice: hash_param(:workflow_choice).presence }.compact
   end
 end

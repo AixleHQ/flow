@@ -26,6 +26,22 @@ import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges'
 import { companyTemplateInstallsPath, newCompanyTemplateInstallPath } from 'shared/routes';
 import { PageHeader } from 'shared/ui/PageHeader';
 
+import {
+  andJoin,
+  type BoardDraft,
+  type BoardRef,
+  boardsPayload,
+  defaultDraft,
+  deriveKey,
+  draftErrors,
+  draftOpen,
+  initialDrafts,
+  type PlanColumn,
+  type SelectedBoard,
+  type TemplateBoard,
+  type WorkflowConflict,
+} from './boardChoices';
+import { BoardChoices } from './components/BoardChoices';
 import { KindBadge } from './components/KindBadge';
 import { templatePath, type TemplateDetail, type TemplateInput } from './types';
 
@@ -49,7 +65,11 @@ interface Plan {
   digest: string;
   resolved: boolean;
   items: PlanItem[];
-  boardAction: string;
+  boardAction: 'create' | 'choose' | 'skip' | 'none';
+  boards: TemplateBoard[];
+  projectBoards: BoardRef[];
+  columns: PlanColumn[];
+  workflowConflicts: WorkflowConflict[];
   pages: 'enable' | 'checklist' | null;
   warnings: string[];
   checklist: { kind: string; ref: string }[];
@@ -61,7 +81,14 @@ interface Props {
   idempotencyKey: string;
   companyName: string;
   projects: { id: number; name: string }[];
-  selection: { projectId: number | null; projectName: string | null; inputs: Pair[]; resolutions: Pair[] };
+  selection: {
+    projectId: number | null;
+    projectName: string | null;
+    inputs: Pair[];
+    resolutions: Pair[];
+    boards: SelectedBoard[];
+    workflowChoice: Pair[];
+  };
   plan: Plan | null;
   error: string | null;
 }
@@ -115,8 +142,14 @@ const InstallPage = () => {
   }));
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [projectName, setProjectName] = useState(selection.projectName ?? '');
+  const [boardDrafts, setBoardDrafts] = useState<Record<string, BoardDraft>>(() =>
+    initialDrafts(plan?.boards ?? [], selection.boards),
+  );
+  const [workflowChoice, setWorkflowChoice] = useState<Record<string, string>>(() =>
+    toRecord(selection.workflowChoice),
+  );
   const [submitting, setSubmitting] = useState(false);
-  const entered = JSON.stringify({ inputs, secrets, projectName });
+  const entered = JSON.stringify({ inputs, secrets, projectName, boardDrafts, workflowChoice });
   const [initiallyEntered] = useState(entered);
   useUnsavedChanges({ dirty: entered !== initiallyEntered, saving: submitting });
 
@@ -128,6 +161,10 @@ const InstallPage = () => {
   // so those changes re-plan on the server; inputs and secrets stay client-side.
   const replan = (changes: { projectId?: number | null; resolutions?: Record<string, string> }) => {
     const projectId = changes.projectId === undefined ? selection.projectId : changes.projectId;
+    if (projectId !== selection.projectId) {
+      setBoardDrafts({});
+      setWorkflowChoice({});
+    }
     router.get(
       newCompanyTemplateInstallPath(),
       {
@@ -141,6 +178,31 @@ const InstallPage = () => {
       },
       { preserveState: true, preserveScroll: true, replace: true },
     );
+  };
+
+  const choosing = plan?.boardAction === 'choose';
+  const templateBoards = choosing ? plan.boards : [];
+  const drafts = templateBoards.map((board) => boardDrafts[board.key] ?? defaultDraft(board));
+  const errors = draftErrors(drafts, plan?.projectBoards ?? []);
+  const boardsOpen = drafts.some(draftOpen);
+  const boardsInvalid = errors.some((error) => error.name || error.key);
+  const workflowsOpen = (plan?.workflowConflicts ?? []).some((conflict) => !workflowChoice[conflict.column]);
+
+  const updateDraft = (boardKey: string, change: Partial<BoardDraft>) => {
+    const board = templateBoards.find((b) => b.key === boardKey);
+    if (!board) return;
+    setBoardDrafts((prev) => ({ ...prev, [boardKey]: { ...(prev[boardKey] ?? defaultDraft(board)), ...change } }));
+  };
+
+  const changeName = (boardKey: string, name: string) => {
+    const index = templateBoards.findIndex((b) => b.key === boardKey);
+    const draft = drafts[index];
+    if (!draft) return;
+    const taken = [
+      ...(plan?.projectBoards ?? []).map((b) => b.key),
+      ...drafts.filter((d, i) => i !== index && d.action === 'new').map((d) => d.key),
+    ];
+    updateDraft(boardKey, { name, ...(draft.keyTouched ? {} : { key: deriveKey(name, taken) }) });
   };
 
   const install = () => {
@@ -157,6 +219,8 @@ const InstallPage = () => {
         inputs,
         secrets,
         resolutions,
+        boards: boardsPayload(templateBoards, drafts),
+        workflow_choice: workflowChoice,
         digest: plan.digest,
         idempotency_key: idempotencyKey,
       },
@@ -169,8 +233,12 @@ const InstallPage = () => {
   const installLabel = () => {
     if (!plan?.resolved) return 'Resolve the conflicts first';
     if (missingRequired) return 'Fill in the required settings first';
+    if (boardsOpen) return 'Choose where each board goes first';
+    if (boardsInvalid) return 'Fix the board names and keys first';
+    if (workflowsOpen) return "Choose each shared column's workflow first";
     return 'Install';
   };
+  const createdBoards = plan?.boardAction === 'create' ? plan.boards.map((b) => `${b.name} (${b.key})`) : [];
 
   return (
     <AuthLayout>
@@ -191,21 +259,15 @@ const InstallPage = () => {
             <Title order={2} size="h4">
               Where it goes
             </Title>
-            {template.kind === 'project' ? (
-              <Text size="sm" c="var(--app-text-secondary)">
-                A whole-project template always installs as a new project, owned by you.
-              </Text>
-            ) : (
-              <SegmentedControl
-                aria-label="Install target"
-                value={intoExisting ? 'existing' : 'new'}
-                onChange={(value) => replan({ projectId: value === 'new' ? null : (projects[0]?.id ?? null) })}
-                data={[
-                  { value: 'existing', label: 'An existing project', disabled: projects.length === 0 },
-                  { value: 'new', label: 'A new project' },
-                ]}
-              />
-            )}
+            <SegmentedControl
+              aria-label="Install target"
+              value={intoExisting ? 'existing' : 'new'}
+              onChange={(value) => replan({ projectId: value === 'new' ? null : (projects[0]?.id ?? null) })}
+              data={[
+                { value: 'existing', label: 'An existing project', disabled: projects.length === 0 },
+                { value: 'new', label: 'A new project' },
+              ]}
+            />
             {intoExisting ? (
               <Select
                 label="Project"
@@ -262,12 +324,32 @@ const InstallPage = () => {
           </Alert>
         )}
 
+        {plan && (choosing || plan.workflowConflicts.length > 0) && (
+          <BoardChoices
+            boards={templateBoards}
+            drafts={drafts}
+            errors={errors}
+            projectBoards={plan.projectBoards}
+            columns={plan.columns}
+            workflowConflicts={plan.workflowConflicts}
+            workflowChoice={workflowChoice}
+            onDraft={updateDraft}
+            onNameChange={changeName}
+            onWorkflowChoice={(column, choice) => setWorkflowChoice((prev) => ({ ...prev, [column]: choice }))}
+          />
+        )}
+
         {plan && (
           <Card withBorder padding="lg" radius="md">
             <Stack gap="sm">
               <Title order={2} size="h4">
                 What happens
               </Title>
+              {createdBoards.length > 0 && (
+                <Text size="sm" c="var(--app-text-secondary)">
+                  {createdBoards.length === 1 ? 'Creates the board' : 'Creates the boards'} {andJoin(createdBoards)}.
+                </Text>
+              )}
               {plan.warnings.map((warning) => (
                 <Alert key={warning} color="yellow" p="sm">
                   {warning}
@@ -346,7 +428,7 @@ const InstallPage = () => {
                 <Button
                   onClick={install}
                   loading={submitting}
-                  disabled={!plan.resolved || missingRequired}
+                  disabled={!plan.resolved || missingRequired || boardsOpen || boardsInvalid || workflowsOpen}
                   data-tour="install-submit"
                 >
                   {installLabel()}

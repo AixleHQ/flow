@@ -69,7 +69,8 @@ module Templates
       {
         kind: package.kind,
         workflows: Array(definition["workflows"]).map { |w| w["name"] },
-        board_columns: Array(definition.dig("board", "columns")).map { |c| c["name"] },
+        board_columns: package.columns.pluck("name"),
+        boards: Presenter.boards(package),
         agents: Array(definition["agents"]).map { |a| a["name"] },
         skills: Array(definition["skills"]).map { |s| s["key"] },
         tools: Array(definition["tools"]).map { |t| t["platform"] || t["name"] },

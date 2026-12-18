@@ -57,6 +57,31 @@ class PersonalMCPTemplatesTest < ActionDispatch::IntegrationTest
     assert_not_includes text(body), "tok-secret-value"
   end
 
+  test "into a project with a board, install_template lists the open choices and installs once they are given" do
+    project = create(:project, company: @company, owner: @user)
+    Board.create_from_columns(project: project, columns: [ { name: "Backlog" } ])
+    args = { template: "acme/dev-team-sdlc", project_id: project.id, idempotency_key: "h" }
+
+    plan = payload(call_tool("install_template", args.merge(dry_run: true)))["plan"]
+    assert_equal [ "choose", [ { "key" => "DEF", "name" => "Default" } ] ], plan.values_at("board_action", "project_boards")
+    assert_equal [ { "key" => "DEV", "name" => "Dev Team", "columns" => %w[backlog design review done], "errors" => [] } ],
+                 plan["boards"]
+    assert_equal({ "key" => "backlog", "name" => "Backlog", "action" => "reuse", "existing_id" => project.board_columns.sole.id },
+                 plan["columns"].first)
+
+    refused = call_tool("install_template", args)
+    assert refused.dig("result", "isError")
+    assert_match(/^- Template board Dev Team \(DEV\), columns Backlog, Tech Design, Code Review, Done: choose "new" .* "merge" with "target_board" one of DEF \(Default\)\.$/,
+                 text(refused))
+    assert_empty project.workflows
+
+    body = call_tool("install_template", args.merge(boards: { "DEV" => { "action" => "merge", "target_board" => "DEF" } }))
+    assert_not body.dig("result", "isError"), text(body)
+    assert payload(body)["installed"]
+    assert_equal [ "Backlog", "Tech Design", "Code Review", "Done" ], project.boards.sole.board_columns.map(&:name)
+    assert_equal [ "Delivery" ], project.workflows.pluck(:name)
+  end
+
   test "publish_template for the community packages a project and refuses what it cannot carry" do
     project = Project.find(payload(call_tool("install_template", { template: "acme/dev-team-sdlc", company_id: @company.id,
                                                                     idempotency_key: "e" }))["project_id"])

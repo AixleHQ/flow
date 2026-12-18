@@ -11,7 +11,7 @@ module PersonalTools
 
     tool do
       display_name "Publish Template"
-      description "Make a template from a project's resources: the whole project, workflows, the board, agents, " \
+      description "Make a template from a project's resources: the whole project, workflows, the boards, agents, " \
                   "skills, tools, MCP servers, files or variables. Everything they use comes along; what cannot " \
                   "be carried faithfully (a literal MCP header, an unpinned image) refuses the publish with the " \
                   "reason. `target` is required and has no default: call without it to list the catalogs this " \
@@ -28,9 +28,10 @@ module PersonalTools
       param :agency_id, type: :integer, description: "Agency, for target agency."
       param :name, type: :string, description: "Template name shown in the catalog."
       param :summary, type: :string, description: "One-sentence summary."
-      param :whole_project, type: :boolean, description: "The board and every workflow: a template that installs as a new project."
+      param :whole_project, type: :boolean, description: "Every board, column and workflow of the project."
       param :workflow_ids, type: :array, items: { type: "integer" }, description: "Workflows, with what they use."
-      param :include_board, type: :boolean, description: "The board, with the column triggers of the chosen workflows."
+      param :include_board, type: :boolean,
+                            description: "Every board with its columns, and the column triggers of the chosen workflows."
       param :agent_ids, type: :array, items: { type: "integer" }, description: "Agents, with their skills, tools and servers."
       param :skill_ids, type: :array, items: { type: "integer" }, description: "Skills."
       param :tool_ids, type: :array, items: { type: "integer" }, description: "Tools, with their files and variables."
