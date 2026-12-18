@@ -10,11 +10,11 @@ module InternalTools
   #
   # Two rules carry the security of the whole feature:
   #
-  #   1. The candidate set is `SessionConfigResolver#resolve_config_item_ids` —
+  #   1. The candidate set is `SessionConfigResolver#agent_readable_config_item_ids` —
   #      what somebody attached to THIS session (directly, or through its
-  #      workflow/step). Never the project's items. Resolving against the project
-  #      would turn this into a general-purpose decryptor and would erase the
-  #      meaning of an attachment.
+  #      workflow/step). Never the project's items, and never the credential of a
+  #      server the MCP proxy carries. Resolving against the project would turn this
+  #      into a general-purpose decryptor and would erase the meaning of an attachment.
   #   2. Every value handed out is recorded in `config_item_accesses`, without
   #      the value. Attachment is gated on project access alone, so that table is
   #      the only thing that can later answer who read what.
@@ -93,7 +93,7 @@ module InternalTools
     # after attachment) simply disappears.
     def available_items
       @available_items ||= begin
-        ids = SessionConfigResolver.new(session).resolve_config_item_ids
+        ids = SessionConfigResolver.new(session).agent_readable_config_item_ids
         ids.present? ? TenantScope.owned(ConfigItem, project: session.project).where(id: ids).to_a : []
       end
     end

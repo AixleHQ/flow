@@ -14,6 +14,7 @@ class ContainerRuntime::CallbackUrlsTest < ActiveSupport::TestCase
 
   HOSTED = {
     mcp: -> { Settings.mcp.server_url },
+    mcp_proxy: -> { Settings.mcp.proxy_url },
     agent_credential_sync: -> { Settings.agents.credential_sync_url },
     agent_credential_refresh: -> { Settings.agents.credential_refresh_url },
     git_credentials: -> { Settings.git.credentials_url },
@@ -24,6 +25,7 @@ class ContainerRuntime::CallbackUrlsTest < ActiveSupport::TestCase
   }.freeze
 
   test "a hosted runtime answers every callback with the Settings value, unchanged" do
+    Settings.mcp.stubs(:proxy_url).returns("http://mcp-proxy:8080/mcp/proxy")
     session = @session
     expected = HOSTED.transform_values(&:call)
 

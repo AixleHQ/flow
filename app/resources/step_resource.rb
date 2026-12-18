@@ -46,6 +46,11 @@ class StepResource < ApplicationResource
     step.mcp_server_ids || []
   end
 
+  typelize "Record<string, string[]>"
+  attribute :mcp_tool_limits do |step|
+    step.mcp_tool_limits.transform_keys(&:to_s)
+  end
+
   typelize "number[]"
   attribute :skill_ids do |step|
     step.skill_ids || []

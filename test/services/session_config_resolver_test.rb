@@ -498,6 +498,34 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
     assert_includes Sessions::SecretRedactor.secret_values_for(session), referenced.decrypted_value
   end
 
+  test "an item only a proxied server references stays with Flow, out of the agent's reach" do
+    Settings.mcp.stubs(:proxy_url).returns("http://mcp-proxy:8080/mcp/proxy")
+    remote_token = create(:config_item, :secret, scope: @project, name: "REMOTE_TOKEN")
+    local_token = create(:config_item, :secret, scope: @project, name: "LOCAL_TOKEN")
+    remote = create(:mcp_server, :custom, transport: "http", url: "https://tracker.example.com/mcp", scope: @project,
+                                          headers: { "Authorization" => "Bearer config_item:REMOTE_TOKEN" })
+    local = create(:mcp_server, :custom, :stdio_transport, scope: @project, command: "npx",
+                                                           args: [ "-y", "local-mcp-server@1.4.0" ],
+                                                           env: { "TOKEN" => "config_item:LOCAL_TOKEN" })
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, mcp_servers: [ remote, local ])
+
+    resolver = SessionConfigResolver.new(session)
+
+    assert_equal [ local_token.id, remote_token.id ].sort, resolver.resolve_config_item_ids.sort
+    assert_equal [ local_token.id ], resolver.agent_readable_config_item_ids
+    assert_equal [ local_token.id ], SessionConfigResolver.resolve(session)[:config_item_ids]
+  end
+
+  test "without an MCP proxy the agent may read what a remote server references" do
+    Settings.mcp.stubs(:proxy_url).returns("")
+    token = create(:config_item, :secret, scope: @project, name: "REMOTE_TOKEN")
+    remote = create(:mcp_server, :custom, transport: "http", url: "https://tracker.example.com/mcp", scope: @project,
+                                          headers: { "Authorization" => "Bearer config_item:REMOTE_TOKEN" })
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, mcp_servers: [ remote ])
+
+    assert_equal [ token.id ], SessionConfigResolver.new(session).agent_readable_config_item_ids
+  end
+
   test "config item breakdown records which level supplied each item" do
     base = create(:config_item, scope: @project, name: "BASE_KEY")
     step_item = create(:config_item, scope: @project, name: "STEP_KEY")
@@ -1035,6 +1063,38 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
     Pages::Inputs.attach!(session, { page.id => "edit" })
 
     assert_equal({ page.id => "edit" }, SessionConfigResolver.resolve(session.reload)[:page_inputs])
+  end
+
+  # --- Tool limits (docs/design/mcp-step-tool-allowlist.md §4.1) ---
+
+  test "a step session starts with the tools every route's limit allows" do
+    tracker = create(:mcp_server, :custom, scope: @project, transport: :http, url: "https://tracker.example.com/mcp")
+    docs = create(:mcp_server, :custom, scope: @project, transport: :http, url: "https://docs.example.com/mcp")
+    session = build_workflow_session(step_mcp_server_ids: [ tracker.id, docs.id ],
+                                     workflow_config: { "base_mcp_server_ids" => [ tracker.id ] })
+    session.step_run.step.update!(mcp_tool_limits: { tracker.id => %w[search_issues update_issue] })
+    session.step_run.workflow_run.workflow.update!(config: { "base_mcp_server_ids" => [ tracker.id ],
+                                                             "base_mcp_tool_limits" => { tracker.id => %w[search_issues get_issue] } })
+
+    limits = SessionConfigResolver.resolve(session.reload)[:mcp_tool_limits]
+
+    assert_equal({ tracker.id.to_s => %w[search_issues] }, limits)
+  end
+
+  test "a server every project resource brings has no limit unless a route to it carries one" do
+    tracker = create(:mcp_server, :custom, scope: @project, transport: :http, url: "https://tracker.example.com/mcp")
+    session = build_workflow_session(workflow_config: { "inherit_all_project_resources" => true })
+
+    resolved = SessionConfigResolver.resolve(session)
+
+    assert_includes resolved[:mcp_server_ids], tracker.id
+    assert_equal({}, resolved[:mcp_tool_limits])
+  end
+
+  test "an interactive session keeps the limits it was set up with" do
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, mcp_tool_limits: { 9 => %w[a] })
+
+    assert_equal({ "9" => %w[a] }, SessionConfigResolver.resolve(session)[:mcp_tool_limits])
   end
 
   private

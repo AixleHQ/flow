@@ -339,6 +339,7 @@ module Templates
       {
         "base_tool_ids" => ids("tools", base["tools"]), "base_skill_ids" => ids("skills", base["skills"]),
         "base_mcp_server_ids" => ids("mcp_servers", base["mcp_servers"]),
+        "base_mcp_tool_limits" => tool_limits(base["mcp_tool_limits"]),
         "base_asset_ids" => ids("assets", base["assets"]),
         "base_config_item_ids" => ids("config_items", base["config_items"]),
         "base_repository_ids" => [], "inherit_all_project_resources" => false
@@ -377,6 +378,7 @@ module Templates
         "agent_id" => entry["agent"] && @ids["agents"].fetch(entry["agent"]),
         "tool_ids" => ids("tools", entry["tools"]), "skill_ids" => ids("skills", entry["skills"]),
         "mcp_server_ids" => ids("mcp_servers", entry["mcp_servers"]), "asset_ids" => ids("assets", entry["assets"]),
+        "mcp_tool_limits" => tool_limits(entry["mcp_tool_limits"]),
         "config_item_ids" => ids("config_items", entry["config_items"]),
         "sub_steps" => Array(entry["sub_steps"]).each_with_index.map do |sub, index|
           { "name" => sub["name"], "instructions" => substitute(sub["instructions"]),
@@ -393,6 +395,7 @@ module Templates
             "agent_id" => entry["agent"] && @ids["agents"].fetch(entry["agent"]),
             "tool_ids" => ids("tools", entry["tools"]), "skill_ids" => ids("skills", entry["skills"]),
             "mcp_server_ids" => ids("mcp_servers", entry["mcp_servers"]), "asset_ids" => ids("assets", entry["assets"]),
+            "mcp_tool_limits" => tool_limits(entry["mcp_tool_limits"]),
             "config_item_ids" => ids("config_items", entry["config_items"]), "repository_ids" => []
           )
         )
@@ -439,6 +442,14 @@ module Templates
     # Keys whose resource was not created (a secret with no value yet) are left
     # out; the checklist fills them in when the user adds the value.
     def ids(section, keys) = Array(keys).filter_map { |key| @ids[section][key] }
+
+    # The package's tool limits by server key, as limits by the installed server's id.
+    def tool_limits(limits)
+      limits.to_h.each_with_object({}) do |(key, tools), by_id|
+        id = @ids["mcp_servers"][key]
+        by_id[id] = tools if id
+      end
+    end
 
     # ---- triggers ---------------------------------------------------------
 

@@ -90,6 +90,7 @@ the task's own, its column's workflow runs again. A person can remove a gate
 | `base_tool_ids` | tools every step gets |
 | `base_skill_ids` | skills every step gets |
 | `base_mcp_server_ids` | MCP servers every step gets |
+| `base_mcp_tool_limits` | the only tools every step may call on a base MCP server, by server id: `{"7": ["search_issues"]}`. A server with no entry gets every tool. Only `http` servers take a limit |
 | `base_asset_ids` | files every step gets |
 | `base_repository_ids` | repositories every step gets |
 | `base_config_item_ids` | secrets/variables every step may read |
@@ -116,6 +117,7 @@ Unknown config keys are rejected.
 | `max_retries` | automatic retries |
 | `depends_on_step_ids` | DAG: runs after these; independent steps run in parallel |
 | `tool_ids`, `skill_ids`, `mcp_server_ids` | capabilities for this step |
+| `mcp_tool_limits` | the only tools this step may call on its MCP servers, by server id, as in `base_mcp_tool_limits`. It narrows the workflow's limit: the step may call only a tool both allow. Saving `mcp_server_ids` keeps the limits of the servers that stay |
 | `asset_ids` | files for this step |
 | `repository_ids` | repositories cloned for this step |
 | `runner_id` | the runner this step runs on (an id from `list_runners`, see §5); empty means the run's runner: the launch pick, else the workflow's, else hosted |
@@ -327,7 +329,10 @@ plus the workflow's `base_repository_ids`; only when nothing names one and
 repository. How the run started never changes this.
 
 **Tools, skills, MCP servers**: workflow base + step (+ every project resource
-with `inherit_all_project_resources`). The internal `aixle-tools` MCP server is
+with `inherit_all_project_resources`). A tool limit on a remote MCP server
+(`mcp_tool_limits`) leaves the other tools out of the agent's tool list, and Flow's
+MCP proxy refuses a call to one of them with an error; the session keeps the limits
+it started with. The internal `aixle-tools` MCP server is
 always connected. It serves the tools attached to the workflow's base or the step
 (board, chat, Azure DevOps, Coder, `tracker_*` and custom tools among them) and the
 plumbing every session gets: `finish_session`, `fail_session`, `list_sub_steps` and
@@ -336,7 +341,9 @@ they follow is attached. A connected integration, a repository, a tracker, a boa
 or the event that started the run grants no tool.
 
 **Secrets**: the step reads its config items with `get_config_item`; MCP
-credentials are resolved from config items at launch.
+credentials are resolved from config items at launch, or for a remote server reached
+through the MCP proxy, by the proxy on each request. The step cannot read an item only
+such a server's headers name.
 
 **AWS roles**: each role attached to the step or to the workflow's base list is a
 named profile in `~/.aws/config`, holding credentials of an hour at most that the

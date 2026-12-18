@@ -295,10 +295,13 @@ one place, and rotating it needs no edit to the server.
 - Values are encrypted at rest. The UI, the admin panel and the MCP tools show
   which keys are set, never their values.
 - A referenced Config Item is attached to every session the server is attached
-  to. Its value reaches the container only inside that server's config, each
-  delivery is recorded in the item's access log (`config_item_accesses`,
-  channel `mcp_config`), and the value is redacted from the session's logs like
-  any other session secret.
+  to. For a remote server reached through Flow's MCP proxy, the proxy adds the
+  value to each request, and the value never reaches the container: the agent
+  cannot read the item with `get_config_item` unless it is attached to the step
+  or the workflow too. For any other server the value reaches the container only
+  inside that server's config, each delivery is recorded in the item's access
+  log (`config_item_accesses`, channel `mcp_config`), and the value is redacted
+  from the session's logs like any other session secret.
 - Values belong to the address they were entered for. Changing a server's
   origin (`http`/`sse`) or its command line (`stdio`) clears every stored
   header and env value and disconnects its OAuth connections — enter them
@@ -326,6 +329,52 @@ an operator registered by hand when the server does not allow that.
   who can use the server can connect it.
 - Every credential records who connected it, and is only ever sent to the
   origin it was issued for.
+
+## Limiting a step to some tools
+
+A step, a workflow's base list or an interactive session can limit a remote MCP
+server to some of its tools, for example only the tools that read. Flow
+enforces the limit: each session reaches its remote servers through Flow's MCP
+proxy, which leaves the other tools out of the agent's tool list and refuses a
+call to one of them. The agent never holds the server's credential, so it has no
+other way to reach the server: a config item the server's headers name is filled
+in by the proxy, and the agent cannot read it with `get_config_item`. Attach that
+item to the step or the workflow as well only if the step needs it for something
+else: the agent can then read it, and use it to reach the server around the limit.
+
+- Each server under **MCP Servers** has a row that says what it may call: in
+  the step editor, on the workflow's **Base Resources**, and in a new session.
+  Press **Limit** (or **Edit**) on the row, choose **Only the tools I pick** and
+  tick the tools. Each tool shows its description; **Picked** shows only the
+  tools you ticked.
+- The picker offers the tool list Flow last read from the server. Its refresh
+  button (**Read the tool list** while Flow knows no list) asks the server now,
+  with the credential a session would use: your own connection for a per-user
+  OAuth server, the project's for a shared one. Connecting an OAuth server
+  offers **Also read its tool list**, ticked by default. Flow reads the list
+  only when someone asks, never in the background.
+- Without a list, choose **Type tool names instead** and type the names as the
+  server gives them (`search_issues`, not `mcp__sentry__search_issues`), or have
+  an agent that has the server fill the limit through your personal MCP:
+  `update_workflow_step` takes `mcp_tool_limits`, `update_workflow` takes
+  `base_mcp_tool_limits`.
+- A step's limit narrows the workflow's: the step may call only a tool both
+  allow. A server neither limits gets every tool. With no tool picked, the step
+  gets none of the server's tools.
+- A session keeps the limits it started with. A change applies from the next
+  session.
+- A refused call returns an error that tells the agent not to work around it.
+  Say in the step's instructions what the agent does then, for example: report
+  the refusal and stop.
+- Only a server on the `http` transport takes a limit. A `stdio` server runs
+  inside the agent's container, next to its credential, so Flow cannot limit
+  it: host it as a remote server instead. A legacy `sse` server takes none
+  either. The row of such a server says it can't be limited.
+- Limits stay with the step: saving a server list keeps the limit of every
+  server that stays on it, and duplicates, drafts, reverts and templates carry
+  them.
+- A deployment that runs no MCP proxy (`MCP_PROXY_URL` unset) leaves a limited
+  server out of the session altogether rather than give it every tool.
 
 ## URL safety
 

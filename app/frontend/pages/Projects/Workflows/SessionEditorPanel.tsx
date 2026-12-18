@@ -30,6 +30,8 @@ import { ToolPicker } from 'shared/components/ToolPicker';
 import { integrationLabel } from 'shared/lib/integrationLabel';
 import { type ToolGroup } from 'shared/lib/toolPicker';
 import { attachableTrackers, trackerLabel } from 'shared/lib/trackerLabel';
+import { ToolLimitList } from 'shared/resources/mcp-servers/ToolLimitList';
+import { listedLimits, type LimitableServer, type ToolLimits } from 'shared/resources/mcp-servers/toolLimits';
 import type { TrackerOption } from 'shared/resources/triggers/trackerTrigger';
 import { AGENT_SELECT_OPTIONS } from 'shared/ui/agentRuntimes';
 import { InfoHint } from 'shared/ui/InfoHint';
@@ -68,6 +70,7 @@ type SessionStep = Pick<
   | 'dependsOnStepIds'
   | 'toolIds'
   | 'mcpServerIds'
+  | 'mcpToolLimits'
   | 'skillIds'
   | 'assetIds'
   | 'repositoryIds'
@@ -227,7 +230,11 @@ interface SessionEditorPanelProps {
   tools: NamedItem[];
   toolGroups: ToolGroup[];
   skills: NamedItem[];
-  mcpServers: NamedItem[];
+  mcpServers: LimitableServer[];
+  /** For the tool limit picker; null outside a project. */
+  projectId?: number | null;
+  /** The workflow's tool limits on its base list, which a step's limit can only narrow. */
+  workflowToolLimits?: ToolLimits;
   assets: AssetPickerItem[];
   repositories: NamedItem[];
   configItems: ConfigItemPicker[];
@@ -273,6 +280,8 @@ export function SessionEditorPanel({
   toolGroups,
   skills,
   mcpServers,
+  projectId = null,
+  workflowToolLimits,
   assets,
   repositories,
   configItems,
@@ -594,7 +603,11 @@ export function SessionEditorPanel({
           <MultiSelect
             data={toSelectData(mcpServers)}
             value={toStringArr(step.mcpServerIds)}
-            onChange={(v) => onFieldChange('mcpServerIds', toNumberArr(v))}
+            onChange={(v) => {
+              const ids = toNumberArr(v);
+              onFieldChange('mcpServerIds', ids);
+              onFieldChange('mcpToolLimits', listedLimits(step.mcpToolLimits, ids));
+            }}
             disabled={readOnly}
             searchable
             placeholder="None added"
@@ -602,6 +615,15 @@ export function SessionEditorPanel({
             styles={{
               input: { background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, fontSize: 13 },
             }}
+          />
+          <ToolLimitList
+            projectId={projectId}
+            servers={step.mcpServerIds.flatMap((id) => mcpServers.filter((server) => server.id === id))}
+            limits={step.mcpToolLimits}
+            onChange={(limits) => onFieldChange('mcpToolLimits', limits)}
+            subject="step"
+            ceiling={workflowToolLimits}
+            readOnly={readOnly}
           />
         </div>
 

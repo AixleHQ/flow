@@ -297,6 +297,28 @@ describe('McpServersContent', () => {
     expect(within(actions).getByRole('button', { name: 'Connect' })).toBeInTheDocument();
   });
 
+  it('asks before connecting whether Flow may read the tool list with the new connection', async () => {
+    const submitted: Record<string, string>[] = [];
+    vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function (this: HTMLFormElement) {
+      submitted.push({ action: this.action, ...Object.fromEntries(new FormData(this)) } as Record<string, string>);
+    });
+    renderPage(
+      <McpServersContent
+        {...baseProps}
+        mcpServers={[makeServer({ id: 3, name: 'Linear', authType: 'oauth', oauthStatus: 'pending' })]}
+      />,
+    );
+
+    await userEvent.click(within(connectionAndActionCells('Linear').actions).getByRole('button', { name: 'Connect' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Connect Linear' });
+    expect(within(dialog).getByRole('checkbox', { name: "Also read Linear's tool list" })).toBeChecked();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+
+    expect(submitted).toEqual([
+      expect.objectContaining({ action: expect.stringMatching(/\/oauth\/mcp\/3\/connect$/), read_tools: '1' }),
+    ]);
+  });
+
   it('shows the failure and offers Reconnect when the credential broke', () => {
     renderPage(
       <McpServersContent
@@ -359,8 +381,12 @@ describe('McpServersContent', () => {
         />,
       );
 
+      vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
       const [connect, other] = screen.getAllByRole('button', { name: 'Connect' });
       await userEvent.click(connect);
+      await userEvent.click(
+        within(await screen.findByRole('dialog', { name: 'Connect Linear' })).getByRole('button', { name: 'Connect' }),
+      );
 
       expect(connect).toHaveAttribute('data-loading', 'true');
       expect(other).toBeDisabled();
@@ -377,12 +403,16 @@ describe('McpServersContent', () => {
       );
 
       await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Connect Linear' });
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: "Also read Linear's tool list" }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
 
       expect(submit).toHaveBeenCalledTimes(1);
       const form = submit.mock.contexts[0] as HTMLFormElement;
       expect(form.method).toBe('post');
       expect(form.getAttribute('action')).toBe('/oauth/mcp/12/connect');
       expect(new FormData(form).get('return_to')).toBe(baseProps.basePath);
+      expect(new FormData(form).get('read_tools')).toBeNull();
       submit.mockRestore();
     });
   });

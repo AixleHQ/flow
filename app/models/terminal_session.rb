@@ -162,6 +162,7 @@ class TerminalSession < ApplicationRecord
   has_and_belongs_to_many :tools, join_table: :session_tools
   has_and_belongs_to_many :skills, join_table: :session_skills
   has_and_belongs_to_many :mcp_servers, join_table: :session_mcp_servers, class_name: "MCPServer"
+  validate :mcp_tool_limits_valid
   has_and_belongs_to_many :input_assets, class_name: "Asset", join_table: :session_input_assets
   has_and_belongs_to_many :repositories, join_table: :session_repositories
   # Attaching a config item is what authorizes this session to decrypt its value
@@ -619,6 +620,16 @@ class TerminalSession < ApplicationRecord
     base.uniq
   end
 
+  # Tool limits by MCP server id (MCP::ToolLimit): an interactive session's come from its
+  # setup, a step's from the routes that bring each server.
+  def mcp_tool_limits=(value)
+    @mcp_tool_limits_error = nil
+    super(MCP::ToolLimit.normalize_map(value).compact.transform_keys(&:to_s))
+  rescue MCP::ToolLimit::Invalid => e
+    @mcp_tool_limits_error = e.message
+    super({})
+  end
+
   private
 
   def integrations_are_attachable
@@ -648,6 +659,10 @@ class TerminalSession < ApplicationRecord
 
   def company_is_project_company
     errors.add(:company_id, "must be the project's company") if company_id != project.company_id
+  end
+
+  def mcp_tool_limits_valid
+    errors.add(:mcp_tool_limits, @mcp_tool_limits_error) if @mcp_tool_limits_error
   end
 
   def runner_environment_is_the_runners

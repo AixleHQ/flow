@@ -22,7 +22,7 @@ module ContextBuilders
 
     def attached_items
       @attached_items ||= begin
-        ids = SessionConfigResolver.new(session).resolve_config_item_ids
+        ids = SessionConfigResolver.new(session).agent_readable_config_item_ids
         ids.present? ? ConfigItem.where(id: ids).order(:name).to_a : []
       end
     end

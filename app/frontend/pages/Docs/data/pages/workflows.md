@@ -19,6 +19,7 @@ agent session in one container.
 | `config.base_tool_ids`           | Tools always available to every step in this workflow.                       |
 | `config.base_skill_ids`          | Skills always injected into agent context.                                   |
 | `config.base_mcp_server_ids`     | MCP servers always connected.                                                |
+| `config.base_mcp_tool_limits`    | The only tools every step may call on a base MCP server, by server id: `{"7": ["search_issues"]}`. A server with no entry gets every tool. See [Limiting a step to some tools](/docs/mcp#limiting-a-step-to-some-tools). |
 | `config.base_asset_ids`          | Files always pre-loaded into `/workspace/assets/`.                           |
 | `config.base_integration_ids`    | Coder, Slack and Teams integrations every step may act through. Never inherited, see [Integrations of a session](#integrations-of-a-session). |
 | `config.base_tracker_ids`        | Trackers the `tracker_*` tools of every step may work with. Never inherited, see [Trackers of a session](#trackers-of-a-session). |
@@ -43,9 +44,10 @@ One Step = one agent session = one container = one major deliverable.
 | `skip_policy`          | `never`, `if_outputs_exist`, or `manual`.                                |
 | `on_failure`           | `retry`, `skip`, or `fail` (default). A step that stopped on its owner's agent quota is not retried — the same account would fail again. In a run a team handed out, a quota stop or a failed login hands the step to the team's next member whatever this says, without using a retry. |
 | `max_retries`          | Times a failed step starts again when `on_failure` is `retry`: 1–10.     |
-| `tool_ids`             | Tools available in this step (merged with workflow base).                |
+| `tool_ids`             | Tools available in this step (merged with workflow base). A step gets only the tools attached here or to the workflow, plus the session-lifecycle and sub-step tools. |
 | `skill_ids`            | Skills injected (merged with workflow base).                             |
 | `mcp_server_ids`       | MCP servers connected (merged with workflow base).                       |
+| `mcp_tool_limits`      | The only tools this step may call on its MCP servers, by server id. It narrows the workflow's limit: the step may call only a tool both allow. See [Limiting a step to some tools](/docs/mcp#limiting-a-step-to-some-tools). |
 | `repository_ids`       | Repos cloned under `/workspace/repo/` (merged with workflow base).       |
 | `integration_ids`      | Integrations this step may act through, added to the workflow's (see [Integrations of a session](#integrations-of-a-session)). |
 | `tracker_ids`          | Trackers this step's `tracker_*` tools may work with, added to the workflow's (see [Trackers of a session](#trackers-of-a-session)). |

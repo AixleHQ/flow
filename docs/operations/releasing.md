@@ -26,7 +26,7 @@ straight from `develop`, without a changelog PR.
 Pushing `vX.Y.Z` runs two workflows:
 
 - **`images.yml`** publishes every image — `flow-web`, `flow-otlp-ingest`,
-  `flow-runner-relay`, `flow-pages`, `flow-agent-base-core` and one `flow-<image>` per entry in
+  `flow-runner-relay`, `flow-pages`, `flow-mcp-proxy`, `flow-agent-base-core` and one `flow-<image>` per entry in
   `config/agent_runtimes.json` — to `ghcr.io/aixlehq` as `X.Y.Z`, plus `X.Y`, `X` and
   `latest` for a stable release. Each is one image for `linux/amd64` and `linux/arm64`
   (an agent runtime whose `platforms` in the registry is amd64 only excepted). The web

@@ -181,6 +181,15 @@ mcp:
   # from this file — hardcoding `http://` here handed deployed users a URL
   # their MCP client refuses.
   public_server_url: <%= ENV['MCP_PUBLIC_SERVER_URL'] %>
+  # The MCP proxy (`aixle-mcp-proxy`, docs/design/mcp-step-tool-allowlist.md §4.2): the
+  # address agent containers reach every remote MCP server of their session at, as
+  # `<proxy_url>/<server id>`, so the servers' credentials stay out of the container.
+  # Blank: remote servers get their credentials in the container as before, and a server
+  # with a tool limit is left out of the session, since nothing could enforce it.
+  proxy_url: <%= ENV['MCP_PROXY_URL'] %>
+  # The bearer the proxy presents on /api/v1/internal/mcp_proxy/authorizations, which
+  # refuses every call while it is blank.
+  proxy_internal_token: <%= ENV['MCP_PROXY_INTERNAL_TOKEN'] %>
 
 cloud:
   # Where the in-container credential_process helper asks for short-lived cloud

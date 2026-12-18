@@ -156,6 +156,55 @@ class SessionContextServiceTest < ActiveSupport::TestCase
     assert_equal "Bearer test", config["mcpServers"]["context7"]["headers"]["Authorization"]
   end
 
+  # docs/design/mcp-step-tool-allowlist.md §4.2: where the MCP proxy is deployed, a
+  # remote server's credential never enters the container.
+  test "generate_mcp_config points every remote server at the MCP proxy with only the session key" do
+    Settings.mcp.stubs(:proxy_url).returns("http://mcp-proxy:8080/mcp/proxy")
+    server = create(:mcp_server, :custom, name: "context7", url: "https://context7.com/mcp",
+                    transport: "sse", scope: @project, headers: { "Authorization" => "Bearer test" })
+    session = create(:terminal_session, user: @user, project: @project, agent_type: "cursor_cli")
+    session.mcp_servers << server
+
+    result = context_service(session).generate_mcp_config
+
+    entry = JSON.parse(result["/workspace/.cursor/mcp.json"])["mcpServers"]["context7"]
+    assert_equal "http://mcp-proxy:8080/mcp/proxy/#{server.id}", entry["url"]
+    assert_equal({ "X-Session-Key" => session.mcp_key }, entry["headers"])
+    assert_not_includes result.values.join, "Bearer test"
+  end
+
+  test "generate_mcp_config leaves a stdio server in the container when the MCP proxy is deployed" do
+    Settings.mcp.stubs(:proxy_url).returns("http://mcp-proxy:8080/mcp/proxy")
+    server = create(:mcp_server, :custom, :stdio_transport, name: "local-mcp", scope: @project,
+                    command: "npx", args: [ "-y", "local-mcp-server@1.4.0" ])
+    session = create(:terminal_session, user: @user, project: @project, agent_type: "cursor_cli")
+    session.mcp_servers << server
+
+    result = context_service(session).generate_mcp_config
+
+    entry = JSON.parse(result["/workspace/.cursor/mcp.json"])["mcpServers"]["local-mcp"]
+    assert_equal "npx", entry["command"]
+    assert_nil entry["url"]
+  end
+
+  test "generate_mcp_config leaves out a limited server when no MCP proxy is deployed" do
+    Settings.mcp.stubs(:proxy_url).returns("")
+    limited = create(:mcp_server, :custom, name: "tracker", url: "https://tracker.example.com/mcp",
+                     transport: "http", scope: @project, headers: { "Authorization" => "Bearer secret" })
+    open = create(:mcp_server, :custom, name: "context7", url: "https://context7.com/mcp",
+                  transport: "http", scope: @project, headers: {})
+    session = create(:terminal_session, user: @user, project: @project, agent_type: "cursor_cli",
+                                        mcp_tool_limits: { limited.id => %w[search_issues] })
+    session.mcp_servers << limited << open
+
+    result = context_service(session).generate_mcp_config
+
+    servers = JSON.parse(result["/workspace/.cursor/mcp.json"])["mcpServers"]
+    assert_not servers.key?("tracker")
+    assert_equal "https://context7.com/mcp", servers["context7"]["url"]
+    assert_not_includes result.values.join, "Bearer secret"
+  end
+
   test "generate_mcp_config generates Gemini CLI format" do
     server = create(:mcp_server, :custom, name: "tavily", url: "https://tavily.com/mcp",
                     transport: "sse", scope: @project, headers: {})

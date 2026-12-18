@@ -116,6 +116,7 @@ class WorkflowDuplicator
     config["base_tool_ids"]       = @dep_copier.map_tool_ids(config["base_tool_ids"])             if config["base_tool_ids"]
     config["base_skill_ids"]      = @dep_copier.map_skill_ids(config["base_skill_ids"])           if config["base_skill_ids"]
     config["base_mcp_server_ids"] = @dep_copier.map_mcp_server_ids(config["base_mcp_server_ids"]) if config["base_mcp_server_ids"]
+    config["base_mcp_tool_limits"] = @dep_copier.map_mcp_tool_limits(config["base_mcp_tool_limits"]) if config["base_mcp_tool_limits"]
     config["base_repository_ids"] = carried_repository_ids(config["base_repository_ids"])         if config["base_repository_ids"]
     if config["base_config_item_ids"]
       config["base_config_item_ids"] = @dep_copier.map_config_item_ids(config["base_config_item_ids"])
@@ -181,6 +182,7 @@ class WorkflowDuplicator
       output_asset_specs: step.output_asset_specs,
       tool_ids: @dep_copier.map_tool_ids(step.tool_ids),
       mcp_server_ids: @dep_copier.map_mcp_server_ids(step.mcp_server_ids),
+      mcp_tool_limits: @dep_copier.map_mcp_tool_limits(step.mcp_tool_limits),
       skill_ids: @dep_copier.map_skill_ids(step.skill_ids),
       asset_ids: carried_asset_ids(step.asset_ids),
       repository_ids: carried_repository_ids(step.repository_ids),

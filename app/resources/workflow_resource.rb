@@ -70,6 +70,11 @@ class WorkflowResource < ApplicationResource
     workflow.base_mcp_server_ids
   end
 
+  typelize "Record<string, string[]>"
+  attribute :base_mcp_tool_limits do |workflow|
+    workflow.base_mcp_tool_limits.transform_keys(&:to_s)
+  end
+
   typelize "number[]"
   attribute :base_repository_ids do |workflow|
     workflow.base_repository_ids

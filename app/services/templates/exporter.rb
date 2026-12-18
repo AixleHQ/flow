@@ -117,6 +117,7 @@ module Templates
             "tools" => base[:tools].filter_map { |id| tool_key(id, "workflow #{workflow.name} base") },
             "skills" => base[:skills].filter_map { |id| skill_key(id, "workflow #{workflow.name} base") },
             "mcp_servers" => base[:mcp_servers].filter_map { |id| server_key(id, "workflow #{workflow.name} base") },
+            "mcp_tool_limits" => tool_limits(workflow.base_mcp_tool_limits, "workflow #{workflow.name} base"),
             "assets" => base[:assets].filter_map { |id| asset_key(id, "workflow #{workflow.name} base") },
             "config_items" => base[:config_items].filter_map { |id| config_item_name(id, "workflow #{workflow.name} base") },
             "repositories" => base[:repositories].filter_map { |id| repository_key(id) }
@@ -161,6 +162,8 @@ module Templates
         entry["tools"] = step.tool_ids.filter_map { |id| tool_key(id, where) }
         entry["skills"] = step.skill_ids.filter_map { |id| skill_key(id, where) }
         entry["mcp_servers"] = step.mcp_server_ids.filter_map { |id| server_key(id, where) }
+        limits = tool_limits(step.mcp_tool_limits, where)
+        entry["mcp_tool_limits"] = limits if limits.any?
         entry["assets"] = step.asset_ids.filter_map { |id| asset_key(id, where) }
         entry["config_items"] = step.config_item_ids.filter_map { |id| config_item_name(id, where) }
         entry["repositories"] = step.repository_ids.filter_map { |id| repository_key(id) }
@@ -288,6 +291,15 @@ module Templates
         extra.any? ? entry.merge("files" => extra) : entry
       end
       key
+    end
+
+    # Tool limits by server key. A server that is not exported takes its limit with it,
+    # and the export notes that.
+    def tool_limits(limits, where)
+      limits.each_with_object({}) do |(id, tools), by_key|
+        key = server_key(id, where)
+        key ? by_key[key] = tools : @notes << "#{where}: the tool limit of MCP server #{id} was not exported"
+      end
     end
 
     def server_key(id, where)

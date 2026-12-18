@@ -1486,6 +1486,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.string "transport", default: "sse"
     t.datetime "updated_at", null: false
     t.string "url"
+    t.jsonb "tool_catalog", default: [], null: false
+    t.datetime "tool_catalog_at"
     t.index ["company_id"], name: "index_mcp_servers_on_company_id"
     t.index ["connector_name"], name: "index_mcp_servers_on_connector_name"
     t.index ["id"], name: "index_mcp_servers_with_tool_drift", where: "(tool_drift <> '{}'::jsonb)"
@@ -2401,6 +2403,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.bigint "azure_role_id"
     t.bigint "page_id"
     t.string "page_access"
+    t.jsonb "mcp_allowed_tools"
     t.index ["asset_id"], name: "index_step_resource_links_on_asset_id", where: "(asset_id IS NOT NULL)"
     t.index ["aws_oidc_role_id"], name: "index_step_resource_links_on_aws_oidc_role_id", where: "(aws_oidc_role_id IS NOT NULL)"
     t.index ["azure_role_id"], name: "index_step_resource_links_on_azure_role_id", where: "(azure_role_id IS NOT NULL)"
@@ -2694,6 +2697,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.datetime "restore_expires_at"
     t.datetime "purge_requested_at"
     t.string "interface", default: "terminal", null: false
+    t.jsonb "mcp_tool_limits", default: {}, null: false
     t.index ["company_id"], name: "index_terminal_sessions_on_company_id"
     t.index ["configured_agent_id"], name: "index_terminal_sessions_on_configured_agent_id"
     t.index ["finished_at"], name: "index_terminal_sessions_on_finished_at"
@@ -3113,6 +3117,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.bigint "azure_role_id"
     t.bigint "page_id"
     t.string "page_access"
+    t.jsonb "mcp_allowed_tools"
     t.index ["asset_id"], name: "index_workflow_resource_links_on_asset_id", where: "(asset_id IS NOT NULL)"
     t.index ["aws_oidc_role_id"], name: "index_workflow_resource_links_on_aws_oidc_role_id", where: "(aws_oidc_role_id IS NOT NULL)"
     t.index ["azure_role_id"], name: "index_workflow_resource_links_on_azure_role_id", where: "(azure_role_id IS NOT NULL)"

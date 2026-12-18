@@ -25,6 +25,30 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
   def error?(body) = body.dig("result", "isError")
   def text(body) = body.dig("result", "content").map { |c| c["text"] }.join(" ")
 
+  test "a step's and a workflow's tool limits are read and written, and refused on a server that runs in the container" do
+    tracker = create(:mcp_server, :custom, scope: @project, transport: :http, url: "https://tracker.example.com/mcp")
+    local = create(:mcp_server, :custom, :stdio_transport, scope: @project, name: "local", command: "npx",
+                                                               args: [ "-y", "local-mcp-server@0.1.2" ])
+    step = create(:step, workflow: @workflow, mcp_server_ids: [ tracker.id, local.id ])
+    step_args = { project_id: @project.id, workflow_id: @workflow.id, step_id: step.id }
+
+    updated = call_tool("update_workflow_step", step_args.merge(mcp_tool_limits: { tracker.id.to_s => %w[search_issues] }))
+    assert_not error?(updated), text(updated)
+    assert_equal({ tracker.id.to_s => %w[search_issues] }, payload(call_tool("get_workflow_step", step_args))["mcp_tool_limits"])
+
+    refused = call_tool("update_workflow_step", step_args.merge(mcp_tool_limits: { local.id.to_s => %w[read] }))
+    assert error?(refused)
+    assert_match(/local is not a remote MCP server/, text(refused))
+
+    base = call_tool("update_workflow", { project_id: @project.id, workflow_id: @workflow.id,
+                                          base_mcp_server_ids: [ tracker.id ],
+                                          base_mcp_tool_limits: { tracker.id.to_s => %w[search_issues get_issue] } })
+    assert_not error?(base), text(base)
+    workflow = payload(call_tool("get_workflow", { project_id: @project.id, workflow_id: @workflow.id }))
+    assert_equal({ tracker.id.to_s => %w[search_issues get_issue] }, workflow["base_mcp_tool_limits"])
+    assert_equal({ tracker.id.to_s => %w[search_issues] }, workflow["steps"].sole["mcp_tool_limits"])
+  end
+
   test "list_workflows lists project-visible workflows" do
     names = payload(call_tool("list_workflows", { project_id: @project.id }))["workflows"].map { |w| w["name"] }
     assert_includes names, @workflow.name
