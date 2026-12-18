@@ -11,7 +11,7 @@ function stopCancelling() {
   window.removeEventListener('click', cancelClick, true);
 }
 
-/** Call when a drag starts. Holds until the next press, which is where an ordinary click begins. */
+/** Call when a pointer drag starts. Holds until the next press, which is where an ordinary click begins. */
 export function cancelDragClick() {
   window.addEventListener('click', cancelClick, true);
   window.addEventListener('pointerdown', stopCancelling, { capture: true, once: true });

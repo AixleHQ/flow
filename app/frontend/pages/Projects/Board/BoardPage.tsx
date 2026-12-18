@@ -1,6 +1,7 @@
 import {
   DndContext,
   DragOverlay,
+  KeyboardCode,
   KeyboardSensor,
   PointerSensor,
   closestCorners,
@@ -186,6 +187,13 @@ const EMPTY_TASK_FORM: TaskFormValues = {
 // Mirrors BoardTask::PAGE_SIZE. Only used when the prop is missing (a partial reload of a page
 // rendered before the prop existed) — the server's value wins.
 const DEFAULT_TASKS_PAGE_SIZE = 25;
+
+// dnd-kit's default keys, less Enter among the start keys: see the keyboard sensor.
+const CARD_KEYBOARD_CODES = {
+  start: [KeyboardCode.Space],
+  cancel: [KeyboardCode.Esc],
+  end: [KeyboardCode.Space, KeyboardCode.Enter, KeyboardCode.Tab],
+};
 
 // Stable fallbacks: useBoardTaskPages keys its work off array identity, so a fresh `[]` per render
 // would have it re-derive its state on every render for nothing.
@@ -389,8 +397,12 @@ const BoardPage = () => {
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 8 } });
   // Dropping a card into an automated column is how a workflow gets started, so
   // a pointer-only board meant keyboard and screen-reader users could not run
-  // one at all. Space/Enter picks a card up, arrows move it, Space drops it.
-  const keyboardSensor = useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates });
+  // one at all. Space picks a card up, arrows move it, Space drops it. Enter is
+  // left to the card's link, which opens the card.
+  const keyboardSensor = useSensor(KeyboardSensor, {
+    coordinateGetter: sortableKeyboardCoordinates,
+    keyboardCodes: CARD_KEYBOARD_CODES,
+  });
   // Viewers cannot reorder/move tasks: register no sensors so drag never activates.
   const sensors = useSensors(...(canExecute ? [pointerSensor, keyboardSensor] : []));
 
@@ -512,7 +524,7 @@ const BoardPage = () => {
 
   // Drag-and-drop (task moves + column reorder) lives in useBoardDnd so its behaviour is
   // testable without element geometry, which jsdom cannot provide for dnd-kit's sensors.
-  const { activeTask, hoverColumnId, handleDragStart, handleDragOver, handleDragEnd } = useBoardDnd({
+  const { activeTask, hoverColumnId, handleDragStart, handleDragOver, handleDragEnd, handleDragCancel } = useBoardDnd({
     projectId: project.id,
     enabled: !!board,
     tasks: localTasks,
@@ -951,6 +963,7 @@ const BoardPage = () => {
           onDragStart={handleDragStart}
           onDragOver={handleDragOver}
           onDragEnd={handleDragEnd}
+          onDragCancel={handleDragCancel}
         >
           <Box className={styles.boardArea} data-tour="board">
             <SortableContext items={localColumns.map((c) => `col-${c.id}`)} strategy={horizontalListSortingStrategy}>

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 
-import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core';
+import type { DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
 import { router } from '@inertiajs/react';
 import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
@@ -24,6 +24,21 @@ const IN_PROGRESS = buildBoardColumn({ id: 200, name: 'In Progress', position: 1
 // build the minimum the board's drag logic consumes rather than a full sensor-produced event.
 const pickUp = (task: BoardTask): DragStartEvent =>
   ({ active: { id: `task-${task.id}`, data: { current: { type: 'task', task } } } }) as unknown as DragStartEvent;
+
+const pickUpWithKeyboard = (task: BoardTask): DragStartEvent =>
+  ({ ...pickUp(task), activatorEvent: new KeyboardEvent('keydown', { code: 'Space' }) }) as DragStartEvent;
+
+const dragOverColumn = (task: BoardTask, column: BoardColumn): DragOverEvent =>
+  ({
+    active: { id: `task-${task.id}`, data: { current: { type: 'task', task } } },
+    over: { id: `column-${column.id}`, data: { current: { columnId: column.id } } },
+  }) as unknown as DragOverEvent;
+
+const dropOutside = (task: BoardTask): DragEndEvent =>
+  ({
+    active: { id: `task-${task.id}`, data: { current: { type: 'task', task } } },
+    over: null,
+  }) as unknown as DragEndEvent;
 
 const dropOnColumn = (task: BoardTask, column: BoardColumn): DragEndEvent =>
   ({
@@ -102,8 +117,14 @@ const reorderCalls = (calls: FetchCall[]) =>
 
 const moveBody = (call: FetchCall) => JSON.parse((call[1] as RequestInit).body as string);
 
+// A pointer drag arms a page-wide guard against the click that ends it, until the next press.
+const press = () => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+
 describe('useBoardDnd', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    press();
+    vi.restoreAllMocks();
+  });
 
   it('persists the move of a task created after mount, without a reload', async () => {
     const fetchSpy = answerFetch({ 'PATCH /api/v1/projects/:project/tasks/:task/move': {} });
@@ -235,6 +256,23 @@ describe('useBoardDnd', () => {
     expect(columnOf(card.id)).toBe(100);
   });
 
+  it('keeps a card dropped on the one below it there when a reload from before the save lands', async () => {
+    answerFetch({ 'PATCH /api/v1/projects/:project/tasks/:task/move': {} });
+    const server = [1, 2, 3, 4].map((id) => buildBoardTask({ id, boardColumnId: 100, position: id }));
+    const { result, rerender } = renderHook(({ tasks }: { tasks: BoardTask[] }) => useWiredBoard(tasks), {
+      initialProps: { tasks: server },
+    });
+    const order = () => [...result.current.tasks].sort((a, b) => a.position - b.position).map((t) => t.id);
+
+    act(() => result.current.handleDragStart(pickUp(server[1])));
+    await act(async () => {
+      await result.current.handleDragEnd(dropOnCard(server[1], server[2]));
+    });
+
+    rerender({ tasks: server.map((t) => ({ ...t })) });
+    expect(order()).toEqual([1, 3, 2, 4]);
+  });
+
   // fetch resolves for a refusal too; a 403/422 must not leave the card where it was dropped.
   it("puts the card back and shows the server's reason when the move is refused", async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
@@ -320,7 +358,6 @@ describe('useBoardDnd', () => {
     // False when the click was cancelled, so the browser would not follow a card's link.
     const click = (detail: number) =>
       document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
-    const press = () => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 
     const dragAndDrop = async () => {
       const task = buildBoardTask({ id: 1, boardColumnId: 100, position: 0 });
@@ -330,8 +367,6 @@ describe('useBoardDnd', () => {
         await result.current.handleDragEnd(dropOnCard(task, task));
       });
     };
-
-    afterEach(press);
 
     it('does not follow the link of the dropped card', async () => {
       await dragAndDrop();
@@ -350,6 +385,71 @@ describe('useBoardDnd', () => {
       await dragAndDrop();
 
       expect(click(0)).toBe(true);
+    });
+
+    it('leaves clicks alone after a drag made with the keyboard, which ends with a key', async () => {
+      const task = buildBoardTask({ id: 1, boardColumnId: 100, position: 0 });
+      const { result } = renderHook(() => useBoardHarness([task]));
+
+      act(() => result.current.handleDragStart(pickUpWithKeyboard(task)));
+      await act(async () => {
+        await result.current.handleDragEnd(dropOnCard(task, task));
+      });
+
+      expect(click(1)).toBe(true);
+    });
+  });
+
+  describe('a drag that moves nothing', () => {
+    // Crossing a column moves the card into it on screen; the drag then has to take it back.
+    const pickUpAndCross = () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      const card = buildBoardTask({ id: 1, title: 'Wire up authentication', boardColumnId: 100, position: 1 });
+      const below = buildBoardTask({ id: 2, title: 'Render dashboard charts', boardColumnId: 100, position: 2 });
+      const { result } = renderHook(() => useBoardHarness([card, below]));
+      act(() => result.current.handleDragStart(pickUp(card)));
+      act(() => result.current.handleDragOver(dragOverColumn(card, IN_PROGRESS)));
+      act(() => result.current.handleDragOver(dragOverColumn(card, BACKLOG)));
+      const placeOfCard = () => {
+        const found = result.current.tasks.find((t) => t.id === card.id);
+        return [found?.boardColumnId, found?.position];
+      };
+      return { fetchSpy, card, result, placeOfCard };
+    };
+
+    it('puts a card dropped back on its own column where it was', async () => {
+      const { fetchSpy, card, result, placeOfCard } = pickUpAndCross();
+
+      await act(async () => {
+        await result.current.handleDragEnd(dropOnColumn(card, BACKLOG));
+      });
+
+      expect(placeOfCard()).toEqual([100, 1]);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('puts a card dropped outside any column where it was', async () => {
+      const { fetchSpy, card, result, placeOfCard } = pickUpAndCross();
+      act(() => result.current.handleDragOver(dragOverColumn(card, IN_PROGRESS)));
+
+      await act(async () => {
+        await result.current.handleDragEnd(dropOutside(card));
+      });
+
+      expect(placeOfCard()).toEqual([100, 1]);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('puts the card back and clears the column outline when the drag is cancelled', () => {
+      const { fetchSpy, card, result, placeOfCard } = pickUpAndCross();
+      act(() => result.current.handleDragOver(dragOverColumn(card, IN_PROGRESS)));
+
+      act(() => result.current.handleDragCancel());
+
+      expect(placeOfCard()).toEqual([100, 1]);
+      expect(result.current.hoverColumnId).toBeNull();
+      expect(result.current.activeTask).toBeNull();
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
   });
 });
