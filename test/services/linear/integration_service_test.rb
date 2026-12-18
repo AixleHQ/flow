@@ -75,6 +75,20 @@ class Linear::IntegrationServiceTest < ActiveSupport::TestCase
     assert_equal [ existing.id, "active", "at-1" ], [ renewed.id, renewed.status.to_s, renewed.credentials_data["access_token"] ]
   end
 
+  test "an OAuth callback hands the new authorization to every app connection to the workspace, in any company" do
+    stub_code_exchange
+    elsewhere = create(:integration, :linear_oauth)
+    elsewhere.update_columns(status: "error", settings: elsewhere.settings.merge("error" => Linear::Credential::REAUTHORIZE))
+    api_key = create(:integration, :linear, :active)
+
+    connected = @service.connect_oauth(code: "c0de")
+
+    assert_not_equal elsewhere.id, connected.id
+    assert_equal [ "at-1", "rt-1" ], elsewhere.reload.credentials_data.values_at("access_token", "refresh_token")
+    assert_equal [ "active", nil ], [ elsewhere.status.to_s, elsewhere.settings["error"] ]
+    assert_equal api_key.credentials_data, api_key.reload.credentials_data
+  end
+
   test "test reports a team the connection can no longer see and repairs the rest" do
     integration = create(:integration, :linear, :active, company: @project.company, project: @project, connected_by: @user,
                                                          linear_teams: [ { "id" => ENG, "key" => "ENG" }, { "id" => "t-gone", "key" => "OLD" } ])
