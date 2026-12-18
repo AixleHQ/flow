@@ -183,6 +183,17 @@ describe('ProductTourProvider', () => {
     expect(storedTour()).toMatchObject({ stepId: 'a-install' });
   });
 
+  it('moves on from a Next step with the right arrow key', async () => {
+    storeTour({ stepId: 'a-inside' });
+    renderTour(tourPage('Templates/ShowPage'), ['template-parts', 'template-install']);
+    await waitFor(() => expect(lastShown()?.title).toBe('How the assistant works'));
+
+    await userEvent.keyboard('{ArrowRight}');
+
+    await waitFor(() => expect(lastShown()?.title).toBe('Install it'));
+    expect(storedTour()).toMatchObject({ stepId: 'a-install-link' });
+  });
+
   it('has the member switch the trigger on, then opens the board on Next', async () => {
     storeTour({ stepId: 'a-install' });
     renderTour(tourPage('Templates/InstallPage'), ['install-submit', 'setup-trigger-activate', 'setup-checklist']);
@@ -211,10 +222,10 @@ describe('ProductTourProvider', () => {
 
     act(() =>
       lastShown()
-        ?.actions.find((action) => action.label === 'Use Dualboot Partners')
+        ?.actions.find((action) => action.label === 'Use dualbootpartners.com')
         ?.onClick(),
     );
-    expect(fill.mock.lastCall?.[0]).toMatchObject({ detail: { title: 'Dualboot Partners' } });
+    expect(fill.mock.lastCall?.[0]).toMatchObject({ detail: { title: 'dualbootpartners.com' } });
 
     addCard(document.body);
     await waitFor(() => expect(lastShown()?.title).toBe('Send it to work'));

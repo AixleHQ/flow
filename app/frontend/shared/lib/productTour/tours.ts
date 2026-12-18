@@ -226,10 +226,14 @@ const TOUR_A: TourStep[] = [
     side: 'left',
     align: 'start',
     actions: [
-      { label: 'Use Dualboot Partners', event: TOUR_EVENTS.fillTaskTitle, detail: { title: 'Dualboot Partners' } },
+      {
+        label: 'Use dualbootpartners.com',
+        event: TOUR_EVENTS.fillTaskTitle,
+        detail: { title: 'dualbootpartners.com' },
+      },
     ],
     title: 'A company name',
-    body: 'Type a company name as the title. Try Dualboot Partners, then click Create task.',
+    body: 'Type a company name as the title. Try dualbootpartners.com, then click Create task.',
   },
   {
     id: 'a-send',

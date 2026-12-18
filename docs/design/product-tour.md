@@ -101,7 +101,8 @@ the `withApp` tree is the only one that outlives page visits (layouts remount on
 - `ProductTourProvider` follows the pages with `router.on('navigate')` (it sits above the page
   context, so `usePage` is not available) and takes the boot page from the page JSON. For each step
   it waits for the page, waits up to 5 s for `[data-tour=…]` with a `MutationObserver`, and has the
-  highlighter draw it with the step's place in the tour ("3 of 18") and a close button.
+  highlighter draw it with the step's place in the tour ("3 of 13") and a close button.
+- A Next step also moves on with the right arrow key, unless the focus is in a field.
 - A `click` step has no Next button: the highlighted element stays clickable, the rest is blocked,
   and the tour moves on when the click's page arrives (at once when the next step is on the same
   page, such as Add task opening its drawer). The step it waits for is written to `localStorage`
@@ -165,7 +166,7 @@ the column with the trigger.
 | 5 | `a-trigger` | Set up checklist | `setup-trigger-activate` | click |
 | 5 | `a-trigger-on` | Set up checklist | `setup-checklist` | Next → board |
 | 6 | `a-board` | Board | `board-add-task` | click |
-| 6 | `a-title` | Board (drawer) | `create-task-form`, **Use Dualboot Partners** | a `board-card` appears |
+| 6 | `a-title` | Board (drawer) | `create-task-form`, **Use dualbootpartners.com** | a `board-card` appears |
 | 7 | `a-send` | Board | `board`, **Move to Researching** | a card appears in `board-trigger-column` |
 | 7 | `a-starting` | Board | that card | its run exists → the run page |
 | 8 | `a-run` | Run | `run-sessions` | Next |

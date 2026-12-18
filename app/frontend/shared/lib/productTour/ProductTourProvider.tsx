@@ -346,6 +346,7 @@ export function ProductTourProvider({
     let cancelled = false;
     const aborter = new AbortController();
     let removeClickListener: (() => void) | null = null;
+    let removeKeyListener: (() => void) | null = null;
     const { step: number, total } = stepPosition(tour.variant, step.id);
     const show = (highlight: Omit<Highlight, 'actions' | 'progress' | 'onClose'>, actions: Highlight['actions'] = []) =>
       highlighter().show({
@@ -517,6 +518,18 @@ export function ProductTourProvider({
           },
           pageActions,
         );
+        if (!last) {
+          const onKey = (event: KeyboardEvent) => {
+            if (event.key !== 'ArrowRight' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) {
+              return;
+            }
+            event.preventDefault();
+            advance(step, tour, ctx);
+          };
+          document.addEventListener('keydown', onKey);
+          removeKeyListener = () => document.removeEventListener('keydown', onKey);
+        }
         return;
       }
 
@@ -548,6 +561,7 @@ export function ProductTourProvider({
       cancelled = true;
       aborter.abort();
       removeClickListener?.();
+      removeKeyListener?.();
       setModal(null);
       if (step.leaveEvent) window.dispatchEvent(new CustomEvent(step.leaveEvent));
     };
