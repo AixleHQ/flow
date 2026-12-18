@@ -369,6 +369,20 @@ class IntegrationTest < ActiveSupport::TestCase
     assert_not Repository.exists?(hooked.id)
   end
 
+  test "a hook whose secret cannot be decrypted is still removed with its GitLab connection" do
+    integration = create(:integration, :gitlab, :active, company: @company, connected_by: @user)
+    hooked = create(:repository, full_name: "group/app", integration: integration, webhook_secret: "s" * 64,
+                                 gitlab_hook_id: 42, scope: create(:project, company: @company, owner: @user))
+    hooked.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+    gitlab = Fakes::FakeGitlabService.new
+    Gitlab::RepositoryService.stubs(:new).returns(gitlab)
+
+    integration.destroy!
+
+    assert_equal [ hooked.id ], gitlab.calls_for(:remove).map { |call| call.args.first.id }
+    assert_not Integration.exists?(integration.id)
+  end
+
   test "a hook GitLab refuses to delete does not keep the connection" do
     integration = create(:integration, :gitlab, :active, company: @company, connected_by: @user)
     create(:repository, full_name: "group/app", integration: integration, webhook_secret: "s" * 64,

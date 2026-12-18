@@ -91,6 +91,24 @@ class Repository < ApplicationRecord
     plaintext_webhook_secret.presence || decrypt_secret(encrypted_webhook_secret, column: "encrypted_webhook_secret")
   end
 
+  # Whether this row registered a hook. Decrypts nothing, so an unreadable secret
+  # still counts: its hook exists in GitLab and has to be removable.
+  def webhook_secret?
+    plaintext_webhook_secret.present? || encrypted_webhook_secret.present?
+  end
+
+  # Whether a delivery carrying `token` is this row's. A secret no configured key
+  # can read matches nothing instead of raising: the endpoint asks every row
+  # that names the GitLab project, across projects and companies, and one
+  # unreadable row must not fail the deliveries of the rest.
+  def webhook_secret_matches?(token)
+    secret = webhook_secret
+    secret.present? && ActiveSupport::SecurityUtils.secure_compare(token.to_s, secret)
+  rescue Encryptable::DecryptionError => e
+    Rails.logger.error("[Repository] #{e.message}")
+    false
+  end
+
   def webhook_secret=(value)
     self.encrypted_webhook_secret = encrypt_secret(value.presence&.to_s, column: "encrypted_webhook_secret")
     self[:webhook_secret] = nil if has_attribute?(:webhook_secret)

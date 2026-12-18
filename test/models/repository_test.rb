@@ -294,6 +294,42 @@ class RepositoryTest < ActiveSupport::TestCase
     assert_raises(Encryptable::DecryptionError) { repository.reload.webhook_secret }
   end
 
+  test "webhook_secret? says whether a hook was registered, without decrypting" do
+    hooked = create(:repository, scope: @project, webhook_secret: "hook-secret")
+    hooked.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+    legacy = create(:repository, full_name: "group/legacy", scope: @project)
+    legacy.update_columns(webhook_secret: "written-by-an-old-pod")
+
+    assert hooked.reload.webhook_secret?
+    assert legacy.reload.webhook_secret?
+    assert_not create(:repository, full_name: "group/none", scope: @project).webhook_secret?
+  end
+
+  test "webhook_secret_matches? is true for the row's own secret only" do
+    repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
+
+    assert repository.webhook_secret_matches?("hook-secret")
+    assert_not repository.webhook_secret_matches?("other-secret")
+    assert_not repository.webhook_secret_matches?("")
+    assert_not repository.webhook_secret_matches?(nil)
+    assert_not create(:repository, full_name: "group/none", scope: @project).webhook_secret_matches?("")
+  end
+
+  test "webhook_secret_matches? takes the plaintext secret a pod of the previous release wrote" do
+    repository = create(:repository, scope: @project, webhook_secret: "older-secret")
+    repository.update_columns(webhook_secret: "written-by-an-old-pod")
+
+    assert repository.reload.webhook_secret_matches?("written-by-an-old-pod")
+    assert_not repository.webhook_secret_matches?("older-secret")
+  end
+
+  test "webhook_secret_matches? is false, not an error, for a secret no configured key can read" do
+    repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
+    repository.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+
+    assert_not repository.reload.webhook_secret_matches?("hook-secret")
+  end
+
   test "the webhook secret is read without its plaintext column, as after the column is dropped" do
     repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
     loaded = Repository.select(Repository.column_names - [ "webhook_secret" ]).find(repository.id)

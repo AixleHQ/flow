@@ -318,6 +318,17 @@ module Gitlab
       assert_not_requested :delete, %r{/hooks/\d+\z}
     end
 
+    test "remove deletes the hook of a row whose secret cannot be decrypted" do
+      repository = create(:repository, full_name: "group/app", integration: @integration, scope: @project,
+                                       webhook_secret: "old-secret", gitlab_hook_id: 42)
+      repository.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+      delete_42 = stub_request(:delete, hook_url(42)).to_return(status: 204)
+
+      Gitlab::RepositoryService.new(@integration).remove(repository.reload)
+
+      assert_requested delete_42
+    end
+
     test "remove makes no GitLab call when webhook_secret is blank" do
       repository = create(:repository, full_name: "group/app", integration: @integration,
         scope: @project, webhook_secret: nil)

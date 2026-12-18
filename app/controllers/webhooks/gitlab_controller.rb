@@ -57,8 +57,7 @@ class Webhooks::GitlabController < ActionController::API
     return head :unauthorized if path_with_namespace.blank? || token_header.blank?
 
     @repository = Repository.where(full_name: path_with_namespace).find do |repository|
-      secret = repository.webhook_secret
-      secret.present? && ActiveSupport::SecurityUtils.secure_compare(token_header, secret)
+      repository.webhook_secret_matches?(token_header)
     end
     head :unauthorized unless @repository
   end
