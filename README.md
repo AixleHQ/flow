@@ -55,7 +55,8 @@ Then start everything in one terminal:
 make up       # web, worker, db, redis, traefik, temporal
 ```
 
-Open `http://localhost:4000` and sign in.
+Open `http://localhost:4000` and sign in as `admin@example.com` with the
+`ADMIN_PASSWORD` from `.env.development` (`make setup` generates it).
 
 > **5-minute setup is on the roadmap.** Right now `make setup` builds
 > the web image and downloads the agent images, which takes longer the first time. See

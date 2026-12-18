@@ -385,12 +385,18 @@ license-report: license-report-ruby license-report-js
 default: check
 
 # The seeded super admin's password is generated here rather than copied: the
-# example's placeholder would otherwise be every checkout's admin password.
+# example's placeholder would otherwise be every checkout's admin password. A
+# file copied by hand still holds the placeholder, so it is replaced there too.
 ensure-env:
 	@test -f .env.development || ( \
+	  cp .env.example .env.development && \
+	  echo "Created .env.development from .env.example")
+	@if grep -qx 'ADMIN_PASSWORD=replace_with_strong_password' .env.development; then \
 	  pw=$$(LC_ALL=C tr -dc 'a-f0-9' < /dev/urandom | head -c 32); \
-	  sed "s/^ADMIN_PASSWORD=replace_with_strong_password$$/ADMIN_PASSWORD=$$pw/" .env.example > .env.development && \
-	  echo "Created .env.development from .env.example (ADMIN_PASSWORD generated)")
+	  sed "s/^ADMIN_PASSWORD=replace_with_strong_password$$/ADMIN_PASSWORD=$$pw/" .env.development > .env.development.tmp && \
+	  mv .env.development.tmp .env.development && \
+	  echo "Generated ADMIN_PASSWORD in .env.development"; \
+	fi
 	@# Compose reads `.env` and nothing else. UID/GID are shell variables, so the
 	@# export above reaches compose only through make — a bare `docker compose`,
 	@# which is how AGENTS.md says to run tests and migrations, would fall back to
