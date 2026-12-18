@@ -33,6 +33,7 @@ governance, community health — carry none.
 
 ### Changed
 
+- Code of Conduct reports go to `legal.flow@aixle.com`, and GOVERNANCE.md names the `@AixleHQ/maintainers` team as the project's maintainers.
 - **Workflows**: a step, a workflow's **Base Resources** and a new session give pages in one **Pages** list, where each page is set to **Read** or **Edit**, instead of two lists, **Pages to read** and **Pages to edit**. A page can no longer be picked for both. A step's list also shows the pages it gets from Base Resources and, as **Pages this run makes**, the pages it may edit without listing them.
 - **Tasks**: task fields are set in a Task fields card on the project's Settings page instead of from the board toolbar; members who may only view the project see them there read-only. The board page is titled Boards.
 - **Sign-in & onboarding**: the product tour tells one story: you set up a small assistant that researches a company and makes a one-page profile. It opens with a welcome, walks the project's sidebar while the agents work, opens the finished one-pager on the card, and ends with what to do next. Its 13 steps count as 13, buttons do the drag and the typing for you, and popovers no longer cover what they point at.
