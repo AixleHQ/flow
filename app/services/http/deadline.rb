@@ -49,9 +49,14 @@ module Http
     # Applies the deadline to every request of a Faraday connection, Octokit's included.
     # It sits after any retry middleware, so each attempt is cut to the time left.
     #
-    # `whole: true` is for OAuth token requests: a refresh rotates the refresh token, and a
-    # code is spent on first use, so one cut short after the provider acted loses the
-    # credential. Such a request is sent with its own timeout or not at all.
+    # `whole: true` is for OAuth connections: a token request rotates the refresh token or
+    # spends a single-use code, so one cut short after the provider acted loses the
+    # credential. Such a write keeps its own timeout while any time is left, and may run
+    # past the deadline by up to that timeout; the connection's reads are cut as usual.
+    #
+    # A retry middleware before this one sends the same env again. A write it already sent
+    # once may have landed, so running out of time on its retry is a plain timeout, which
+    # the clients report as an unknown outcome, not Expired.
     class Middleware < Faraday::Middleware
       READS = %i[get head options].freeze
 
@@ -59,13 +64,19 @@ module Http
         return if Current.provider_deadline.nil?
 
         request = env.request
-        if options[:whole]
-          raise Expired if Deadline.left < [ request.timeout, request.open_timeout ].compact.sum
+        write = READS.exclude?(env.method)
+        sent_before = env[:deadline_sent]
+        env[:deadline_sent] = true
+        if options[:whole] && write
+          raise Expired if Deadline.left <= 0
         else
-          write = READS.exclude?(env.method)
           request.timeout = Deadline.timeout(request.timeout, write: write)
           request.open_timeout = Deadline.timeout(request.open_timeout, write: write)
         end
+      rescue Expired
+        raise if !write || !sent_before
+
+        raise Faraday::TimeoutError, "The request ran out of time to retry a write that may have landed"
       end
     end
   end

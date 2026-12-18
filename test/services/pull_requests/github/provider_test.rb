@@ -351,6 +351,22 @@ module PullRequests
         assert result.merged
       end
 
+      test "a merge that timed out and had no time left to retry may have landed" do
+        stub_request(:get, "#{REPO}/pulls/7").to_return(json(pr(7)))
+        merge = stub_request(:put, "#{REPO}/pulls/7/merge").to_return(lambda { |_request|
+          Current.provider_deadline = Http::Deadline.now - 1
+          raise Net::ReadTimeout
+        })
+        Http::Deadline.start!(Http::Deadline.mcp_limit)
+
+        error = assert_raises(PullRequests::Error) do
+          @provider.merge(@repository, 7, expected_head_sha: HEAD, strategy: nil, delete_source_branch: false, message: nil)
+        end
+
+        assert_equal "outcome_unknown", error.code
+        assert_requested merge, times: 1
+      end
+
       test "GitHub's own head guard firing is a conflict" do
         stub_request(:get, "#{REPO}/pulls/7").to_return(json(pr(7)))
         stub_request(:put, "#{REPO}/pulls/7/merge")

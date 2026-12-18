@@ -37,10 +37,11 @@ it already had. The gitlab gem makes one attempt on a 429 inside a web request.
 
 A request has a time limit for all its provider calls together
 (`Settings.provider_calls`): 30 seconds for a page, 90 seconds for an agent's tool
-call, and 90 seconds for connecting, editing or testing a connection and inspecting
-an Azure DevOps organization (`connect_deadline` on those actions), whose chains of
-calls a slow but working provider would otherwise fail every time. That chain can be run again after it stops partway: the projects are
-approved only at its end. Each call gets the lesser of its own timeout and the time left; with no time
+call, and 90 seconds for connecting, editing or testing a connection, the OAuth
+callbacks of Jira, GitLab, Linear and Azure DevOps, and inspecting an Azure DevOps
+organization (`connect_deadline` on those actions), whose chains of calls a slow but
+working provider would otherwise fail every time. Azure's connect chain can be run
+again after it stops partway: the projects are approved only at its end. Each call gets the lesser of its own timeout and the time left; with no time
 left it is not sent and fails as a timeout, a write included, since it never left. A
 write is not started with less than 10 seconds left (`WRITE_FLOOR`, or its own timeout
 when that is shorter): cut shorter, a write that lands would time out as an unknown
@@ -49,8 +50,14 @@ outcome, and the caller could send it again.
 An OAuth token request (Jira, GitLab and Linear refreshes and code exchanges, the Azure
 administrator's sign-in) is never cut: a refresh rotates the refresh token and a code
 is spent on first use, so one that times out after the provider acted loses the
-credential. It is sent with its own timeout when that much time is left, or not at all
-(`Http::Deadline::Middleware, whole: true`).
+credential. It keeps its own timeout while any time is left, so it can run past the
+deadline by up to that timeout (`Http::Deadline::Middleware, whole: true`, which cuts
+the same connection's reads as usual).
+
+Octokit retries a timed-out PUT or DELETE. If the deadline runs out before the retry,
+the write was sent once and may have landed, so it fails as a plain timeout, which the
+clients report as an unknown outcome, not as a call that was never sent.
+
 `Http::RetryWait` never sleeps past the deadline.
 
 It is applied by `Http::Deadline::Middleware` in every Faraday connection of these
