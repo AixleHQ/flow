@@ -102,9 +102,8 @@ class UserTest < ActiveSupport::TestCase
   test "soft_delete! preserves board activities authored by the user" do
     user = create(:user, company: @company)
     project = create(:project, company: @company, owner: user)
-    board = create(:board, project: project)
     activity = BoardActivity.create!(
-      board: board, event_type: :task_created, actor: user, actor_type: :human
+      project: project, event_type: :task_created, actor: user, actor_type: :human
     )
 
     assert_no_difference("BoardActivity.count") { user.soft_delete! }

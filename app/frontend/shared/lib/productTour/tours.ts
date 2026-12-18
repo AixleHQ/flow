@@ -279,7 +279,7 @@ const TOUR_A: TourStep[] = [
   },
   ...(
     [
-      ['nav-tasks', 'Tasks', 'The board where you added your card.'],
+      ['nav-tasks', 'Boards', 'The board where you added your card.'],
       ['nav-workflows', 'Workflows', 'The recipe your agents are following right now: research, then lay out.'],
       [
         'nav-triggers',

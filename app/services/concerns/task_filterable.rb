@@ -7,7 +7,7 @@ module TaskFilterable
   private
 
   def filtered_board_tasks
-    board_tasks = project.board&.board_tasks || BoardTask.none
+    board_tasks = project.board_tasks
     board_tasks = board_tasks.tags_overlap(tags) if tags.present?
     board_tasks = board_tasks.where(task_type:) if task_type.present?
     board_tasks

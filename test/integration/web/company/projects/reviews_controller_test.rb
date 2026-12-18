@@ -8,7 +8,7 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
     @user = create(:user, :admin, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD, name: "Dana Kim")
     @project = create(:project, company: @company, owner: @user)
     board = create(:board, project: @project)
-    @task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    @task = create(:board_task, board_column: create(:board_column, board: board))
     @page = create(:page, :published, project: @project, title: "Launch plan")
     @gate = Gate.create!(board_task: @task, gate_type: "review", creator: @user)
     @review = create(:page_review, :gated, page: @page, board_task: @task, gate: @gate, note: "Check Q3")
@@ -114,7 +114,7 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
   end
 
   test "a gated review opened again keeps the columns its gate sent the task to" do
-    design = create(:board_column, board: @task.board, name: "Design")
+    design = create(:board_column, board: @task.boards.first, name: "Design")
     @gate.update!(on_pass_column: design, status: "resolved")
     workflow = create(:workflow, scope: @project)
     run = create(:workflow_run, workflow: workflow, project: @project, user: @user, board_task: @task)

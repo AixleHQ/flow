@@ -13,6 +13,10 @@ module PersonalTools
     class UnauthorizedError < StandardError; end
     class NotFoundError < StandardError; end
 
+    BOARD_PARAM = "Board key (e.g. DEV), from list_boards. Leave out to work on the whole project."
+    REQUIRED_BOARD_PARAM = "Board key (e.g. DEV), from list_boards. Needed only when the project has more " \
+                           "than one board."
+
     attr_reader :params, :user, :pinned_project, :session
 
     # `pinned_project:` confines the handler to one project — how the Aixle
@@ -201,6 +205,21 @@ module PersonalTools
 
     def task_fields(run)
       { task_number: run.board_task&.number, task_title: run.board_task&.title }
+    end
+
+    def board_resolver(project)
+      Boards::Resolver.new(project, tool: self.class.default_tool_name, caller_id: user.id)
+    end
+
+    # A project starts without a board. The board tools say how to make one
+    # rather than answer with an empty list the caller cannot act on.
+    def require_a_board!(project)
+      raise Boards::NoBoard if project.boards.none?
+    end
+
+    def refuse_board_call!(error, project)
+      Boards::Telemetry.refused(error, project: project, tool: self.class.default_tool_name, caller_id: user.id)
+      raise error
     end
 
     def find_step!(workflow, id = params[:step_id])

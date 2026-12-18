@@ -183,7 +183,7 @@ class TriggerEngine
         subject: task.id,
         data: { "column_id" => binding.board_column_id, "workflow_id" => binding.workflow_id,
                 "requested_by_id" => (requested_by || actor)&.id, "team_id" => task.assignee_team_id }.compact,
-        project: task.board.project,
+        project: task.project,
         board_task: task,
         actor: actor,
         relay_state: "pending"
@@ -313,7 +313,7 @@ class TriggerEngine
     def comment_on_refused_column_launch(event, task, workflow, run)
       return if run.nil? || run.persisted?
 
-      column = BoardColumn.find_by(id: event.data["column_id"])&.name || task.board_column&.name
+      column = task.project.board_columns.find_by(id: event.data["column_id"])&.name || task.board_column&.name
       reason = run.errors.map { |error| error.message.chomp(".") }.to_sentence.presence || "the workflow did not start"
       hint = " Turn on auto-run for those steps, or make the trigger manual." if run.errors.include?(:mode)
       task.task_comments.create!(
@@ -435,7 +435,7 @@ class TriggerEngine
       support = external_subject_support(event)
       template = binding.subject_title_template.presence || support&.const_get(:DEFAULT_TITLE)
       # Create directly (not via TaskService) so we don't re-enter check_auto_trigger.
-      task = column.board.board_tasks.create!(
+      task = column.project.board_tasks.create!(
         board_column: column,
         title: support.respond_to?(:title) ? support.title(binding, event) : render_title(template, event, binding.event_type),
         description: support ? support.task_body(event) : render_subject_body(event, binding.event_type)

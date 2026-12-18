@@ -15,7 +15,7 @@ module Api
             @column = create(:board_column, board: @board)
             @task = create(:board_task, board: @board, board_column: @column)
             BoardActivity.create!(
-              board: @board,
+              project: @project,
               board_task: @task,
               actor: @user,
               event_type: :task_created,
@@ -28,6 +28,22 @@ module Api
             get :index, params: { project_id: @project.id }
 
             assert_response :success
+          end
+
+          test "index with a board leaves out the activity of tasks the board does not show" do
+            other = create(:board, project: @project, key: "OPS")
+            elsewhere = create(:board_task, board_column: create(:board_column, board: other))
+            BoardActivity.create!(project: @project, board_task: elsewhere, actor: @user, event_type: :task_created,
+                                  actor_type: :human)
+
+            get :index, params: { project_id: @project.id, board: @board.key }
+
+            assert_response :success
+            assert_equal [ @task.id ], response.parsed_body["items"].pluck("boardTaskId")
+
+            get :index, params: { project_id: @project.id }
+
+            assert_equal [ @task.id, elsewhere.id ].sort, response.parsed_body["items"].pluck("boardTaskId").sort
           end
         end
       end

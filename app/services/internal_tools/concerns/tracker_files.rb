@@ -80,7 +80,7 @@ module InternalTools
       end
 
       def read_task_asset_id(entry, index, max_bytes)
-        asset = TaskAsset.joins(board_task: :board).find_by(id: entry[:task_asset_id], boards: { project_id: project&.id })
+        asset = TaskAsset.joins(:board_task).find_by(id: entry[:task_asset_id], board_tasks: { project_id: project&.id })
         return [ nil, error("files[#{index}] task attachment not found in this project: #{entry[:task_asset_id]}") ] unless asset&.file
         return [ nil, error("files[#{index}] is larger than #{max_bytes / 1.megabyte} MB") ] if asset.file.size.to_i > max_bytes
 

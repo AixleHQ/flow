@@ -15,6 +15,8 @@ module Templates
   class Installer
     PlanChanged = Class.new(Planner::Error)
     UnresolvedConflicts = Class.new(Planner::Error)
+    # A template board with no choice, or one whose name or key the project already uses.
+    OpenChoices = Class.new(Planner::Error)
 
     Result = Struct.new(:install, :project, :plan, :created, :server_ids, keyword_init: true)
 
@@ -24,10 +26,13 @@ module Templates
     # @param secrets [Hash{String => String}] secret values typed on the install page
     # @param idempotency_key [String] one per install attempt: a double click or a
     #   retried MCP call returns the first install instead of creating a second
+    # @param boards / workflow_choice [Hash] the choices for a project that has boards (Planner's)
     # @param replace [Boolean] update an earlier install in its project (Planner's `replace`)
     def initialize(catalog_template:, user:, target:, idempotency_key:, inputs: {}, secrets: {}, resolutions: {},
-                   expected: nil, confirmed_digest: nil, actor: nil, replace: false)
+                   boards: {}, workflow_choice: {}, expected: nil, confirmed_digest: nil, actor: nil, replace: false)
       @catalog_template = catalog_template
+      @boards = boards
+      @workflow_choice = workflow_choice
       @replace = replace
       @user = user
       @actor = actor || Versions::Actor.ui(user)
@@ -44,8 +49,8 @@ module Templates
 
     def plan(require_inputs: true)
       Planner.new(catalog_template: @catalog_template, user: @user, target: @target, inputs: @inputs,
-                  resolutions: @resolutions, expected: @expected, provided_secrets: @secrets.keys,
-                  require_inputs: require_inputs, replace: @replace).call
+                  resolutions: @resolutions, boards: @boards, workflow_choice: @workflow_choice, expected: @expected,
+                  provided_secrets: @secrets.keys, require_inputs: require_inputs, replace: @replace).call
     end
 
     def apply
@@ -67,6 +72,7 @@ module Templates
 
     def install!(plan)
       raise UnresolvedConflicts, "Resolve every conflict before installing" unless plan.resolved?
+      raise OpenChoices, BoardPlanner.open_choices(plan).join("\n") if plan.choices_open?
       raise PlanChanged, "What this install would do changed since you reviewed it — review it again" if @confirmed_digest && @confirmed_digest != plan.digest
 
       @plan = plan
@@ -83,7 +89,7 @@ module Templates
       )
 
       create_config_items
-      create_board
+      create_boards
       create_assets
       create_agents
       create_skills
@@ -149,22 +155,31 @@ module Templates
 
     # ---- board ------------------------------------------------------------
 
-    def create_board
-      board = @project.board
-      columns = Array(@package.board&.dig("columns"))
-      to_create = columns.select { |column| @plan.column_map[column["key"]] == "create" }
-      case @plan.board_action
-      when "create"
-        board = Board.create_from_columns(project: @project, name: @package.board["name"].presence || "Board",
-                                          columns: to_create.map { |c| board_column_attributes(c) })
-      when "merge"
-        position = board.board_columns.maximum(:position).to_i
-        to_create.each { |column| board.board_columns.create!(board_column_attributes(column).merge(position: position += 1)) }
-      end
+    # Every template column the project lacks is created first, so a column that
+    # several template boards hold is one column of the project, on each of them.
+    def create_boards
+      return if %w[none skip].include?(@plan.board_action)
 
-      columns.each do |column|
+      @package.columns.each do |column|
         target = @plan.column_map[column["key"]]
-        @ids["columns"][column["key"]] = target == "create" ? board.board_columns.find_by!(name: column["name"]).id : target
+        @ids["columns"][column["key"]] = target == "create" ? @project.board_columns.create!(board_column_attributes(column)).id : target
+      end
+      @plan.boards.each { |choice| install_board(choice, choice.columns.map { |key| @ids["columns"].fetch(key) }) }
+    rescue Boards::Error => e
+      raise OpenChoices, e.message
+    end
+
+    def install_board(choice, column_ids)
+      compose = Boards::Compose.new(@project, actor: @user, actor_type: :human, source: "template")
+      if choice.action == "merge"
+        board = @project.boards.find(choice.target.id)
+        held = board.ordered_column_ids
+        compose.update!(board, version: board.lock_version, column_ids: held + (column_ids - held)) if (column_ids - held).any?
+      elsif @project.boards.exists?
+        compose.create!(name: choice.install_name, key: choice.install_key, column_ids: column_ids)
+      else
+        board = Board.create_from_columns(project: @project, name: choice.install_name, key: choice.install_key, columns: [])
+        column_ids.each { |id| board.place!(@project.board_columns.find(id)) }
       end
     end
 
@@ -440,8 +455,10 @@ module Templates
       workflow = Workflow.find(@ids["workflows"].fetch(entry["workflow"]))
       if entry["kind"] == "column"
         column_id = @ids["columns"][entry["column"]]
-        return nil unless column_id
+        conflict = @plan.workflow_conflict(entry["column"])
+        return nil if column_id.nil? || conflict&.choice == "project"
 
+        ColumnWorkflowBinding.where(board_column_id: column_id).destroy_all if conflict
         attributes = { board_column_id: column_id, trigger_mode: "manual", cooldown_seconds: entry["cooldown_seconds"] }
       else
         attributes = entry.slice("name", "event_type", "trigger_mode", "subject_policy", "filter_predicate",
@@ -487,7 +504,7 @@ module Templates
       end
       if @plan.board_action == "skip"
         install.setup_items.create!(kind: "board", ref: "board", position: @plan.checklist.size,
-                                    detail: { "reason" => "You cannot change this project's board." })
+                                    detail: { "reason" => "You cannot change this project's boards." })
       end
     end
 

@@ -32,6 +32,8 @@ interface UseBoardDndOptions<T extends DndTask, C extends DndColumn> {
   projectId: number;
   /** False until the project has a board — a drop then persists nothing. */
   enabled: boolean;
+  /** The board whose columns are reordered. */
+  boardKey?: string;
   tasks: T[];
   setTasks: Dispatch<SetStateAction<T[]>>;
   columns: C[];
@@ -89,6 +91,7 @@ function endOfColumn<T extends DndTask>(boardColumnId: number, origTask: T, snap
 export function useBoardDnd<T extends DndTask, C extends DndColumn>({
   projectId,
   enabled,
+  boardKey,
   tasks,
   setTasks,
   columns,
@@ -242,7 +245,7 @@ export function useBoardDnd<T extends DndTask, C extends DndColumn>({
         const saved = await apiMutate(reorderApiV1ProjectColumnsPath(projectId), {
           method: 'PATCH',
           headers: jsonHeaders,
-          body: JSON.stringify({ columnIds: newOrder.map((c) => c.id) }),
+          body: JSON.stringify({ board: boardKey, columnIds: newOrder.map((c) => c.id) }),
         });
         if (!saved) setColumns(columns);
         return;
@@ -261,7 +264,7 @@ export function useBoardDnd<T extends DndTask, C extends DndColumn>({
       }
       await moveTaskTo(origTask, preDragSnapshotRef.current, place);
     },
-    [enabled, projectId, columns, setColumns, putBack, moveTaskTo],
+    [enabled, projectId, boardKey, columns, setColumns, putBack, moveTaskTo],
   );
 
   const handleDragCancel = useCallback(() => {

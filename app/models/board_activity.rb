@@ -3,7 +3,7 @@
 class BoardActivity < ApplicationRecord
   extend Enumerize
 
-  belongs_to :board
+  belongs_to :project
   belongs_to :board_task, optional: true
   belongs_to :actor, class_name: "User", optional: true
 
@@ -15,12 +15,20 @@ class BoardActivity < ApplicationRecord
     human_help_requested
     gate_reconciled gate_stale
     review_requested review_submitted review_completed page_chat_enabled step_completed_by_person
+    board_created board_updated board_deleted
   ]
   enumerize :actor_type, in: %i[human agent system]
 
   validates :event_type, :actor_type, presence: true
 
-  scope :for_board, ->(board) { where(board: board) }
+  scope :for_project, ->(project) { where(project: project) }
+  # What a board's Activity panel shows: activity of the tasks whose column the
+  # board holds now, and activity with no task, which every board shows.
+  scope :for_board, ->(board) {
+    where(project_id: board.project_id).where(board_task_id: nil).or(
+      where(project_id: board.project_id, board_task_id: BoardTask.where(board_column_id: board.board_columns.select(:id)).select(:id))
+    )
+  }
   scope :for_task, ->(task) { where(board_task: task) }
   scope :by_event_type, ->(type) { where(event_type: type) }
   scope :by_actor_type, ->(type) { where(actor_type: type) }

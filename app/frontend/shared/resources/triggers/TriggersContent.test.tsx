@@ -297,6 +297,38 @@ describe('TriggersContent', () => {
     expect(screen.getByRole('combobox', { name: 'Workflow' })).toBeInTheDocument();
   });
 
+  it('opens the trigger a link names in the form once the list loads, and only that kind', async () => {
+    installFetch();
+    renderPage(
+      <TriggersContent
+        projectId={7}
+        workflows={workflows}
+        columns={[]}
+        trackers={[]}
+        openTrigger={{ kind: 'column', id: 1 }}
+      />,
+    );
+
+    expect(await screen.findByText('Edit trigger')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Update trigger' })).toBeInTheDocument();
+  });
+
+  it('opens no form when the trigger a link names is not in the list', async () => {
+    installFetch();
+    renderPage(
+      <TriggersContent
+        projectId={7}
+        workflows={workflows}
+        columns={[]}
+        trackers={[]}
+        openTrigger={{ kind: 'column', id: 2 }}
+      />,
+    );
+    await screen.findByRole('article', { name: 'Task enters "Backlog"' });
+
+    expect(screen.queryByText('Edit trigger')).not.toBeInTheDocument();
+  });
+
   it('hides every write control from a read-only viewer', async () => {
     installFetch();
     render({ projectPermissions: { canExecute: false, canManage: false } });

@@ -28,6 +28,14 @@ describe('AuthLayout flash notifications', () => {
     expect(screen.getByText(needsSetupLine)).toBeInTheDocument();
   });
 
+  it('shows an informational flash.info, such as the board a missing key fell back to', async () => {
+    renderAuthedPage(<AuthLayout>{<div>content</div>}</AuthLayout>, {
+      props: { flash: { info: 'There is no board OPS in this project. Opened Design.' } },
+    });
+
+    expect(await screen.findByText('There is no board OPS in this project. Opened Design.')).toBeInTheDocument();
+  });
+
   it('does not fire a needs-setup notice when flash has no needsSetup', async () => {
     renderAuthedPage(<AuthLayout>{<div>content</div>}</AuthLayout>, { props: { flash: {} } });
 

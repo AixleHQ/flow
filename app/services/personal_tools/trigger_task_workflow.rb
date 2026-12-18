@@ -28,7 +28,7 @@ module PersonalTools
       project = find_project!
       authorize!(project, :trigger_workflow?, policy: Api::V1::Projects::Board::TasksPolicy, project: project)
 
-      task = find_task(project.board&.board_tasks)
+      task = find_task(project.board_tasks)
       return error(task_not_found) unless task
 
       active_run = active_run_for(task)

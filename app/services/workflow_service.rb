@@ -370,7 +370,7 @@ class WorkflowService
     # (docs/design/task-budgets.md §3.3). Checked before any other work on a run
     # that will not start.
     def budget_stop(task, workflow)
-      return unless task && Feature.enabled?(:task_budgets, company: task.board.project.company)
+      return unless task && Feature.enabled?(:task_budgets, company: task.project.company)
 
       TaskBudgets::Gate.stop_for(task: task, workflow: workflow)
     end
@@ -541,7 +541,7 @@ class WorkflowService
     def broadcast_task_updated(run)
       return unless run.board_task_id.present?
 
-      run.board_task.board.touch
+      BoardRefresh.request_columns(run.board_task.board_column_id)
     rescue StandardError => e
       Rails.logger.warn("[WorkflowService] Failed to broadcast task update for run ##{run.id}: #{e.message}")
     end
@@ -549,13 +549,13 @@ class WorkflowService
     def record_activity(run, event_type)
       return unless run.board_task_id.present?
 
-      board = run.board_task.board
+      task = run.board_task
       BoardActivity.create!(
-        board: board, board_task: run.board_task, event_type: event_type,
+        project: task.project, board_task: task, event_type: event_type,
         actor: run.user, actor_type: :system,
         metadata: { workflow_name: run.workflow.name, workflow_run_id: run.id }
       )
-      board.touch
+      BoardRefresh.request_columns(task.board_column_id)
     rescue StandardError => e
       Rails.logger.warn("[WorkflowService] Failed to record #{event_type} activity for run ##{run.id}: #{e.message}")
     end

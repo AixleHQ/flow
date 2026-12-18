@@ -13,7 +13,7 @@ class TaskBudget < ApplicationRecord
   validate :unlimited_flags_are_boolean
   validate :unlimited_excludes_limit
 
-  def project = board_task&.board&.project
+  def project = board_task&.project
 
   def unlimited?(measure) = self[:"#{measure}_unlimited"]
 

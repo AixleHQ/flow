@@ -39,10 +39,10 @@ module InternalTools
       task = workflow_run.board_task
       return unless task
 
-      BoardActivity.create!(board: task.board, board_task: task, event_type: :page_chat_enabled, actor: workflow_run.user,
+      BoardActivity.create!(project: task.project, board_task: task, event_type: :page_chat_enabled, actor: workflow_run.user,
                             actor_type: :agent,
                             metadata: { "page_title" => page.title, "page_id" => page.public_id, "step_name" => step_run.step.name })
-      BoardRefresh.request(task.board)
+      BoardRefresh.request_columns(task.board_column_id)
     end
   end
 end

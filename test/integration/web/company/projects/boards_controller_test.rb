@@ -66,7 +66,7 @@ class Web::Company::Projects::BoardsControllerTest < ActionDispatch::Integration
   test "the board's fields reach the page, a task's values keep their keys, and its activity names them by label" do
     board = create(:board, project: @project)
     col = create(:board_column, board: board)
-    board.board_fields.create!(label: "Start date", field_type: "date")
+    @project.board_fields.create!(label: "Start date", field_type: "date")
     task = create(:board_task, board: board, board_column: col)
     TaskService.update(task: task, params: { fields: { "start_date" => "2026-12-19" } }, actor: @user)
     TaskService.update(task: task, params: { fields: { "start_date" => "2026-12-20" } }, actor: @user)
@@ -176,5 +176,148 @@ class Web::Company::Projects::BoardsControllerTest < ActionDispatch::Integration
       task2_data = props[:tasks].find { |t| t[:id] == task2.id }
       task1_data[:assetsCount] == 2 && task2_data[:assetsCount] == 1
     end
+  end
+
+  test "the page of a one-board project shows its board, columns in board order and their tasks" do
+    board = Board.create_from_columns(project: @project, columns: [ { name: "Todo" }, { name: "Doing" } ])
+    todo, doing = board.ordered_columns.to_a
+    task = create(:board_task, board_column: doing, title: "Write the release notes")
+
+    get company_project_board_path(@project)
+
+    assert_inertia_page "Projects/Board/BoardPage"
+    assert_equal [ board.id, "DEF", "Default", board.lock_version ],
+                 inertia.props[:board].values_at("id", "key", "name", "version")
+    assert_equal [ { "key" => "DEF", "name" => "Default", "tasksCount" => 1 } ], inertia.props[:boards]
+    assert_equal [ [ todo.id, "Todo", 1 ], [ doing.id, "Doing", 2 ] ],
+                 inertia.props[:columns].map { |c| c.values_at("id", "name", "position") }
+    assert_equal [ [ task.id, doing.id ] ], inertia.props[:tasks].map { |t| t.values_at("id", "boardColumnId") }
+    assert_equal [ board.id ], BoardVisit.where(user: @user).pluck(:board_id)
+  end
+
+  test "a project of two boards opens the board the person opened last, with only that board's tasks" do
+    first = create(:board, project: @project, key: "DEF")
+    ops = create(:board, project: @project, key: "OPS")
+    shared = create(:board_column, board: first, name: "Shared")
+    ops.place!(shared)
+    only_first = create(:board_column, board: first, name: "Only first")
+    shared_task = create(:board_task, board_column: shared)
+    create(:board_task, board_column: only_first)
+    BoardVisit.record!(@user, ops)
+
+    get company_project_board_path(@project)
+
+    assert_equal "OPS", inertia.props[:board]["key"]
+    assert_equal [ shared.id ], inertia.props[:columns].pluck("id")
+    assert_equal [ shared_task.id ], inertia.props[:tasks].pluck("id")
+    assert_equal %w[DEF OPS], inertia.props[:boards].pluck("key")
+  end
+
+  test "a board opens by its key, in any case" do
+    create(:board, project: @project, name: "Dev", key: "DEV")
+    create(:board, project: @project, name: "QA", key: "QA")
+
+    get company_project_board_by_key_path(@project, "qa")
+
+    assert_equal "QA", inertia.props[:board]["key"]
+    assert_equal [ [ "DEV", 0 ], [ "QA", 0 ] ], inertia.props[:boards].map { |b| b.values_at("key", "tasksCount") }
+  end
+
+  test "an unknown key opens the last opened board and says so" do
+    create(:board, project: @project, name: "Dev", key: "DEV")
+    design = create(:board, project: @project, name: "Design", key: "DES")
+    BoardVisit.record!(@user, design)
+
+    get company_project_board_by_key_path(@project, "OPS")
+
+    assert_redirected_to company_project_board_by_key_path(@project, "DES")
+    assert_equal "There is no board OPS in this project. Opened Design.", flash[:info]
+  end
+
+  test "the key of a deleted board names who deleted it" do
+    dev = create(:board, project: @project, name: "Dev", key: "DEV")
+    create(:board, project: @project, name: "QA", key: "QA")
+    Boards::Destroy.new(dev, actor: @user).call
+
+    get company_project_board_by_key_path(@project, "DEV")
+
+    assert_redirected_to company_project_board_path(@project)
+    assert_equal "#{@user.name} deleted Dev. Its columns and tasks are still in the project.", flash[:info]
+  end
+
+  test "the page lists the project's columns with their boards and counts" do
+    dev = create(:board, project: @project, name: "Dev", key: "DEV")
+    backlog = create(:board_column, board: dev, name: "Backlog")
+    icebox = create(:board_column, project: @project, name: "Icebox")
+    create(:board_task, board_column: icebox)
+
+    get company_project_board_path(@project)
+
+    assert_equal [ [ backlog.id, 0, [ "DEV" ] ], [ icebox.id, 1, [] ] ],
+                 inertia.props[:projectColumns].map { |c| [ c["id"], c["tasksCount"], c["boards"].pluck("key") ] }
+  end
+
+  test "a task opened on a board that does not hold its column moves to one that does" do
+    dev = create(:board, project: @project, name: "Dev", key: "DEV")
+    qa = create(:board, project: @project, name: "QA", key: "QA")
+    create(:board_column, board: dev, name: "Backlog")
+    testing = create(:board_column, board: qa, name: "Testing")
+    task = create(:board_task, board_column: testing)
+    icebox_task = create(:board_task, board_column: create(:board_column, project: @project, name: "Icebox"))
+
+    get company_project_board_by_key_path(@project, "DEV", n: task.number)
+    assert_redirected_to company_project_board_by_key_path(@project, "QA", n: task.number)
+
+    get company_project_board_by_key_path(@project, "DEV", n: icebox_task.number)
+    assert_redirected_to company_project_task_path(@project, icebox_task.number)
+  end
+
+  test "the drawer gets the task's boards, its journey and every column grouped by board" do
+    dev = create(:board, project: @project, name: "Dev", key: "DEV")
+    qa = create(:board, project: @project, name: "QA", key: "QA")
+    backlog = create(:board_column, board: dev, name: "Backlog")
+    ready = create(:board_column, board: dev, name: "Ready for QA")
+    qa.place!(ready)
+    testing = create(:board_column, board: qa, name: "Testing")
+    icebox = create(:board_column, project: @project, name: "Icebox")
+    task = create(:board_task, board_column: ready)
+
+    get company_project_board_by_key_path(@project, "QA", n: task.number)
+
+    assert_equal %w[DEV QA], inertia.props[:selectedTask]["columnBoards"].pluck("key")
+    assert_equal [ [ "QA", [ ready.id, testing.id ] ], [ "DEV", [ backlog.id ] ], [ nil, [ icebox.id ] ] ],
+                 inertia.props[:columnsByBoard].map { |g| [ g["board"]&.dig("key"), g["columns"].pluck("id") ] }
+    assert_equal [ "Ready for QA" ], inertia.props[:taskJourney].map { |step| step["column"]["name"] }
+  end
+
+  test "a column offered on another board says whether entering it starts a run" do
+    dev = create(:board, project: @project, name: "Dev", key: "DEV")
+    qa = create(:board, project: @project, name: "QA", key: "QA")
+    create(:board_column, board: dev, name: "Backlog")
+    testing = create(:board_column, board: qa, name: "Testing")
+    ColumnWorkflowBinding.create!(board_column: testing, workflow: create(:workflow, scope: @project),
+                                  trigger_mode: :auto, cooldown_seconds: 0)
+
+    get company_project_board_by_key_path(@project, "DEV")
+
+    assert_equal [ [ "Backlog", nil ], [ "Testing", "auto" ] ],
+                 inertia.props[:columnsByBoard].flat_map { |g| g["columns"].map { |c| c.values_at("name", "triggerMode") } }
+  end
+
+  test "a partial reload keeps open a task just moved off the board, where a visit opens it on its own board" do
+    dev = create(:board, project: @project, name: "Dev", key: "DEV")
+    qa = create(:board, project: @project, name: "QA", key: "QA")
+    create(:board_column, board: dev, name: "Backlog")
+    task = create(:board_task, board_column: create(:board_column, board: qa, name: "Testing"))
+
+    get company_project_board_by_key_path(@project, "DEV", n: task.number),
+        headers: { "X-Inertia" => "true", "X-Inertia-Partial-Component" => "Projects/Board/BoardPage",
+                   "X-Inertia-Partial-Data" => "selected_task,task_journey" }
+
+    assert_response :success
+    assert_equal %w[QA], inertia.props[:selectedTask]["columnBoards"].pluck("key")
+
+    get company_project_board_by_key_path(@project, "DEV", n: task.number)
+    assert_redirected_to company_project_board_by_key_path(@project, "QA", n: task.number)
   end
 end

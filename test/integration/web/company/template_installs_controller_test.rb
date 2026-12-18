@@ -105,6 +105,34 @@ class Web::Company::TemplateInstallsControllerTest < ActionDispatch::Integration
     assert_match(/review it again/, flash[:alert])
   end
 
+  test "into a project with a board, the page offers the project's boards and the install takes the choices made there" do
+    project = create(:project, company: @company, owner: @user)
+    Board.create_from_columns(project: project, columns: [ { name: "Backlog" } ])
+    sign_in_as(@user)
+
+    get new_company_template_install_path(namespace: "acme", slug: "dev-team-sdlc", version: 3, project_id: project.id)
+
+    assert_inertia_props do |props|
+      props[:plan][:boardAction] == "choose" && props[:plan][:choicesOpen] &&
+        props[:plan][:boards].map { |board| board[:key] } == [ "DEV" ] &&
+        props[:plan][:projectBoards].map { |board| board[:key] } == [ "DEF" ]
+    end
+
+    digest = Templates::Installer.new(catalog_template: @template, user: @user, target: { project: project },
+                                      idempotency_key: "x").plan(require_inputs: false).digest
+    params = { namespace: "acme", slug: "dev-team-sdlc", version: 3, project_id: project.id, digest: digest }
+    post company_template_installs_path, params: params.merge(idempotency_key: "p1")
+
+    assert_redirected_to new_company_template_install_path(namespace: "acme", slug: "dev-team-sdlc", project_id: project.id)
+    assert_match(/Template board Dev Team \(DEV\)/, flash[:alert])
+
+    post company_template_installs_path,
+         params: params.merge(idempotency_key: "p2", boards: { DEV: { action: "new", name: "Delivery", key: "dlv" } })
+
+    assert_redirected_to company_project_template_install_path(project, project.template_installs.sole)
+    assert_equal [ [ "Default", "DEF" ], [ "Delivery", "DLV" ] ], project.boards.reload.map { |board| [ board.name, board.key ] }
+  end
+
   test "a viewer cannot open the install page" do
     viewer = create(:user, :viewer, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
     sign_in_as(viewer)

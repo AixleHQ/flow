@@ -36,6 +36,8 @@ interface Props {
   chatProviders?: ChatProviderOption[];
   emailTriggersAvailable?: boolean;
   projectName?: string | null;
+  /** A trigger to open in the form once the list loads (`?edit=column:12`). */
+  openTrigger?: { kind: string; id: number } | null;
 }
 
 const ALL = 'all';
@@ -66,6 +68,7 @@ export function TriggersContent({
   chatProviders = [],
   emailTriggersAvailable = false,
   projectName = null,
+  openTrigger = null,
 }: Props) {
   const { canExecute } = useProjectPermissions();
   const readOnly = !canExecute;
@@ -96,6 +99,14 @@ export function TriggersContent({
   useEffect(() => {
     load();
   }, [load]);
+
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    if (opened || loading || !openTrigger) return;
+    setOpened(true);
+    const found = triggers.find((t) => t.kind === openTrigger.kind && t.id === openTrigger.id);
+    if (found) setPanel({ editing: found });
+  }, [opened, loading, openTrigger, triggers]);
 
   const sourceOptions = useMemo(() => {
     const values = Array.from(new Set(triggers.map(filterValue)));

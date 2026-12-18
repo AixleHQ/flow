@@ -21,7 +21,7 @@ class BuilderProjectSnapshot
       @project.description.presence,
       block("Agent runtimes you can run, in the order a step that pins none tries them", runtimes),
       block("Integrations", integrations, empty: "none connected — steps get no GitHub/GitLab/Bitbucket/Slack/Azure DevOps access"),
-      block("Board columns", board_columns, empty: "no board yet — `setup_board` creates one"),
+      block("Boards and their columns", boards, empty: "no board yet — `setup_board` creates one"),
       block("Workflows", workflows, empty: "none yet"),
       block("Agents", agents, empty: "none yet"),
       block("Repositories", repositories, empty: "none attached"),
@@ -56,11 +56,16 @@ class BuilderProjectSnapshot
     end
   end
 
-  def board_columns
-    board = @project.board
-    return [] unless board
+  def boards
+    lines = @project.boards.flat_map do |board|
+      [ "#{board.label}:", *column_lines(board.board_columns) ]
+    end
+    off_board = column_lines(@project.board_columns.where.missing(:board_column_placements).order(:id))
+    off_board.any? ? lines + [ "Columns on no board:", *off_board ] : lines
+  end
 
-    board.board_columns.includes(column_workflow_binding: :workflow).order(:position).map do |c|
+  def column_lines(columns)
+    columns.includes(column_workflow_binding: :workflow).map do |c|
       binding = c.column_workflow_binding
       trigger = binding ? " → runs \"#{binding.workflow.name}\" (#{binding.trigger_mode})" : ""
       "- #{c.name} (id #{c.id})#{trigger}"

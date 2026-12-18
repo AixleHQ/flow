@@ -114,7 +114,7 @@ module Templates
     end
 
     def column_bindings
-      ColumnWorkflowBinding.joins(board_column: :board).where(boards: { project_id: @project.id })
+      ColumnWorkflowBinding.joins(:board_column).where(board_columns: { project_id: @project.id })
     end
 
     def oauth_connected?(item)

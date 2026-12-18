@@ -6,7 +6,7 @@ module InternalTools
 
     tool do
       display_name "Board Get Comments"
-      description "List comments for a task on the current board, newest first, with optional tag or " \
+      description "List comments for a task of the current project, newest first, with optional tag or " \
                   "author-type filters and a limit. Each comment carries its url: a link that opens the task on " \
                   "that comment; its parent_id: the comment that starts its thread (null for a thread's first " \
                   "comment); and its mentions: who it asks and whether they have answered."
@@ -46,10 +46,10 @@ module InternalTools
         return error(refusal) unless task
       else
         require_workflow_context!
-        board = BoardContextResolver.resolve(session)
-        return error("No board available in current context") unless board
+        project = BoardContextResolver.project(session)
+        return error("No project in the current context") unless project
 
-        task = find_task(board.board_tasks)
+        task = find_task(project.board_tasks)
         return error(task_not_found) unless task
       end
 

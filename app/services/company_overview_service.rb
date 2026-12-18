@@ -46,10 +46,7 @@ class CompanyOverviewService
 
   def board_tasks_scope
     if project
-      board = project.board
-      return BoardTask.none unless board
-
-      BoardTask.where(board_id: board.id)
+      project.board_tasks
     else
       BoardTask.for_company(company)
     end

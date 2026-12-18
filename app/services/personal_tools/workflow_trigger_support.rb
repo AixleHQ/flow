@@ -27,12 +27,12 @@ module PersonalTools
 
     private
 
-    # Column bindings reached only through this project's board — never a
+    # Column bindings reached only through this project's columns — never a
     # global ColumnWorkflowBinding lookup by id.
     def column_bindings(project, workflow)
       ColumnWorkflowBinding
-        .joins(board_column: :board)
-        .where(boards: { project_id: project.id }, workflow_id: workflow.id)
+        .joins(:board_column)
+        .where(board_columns: { project_id: project.id }, workflow_id: workflow.id)
     end
 
     def find_column_trigger!(project, workflow, id)

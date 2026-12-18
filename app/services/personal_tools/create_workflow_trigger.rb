@@ -135,7 +135,7 @@ module PersonalTools
     rescue WorkflowTriggers::Creator::UnsupportedKindError => e
       error(e.message)
     rescue ActiveRecord::RecordNotFound
-      error("Board column #{params[:board_column_id]} not found on this project's board")
+      error("Column #{params[:board_column_id]} not found in this project")
     rescue ActiveRecord::RecordInvalid => e
       error(e.record.errors.full_messages.join(", "))
     rescue Temporalio::Error => e

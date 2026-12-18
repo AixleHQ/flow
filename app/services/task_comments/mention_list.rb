@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module TaskComments
-  # The questions a board's comments ask (docs/design/task-comment-mentions.md): who each one
+  # The questions a project's comments ask (docs/design/task-comment-mentions.md): who each one
   # waits on and a link to it, oldest first, for a status report such as "open questions per
   # person". Archived tasks are left out, as on the board.
   class MentionList
@@ -10,8 +10,8 @@ module TaskComments
     MAX_LIMIT = 200
 
     # `user_id` keeps the questions waiting on that person, asked of them or of a team they are on.
-    def initialize(board, state: nil, user_id: nil, team_id: nil, task: nil, limit: nil)
-      @board = board
+    def initialize(project, state: nil, user_id: nil, team_id: nil, task: nil, limit: nil)
+      @project = project
       @state = STATES.include?(state) ? state : "open"
       @user_id = user_id
       @team_id = team_id
@@ -28,7 +28,7 @@ module TaskComments
 
     def scope
       scope = TaskCommentMention.joins(task_comment: :board_task)
-                                .where(board_tasks: { board_id: @board.id, archived_at: nil })
+                                .where(board_tasks: { project_id: @project.id, archived_at: nil })
       scope = scope.unanswered if @state == "open"
       scope = scope.answered if @state == "answered"
       scope = scope.waiting_on(@user_id) if @user_id

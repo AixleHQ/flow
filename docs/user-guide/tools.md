@@ -39,13 +39,13 @@ and lifecycle tools. A board tool that acts on one task takes either its
 
 | Tool | Purpose |
 | --- | --- |
-| `board_get_board_info` | Return the current board with its columns and its task fields (key, type, choices). |
-| `board_list_tasks` | List a page of tasks (no descriptions), searched by title or `#N`, filtered by column / tag / type / assignee and by task field values (`fields`). Archived tasks only with `include_archived`. |
+| `board_get_board_info` | Return every board of the project with its key and columns in order, the columns on no board, and the project's task fields (key, type, choices). |
+| `board_list_tasks` | List a page of the project's tasks (no descriptions), searched by title or `#N`, filtered by board (`board`, its key) / column / tag / type / assignee and by task field values (`fields`). Archived tasks only with `include_archived`. |
 | `board_get_task` | Full details for a task (the workflow's bound task when neither is given). |
-| `board_create_task` | Create a task, optionally in a specific column, assigned to a person (`assignee_id`) or a team (`assignee_team_id`), and with task field values (`fields`). A task created in a column with an automatic workflow starts that workflow. |
+| `board_create_task` | Create a task in the column it names (`column_name`, required: left out, the answer lists every board and its columns), optionally assigned to a person (`assignee_id`) or a team (`assignee_team_id`), and with task field values (`fields`). With `board`, the column must be on that board. A task created in a column with an automatic workflow starts that workflow. |
 | `board_update_task` | Update title, description, priority, tags, type, task field values (`fields`), or assignee — a person (`assignee_id`) or a team (`assignee_team_id`); `unassign` clears either. |
 | `board_list_members` | List the project's people and teams, with the ids a task can be assigned to. |
-| `board_move_task` | Move a task to another column by name, optionally to a `position` in it (0 = top; bottom by default). |
+| `board_move_task` | Move a task to another column of the project by name, optionally to a `position` in it (0 = top; bottom by default). With `board`, the column must be on that board. The move is recorded with the step's run, which the task's Journey shows. |
 | `board_archive_task` | Archive a task, or unarchive it with `archived: false`. The board feed shows the session's agent as who did it. |
 | `board_add_comment` / `board_get_comments` | Add or read comments (Markdown). A comment asks a member or a team with `@[Name](user:<id>)` or `@[Name](team:<id>)`; `reply_to` (a comment's id) puts it in that comment's thread. Each comment read carries its `parent_id` (the comment that starts its thread) and its `mentions`, with whether each is answered. |
 | `board_list_mentions` | The questions the board's comments ask, oldest first: who each one waits on, the task, the text and the comment's link. Open ones unless `state` says otherwise; filter by person, team or task. |
@@ -54,7 +54,7 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `board_manage_tags` | Add or remove a tag on a task or comment. |
 | `board_create_gate` | Create a CI gate on a task, so its column's auto-workflow won't fire until the gate resolves (e.g. `github_checks_completed`). `on_pass` / `on_fail` name the column the task moves to when it passes, or when it fails or goes stale; with no column named, the column's workflow runs again. |
 | `board_list_gates` | List a task's gates, CI and review, with the CI verdict each holds so far and its `on_pass` / `on_fail` columns. |
-| `board_list_activity` | The board's activity feed: column moves (from and to), comments, archiving, files, Waits and workflow starts and ends, with the actor's type and name. Filter by event types, task (number or id), a `from` / `until` window, the column a `task_moved` went to (it keeps only `task_moved` events, so with `event_types` that leave out `task_moved` it returns no rows) and the actor type; page with `limit` / `offset`, newest or oldest first. Tag: **Board supervision**. |
+| `board_list_activity` | The project's activity feed (with `board`, the activity of that board's columns and of no task): column moves (from and to), comments, archiving, files, Waits and workflow starts and ends, with the actor's type and name. Filter by event types, task (number or id), a `from` / `until` window, the column a `task_moved` went to (it keeps only `task_moved` events, so with `event_types` that leave out `task_moved` it returns no rows) and the actor type; page with `limit` / `offset`, newest or oldest first. Tag: **Board supervision**. |
 | `board_get_task_analytics` | What the task's **Analytics** tab shows: cost, token and time totals, Waits, the breakdown by workflow, and tool usage by workflow and step. Tag: **Board supervision**. |
 | `board_get_task_runs` | Every workflow run of a task, newest first and paged: workflow, state, start, end, duration, cost, error, and each step run with its retries, error and session id. Tag: **Board supervision**. |
 | `session_list` / `session_log` | List the project's other sessions, and read the tail of one (default 20 lines, up to 2000). Sessions their owner keeps private are hidden. Tag: **Session supervision**. |

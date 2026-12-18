@@ -8,8 +8,8 @@ class DecodesHtmlEntitiesTest < ActiveSupport::TestCase
     step = create(:step, workflow: workflow, name: "Plan &amp; release next batch")
     sub_step = create(:sub_step, step: step, name: "Reconcile &lt;plan&gt; &quot;vs&quot; board &#39;n&#39; code")
     board = Board.create!(name: "Board", project: workflow.scope)
-    column = BoardColumn.create!(name: "Backlog", board: board, position: 1)
-    task = BoardTask.create!(title: "History &amp; settlement detail", board: board, board_column: column)
+    column = create(:board_column, board: board, name: "Backlog", position: 1)
+    task = BoardTask.create!(title: "History &amp; settlement detail", board_column: column)
 
     assert_equal "QA & Merge", workflow.reload.name
     assert_equal "Plan & release next batch", step.reload.name

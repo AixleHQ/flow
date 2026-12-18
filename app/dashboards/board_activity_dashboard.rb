@@ -5,7 +5,7 @@ require "administrate/base_dashboard"
 class BoardActivityDashboard < Administrate::BaseDashboard
   ATTRIBUTE_TYPES = {
     id: Field::Number.with_options(searchable: true),
-    board: Field::BelongsTo,
+    project: Field::BelongsTo,
     board_task: Field::BelongsTo.with_options(optional: true),
     actor: Field::BelongsTo.with_options,
     # Sourced from the model so the filter list can't drift from the enum.
@@ -23,7 +23,7 @@ class BoardActivityDashboard < Administrate::BaseDashboard
 
   COLLECTION_ATTRIBUTES = %i[
     id
-    board
+    project
     board_task
     event_type
     actor_type
@@ -33,7 +33,7 @@ class BoardActivityDashboard < Administrate::BaseDashboard
 
   SHOW_PAGE_ATTRIBUTES = %i[
     id
-    board
+    project
     board_task
     actor
     event_type

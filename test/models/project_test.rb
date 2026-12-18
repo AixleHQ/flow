@@ -237,14 +237,19 @@ class ProjectTest < ActiveSupport::TestCase
     end
   end
 
-  # Regression for PALAD-AI-RAILS-2M: board must be destroyed before workflows so
+  # Regression for PALAD-AI-RAILS-2M: columns must be destroyed before workflows so
   # ColumnWorkflowBindings (and column_transitions) are cleared first.
-  test "destroy! succeeds when a workflow is bound to a board column" do
+  test "destroy! succeeds when a workflow is bound to a column shared by two boards" do
     board = create(:board, project: @project)
+    other_board = create(:board, project: @project)
     column = create(:board_column, board: board)
+    other_board.place!(column)
+    create(:board_column, project: @project, name: "Icebox")
     workflow = create(:workflow, scope: @project)
     binding = ColumnWorkflowBinding.create!(board_column: column, workflow: workflow, trigger_mode: :manual)
-    task = create(:board_task, board: board, board_column: column)
+    task = create(:board_task, board_column: column)
+    create(:board_task, board_column: column, archived_at: 1.day.ago)
+    BoardVisit.record!(@project_owner, board)
     run = create(:workflow_run, workflow: workflow, project: @project, user: @project_owner, board_task: task)
     ColumnTransition.create!(
       board_task: task, from_column: nil, to_column: column,
@@ -252,7 +257,11 @@ class ProjectTest < ActiveSupport::TestCase
     )
 
     assert_difference -> { Project.count } => -1,
-                      -> { Board.count } => -1,
+                      -> { Board.count } => -2,
+                      -> { BoardColumn.count } => -2,
+                      -> { BoardColumnPlacement.count } => -2,
+                      -> { BoardTask.count } => -2,
+                      -> { BoardVisit.count } => -1,
                       -> { ColumnWorkflowBinding.count } => -1,
                       -> { Workflow.unscoped.where(id: workflow.id).count } => -1,
                       -> { WorkflowRun.where(id: run.id).count } => -1 do

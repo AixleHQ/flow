@@ -4,7 +4,7 @@ module PersonalTools
   class ListBoardFields < Base
     tool do
       display_name "List Board Fields"
-      description "List the fields a project's board defines for its tasks besides the built-in ones: key, " \
+      description "List the fields a project defines for its tasks besides the built-in ones: key, " \
                   "label, type (text, number, date, enum), the choices of an enum, and what the field is for. " \
                   "Tasks carry the values under `fields`, keyed by field key."
       audience :user
@@ -15,11 +15,12 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :index?, policy: Web::Company::Projects::Board::FieldsPolicy, project: project)
-      board = project.board
-      return error("This project has no board — create one with setup_board") unless board
+      authorize!(project, :index?, policy: Web::Company::Projects::Board::FieldsPolicy, project: project)
+      require_a_board!(project)
 
-      success(project_id: project.id, fields: board.board_fields.map { |field| payload(field) })
+      success(project_id: project.id, fields: project.board_fields.map { |field| payload(field) })
+    rescue Boards::Error => e
+      error(e.message)
     end
 
     private

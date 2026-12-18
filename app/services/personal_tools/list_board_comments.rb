@@ -19,8 +19,8 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :index?, policy: Web::Company::Projects::Board::Task::CommentsPolicy, project: project)
-      task = find_task(project.board&.board_tasks)
+      authorize!(project, :index?, policy: Web::Company::Projects::Board::Task::CommentsPolicy, project: project)
+      task = find_task(project.board_tasks)
       return error(task_not_found) unless task
 
       rows = task.task_comments.with_details.order(created_at: :desc).limit(LIMIT).map do |c|

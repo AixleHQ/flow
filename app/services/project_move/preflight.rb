@@ -275,7 +275,7 @@ module ProjectMove
 
     def assignee_ids = assignment_counts.keys
 
-    def project_tasks = BoardTask.joins(:board).where(boards: { project_id: project.id })
+    def project_tasks = project.board_tasks
 
     def detached_integration_row(integration)
       row = { "id" => integration.id, "name" => integration.name, "provider" => integration.provider.to_s,

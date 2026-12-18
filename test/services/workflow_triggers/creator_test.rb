@@ -31,12 +31,19 @@ class WorkflowTriggers::CreatorTest < ActiveSupport::TestCase
     assert_raises(WorkflowTriggers::Creator::BoardMissingError) { create_trigger("column", board_column_id: 1) }
   end
 
-  test "column trigger only binds columns of the project's own board" do
+  test "column trigger only binds the project's own columns" do
     create(:board, project: @project)
     other_project = create(:project, company: @project.company, owner: @user)
     foreign_column = create(:board_column, board: create(:board, project: other_project))
 
     assert_raises(ActiveRecord::RecordNotFound) { create_trigger("column", board_column_id: foreign_column.id) }
+  end
+
+  test "column trigger binds a column of any of the project's boards" do
+    create(:board, project: @project)
+    column = create(:board_column, board: create(:board, project: @project))
+
+    assert_equal column, create_trigger("column", board_column_id: column.id).trigger.board_column
   end
 
   test "chat and schedule triggers get their fixed event types" do

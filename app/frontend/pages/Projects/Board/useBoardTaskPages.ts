@@ -69,6 +69,8 @@ interface UseBoardTaskPagesResult<T extends PagedTask> {
   loadMore: (columnId: number) => void;
   /** Whether the board is currently reading filtered results from the server. */
   filtered: boolean;
+  /** Whether the tasks shown answer the filters as they are now, not an earlier set still on screen. */
+  settled: boolean;
 }
 
 interface ColumnPage<T> {
@@ -275,6 +277,7 @@ export function useBoardTaskPages<T extends PagedTask>({
   // The filters `queryTasks` answers: a column that fails to refresh may keep its cards only
   // while they are still the ones asked for.
   const answeredFilterRef = useRef<string | null>(null);
+  const [answeredKey, setAnsweredKey] = useState<string | null>(null);
   const [loading, setLoading] = useState<Record<number, boolean>>({});
 
   const extraTasksRef = useRef<T[]>(extraTasks);
@@ -385,6 +388,7 @@ export function useBoardTaskPages<T extends PagedTask>({
       setQueryTotals((prev) =>
         Object.fromEntries(targets.map((id, i) => [id, pages[i]?.total ?? (unread.has(id) ? (prev[id] ?? 0) : 0)])),
       );
+      setAnsweredKey(filterKey);
     });
 
     return () => {
@@ -423,5 +427,7 @@ export function useBoardTaskPages<T extends PagedTask>({
     };
   }, [enabled, filtered, baseTasks, pageSize, fetchPage]);
 
-  return { tasks, setTasks, pinMove, settleMove, counts, hasMore, loading, loadMore, filtered };
+  const settled = !filtered || answeredKey === filterKey;
+
+  return { tasks, setTasks, pinMove, settleMove, counts, hasMore, loading, loadMore, filtered, settled };
 }

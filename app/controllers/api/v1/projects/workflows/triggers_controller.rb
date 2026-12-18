@@ -216,8 +216,8 @@ module Api
 
           def column_bindings(workflow)
             ColumnWorkflowBinding
-              .joins(board_column: :board)
-              .where(boards: { project_id: current_project.id }, workflow_id: workflow.id)
+              .joins(:board_column)
+              .where(board_columns: { project_id: current_project.id }, workflow_id: workflow.id)
           end
         end
       end

@@ -64,6 +64,7 @@ module Templates
 
       @errors << "the template installs nothing — add at least one agent, skill, server, tool, file, variable, board or workflow" if @package.empty?
       check_unique_keys
+      check_boards
       check_step_references
       check_depends_on
       check_reasoning_efforts
@@ -94,7 +95,12 @@ module Templates
 
     def check_unique_keys
       %w[agents skills mcp_servers tools assets workflows].each { |section| check_unique(keys(section), section) }
-      check_unique(Array(@package.board&.dig("columns")).pluck("key"), "board.columns")
+      columns_label = @definition.key?("columns") ? "columns" : "board.columns"
+      check_unique(@package.columns.pluck("key"), columns_label)
+      # A project's column and board names are unique, compared as BoardColumn.named and Board compare them.
+      check_unique_names(@package.columns.pluck("name"), columns_label)
+      check_unique(@package.boards.pluck("key"), "boards")
+      check_unique_names(@package.boards.pluck("name"), "boards")
       check_unique(Array(@package.requires["repositories"]).pluck("key"), "requires.repositories")
       check_unique(@package.inputs.pluck("key"), "inputs")
       check_unique(@package.variables.pluck("name") + @package.secrets.pluck("name"), "config items")
@@ -105,6 +111,30 @@ module Templates
 
     def check_unique(values, label)
       values.tally.select { |_, n| n > 1 }.each_key { |value| @errors << "#{label}: duplicate key #{value}" }
+    end
+
+    def check_unique_names(names, label)
+      names.group_by { |name| name.to_s.strip.downcase }.each_value do |same|
+        @errors << "#{label}: duplicate name #{same.first.strip}" if same.size > 1
+      end
+    end
+
+    # A board holds columns of the template, and a key a project can take. A package
+    # with several boards leaves `board` out; with one it may repeat that board, as the
+    # exporter does for older installations, and then both must say the same.
+    def check_boards
+      columns = @package.columns.pluck("key")
+      @package.boards.each do |board|
+        @errors << "board #{board['key']}: key #{board['key']} is reserved" if Board::RESERVED_KEYS.include?(board["key"])
+        unknown_refs(board["columns"], columns, "board #{board['key']} columns")
+      end
+      return unless @definition.key?("boards") && @package.board
+
+      only = @package.boards.first
+      by_key = @package.columns.index_by { |column| column["key"] }
+      same = @package.boards.one? && [ nil, only["name"] ].include?(@package.board["name"]) &&
+             Array(@package.board["columns"]) == only["columns"].map { |key| by_key[key] }
+      @errors << "board: must repeat the template's only board and its columns, or be left out" unless same
     end
 
     def check_step_references
@@ -184,7 +214,11 @@ module Templates
     end
 
     def check_triggers
-      columns = Array(@package.board&.dig("columns")).pluck("key")
+      columns = @package.columns.pluck("key")
+      column_triggers = @package.section("triggers").select { |trigger| trigger["kind"] == "column" }
+      column_triggers.pluck("column").tally.select { |_, n| n > 1 }.each_key do |column|
+        @errors << "triggers: column #{column} has more than one column trigger; a column runs one workflow"
+      end
       @package.section("triggers").each_with_index do |trigger, index|
         label = "triggers[#{index}]"
         unknown_refs(Array(trigger["workflow"]), keys("workflows"), "#{label} workflow")
@@ -324,17 +358,17 @@ module Templates
     end
 
     # Gates::Route finds the column by its exact name when the agent opens the gate, and
-    # refuses one that is not on the board, so a template with a board routes to its own
+    # refuses one that is not in the project, so a template with boards routes to its own
     # columns.
     def check_gate_routes
-      columns = Array(@package.board&.dig("columns")).pluck("name")
+      columns = @package.columns.pluck("name")
       return if columns.empty?
 
       Validator.gate_routes(@package).each do |route|
         next if columns.include?(route.column)
 
         @errors << "workflow #{route.workflow} step #{route.step}: #{route.param} names column " \
-                   "#{route.column.inspect}, which is not on the template's board"
+                   "#{route.column.inspect}, which is not one of the template's columns"
       end
     end
 

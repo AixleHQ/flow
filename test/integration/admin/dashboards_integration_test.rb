@@ -53,8 +53,8 @@ module Admin
       @collaborator = create(:project_collaborator, project: @project, user: @collaborator_user)
       @task_comment = create(:task_comment, board_task: @task, author: @user)
       @task_asset = create(:task_asset, board_task: @task, author: @user)
-      @activity = BoardActivity.create!(board: @board, board_task: @task, actor: @user, event_type: :task_created, actor_type: :human)
-      @preset = BoardViewPreset.create!(board: @board, user: @user, name: "Mine", filters: { "columns" => [] }, shared: false)
+      @activity = BoardActivity.create!(project: @project, board_task: @task, actor: @user, event_type: :task_created, actor_type: :human)
+      @preset = BoardViewPreset.create!(project: @project, user: @user, name: "Mine", filters: { "columns" => [] }, shared: false)
       @transition = ColumnTransition.create!(board_task: @task, from_column: nil, to_column: @column, actor: @user, actor_type: :human)
       @binding = ColumnWorkflowBinding.create!(board_column: @column, workflow: @workflow, trigger_mode: :manual, cooldown_seconds: 0)
       @usage = UsageStatistic.create!(

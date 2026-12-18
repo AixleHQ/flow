@@ -18,7 +18,7 @@ class BoardActivityChanges
   ASSIGNEE_FIELDS = %w[assignee_id assignee_team_id].freeze
   FIELD_PREFIX = "field:"
 
-  # `field_labels` (field key => label) is the board's, read once by a caller that lists many
+  # `field_labels` (field key => label) is the project's, read once by a caller that lists many
   # activities; without it, the first field label costs a query of its own.
   def initialize(activity, field_labels: nil)
     @activity = activity
@@ -65,7 +65,7 @@ class BoardActivityChanges
   end
 
   def board_field_label(key)
-    @field_labels ||= BoardField.labels_for(@activity.board_id)
+    @field_labels ||= BoardField.labels_for(@activity.project_id)
     @field_labels.fetch(key) { key.humanize }
   end
 
@@ -82,7 +82,7 @@ class BoardActivityChanges
     when "assignee" then value
     when "task_type", "priority" then value.to_s.humanize
     when "parent_task_id" then task_reference(value)
-    when "board_column_id" then @activity.board.board_columns.find_by(id: value)&.name || "Deleted column"
+    when "board_column_id" then @activity.project.board_columns.find_by(id: value)&.name || "Deleted column"
     else value.is_a?(Array) ? value.join(", ") : value.to_s
     end
   end
@@ -100,7 +100,7 @@ class BoardActivityChanges
   end
 
   def task_reference(id)
-    task = @activity.board.board_tasks.find_by(id: id)
+    task = @activity.project.board_tasks.find_by(id: id)
     task ? "##{task.number} #{task.title}" : "Deleted task"
   end
 end

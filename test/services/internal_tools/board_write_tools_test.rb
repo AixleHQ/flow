@@ -47,15 +47,30 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_equal "In Dev", data["column"]
   end
 
-  test "board_create_task defaults to first column" do
+  test "board_create_task finds the column by name whatever its case and spaces" do
     result = InternalTools::BoardCreateTask.new(
-      params: { title: "Default column task" },
+      params: { title: "Loose name", column_name: "  in dev " },
       session: @session
     ).execute
 
     assert_equal 0, result[:exit_code]
-    data = JSON.parse(result[:stdout])
-    assert_equal "Backlog", data["column"]
+    assert_equal "In Dev", JSON.parse(result[:stdout])["column"]
+  end
+
+  test "board_create_task without a column names the project's boards and columns and creates nothing" do
+    review = create(:board, project: @project, name: "Review", key: "REV")
+    review.place!(@col3)
+    create(:board_column, project: @project, name: "Icebox")
+
+    result = assert_no_difference(-> { BoardTask.count }) do
+      InternalTools::BoardCreateTask.new(params: { title: "Where?" }, session: @session).execute
+    end
+
+    assert_equal 1, result[:exit_code]
+    assert_equal Boards::ColumnRequired.new(@project).message, result[:stderr]
+    assert_includes result[:stderr], "- #{@board.name} (#{@board.key}): Backlog, In Dev, QA"
+    assert_includes result[:stderr], "- Review (REV): QA"
+    assert_includes result[:stderr], "- Not on any board: Icebox"
   end
 
   test "board_create_task assigns the task on creation" do
@@ -63,7 +78,7 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     @project.add_collaborator(member)
 
     result = InternalTools::BoardCreateTask.new(
-      params: { title: "Assigned on create", assignee_id: member.id },
+      params: { title: "Assigned on create", column_name: "Backlog", assignee_id: member.id },
       session: @session
     ).execute
 
@@ -76,7 +91,7 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     outsider = create(:user, :with_company)
 
     result = InternalTools::BoardCreateTask.new(
-      params: { title: "Nope", assignee_id: outsider.id },
+      params: { title: "Nope", column_name: "Backlog", assignee_id: outsider.id },
       session: @session
     ).execute
 
@@ -85,14 +100,15 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_not BoardTask.exists?(title: "Nope")
   end
 
-  test "board_create_task returns error for unknown column" do
+  test "board_create_task names the project's boards when the column is unknown" do
     result = InternalTools::BoardCreateTask.new(
       params: { title: "Task", column_name: "Nonexistent" },
       session: @session
     ).execute
 
     assert_equal 1, result[:exit_code]
-    assert_includes result[:stderr], "not found"
+    assert_equal "Column 'Nonexistent' not found in this project.\n#{Boards::Instructions.block(@project)}", result[:stderr]
+    assert_includes result[:stderr], "### Boards"
   end
 
   test "board_create_task into a column with an auto workflow starts that workflow for the session's user" do
@@ -188,7 +204,8 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
 
   test "board_create_task tells the person it assigns the card to, naming the agent" do
     perform_enqueued_jobs(only: Notifications::FanOutJob) do
-      InternalTools::BoardCreateTask.new(params: { title: "For you", assignee_id: assignee_on_card.id }, session: @session).execute
+      InternalTools::BoardCreateTask.new(params: { title: "For you", column_name: "Backlog", assignee_id: assignee_on_card.id },
+                                         session: @session).execute
     end
 
     assigned = Notification.find_by!(user: assignee_on_card, kind: "task.assigned")
@@ -196,7 +213,7 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
   end
 
   test "board_create_task records the task_created activity as an agent's and the session's user as its creator" do
-    result = InternalTools::BoardCreateTask.new(params: { title: "Agent card" }, session: @session).execute
+    result = InternalTools::BoardCreateTask.new(params: { title: "Agent card", column_name: "Backlog" }, session: @session).execute
 
     assert_equal 0, result[:exit_code]
     task = BoardTask.find(JSON.parse(result[:stdout])["id"])
@@ -228,13 +245,13 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_equal [ "Test task", "Renamed" ], activity.metadata.dig("changes", "title")
   end
 
-  test "an agent reads the board's fields, writes their values and finds tasks by them" do
-    @board.board_fields.create!(label: "Start date", field_type: "date")
-    @board.board_fields.create!(label: "Stage", field_type: "enum", options: %w[pilot live])
+  test "an agent reads the project's fields, writes their values and finds tasks by them" do
+    @project.board_fields.create!(label: "Start date", field_type: "date")
+    @project.board_fields.create!(label: "Stage", field_type: "enum", options: %w[pilot live])
     info = JSON.parse(InternalTools::BoardGetBoardInfo.new(params: {}, session: @session).execute[:stdout])
     assert_equal %w[start_date stage], info["fields"].pluck("key")
 
-    created = InternalTools::BoardCreateTask.new(params: { title: "Pilot", fields: { "stage" => "pilot" } },
+    created = InternalTools::BoardCreateTask.new(params: { title: "Pilot", column_name: "Backlog", fields: { "stage" => "pilot" } },
                                                  session: @session).execute
     assert_equal({ "stage" => "pilot" }, JSON.parse(created[:stdout])["fields"])
 
@@ -332,7 +349,8 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     listed = JSON.parse(InternalTools::BoardListMembers.new(params: {}, session: @session).execute[:stdout])["teams"]
     assert_equal [ { "id" => team.id, "name" => "Planner", "strategy" => "priority", "member_ids" => [ member.id ] } ], listed
 
-    created = InternalTools::BoardCreateTask.new(params: { title: "Plan", assignee_team_id: team.id }, session: @session).execute
+    created = InternalTools::BoardCreateTask.new(params: { title: "Plan", column_name: "Backlog", assignee_team_id: team.id },
+                                                 session: @session).execute
     assert_equal team.id, JSON.parse(created[:stdout])["assignee_team_id"]
   end
 
@@ -463,6 +481,42 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
 
   # === board_add_comment ===
 
+  test "board_move_task records the run that moved the task, for its Journey" do
+    InternalTools::BoardMoveTask.new(params: { task_id: @task.id, column_name: "QA" }, session: @session).execute
+
+    transition = @task.column_transitions.sole
+    assert_equal [ @col3, @workflow_run ], [ transition.to_column, transition.workflow_run ]
+  end
+
+  test "board_move_task and board_create_task with a board refuse a column that board does not hold" do
+    qa = create(:board, project: @project, name: "QA board", key: "QAB")
+    qa.place!(@col3)
+
+    error = assert_raises(Boards::ColumnOffBoard) do
+      InternalTools::BoardMoveTask.new(params: { task_id: @task.id, column_name: "In Dev", board: "qab" },
+                                       session: @session).execute
+    end
+    assert_equal %(column "In Dev" is not on board QAB; it is on #{@board.label}.), error.message
+    assert_raises(Boards::ColumnOffBoard) do
+      InternalTools::BoardCreateTask.new(params: { title: "X", column_name: "Backlog", board: "QAB" },
+                                         session: @session).execute
+    end
+
+    moved = InternalTools::BoardMoveTask.new(params: { task_id: @task.id, column_name: "QA", board: "QAB" },
+                                             session: @session).execute
+    assert_equal 0, moved[:exit_code]
+    assert_equal @col3, @task.reload.board_column
+  end
+
+  test "an unknown board key names the project's boards" do
+    error = assert_raises(Boards::UnknownBoard) do
+      InternalTools::BoardMoveTask.new(params: { task_id: @task.id, column_name: "QA", board: "OPS" },
+                                       session: @session).execute
+    end
+
+    assert_equal "no board OPS: this project has #{@board.label}.", error.message
+  end
+
   test "board_add_comment creates comment on task" do
     result = InternalTools::BoardAddComment.new(
       params: { task_id: @task.id, body: "Implementation complete", tags: [ "change_log" ] },
@@ -540,7 +594,7 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_equal "Mention #{mention.id} was already answered by Claude Code (agent)", again[:stderr]
   end
 
-  test "board_answer_mention does not reach a question on another project's board" do
+  test "board_answer_mention does not reach a question in another project" do
     other = create(:project, company: @company, owner: @user)
     other_board = create(:board, project: other)
     other_task = create(:board_task, board: other_board, board_column: create(:board_column, board: other_board))
@@ -548,7 +602,7 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
 
     result = InternalTools::BoardAnswerMention.new(params: { mention_id: mention.id }, session: @session).execute
 
-    assert_equal "Mention #{mention.id} not found on this board", result[:stderr]
+    assert_equal "Mention #{mention.id} not found in this project", result[:stderr]
     assert_not mention.reload.answered?
   end
 

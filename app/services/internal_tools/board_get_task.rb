@@ -31,9 +31,9 @@ module InternalTools
         return error(refusal) unless task
       else
         require_workflow_context!
-        board = BoardContextResolver.resolve(session)
-        return error("No board available in current context") unless board
-        task = find_task(board.board_tasks.includes(:workflow_runs, :gates), default_id: workflow_run&.board_task_id)
+        project = BoardContextResolver.project(session)
+        return error("No project in the current context") unless project
+        task = find_task(project.board_tasks.includes(:workflow_runs, :gates), default_id: workflow_run&.board_task_id)
         return error(task_not_found) unless task
       end
 

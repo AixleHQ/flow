@@ -36,17 +36,14 @@ class ColumnWorkflowBinding < ApplicationRecord
   end
 
   def touch_board
-    # Skip when the board is already gone (e.g. project/board cascade destroy).
-    # Matches BoardColumn#touch_board / BoardTask#touch_board.
-    board = board_column&.board
-    BoardRefresh.request(board)
+    BoardRefresh.request_columns(board_column_id)
   end
 
   def workflow_accessible_from_project
     return unless workflow && board_column
     return errors.add(:workflow, "is a draft: columns start the live workflow") if workflow.draft?
 
-    project = board_column.board&.project
+    project = board_column.project
     return unless project
 
     unless Workflow.visible_for_project(project).exists?(id: workflow_id)

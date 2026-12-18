@@ -12,7 +12,7 @@ module Api
           workflows = current_project.workflows.active
           bindings = TriggerBinding.where(project_id: current_project.id, workflow: workflows)
                                    .includes(:created_by, :run_as_team, :workflow, :chat_conversation, :email_inbox).order(:created_at).to_a
-          columns = ColumnWorkflowBinding.joins(board_column: :board).where(boards: { project_id: current_project.id })
+          columns = ColumnWorkflowBinding.joins(:board_column).where(board_columns: { project_id: current_project.id })
                                          .where(workflow: workflows).includes(:board_column, :created_by, :workflow)
                                          .order(:created_at)
           serializer = WorkflowTriggers::Serializer.new(webhook_endpoints: WorkflowTriggers::Serializer.endpoints_for(bindings))

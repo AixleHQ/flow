@@ -213,7 +213,7 @@ Set by anyone who can change the project's settings (`Projects::SettingsPolicy#u
 | Order | The next session is the one… | Default |
 |---|---|---|
 | **Oldest work first** | whose work was filed earliest: the board task's `created_at`; with no task, the workflow run's; with no run, the session's own | new projects |
-| **Furthest along first** | whose board task sits furthest right on the board (`board_columns.position` descending, then `board_tasks.position`), then oldest work | — |
+| **Furthest along first** | whose board task sits furthest along the project's columns (their order across the boards, `BoardColumn.in_project_order`, descending, then `board_tasks.position`), then oldest work | — |
 | **Task priority first** | whose board task has the highest priority (critical, high, medium, low; none counts as medium), then oldest work | — |
 | **Order of arrival** | that joined the queue first (today) | existing projects |
 

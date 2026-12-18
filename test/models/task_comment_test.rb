@@ -7,9 +7,9 @@ class TaskCommentTest < ActiveSupport::TestCase
     @company = create(:company)
     @owner = create(:user, company: @company)
     @project = create(:project, company: @company, owner: @owner)
-    @board = Board.create!(name: "Board", project: @project)
-    @col = BoardColumn.create!(name: "Backlog", board: @board, position: 1)
-    @task = BoardTask.create!(title: "Task", board: @board, board_column: @col)
+    @board = create(:board, project: @project, name: "Board")
+    @col = create(:board_column, board: @board, name: "Backlog", position: 1)
+    @task = BoardTask.create!(title: "Task", board_column: @col)
   end
 
   test "valid with all required fields" do
@@ -123,7 +123,7 @@ class TaskCommentTest < ActiveSupport::TestCase
   end
 
   test "a reply stays on its parent's task" do
-    other = BoardTask.create!(title: "Other", board: @board, board_column: @col)
+    other = BoardTask.create!(title: "Other", board_column: @col)
     elsewhere = TaskComment.create!(body: "A", board_task: other, author: @owner)
 
     reply = TaskComment.new(body: "B", board_task: @task, author: @owner, parent: elsewhere)

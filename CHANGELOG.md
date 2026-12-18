@@ -13,8 +13,23 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Tasks**: a project can hold several boards. A board is an ordered selection of the project's columns: a column can sit on several boards, where its tasks show on each, or on none. Task numbers, task fields and saved views belong to the project, and column names are unique in it. A project with one board works as before; its board is named "Default" with the key DEF.
+- **Tasks**: deleting a column that holds tasks, archived ones included, is refused with how many tasks to move first. It used to move them to the first column.
+- **Tasks**: **New board** adds a board to a project, from columns the project already has and new ones. A switcher above the board moves between boards, each at `/board/<KEY>`; Board settings change a board's name, key and columns, and **Remove from board** takes a column off one board only. **Delete board** removes the grouping and keeps its columns, tasks and workflows; the last board cannot be deleted.
+- **Tasks**: the **Column map** shows every column of the project once, the boards that hold it, and how tasks moved between columns over the last 7, 14 or 30 days: by workflows, by people, or by automation, and where pending gates will send them.
+- **Tasks**: a **Tasks** list in the sidebar shows every task of the project across its boards, with its board and column, filtered by board, column, assignee, type, epic, task fields or a saved view. **Boards** in the sidebar opens the board.
+- **Tasks**: a task's **Journey** tab lists the columns it went through, who moved it and the workflow run that did. The task shows the boards its column is on, and the Column choice groups the columns by board.
+- **Tasks**: a board search that finds nothing on the open board lists the matches on the project's other boards, and `#12` with Enter opens task 12 wherever it is. A task moved to another board's column says where it went, with a link to that board.
+- **Profile**: the personal MCP server manages boards. `list_boards`, `create_board`, `update_board` and `delete_board` add and shape them; tools that change one board's layout take `board` (its key) once a project has more than one, and `create_board_task` always names the column.
+- **Workflows**: an agent creating a task in a step always names the column. Left out, the tool answers with every board of the project and its columns; the step's instructions carry the same list.
+- **Templates**: a template carries every board of its project, with each board's name, key and columns, and installs them all into a new project. Into a project that already has boards, the install page asks for each template board **New board** or **Merge into** one of yours, and for another name or key when the project uses the template's; columns of the same name are shared, and a shared column that already runs another workflow keeps the one you choose. A whole-project template can now go into an existing project, and `install_template` over the personal MCP server takes the same choices.
+- For operators: the release migrates every board to the project model in eight migrations, `20261218111755` to `20261218111818`, and keeps every task's number and column. To roll back, stop the new pods, then run the down migrations with the new image, newest first: `bin/rails db:migrate:down VERSION=…` for `20261218111818`, `20261218111815`, `20261218111812`, `20261218111808`, `20261218111805`, `20261218111802`, `20261218111758`, `20261218111755`. They glue each project's boards into its first board. Then deploy the previous images.
+
 ### Changed
 
+- **Tasks**: task fields are set in a Task fields card on the project's Settings page instead of from the board toolbar; members who may only view the project see them there read-only. The board page is titled Boards.
 - **Sign-in & onboarding**: the product tour tells one story: you set up a small assistant that researches a company and makes a one-page profile. It opens with a welcome, walks the project's sidebar while the agents work, opens the finished one-pager on the card, and ends with what to do next. Its 13 steps count as 13, buttons do the drag and the typing for you, and popovers no longer cover what they point at.
 - **Templates**: a click anywhere on a template's card in the catalog opens the template, not only its name.
 - **Sign-in & onboarding**: Getting started says how long the tour takes and what it builds, and marks a finished tour as **Completed** with **Replay tour**.

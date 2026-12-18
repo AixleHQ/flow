@@ -43,8 +43,8 @@ class TaskBudgets::DefaultsTest < ActiveSupport::TestCase
     assert_equal 60, @project.task_budget_defaults.find_by!(workflow_id: @workflow.id).time_budget
   end
 
-  test "writing a default asks the board to refresh" do
-    BoardRefresh.expects(:request).with(@project.board).at_least_once
+  test "writing a default asks the project's boards to refresh" do
+    BoardRefresh.expects(:request_project).with(@project).at_least_once
 
     TaskBudgets::Defaults.replace!(project: @project, workflow: nil, limits: { time_budget: 600 })
   end

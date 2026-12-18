@@ -10,8 +10,8 @@ module Pages
       @company = create(:company)
       @owner = create(:user, company: @company, name: "Dana Kim")
       @project = create(:project, company: @company, owner: @owner)
-      board = create(:board, project: @project)
-      @task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+      @board = create(:board, project: @project)
+      @task = create(:board_task, board_column: create(:board_column, board: @board))
       @workflow = create(:workflow, scope: @project)
       @step = create(:step, workflow: @workflow)
       @page = create(:page, :published, project: @project, title: "Launch plan")
@@ -108,7 +108,7 @@ module Pages
       column = @task.board_column
       own = create(:workflow, scope: @project)
       ColumnWorkflowBinding.create!(board_column: column, workflow: own, trigger_mode: :auto, cooldown_seconds: 0)
-      design = create(:board_column, board: column.board, name: "Design")
+      design = create(:board_column, board: @board, name: "Design")
       design_workflow = create(:workflow, scope: @project)
       ColumnWorkflowBinding.create!(board_column: design, workflow: design_workflow, trigger_mode: :auto,
                                     cooldown_seconds: 0)
@@ -130,7 +130,7 @@ module Pages
       column = @task.board_column
       own = create(:workflow, scope: @project)
       ColumnWorkflowBinding.create!(board_column: column, workflow: own, trigger_mode: :auto, cooldown_seconds: 0)
-      elsewhere = create(:board_column, board: column.board)
+      elsewhere = create(:board_column, board: @board)
       review = Reviews.open!(page: @page, session: session_for("non_interactive"),
                              route: { on_pass_column: elsewhere, on_fail_column: elsewhere })
 

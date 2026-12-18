@@ -80,7 +80,7 @@ class PullRequests::TriggerSupportTest < ActiveSupport::TestCase
   end
 
   test "existing_task lands on the task whose run opened the pull request" do
-    task = create(:board_task, board: @column.board, board_column: @column, title: "Retries")
+    task = create(:board_task, board_column: @column, title: "Retries")
     opener = create(:workflow_run, :completed, workflow: @workflow, project: @project, board_task: task)
     PullRequestOperation.create!(integration: @integration, repository: @repository, operation: "create", operation_key: "k",
                                  request_digest: "d", state: :succeeded, pull_request_number: "12", workflow_run_id: opener.id,
@@ -108,7 +108,7 @@ class PullRequests::TriggerSupportTest < ActiveSupport::TestCase
   end
 
   test "a pull request an agent opened and linked is the one a trigger event finds, once" do
-    task = create(:board_task, board: @column.board, board_column: @column, title: "Retries")
+    task = create(:board_task, board_column: @column, title: "Retries")
     run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, board_task: task)
     pull_request = PullRequests::PullRequest.new(number: 12, url: "https://github.com/acme/api/pull/12", title: "Add retries",
                                                  description: nil, state: "open", draft: false, source_branch: "f",

@@ -76,7 +76,8 @@ the same persona can run on any of them.
 
 ## Where things live
 
-- **Work** — [Tasks](/docs/tasks), [Workflows](/docs/running-workflows),
+- **Work** — [Boards](/docs/tasks), the [Tasks list](/docs/tasks#the-tasks-list),
+  [Workflows](/docs/running-workflows),
   [Sessions & Runs](/docs/sessions-and-runs), [Assets](/docs/assets),
   [Pages and reviews](/docs/pages)
 - **Resources** — [Agent personas](/docs/personas),

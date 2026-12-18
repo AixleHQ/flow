@@ -45,7 +45,7 @@ module TenantScope
       # A tracker belongs to exactly one project. A project-less session has none.
       project ? ProjectTracker.for_project(project) : ProjectTracker.none
     when "BoardColumn"
-      project ? BoardColumn.joins(:board).where(boards: { project_id: project.id }) : BoardColumn.none
+      project ? BoardColumn.where(project_id: project.id) : BoardColumn.none
     else
       raise ArgumentError, "no tenant rule for #{klass.name}"
     end
