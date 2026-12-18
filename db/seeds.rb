@@ -209,6 +209,17 @@ puts "Board seeded: #{demo_board.label} (#{demo_board.board_columns.count} colum
 # these resources now live at the project level. System-scoped platform tools are
 # still reconciled above via Tools::Reconciler.
 
+# The worker mirrors the template catalog hourly, so a fresh install would show no
+# templates for up to an hour. Best effort: a failure here (no network, GitHub's
+# anonymous rate limit) leaves it to the worker rather than failing the setup.
+if Rails.env.development? && !CatalogTemplate.exists?
+  begin
+    puts "Template catalog synced: #{Templates::CatalogSync.call}"
+  rescue StandardError => e
+    puts "Template catalog not synced (#{e.message}); the worker syncs it within the hour."
+  end
+end
+
 puts "Seed data created successfully!"
 puts ""
 puts "========== QUICK START =========="

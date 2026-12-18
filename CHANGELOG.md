@@ -63,6 +63,7 @@ governance, community health — carry none.
 - **Integrations**: a Slack workspace that stops answering no longer holds a request or a run for a minute or more: calls to Slack give up after 15 seconds, and an agent is told that a message Slack did not confirm may still have been posted.
 - **Integrations**: a file from Slack or Teams whose download is cut off is no longer saved to the project as if it were whole. A Slack download is tried again up to twice before the file is left out.
 - **Tasks**: on a filtered board, a column whose refresh fails keeps the cards it showed instead of emptying.
+- Local setup: a fresh `make setup` fills the template catalog while it seeds the database, so the templates are there at the first sign-in instead of after the worker's hourly sync.
 - Local setup: `make setup` and `make up` replace the example's placeholder `ADMIN_PASSWORD` in a `.env.development` copied by hand with a random password, so no local install signs in with the password published in `.env.example`. A password you set yourself stays.
 
 ### Changed
