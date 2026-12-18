@@ -19,7 +19,23 @@ module Slack
       end
     end
 
+    # Slack never answered: the connection failed or timed out. The call may or may
+    # not have reached Slack, so a caller that retries a send can post twice.
+    class Unreachable < Error
+      def initialize(message = "Slack could not be reached")
+        super
+      end
+    end
+
     BASE = "https://slack.com/api"
+
+    # The read timeout is per read, not for the whole body, so a large file that keeps
+    # arriving is not cut off.
+    OPEN_TIMEOUT = 5
+    READ_TIMEOUT = 15
+    # Slack gives an interaction three seconds, for our answer and for its trigger_id alike.
+    # The open timeout counts twice, for TCP and for TLS.
+    INTERACTION_TIMEOUTS = { open_timeout: 0.6, timeout: 1.5 }.freeze
 
     class << self
       # Exchange an OAuth authorization code for a per-workspace bot token.
@@ -48,18 +64,20 @@ module Slack
       # Open a modal for the person who just acted: `trigger_id` comes with the
       # shortcut or slash command and is valid for three seconds, once.
       def open_view(token:, trigger_id:, view:)
-        post_json("views.open", token: token, payload: { trigger_id: trigger_id, view: view })
+        post_json("views.open", token: token, payload: { trigger_id: trigger_id, view: view },
+                                **INTERACTION_TIMEOUTS)
       end
 
       # Post a message as the bot. `blocks` (Block Kit) and `thread_ts` (reply in
       # a thread) are optional; `reply_broadcast` additionally surfaces a threaded
       # reply in the channel. Requires the chat:write scope. Returns the posted
       # message's coordinates — `ts` is what chat.update/chat.delete address later.
-      def post_message(token:, channel:, text:, thread_ts: nil, blocks: nil, reply_broadcast: nil)
+      # `in_interaction` is for a post made before answering Slack's own request.
+      def post_message(token:, channel:, text:, thread_ts: nil, blocks: nil, reply_broadcast: nil, in_interaction: false)
         post_json("chat.postMessage", token: token, payload: {
           channel: channel, text: text, thread_ts: thread_ts, blocks: blocks,
           reply_broadcast: reply_broadcast
-        }.compact)
+        }.compact, **(in_interaction ? INTERACTION_TIMEOUTS : {}))
       end
 
       # A message only `user` sees, in the channel (and thread) given. Requires chat:write.
@@ -145,15 +163,22 @@ module Slack
       # under-reports a file's size can't OOM the worker).
       def download_file(url:, token:, max_bytes: nil)
         buffer = +"" if max_bytes
-        resp = Faraday.new do |f|
-          f.request :retry, max: 2, interval: 0.2
-          f.adapter Faraday.default_adapter
-        end.get(url) do |req|
-          req.headers["Authorization"] = "Bearer #{token}"
-          if max_bytes
-            req.options.on_data = proc do |chunk, _overall|
-              buffer << chunk
-              raise Error, "file_exceeds_size_cap" if buffer.bytesize > max_bytes
+        # A retried GET starts the body over; chunks kept from the failed try would
+        # be followed by the whole file again.
+        discard_partial = ->(**) { buffer&.clear }
+        resp = guard_transport do
+          Faraday.new(request: { open_timeout: OPEN_TIMEOUT, timeout: READ_TIMEOUT }) do |f|
+            f.request :retry, max: 2, interval: 0.2, retry_block: discard_partial,
+                              exceptions: [ Faraday::TimeoutError, Faraday::ConnectionFailed, Faraday::SSLError ]
+            # By default Net::HTTP hands over a body the connection cut short as a whole one.
+            f.adapter(:net_http) { |http| http.ignore_eof = false }
+          end.get(url) do |req|
+            req.headers["Authorization"] = "Bearer #{token}"
+            if max_bytes
+              req.options.on_data = proc do |chunk, _overall|
+                buffer << chunk
+                raise Error, "file_exceeds_size_cap" if buffer.bytesize > max_bytes
+              end
             end
           end
         end
@@ -179,47 +204,63 @@ module Slack
         body << content.to_s.b
         body << "\r\n--#{boundary}--\r\n".b
 
-        resp = Faraday.new do |f|
-          f.request :retry, max: 2, interval: 0.2
-          f.adapter Faraday.default_adapter
-        end.post(upload_url) do |req|
-          req.headers["Content-Type"] = "multipart/form-data; boundary=#{boundary}"
-          req.body = body
+        resp = guard_transport do
+          Faraday.new(request: { open_timeout: OPEN_TIMEOUT, timeout: READ_TIMEOUT }) do |f|
+            f.request :retry, max: 2, interval: 0.2
+            f.adapter Faraday.default_adapter
+          end.post(upload_url) do |req|
+            req.headers["Content-Type"] = "multipart/form-data; boundary=#{boundary}"
+            req.body = body
+          end
         end
         raise Error, "file_upload_failed_#{resp.status}" unless resp.success?
       end
 
       def post_form(path, params)
-        resp = connection.post(path) do |req|
-          req.headers["Content-Type"] = "application/x-www-form-urlencoded"
-          req.body = URI.encode_www_form(params.compact)
+        resp = guard_transport do
+          connection.post(path) do |req|
+            req.headers["Content-Type"] = "application/x-www-form-urlencoded"
+            req.body = URI.encode_www_form(params.compact)
+          end
         end
         parse!(resp)
       end
 
       def post(path, token:, params: {})
-        resp = connection.post(path) do |req|
-          req.headers["Authorization"] = "Bearer #{token}"
-          req.headers["Content-Type"] = "application/x-www-form-urlencoded"
-          req.body = URI.encode_www_form(params.compact)
+        resp = guard_transport do
+          connection.post(path) do |req|
+            req.headers["Authorization"] = "Bearer #{token}"
+            req.headers["Content-Type"] = "application/x-www-form-urlencoded"
+            req.body = URI.encode_www_form(params.compact)
+          end
         end
         parse!(resp)
       end
 
-      def post_json(path, token:, payload:)
-        resp = connection.post(path) do |req|
-          req.headers["Authorization"] = "Bearer #{token}"
-          req.headers["Content-Type"] = "application/json; charset=utf-8"
-          req.body = payload.to_json
+      def post_json(path, token:, payload:, open_timeout: OPEN_TIMEOUT, timeout: READ_TIMEOUT)
+        resp = guard_transport do
+          connection(open_timeout: open_timeout, timeout: timeout).post(path) do |req|
+            req.headers["Authorization"] = "Bearer #{token}"
+            req.headers["Content-Type"] = "application/json; charset=utf-8"
+            req.body = payload.to_json
+          end
         end
         parse!(resp)
       end
 
-      def connection
-        Faraday.new(url: BASE) do |f|
+      def connection(open_timeout: OPEN_TIMEOUT, timeout: READ_TIMEOUT)
+        Faraday.new(url: BASE, request: { open_timeout: open_timeout, timeout: timeout }) do |f|
           f.request :retry, max: 2, interval: 0.2
           f.adapter Faraday.default_adapter
         end
+      end
+
+      # Callers handle Slack::Client::Error; a transport failure that escaped as a
+      # Faraday error went past all of them.
+      def guard_transport
+        yield
+      rescue Faraday::Error
+        raise Unreachable
       end
 
       # Slack always returns HTTP 200 with an { "ok": bool, "error": "..." } body.

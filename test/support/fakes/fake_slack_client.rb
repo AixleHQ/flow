@@ -62,6 +62,8 @@ class FakeSlackClient
   # An exception chat.postMessage and the file upload raise instead of answering,
   # e.g. Slack::Client::Error.new("not_in_channel") or a RateLimited.
   attr_accessor :send_error
+  # An exception chat.delete raises instead of answering.
+  attr_accessor :delete_error
 
   def initialize
     @oauth_exchanges  = []
@@ -114,7 +116,7 @@ class FakeSlackClient
 
   # chat.postMessage — { ok, channel, ts, message }. Slack::Notifier reads `ts`
   # out of this to address the message later and to thread file uploads under it.
-  def post_message(token:, channel:, text: nil, thread_ts: nil, blocks: nil, reply_broadcast: nil)
+  def post_message(token:, channel:, text: nil, thread_ts: nil, blocks: nil, reply_broadcast: nil, in_interaction: false)
     raise send_error if send_error
 
     ts = next_ts
@@ -123,7 +125,7 @@ class FakeSlackClient
     # timestamp it got back (thread a follow-up under it, report it to the agent).
     @posted_messages << {
       token: token, channel: channel, text: text, thread_ts: thread_ts, blocks: blocks,
-      reply_broadcast: reply_broadcast, ts: ts
+      reply_broadcast: reply_broadcast, in_interaction: in_interaction, ts: ts
     }
     {
       "ok"      => true,
@@ -188,6 +190,8 @@ class FakeSlackClient
 
   # chat.delete — { ok, channel, ts }.
   def delete_message(token:, channel:, ts:)
+    raise delete_error if delete_error
+
     @deleted_messages << { token: token, channel: channel, ts: ts }
     { "ok" => true, "channel" => channel, "ts" => ts }
   end

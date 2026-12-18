@@ -340,6 +340,37 @@ module Api
           assert_equal 2, JSON.parse(response.body).length
         end
 
+        test "index answers at most 100 tasks, with or without a limit, and reports the whole count" do
+          now = Time.current
+          BoardTask.insert_all!((1..100).map do |n|
+            { board_id: @board.id, board_column_id: @col2.id, title: "Task #{n}", number: 1000 + n, position: n,
+              created_at: now, updated_at: now }
+          end)
+
+          get :index, params: { project_id: @project.id }
+          assert_response :success
+          assert_equal 100, JSON.parse(response.body).length
+          assert_equal "101", response.headers["X-Total-Count"]
+
+          get :index, params: { project_id: @project.id, limit: 5000 }
+          assert_equal 100, JSON.parse(response.body).length
+
+          get :index, params: { project_id: @project.id, limit: 100, offset: 100 }
+          assert_equal 1, JSON.parse(response.body).length
+        end
+
+        test "index treats an unreadable limit or offset as absent instead of failing" do
+          create_list(:board_task, 2, board: @board, board_column: @col2)
+
+          [ { limit: "abc" }, { limit: "0" }, { limit: "-3" }, { limit: [ "1" ] }, { offset: "-5" }, { offset: "x" },
+            { offset: (2**63).to_s } ].each do |bad|
+            get :index, params: { project_id: @project.id, board_column_id: @col2.id }.merge(bad)
+
+            assert_response :success, bad.inspect
+            assert_equal 2, JSON.parse(response.body).length, bad.inspect
+          end
+        end
+
         test "index ignores a q that is a plain string instead of failing" do
           get :index, params: { project_id: @project.id, q: "foo" }
 

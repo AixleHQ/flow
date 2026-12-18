@@ -98,7 +98,7 @@ module InternalTools
       end
       result, call_error = slack_call do
         Slack::Notifier.post(integration: integration, channel: channel, text: with_mentions(params[:text], tags).presence,
-                             blocks: blocks.presence, files: files.presence, thread_ts: thread, raise_rate_limit: true)
+                             blocks: blocks.presence, files: files.presence, thread_ts: thread, raise_unsent: true)
       end
       return call_error if call_error
       return error("Failed to send to Slack") if result.nil?
@@ -124,7 +124,7 @@ module InternalTools
       starter = origin_thread_starter("slack", channel, thread)
       return [ starter, nil ] if starter
 
-      response, call_error = slack_call do
+      response, call_error = slack_call(read: true) do
         Slack::Client.conversation_replies(token: slack_bot_token(integration), channel: channel, ts: thread, limit: 1)
       end
       return [ nil, call_error ] if call_error

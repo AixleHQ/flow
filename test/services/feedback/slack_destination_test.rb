@@ -70,7 +70,7 @@ class Feedback::SlackDestinationTest < ActiveSupport::TestCase
 
   test "a rate limit or an outage is worth another attempt" do
     [ Slack::Client::RateLimited.new(30), Slack::Client::Error.new("internal_error"),
-      Faraday::ConnectionFailed.new("connection refused") ].each do |error|
+      Slack::Client::Unreachable.new ].each do |error|
       @slack.send_error = error
 
       assert_raises(Feedback::DeliveryFailed) { deliver }

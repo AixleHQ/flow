@@ -121,11 +121,17 @@ module InternalTools
       # Slack::Notifier, which swallows errors so a Slack outage can never fail a
       # run. Returns [response, error]; the Slack error code (channel_not_found,
       # message_not_found, invalid_blocks, ...) is passed through verbatim, since
-      # that is what tells the agent which retry is worth making.
-      def slack_call
+      # that is what tells the agent which retry is worth making. A call Slack did not
+      # answer may still have been carried out, unless it only reads (`read: true`).
+      def slack_call(read: false)
         [ yield, nil ]
       rescue Slack::Client::RateLimited => e
         [ nil, error({ error: "rate_limited", retry_after: e.retry_after }.to_json) ]
+      rescue Slack::Client::Unreachable => e
+        return [ nil, error("Slack did not answer. Try again.") ] if read
+
+        unsent = " The files were not sent." if e.is_a?(Slack::Notifier::FilesNotSent)
+        [ nil, error("Slack did not answer, so the request may or may not have gone through. Check before trying again.#{unsent}") ]
       rescue Slack::Client::Error => e
         [ nil, error("Slack rejected the request: #{e.message}") ]
       end
