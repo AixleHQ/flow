@@ -294,6 +294,17 @@ class RepositoryTest < ActiveSupport::TestCase
     assert_raises(Encryptable::DecryptionError) { repository.reload.webhook_secret }
   end
 
+  test "webhook_secret? says whether a hook was registered, without decrypting" do
+    hooked = create(:repository, scope: @project, webhook_secret: "hook-secret")
+    hooked.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+    legacy = create(:repository, full_name: "group/legacy", scope: @project)
+    legacy.update_columns(webhook_secret: "written-by-an-old-pod")
+
+    assert hooked.reload.webhook_secret?
+    assert legacy.reload.webhook_secret?
+    assert_not create(:repository, full_name: "group/none", scope: @project).webhook_secret?
+  end
+
   test "the webhook secret is read without its plaintext column, as after the column is dropped" do
     repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
     loaded = Repository.select(Repository.column_names - [ "webhook_secret" ]).find(repository.id)

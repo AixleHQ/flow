@@ -91,6 +91,12 @@ class Repository < ApplicationRecord
     plaintext_webhook_secret.presence || decrypt_secret(encrypted_webhook_secret, column: "encrypted_webhook_secret")
   end
 
+  # Whether this row registered a hook. Decrypts nothing, so an unreadable secret
+  # still counts: its hook exists in GitLab and has to be removable.
+  def webhook_secret?
+    plaintext_webhook_secret.present? || encrypted_webhook_secret.present?
+  end
+
   def webhook_secret=(value)
     self.encrypted_webhook_secret = encrypt_secret(value.presence&.to_s, column: "encrypted_webhook_secret")
     self[:webhook_secret] = nil if has_attribute?(:webhook_secret)
