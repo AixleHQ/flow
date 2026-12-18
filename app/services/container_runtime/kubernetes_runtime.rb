@@ -18,6 +18,8 @@ module ContainerRuntime
     VIEW_PORT = 7682
     # Images pasted into the owner's terminal (docker/base/watcher).
     UPLOAD_PORT = 4041
+    # The MCP proxy's listen port (mcp-proxy/, MCP_PROXY_LISTEN); its pods carry `app: mcp-proxy`.
+    MCP_PROXY_PORT = 8080
     DEFAULT_CONTAINER_NAME = "main"
     DEFAULT_WORKSPACE_DIR = "/workspace"
     DEFAULT_TRAEFIK_PORTS = [ 7681, 4040, 8443 ].freeze
@@ -1655,6 +1657,7 @@ module ContainerRuntime
         build_pages_app_ingress_network_policy(namespace),
         build_dns_egress_network_policy(namespace),
         build_aixle_service_egress_network_policy(namespace),
+        build_mcp_proxy_egress_network_policy(namespace),
         build_public_internet_egress_network_policy(namespace)
       ]
     end
@@ -1823,6 +1826,43 @@ module ContainerRuntime
               ]
             }
           end
+        }
+      )
+    end
+
+    # Its own policy, not a fourth service in runtime-allow-aixle-service-egress:
+    # ensure_present only creates, so a namespace made before the proxy existed
+    # would keep that policy's old version and never reach the proxy.
+    def build_mcp_proxy_egress_network_policy(namespace)
+      Kubeclient::Resource.new(
+        apiVersion: "networking.k8s.io/v1",
+        kind: "NetworkPolicy",
+        metadata: {
+          name: "runtime-allow-mcp-proxy-egress",
+          namespace: namespace
+        },
+        spec: {
+          podSelector: {},
+          policyTypes: [ "Egress" ],
+          egress: [
+            {
+              to: [
+                {
+                  namespaceSelector: {
+                    matchLabels: {
+                      "kubernetes.io/metadata.name" => runtime_namespace
+                    }
+                  },
+                  podSelector: {
+                    matchLabels: {
+                      "app" => "mcp-proxy"
+                    }
+                  }
+                }
+              ],
+              ports: [ { protocol: "TCP", port: MCP_PROXY_PORT } ]
+            }
+          ]
         }
       )
     end

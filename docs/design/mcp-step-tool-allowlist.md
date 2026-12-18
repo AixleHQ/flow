@@ -244,6 +244,12 @@ different ways. Writing the reaction into the instructions makes it part of the 
   descriptions. A server moved to another address drops its list, and versions do not record it.
 - **No gear is hidden.** Every server on the list has the button. On a `stdio` or `sse` server it
   says why that server takes no limit, instead of opening the picker.
+- **Reaching the proxy on Kubernetes.** A session namespace denies traffic by default, and its
+  internet egress leaves out the cluster's own addresses. The runtime adds the NetworkPolicy
+  `runtime-allow-mcp-proxy-egress` (pods labelled `app: mcp-proxy` in the app's namespace, TCP
+  8080) as a policy of its own: the runtime only creates missing policies, so a new rule in an
+  existing policy would never reach a namespace made before it. The proxy's namespace must also
+  let session namespaces in on that port.
 - **Templates.** A template names a limit by server key, in a workflow's `base` and in each step
   (`mcp_tool_limits`, `config/templates/template.v1.json`). The schema's copy in the
   `flow-templates` repository needs the same field.
