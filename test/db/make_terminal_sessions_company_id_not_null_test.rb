@@ -4,23 +4,7 @@ require "test_helper"
 require Rails.root.join("db/migrate/20261216131310_make_terminal_sessions_company_id_not_null")
 
 class MakeTerminalSessionsCompanyIdNotNullTest < ActiveSupport::TestCase
-  class ErrorCollector
-    attr_reader :reports
-
-    def initialize = @reports = []
-
-    def report(error, handled:, severity:, context:, source: nil)
-      @reports << { error: error, handled: handled, severity: severity, context: context, source: source }
-    end
-  end
-
-  setup do
-    connection.change_column_null :terminal_sessions, :company_id, true
-    @reports = ErrorCollector.new
-    Rails.error.subscribe(@reports)
-  end
-
-  teardown { Rails.error.unsubscribe(@reports) }
+  setup { connection.change_column_null :terminal_sessions, :company_id, true }
 
   def connection = ActiveRecord::Base.connection
 
@@ -50,27 +34,18 @@ class MakeTerminalSessionsCompanyIdNotNullTest < ActiveSupport::TestCase
     migrate
 
     assert_equal project.company_id, session.reload.company_id
-    assert_equal false, nullable? # rubocop:disable Minitest/RefuteFalse
-    assert_empty @reports.reports
-  end
-
-  test "the temporary check constraint does not stay behind" do
-    migrate
-
+    assert_not nullable?
     assert_not_includes check_constraints, MakeTerminalSessionsCompanyIdNotNull::CONSTRAINT
   end
 
-  test "rows that no project can place are reported to Sentry and the migration still finishes" do
+  test "rows that no project can place stop the migration, and the message gives only their number" do
     orphan = session_without_company(project: nil, user: create(:user))
 
-    assert_nothing_raised { migrate }
+    error = assert_raises(MakeTerminalSessionsCompanyIdNotNull::RowsWithoutCompany) { migrate }
 
+    assert_match(/\A1 terminal_sessions rows have no company_id/, error.message)
     assert nullable?
     assert_nil orphan.reload.company_id
-    report = @reports.reports.sole
-    assert_equal MakeTerminalSessionsCompanyIdNotNull::ERROR_SOURCE, report[:source]
-    assert_equal({ migration: "MakeTerminalSessionsCompanyIdNotNull" }, report[:context])
-    assert_match(/\A1 terminal_sessions rows still have no company_id/, report[:error].message)
     assert_not_includes check_constraints, MakeTerminalSessionsCompanyIdNotNull::CONSTRAINT
   end
 
@@ -78,7 +53,7 @@ class MakeTerminalSessionsCompanyIdNotNullTest < ActiveSupport::TestCase
     migrate
 
     assert_nothing_raised { migrate }
-    assert_equal false, nullable? # rubocop:disable Minitest/RefuteFalse
+    assert_not nullable?
   end
 
   test "rolling back lets the column be null again" do
@@ -87,5 +62,6 @@ class MakeTerminalSessionsCompanyIdNotNullTest < ActiveSupport::TestCase
     migrate(:down)
 
     assert nullable?
+    assert_not_includes check_constraints, MakeTerminalSessionsCompanyIdNotNull::CONSTRAINT
   end
 end

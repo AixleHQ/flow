@@ -118,9 +118,6 @@ forwarded_error_sources = {
   "skills.catalog_backfill" => ->(context) { [ "skills.catalog_backfill", context[:error_class] ] },
   # One issue per failure mode, not one per MCP server.
   "mcp.tool_drift_scan" => ->(context) { [ "mcp.tool_drift_scan", context[:error_class] ] },
-  # A migration that must never stop a release reports its failure here instead of raising.
-  # One issue per migration.
-  "db.migration" => ->(context) { [ "db.migration", context[:migration] ] },
   # One issue per misspelled or removed flag, and per stale FEATURE_* variable.
   "feature_flags.unknown_flag" => ->(context) { [ "feature_flags.unknown_flag", context[:flag] ] },
   "feature_flags.undeclared_env" => ->(context) { [ "feature_flags.undeclared_env", context[:variable] ] }
