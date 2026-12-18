@@ -45,15 +45,15 @@ module Usage
 
     LEDGER_ENTRY = "CROSS JOIN LATERAL jsonb_each_text(capacity_meter_reports.breakdown) AS entry(company_id, seconds)"
 
-    # Meter::Stripe skips a company without a Stripe customer, which is the hour
-    # the rollup classes no_customer.
-    PAYING_HOUR = "JOIN company_usage_hours ON company_usage_hours.company_id = entry.company_id::bigint " \
-                  "AND company_usage_hours.period_start = capacity_meter_reports.period_start " \
-                  "AND company_usage_hours.billing_class = 'paying'"
+    # Meter::Stripe#deliver leaves a company without a Stripe customer unbilled
+    # on the row. Not the rollup's class: it reclasses the hours before a change
+    # of state (Usage::HourlyRollup::TRAILING_HOURS).
+    STRIPE_CUSTOMER = "EXISTS (SELECT 1 FROM companies WHERE companies.id = entry.company_id::bigint " \
+                      "AND companies.stripe_customer_id IS NOT NULL)"
 
     # AWS's own receipt for the company's licence (Meter::AwsMarketplaceSaas#receipts),
-    # not the rollup's class: an hour delivered once a licence went live can be
-    # classed no_customer from before it did.
+    # in any state of the row: receipts are written before a refusal of another
+    # licence fails it.
     RECEIPTED = "EXISTS (SELECT 1 FROM marketplace_licenses " \
                 "WHERE marketplace_licenses.company_id = entry.company_id::bigint " \
                 "AND capacity_meter_reports.receipts ->> marketplace_licenses.license_arn " \
@@ -110,7 +110,7 @@ module Usage
     # before a company started paying is offered and never billed.
     def billed_seconds
       {
-        billed_stripe_seconds: ledger(Billing::Meter::Stripe).joins(PAYING_HOUR),
+        billed_stripe_seconds: ledger(Billing::Meter::Stripe).where(state: "reported").where(STRIPE_CUSTOMER),
         billed_aws_seconds: ledger(Billing::Meter::AwsMarketplaceSaas).where(RECEIPTED)
       }.each_with_object({}) do |(column, scope), billed|
         day = Arel.sql("(date_trunc('day', capacity_meter_reports.period_start))::date")
@@ -122,7 +122,7 @@ module Usage
     end
 
     def ledger(meter)
-      CapacityMeterReport.where(period_start: @since.., state: "reported", provider: meter.provider).joins(LEDGER_ENTRY)
+      CapacityMeterReport.where(period_start: @since.., provider: meter.provider).joins(LEDGER_ENTRY)
     end
 
     # The model cost of the sessions the agency's own people ran in each client,
