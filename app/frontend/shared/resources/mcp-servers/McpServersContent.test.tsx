@@ -311,7 +311,8 @@ describe('McpServersContent', () => {
 
     await userEvent.click(within(connectionAndActionCells('Linear').actions).getByRole('button', { name: 'Connect' }));
     const dialog = await screen.findByRole('dialog', { name: 'Connect Linear' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Connect and read tools' }));
+    expect(within(dialog).getByRole('checkbox', { name: "Also read Linear's tool list" })).toBeChecked();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
 
     expect(submitted).toEqual([
       expect.objectContaining({ action: expect.stringMatching(/\/oauth\/mcp\/3\/connect$/), read_tools: '1' }),
@@ -384,9 +385,7 @@ describe('McpServersContent', () => {
       const [connect, other] = screen.getAllByRole('button', { name: 'Connect' });
       await userEvent.click(connect);
       await userEvent.click(
-        within(await screen.findByRole('dialog', { name: 'Connect Linear' })).getByRole('button', {
-          name: 'Connect only',
-        }),
+        within(await screen.findByRole('dialog', { name: 'Connect Linear' })).getByRole('button', { name: 'Connect' }),
       );
 
       expect(connect).toHaveAttribute('data-loading', 'true');
@@ -404,11 +403,9 @@ describe('McpServersContent', () => {
       );
 
       await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
-      await userEvent.click(
-        within(await screen.findByRole('dialog', { name: 'Connect Linear' })).getByRole('button', {
-          name: 'Connect only',
-        }),
-      );
+      const dialog = await screen.findByRole('dialog', { name: 'Connect Linear' });
+      await userEvent.click(within(dialog).getByRole('checkbox', { name: "Also read Linear's tool list" }));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
 
       expect(submit).toHaveBeenCalledTimes(1);
       const form = submit.mock.contexts[0] as HTMLFormElement;

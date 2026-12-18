@@ -1,6 +1,6 @@
-import { ActionIcon, Group, Stack, Text, Tooltip } from '@mantine/core';
-import { IconAdjustmentsHorizontal } from '@tabler/icons-react';
-import { useState, type FC } from 'react';
+import { ActionIcon, Badge, Box, Button, Group, Stack, Text, Tooltip } from '@mantine/core';
+import { IconInfoCircle, IconLock } from '@tabler/icons-react';
+import { useState, type FC, type ReactNode } from 'react';
 
 import { ToolLimitModal, type ToolLimitSubject } from './ToolLimitModal';
 import {
@@ -9,6 +9,8 @@ import {
   limitSummary,
   refusedByCeiling,
   type ToolLimits,
+  toolPreview,
+  unlimitableNote,
   unlimitableReason,
   withLimit,
 } from './toolLimits';
@@ -24,6 +26,148 @@ interface ToolLimitListProps {
   ceiling?: ToolLimits;
   readOnly?: boolean;
 }
+
+const ToolNames: FC<{ tools: string[] }> = ({ tools }) => {
+  const { names, more } = toolPreview(tools);
+  return (
+    <>
+      {names.map((name, index) => (
+        <span key={name}>
+          {index > 0 && ', '}
+          <Text span ff="monospace" fz={12}>
+            {name}
+          </Text>
+        </span>
+      ))}
+      {more > 0 && ` +${more}`}
+    </>
+  );
+};
+
+const pillProps = { size: 'md', radius: 'xl', tt: 'none', fw: 500, fz: 12, style: { flexShrink: 0 } } as const;
+
+interface RowProps {
+  server: LimitableServer;
+  tools: string[] | null;
+  workflowLimit: string[] | null;
+  readOnly: boolean;
+  onOpen: () => void;
+}
+
+const ServerRow: FC<RowProps> = ({ server, tools, workflowLimit, readOnly, onOpen }) => {
+  const note = unlimitableNote(server);
+  const refused = tools ? refusedByCeiling(tools, workflowLimit) : [];
+
+  let meta: ReactNode;
+  let pill: ReactNode;
+  if (note) {
+    meta = note;
+    pill = (
+      <Badge {...pillProps} variant="outline" color="gray" style={{ flexShrink: 0, borderStyle: 'dashed' }}>
+        All tools · can&apos;t limit
+      </Badge>
+    );
+  } else if (tools !== null) {
+    meta = tools.length === 0 ? 'Every call to it is refused' : <ToolNames tools={tools} />;
+    pill = (
+      <Badge {...pillProps} variant="light" color="brand" leftSection={<IconLock size={12} />}>
+        {limitSummary(tools)}
+      </Badge>
+    );
+  } else if (workflowLimit !== null) {
+    meta =
+      workflowLimit.length === 0 ? (
+        "The workflow's limit refuses every call"
+      ) : (
+        <>
+          The workflow&apos;s limit: <ToolNames tools={workflowLimit} />
+        </>
+      );
+    pill = (
+      <Badge {...pillProps} variant="light" color="gray" leftSection={<IconLock size={12} />}>
+        {limitSummary(workflowLimit)} · workflow
+      </Badge>
+    );
+  } else {
+    meta = 'Can call every tool';
+    pill = (
+      <Badge {...pillProps} variant="default">
+        All tools
+      </Badge>
+    );
+  }
+
+  let action: ReactNode = null;
+  if (note) {
+    action = (
+      <Tooltip
+        label={unlimitableReason(server)}
+        withArrow
+        multiline
+        w={300}
+        events={{ hover: true, focus: true, touch: true }}
+      >
+        <ActionIcon variant="default" size={30} aria-label={`Why ${server.name} can't be limited`}>
+          <IconInfoCircle size={16} />
+        </ActionIcon>
+      </Tooltip>
+    );
+  } else if (readOnly) {
+    if (tools !== null) {
+      action = (
+        <Button
+          size="compact-sm"
+          variant="default"
+          onClick={onOpen}
+          aria-label={`View the tool limit of ${server.name}`}
+        >
+          View
+        </Button>
+      );
+    }
+  } else {
+    action = (
+      <Button
+        size="compact-sm"
+        variant="default"
+        onClick={onOpen}
+        aria-label={tools === null ? `Limit the tools of ${server.name}` : `Edit the tool limit of ${server.name}`}
+      >
+        {tools === null ? 'Limit' : 'Edit'}
+      </Button>
+    );
+  }
+
+  return (
+    <Group
+      gap="sm"
+      wrap="nowrap"
+      px={14}
+      py={10}
+      role="listitem"
+      aria-label={server.name}
+      style={{ borderTop: '1px solid var(--app-border-default)' }}
+    >
+      <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
+        <Text fz={13} fw={500} truncate>
+          {server.name}
+        </Text>
+        <Text fz={12} c="var(--app-text-secondary)" truncate>
+          {meta}
+        </Text>
+        {refused.length > 0 && (
+          <Text fz={12} c="var(--app-warning-fg)">
+            {refused.length === 1
+              ? "1 tool is outside the workflow's limit"
+              : `${refused.length} tools are outside the workflow's limit`}
+          </Text>
+        )}
+      </Stack>
+      {pill}
+      {action}
+    </Group>
+  );
+};
 
 /**
  * One row per chosen MCP server: which of its tools the session may call, and a button that
@@ -42,45 +186,25 @@ export const ToolLimitList: FC<ToolLimitListProps> = ({
   if (servers.length === 0) return null;
 
   return (
-    <Stack gap={2} mt={6} aria-label="Tool limits">
-      {servers.map((server) => {
-        const tools = limitOf(limits, server.id);
-        const workflowLimit = limitOf(ceiling, server.id);
-        const refused = tools ? refusedByCeiling(tools, workflowLimit) : [];
-        const reason = unlimitableReason(server);
-        const summary = reason
-          ? 'Every tool: no limit on this transport'
-          : tools === null && workflowLimit !== null
-            ? `Workflow's limit: ${limitSummary(workflowLimit).toLowerCase()}`
-            : limitSummary(tools);
-
-        return (
-          <Group key={server.id} gap="xs" wrap="nowrap" justify="space-between">
-            <Text fz={12} truncate>
-              {server.name}
-              <Text span fz={12} c={tools === null ? 'dimmed' : undefined} fw={tools === null ? undefined : 600}>
-                {' — '}
-                {summary}
-              </Text>
-              {refused.length > 0 && (
-                <Text span fz={12} c="orange">
-                  {` (${refused.length} refused by the workflow's limit)`}
-                </Text>
-              )}
-            </Text>
-            <Tooltip label={reason ?? 'Choose which tools may be called'} withArrow multiline maw={280}>
-              <ActionIcon
-                variant="subtle"
-                size="sm"
-                onClick={() => setEditing(server)}
-                aria-label={`Tool limit for ${server.name}`}
-              >
-                <IconAdjustmentsHorizontal size={14} />
-              </ActionIcon>
-            </Tooltip>
-          </Group>
-        );
-      })}
+    <>
+      <Box
+        role="list"
+        aria-label="Tool limits"
+        style={{ marginTop: 8, border: '1px solid var(--app-border-default)', borderRadius: 10, overflow: 'hidden' }}
+      >
+        <Box style={{ marginTop: -1 }}>
+          {servers.map((server) => (
+            <ServerRow
+              key={server.id}
+              server={server}
+              tools={limitOf(limits, server.id)}
+              workflowLimit={limitOf(ceiling, server.id)}
+              readOnly={readOnly}
+              onOpen={() => setEditing(server)}
+            />
+          ))}
+        </Box>
+      </Box>
       {editing && (
         <ToolLimitModal
           opened
@@ -94,6 +218,6 @@ export const ToolLimitList: FC<ToolLimitListProps> = ({
           readOnly={readOnly}
         />
       )}
-    </Stack>
+    </>
   );
 };

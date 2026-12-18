@@ -47,24 +47,29 @@ function Harness({ initial = {}, ceiling }: { initial?: ToolLimits; ceiling?: To
 const saved = () => screen.getByLabelText('Saved limits').textContent;
 
 describe('ToolLimitList', () => {
+  const row = (name: string) => screen.getByRole('listitem', { name });
+
   it('limits a server to the tools checked in its list', async () => {
     answerFetch({ [`GET ${catalogPath}`]: catalog() });
     renderPage(<Harness />);
-    expect(screen.getByText(/Every tool$/)).toBeInTheDocument();
+    expect(within(row('Tracker')).getByText('All tools')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Tool limit for Tracker' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Tools of Tracker' });
-    await userEvent.click(within(dialog).getByText('Only the tools chosen'));
+    await userEvent.click(screen.getByRole('button', { name: 'Limit the tools of Tracker' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tracker tools for this step' });
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Only the tools I pick' }));
     await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'get_issue' }));
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'search_issues' }));
-
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Description of get_issue' }));
     expect(within(dialog).getByText('Read one issue.')).toBeVisible();
+    expect(within(dialog).getByText('2 of 3 picked')).toBeInTheDocument();
 
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await userEvent.click(within(dialog).getByText('Picked 2'));
+    expect(within(dialog).queryByRole('checkbox', { name: 'update_issue' })).not.toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save limit' }));
 
     expect(saved()).toBe('{"7":["get_issue","search_issues"]}');
-    expect(screen.getByText(/2 tools$/)).toBeInTheDocument();
+    expect(within(row('Tracker')).getByText('2 tools')).toBeInTheDocument();
+    expect(within(row('Tracker')).getByText('search_issues')).toBeInTheDocument();
   });
 
   it('takes names typed by hand when Flow does not know the tools, and reads the list on request', async () => {
@@ -74,10 +79,11 @@ describe('ToolLimitList', () => {
     });
     renderPage(<Harness initial={{ '7': ['search_issues'] }} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Tool limit for Tracker' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Tools of Tracker' });
-    expect(await within(dialog).findByText(/ask an agent that has the server to fill this limit/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit the tool limit of Tracker' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tracker tools for this step' });
+    expect(await within(dialog).findByText("Flow doesn't know Tracker's tools yet")).toBeInTheDocument();
     expect(within(dialog).getByText(/with your own connection to Tracker/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/fill this limit through your personal MCP/)).toBeInTheDocument();
 
     await userEvent.type(within(dialog).getByRole('combobox', { name: 'Tool names' }), 'get_issue{enter}');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Read the tool list' }));
@@ -90,36 +96,42 @@ describe('ToolLimitList', () => {
   it('shows what the workflow already allows and marks a tool it refuses', async () => {
     answerFetch({ [`GET ${catalogPath}`]: catalog() });
     renderPage(<Harness initial={{ '7': ['update_issue'] }} ceiling={{ '7': ['get_issue'] }} />);
-    expect(screen.getByText(/\(1 refused by the workflow's limit\)/)).toBeInTheDocument();
+    expect(within(row('Tracker')).getByText("1 tool is outside the workflow's limit")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Tool limit for Tracker' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Tools of Tracker' });
+    await userEvent.click(screen.getByRole('button', { name: 'Edit the tool limit of Tracker' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tracker tools for this step' });
 
-    expect(within(dialog).getByText(/The workflow already limits Tracker to 1 tool/)).toBeInTheDocument();
-    expect(await within(dialog).findByText("Refused by the workflow's limit")).toBeInTheDocument();
+    expect(within(dialog).getByText(/The workflow allows 1 tool of Tracker/)).toBeInTheDocument();
+    expect(await within(dialog).findByText("Outside the workflow's limit · stays refused")).toBeInTheDocument();
   });
 
-  it('says a server that runs in the container cannot be limited', async () => {
+  it("shows the workflow's limit on a server the step leaves alone", () => {
+    renderPage(<Harness ceiling={{ '7': ['get_issue'] }} />);
+
+    expect(within(row('Tracker')).getByText('1 tool · workflow')).toBeInTheDocument();
+    expect(within(row('Tracker')).getByText('get_issue')).toBeInTheDocument();
+  });
+
+  it('says on its row why a server that runs in the container cannot be limited', async () => {
     renderPage(<Harness />);
-    expect(screen.getByText(/Every tool: no limit on this transport/)).toBeInTheDocument();
+    expect(within(row('local')).getByText("All tools · can't limit")).toBeInTheDocument();
+    expect(within(row('local')).queryByRole('button', { name: /Limit/ })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Tool limit for local' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Tools of local' });
+    await userEvent.hover(screen.getByRole('button', { name: "Why local can't be limited" }));
 
-    expect(within(dialog).getByText(/runs inside the agent container/)).toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(await screen.findByText(/runs inside the agent's container/)).toBeInTheDocument();
   });
 
   it('gives a server back every tool', async () => {
     answerFetch({ [`GET ${catalogPath}`]: catalog() });
     renderPage(<Harness initial={{ '7': [] }} />);
-    expect(screen.getByText(/No tools$/)).toBeInTheDocument();
+    expect(within(row('Tracker')).getByText('No tools')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Tool limit for Tracker' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Tools of Tracker' });
-    expect(within(dialog).getByText(/this step gets none of Tracker's tools/)).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByText('Every tool'));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit the tool limit of Tracker' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tracker tools for this step' });
+    expect(await within(dialog).findByText(/this step gets none of Tracker's tools/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'All tools' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save limit' }));
 
     expect(saved()).toBe('{}');
   });

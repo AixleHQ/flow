@@ -446,6 +446,7 @@ export function McpServersContent({
       />
       <ToolDriftModal server={driftServer} basePath={basePath} onClose={() => setDriftServer(null)} />
       <ConnectServerModal
+        key={connectAsk?.id ?? 'closed'}
         server={connectAsk}
         onClose={() => setConnectAsk(null)}
         onConnect={(server, readTools) => {

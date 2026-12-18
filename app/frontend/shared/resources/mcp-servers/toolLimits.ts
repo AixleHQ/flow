@@ -33,18 +33,30 @@ export const refusedByCeiling = (tools: string[], ceiling: string[] | null): str
   ceiling === null ? [] : tools.filter((tool) => !ceiling.includes(tool));
 
 export function limitSummary(tools: string[] | null): string {
-  if (tools === null) return 'Every tool';
+  if (tools === null) return 'All tools';
   if (tools.length === 0) return 'No tools';
   return tools.length === 1 ? '1 tool' : `${tools.length} tools`;
+}
+
+/** The first names of a limit, for a row that has no room for all of them. */
+export function toolPreview(tools: string[], shown = 2): { names: string[]; more: number } {
+  return { names: tools.slice(0, shown), more: Math.max(tools.length - shown, 0) };
 }
 
 /** Only a remote server on the streamable HTTP transport takes a limit; why another does not. */
 export function unlimitableReason(server: LimitableServer): string | null {
   if (server.transport === 'stdio') {
-    return `${server.name} runs inside the agent container, next to its credential, so Flow cannot limit its tools. To limit them, host it as a remote MCP server.`;
+    return `${server.name} runs inside the agent's container: its calls never pass through Flow, so Flow cannot refuse any. To limit it, host it as a remote MCP server.`;
   }
   if (server.transport === 'sse') {
     return `${server.name} uses the legacy SSE transport. A tool limit needs a server on the streamable HTTP transport.`;
   }
+  return null;
+}
+
+/** The same, short enough for the server's row. */
+export function unlimitableNote(server: LimitableServer): string | null {
+  if (server.transport === 'stdio') return "Runs inside the agent's container, so Flow can't limit it";
+  if (server.transport === 'sse') return 'Uses the legacy SSE transport, which takes no limit';
   return null;
 }

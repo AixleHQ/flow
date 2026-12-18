@@ -1770,14 +1770,14 @@ describe('Projects/Workflows/BuilderPage @ references and data-flow issues', () 
         steps: [makeStep({ id: 1, name: 'Read', position: 1, mcpServerIds: [7] })],
       }),
     });
-    expect(screen.getByText(/Workflow's limit: 1 tool/)).toBeInTheDocument();
+    expect(screen.getByText('1 tool · workflow')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Tool limit for Tracker' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Tools of Tracker' });
-    await userEvent.click(within(dialog).getByText('Only the tools chosen'));
+    await userEvent.click(screen.getByRole('button', { name: 'Limit the tools of Tracker' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tracker tools for this step' });
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Only the tools I pick' }));
     await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'update_issue' }));
-    expect(within(dialog).getByText("Refused by the workflow's limit")).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(within(dialog).getByText("Outside the workflow's limit · stays refused")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save limit' }));
 
     const aggregate = await save(bodies);
     expect(aggregate.steps[0].mcpToolLimits).toEqual({ '7': ['update_issue'] });

@@ -236,14 +236,16 @@ different ways. Writing the reaction into the instructions makes it part of the 
   step, so an edit applies from the next session. An interactive session takes its limits from
   the new-session form into the same column. A value Flow cannot read allows no tool.
 - **The tool list.** It is kept on the server (`mcp_servers.tool_catalog`, with
-  `tool_catalog_at`): names, and descriptions cut at 4,000 characters. Besides **Connect and read
-  tools** when a member connects an OAuth server, the limit screen has **Read the tool list**
+  `tool_catalog_at`): names, and descriptions cut at 4,000 characters. Besides **Also read its tool
+  list** (ticked by default) when a member connects an OAuth server, the limit screen has a
+  refresh button, **Read the tool list** while it knows no list
   (`POST /api/v1/projects/:project_id/mcp_servers/:mcp_server_id/tool_catalog`), which reads it
   there and then with the credential a session would use, for any `http` server. Without a list,
   the picker offers the names of the snapshot taken when the server was installed, without
   descriptions. A server moved to another address drops its list, and versions do not record it.
-- **No gear is hidden.** Every server on the list has the button. On a `stdio` or `sse` server it
-  says why that server takes no limit, instead of opening the picker.
+- **A row per server.** Every server on the list has a row that says what it may call, with
+  **Limit** or **Edit**. The row of a `stdio` or `sse` server says it can't be limited, with the
+  reason on its info button, instead of opening the picker.
 - **Reaching the proxy on Kubernetes.** A session namespace denies traffic by default, and its
   internet egress leaves out the cluster's own addresses. The runtime adds the NetworkPolicy
   `runtime-allow-mcp-proxy-egress` (pods labelled `app: mcp-proxy` in the app's namespace, TCP
