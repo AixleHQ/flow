@@ -46,8 +46,8 @@ module Usage
     LEDGER_ENTRY = "CROSS JOIN LATERAL jsonb_each_text(capacity_meter_reports.breakdown) AS entry(company_id, seconds)"
 
     # Meter::Stripe#deliver leaves a company without a Stripe customer unbilled
-    # on the row. Not the rollup's class: it reclasses the hours before a change
-    # of state (Usage::HourlyRollup::TRAILING_HOURS).
+    # on the row. Not the rollup's class, which is set once for the whole hour:
+    # the hour a company starts or stops paying in is billed for part of it.
     STRIPE_CUSTOMER = "EXISTS (SELECT 1 FROM companies WHERE companies.id = entry.company_id::bigint " \
                       "AND companies.stripe_customer_id IS NOT NULL)"
 

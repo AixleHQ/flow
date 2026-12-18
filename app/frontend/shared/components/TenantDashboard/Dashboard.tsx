@@ -823,8 +823,7 @@ export default function Dashboard({
               <dd>
                 The rest of the worker hours, by the billing class of each hour: on a trial, managed by Aixle, or not
                 billed. Not billed is a company running free without being managed, which should never happen, or the
-                time just before a company started paying: the last few hours before the change are recorded as paying,
-                and nobody bills them. With billable hours they add up to the worker hours.
+                part of an hour before a company started paying. With billable hours they add up to the worker hours.
               </dd>
               <dt>Expected revenue</dt>
               <dd>

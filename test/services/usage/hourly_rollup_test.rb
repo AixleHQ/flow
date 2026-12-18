@@ -160,8 +160,8 @@ class Usage::HourlyRollupTest < ActiveSupport::TestCase
     assert_equal "not_metered", row.billing_class
 
     Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::AWS_MARKETPLACE))
-    roll_up
-    assert_equal "paying", row.billing_class
+    roll_up(from: @hour + 1.hour, to: @hour + 2.hours, now: @hour + 130.minutes)
+    assert_equal "paying", row(@company, @hour + 1.hour).billing_class
   end
 
   test "every active company gets a row each hour; a suspended one only for an hour it still used" do
@@ -194,6 +194,19 @@ class Usage::HourlyRollupTest < ActiveSupport::TestCase
       roll_up
     end
     assert_equal 10.minutes, row.occupied_seconds
+  end
+
+  test "an hour measured again keeps the billing class it was first measured with" do
+    trial = create(:company, :trialing)
+    limit(trial, 2, @hour - 1.day)
+    roll_up
+    trial.update!(billing_state: "active", stripe_customer_id: "cus_converted")
+    CompanyCapacityUsage.record!(company_id: trial.id, period_start: @hour, quantity_seconds: 1_800)
+
+    roll_up(now: @hour + 3.hours)
+
+    assert_equal "trial", row(trial).billing_class
+    assert_equal 1_800, row(trial).offered_seconds
   end
 
   test "only closed hours are measured, and by default the last three" do

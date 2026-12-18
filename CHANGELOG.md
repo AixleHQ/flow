@@ -38,6 +38,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Admin**: on the dashboard, the hours just before a trial converted, a subscription ended or a company was made managed now keep the billing class they had, instead of the one that followed. A migration corrects the hours already measured.
 - **Tasks**: dropping a card on the board no longer reloads the page and opens that card. It happened when the card was released quickly or the board was slow to draw.
 - **Tasks**: a card dragged down onto the card below it in the same column now stays where you dropped it. It used to jump back to its old place until the server answered, and only then moved.
 - **Tasks**: a card dragged into another column and back to its own, or dragged and then cancelled with Escape, now goes back to its place. It used to stay at the bottom of its column, or in the other column, until the board refreshed, though it had not moved.
