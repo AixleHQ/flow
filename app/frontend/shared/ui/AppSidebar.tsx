@@ -58,7 +58,7 @@ import { getInitials } from 'shared/lib/getInitials';
 import { useCompanySlug } from 'shared/lib/hooks/useCompanySlug';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { inboxCountLabel, useInboxCount } from 'shared/lib/hooks/useInbox';
-import { EXPAND_SIDEBAR_EVENT, useProductTour } from 'shared/lib/productTour';
+import { EXPAND_SIDEBAR_EVENT, TOUR_EVENTS, useProductTour } from 'shared/lib/productTour';
 import { confirmLeave } from 'shared/lib/unsaved-changes/guards';
 import {
   agencyAttentionPath,
@@ -144,6 +144,9 @@ const handleLogout = () => confirmLeave(() => router.delete('/logout'));
 
 // ─── Nav item definition ──────────────────────────────────────────────────────
 
+// The resources a member brings for their own processes, which the product tour points at as one block.
+const OWN_TOOLS = 'nav-own-tools';
+
 interface NavItem {
   label: string;
   icon: React.ReactNode;
@@ -151,6 +154,8 @@ interface NavItem {
   adminOnly?: boolean;
   /** The product tour's anchor (`data-tour`). */
   tourId?: string;
+  /** Consecutive items with the same value are wrapped in one element with it as its `data-tour`. */
+  tourGroup?: string;
   // Opens in a new tab as a plain anchor: an Inertia <Link> intercepts the click and visits in place.
   external?: boolean;
   /** A count shown after the label, when above zero. */
@@ -217,12 +222,37 @@ const buildProjectNavGroups = (
   {
     label: 'Work',
     items: [
-      { label: 'Tasks', icon: <IconCheckbox size={18} />, path: companyProjectBoardPath(projectId) },
-      { label: 'Workflows', icon: <IconGitMerge size={18} />, path: companyProjectWorkflowsPath(projectId) },
-      { label: 'Triggers', icon: <IconBolt size={18} />, path: companyProjectTriggersPath(projectId) },
+      {
+        label: 'Tasks',
+        icon: <IconCheckbox size={18} />,
+        path: companyProjectBoardPath(projectId),
+        tourId: 'nav-tasks',
+      },
+      {
+        label: 'Workflows',
+        icon: <IconGitMerge size={18} />,
+        path: companyProjectWorkflowsPath(projectId),
+        tourId: 'nav-workflows',
+      },
+      {
+        label: 'Triggers',
+        icon: <IconBolt size={18} />,
+        path: companyProjectTriggersPath(projectId),
+        tourId: 'nav-triggers',
+      },
       // One entry: agent sessions and workflow runs share a single list.
-      { label: 'Sessions & Runs', icon: <IconTerminal2 size={18} />, path: companyProjectSessionsPath(projectId) },
-      { label: 'Assets', icon: <IconFiles size={18} />, path: companyProjectAssetsPath(projectId) },
+      {
+        label: 'Sessions & Runs',
+        icon: <IconTerminal2 size={18} />,
+        path: companyProjectSessionsPath(projectId),
+        tourId: 'nav-sessions',
+      },
+      {
+        label: 'Assets',
+        icon: <IconFiles size={18} />,
+        path: companyProjectAssetsPath(projectId),
+        tourId: 'nav-assets',
+      },
       ...(pages.available
         ? [
             { label: 'Pages', icon: <IconBrowser size={18} />, path: companyProjectPagesPath(projectId) },
@@ -239,13 +269,48 @@ const buildProjectNavGroups = (
   {
     label: 'Resources',
     items: [
-      { label: 'Agents', icon: <IconRobot size={18} />, path: companyProjectAgentsPath(projectId) },
-      { label: 'Wrappers', icon: <IconTool size={18} />, path: companyProjectToolsPath(projectId) },
-      { label: 'Skills', icon: <IconSparkles size={18} />, path: companyProjectSkillsPath(projectId) },
-      { label: 'Connectors', icon: <IconPlugConnected size={18} />, path: companyProjectMCPServersPath(projectId) },
-      { label: 'Repositories', icon: <IconGitBranch size={18} />, path: companyProjectRepositoriesPath(projectId) },
-      { label: 'Trackers', icon: <IconTicket size={18} />, path: companyProjectTrackersPath(projectId) },
-      { label: 'Integrations', icon: <IconPlug size={18} />, path: companyProjectIntegrationsPath(projectId) },
+      {
+        label: 'Agents',
+        icon: <IconRobot size={18} />,
+        path: companyProjectAgentsPath(projectId),
+        tourId: 'nav-agents',
+      },
+      {
+        label: 'Wrappers',
+        icon: <IconTool size={18} />,
+        path: companyProjectToolsPath(projectId),
+        tourGroup: OWN_TOOLS,
+      },
+      {
+        label: 'Skills',
+        icon: <IconSparkles size={18} />,
+        path: companyProjectSkillsPath(projectId),
+        tourGroup: OWN_TOOLS,
+      },
+      {
+        label: 'Connectors',
+        icon: <IconPlugConnected size={18} />,
+        path: companyProjectMCPServersPath(projectId),
+        tourGroup: OWN_TOOLS,
+      },
+      {
+        label: 'Repositories',
+        icon: <IconGitBranch size={18} />,
+        path: companyProjectRepositoriesPath(projectId),
+        tourGroup: OWN_TOOLS,
+      },
+      {
+        label: 'Trackers',
+        icon: <IconTicket size={18} />,
+        path: companyProjectTrackersPath(projectId),
+        tourGroup: OWN_TOOLS,
+      },
+      {
+        label: 'Integrations',
+        icon: <IconPlug size={18} />,
+        path: companyProjectIntegrationsPath(projectId),
+        tourGroup: OWN_TOOLS,
+      },
       ...(externalRunners
         ? [{ label: 'Runners', icon: <IconServer size={18} />, path: companyProjectRunnersPath(projectId) }]
         : []),
@@ -691,6 +756,25 @@ function AiBanner({ collapsed, projectId, needsAgent }: AiBannerProps) {
 
 // ─── SidebarNav ───────────────────────────────────────────────────────────────
 
+function wrapTourGroups(items: NavItem[], elements: React.ReactNode[]): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  items.forEach((item, index) => {
+    if (!item.tourGroup) {
+      out.push(elements[index]);
+      return;
+    }
+    if (items[index - 1]?.tourGroup === item.tourGroup) return;
+    let end = index;
+    while (items[end + 1]?.tourGroup === item.tourGroup) end += 1;
+    out.push(
+      <div key={item.tourGroup} data-tour={item.tourGroup}>
+        {elements.slice(index, end + 1)}
+      </div>,
+    );
+  });
+  return out;
+}
+
 interface SidebarNavProps {
   groups: NavGroup[];
   collapsed: boolean;
@@ -735,61 +819,64 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
               </button>
             )}
             {!groupCollapsed &&
-              visibleItems.map((item, itemIdx) => {
-                const isActive = isNavItemActive(item, currentPath, visibleItems);
-                const isOverview = groupIdx === 0 && itemIdx === 0 && !group.label;
-                const LinkEl = item.external ? 'a' : Link;
-                const newTabProps = item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+              wrapTourGroups(
+                visibleItems,
+                visibleItems.map((item, itemIdx) => {
+                  const isActive = isNavItemActive(item, currentPath, visibleItems);
+                  const isOverview = groupIdx === 0 && itemIdx === 0 && !group.label;
+                  const LinkEl = item.external ? 'a' : Link;
+                  const newTabProps = item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {};
 
-                if (collapsed) {
-                  const iconEl = <span className={classes.navItemIconCollapsed}>{item.icon}</span>;
+                  if (collapsed) {
+                    const iconEl = <span className={classes.navItemIconCollapsed}>{item.icon}</span>;
+                    return (
+                      <Tooltip key={item.path} label={item.label} position="right" withArrow>
+                        <LinkEl
+                          href={item.path}
+                          {...newTabProps}
+                          onClick={onNavigate}
+                          {...phName(`nav_${phSlug(item.label)}`)}
+                          aria-label={item.label}
+                          aria-current={isActive ? 'page' : undefined}
+                          data-tour={item.tourId}
+                          className={[
+                            isOverview ? classes.navOverview : classes.navItem,
+                            isOverview ? classes.navOverviewCollapsed : classes.navItemCollapsed,
+                            isActive ? (isOverview ? classes.navOverviewActive : classes.navItemActive) : '',
+                          ].join(' ')}
+                        >
+                          {iconEl}
+                        </LinkEl>
+                      </Tooltip>
+                    );
+                  }
+
                   return (
-                    <Tooltip key={item.path} label={item.label} position="right" withArrow>
-                      <LinkEl
-                        href={item.path}
-                        {...newTabProps}
-                        onClick={onNavigate}
-                        {...phName(`nav_${phSlug(item.label)}`)}
-                        aria-label={item.label}
-                        aria-current={isActive ? 'page' : undefined}
-                        data-tour={item.tourId}
-                        className={[
-                          isOverview ? classes.navOverview : classes.navItem,
-                          isOverview ? classes.navOverviewCollapsed : classes.navItemCollapsed,
-                          isActive ? (isOverview ? classes.navOverviewActive : classes.navItemActive) : '',
-                        ].join(' ')}
-                      >
-                        {iconEl}
-                      </LinkEl>
-                    </Tooltip>
+                    <LinkEl
+                      key={item.path}
+                      href={item.path}
+                      {...newTabProps}
+                      onClick={onNavigate}
+                      data-ph-unmask
+                      {...phName(`nav_${phSlug(item.label)}`)}
+                      aria-current={isActive ? 'page' : undefined}
+                      data-tour={item.tourId}
+                      className={[
+                        isOverview ? classes.navOverview : classes.navItem,
+                        isActive ? (isOverview ? classes.navOverviewActive : classes.navItemActive) : '',
+                      ].join(' ')}
+                    >
+                      <span className={classes.navItemIcon}>{item.icon}</span>
+                      <span className={classes.navItemLabel}>{item.label}</span>
+                      {item.count ? (
+                        <span className={classes.navItemCount} aria-label={`${item.count} open`}>
+                          {item.count}
+                        </span>
+                      ) : null}
+                    </LinkEl>
                   );
-                }
-
-                return (
-                  <LinkEl
-                    key={item.path}
-                    href={item.path}
-                    {...newTabProps}
-                    onClick={onNavigate}
-                    data-ph-unmask
-                    {...phName(`nav_${phSlug(item.label)}`)}
-                    aria-current={isActive ? 'page' : undefined}
-                    data-tour={item.tourId}
-                    className={[
-                      isOverview ? classes.navOverview : classes.navItem,
-                      isActive ? (isOverview ? classes.navOverviewActive : classes.navItemActive) : '',
-                    ].join(' ')}
-                  >
-                    <span className={classes.navItemIcon}>{item.icon}</span>
-                    <span className={classes.navItemLabel}>{item.label}</span>
-                    {item.count ? (
-                      <span className={classes.navItemCount} aria-label={`${item.count} open`}>
-                        {item.count}
-                      </span>
-                    ) : null}
-                  </LinkEl>
-                );
-              })}
+                }),
+              )}
           </Fragment>
         );
       })}
@@ -1098,9 +1185,22 @@ function SidebarUserFooter({
 }: SidebarUserFooterProps) {
   const [feedbackOpened, { open: openFeedback, close: closeFeedback }] = useDisclosure(false);
 
+  // The product tour opens the menu to show what is in it, and closes it again.
+  const [menuOpened, setMenuOpened] = useState(false);
+  useEffect(() => {
+    const open = () => setMenuOpened(true);
+    const close = () => setMenuOpened(false);
+    window.addEventListener(TOUR_EVENTS.openUserMenu, open);
+    window.addEventListener(TOUR_EVENTS.closeUserMenu, close);
+    return () => {
+      window.removeEventListener(TOUR_EVENTS.openUserMenu, open);
+      window.removeEventListener(TOUR_EVENTS.closeUserMenu, close);
+    };
+  }, []);
+
   return (
     <div className={`${classes.navFoot} ${collapsed ? classes.navFootCollapsed : ''}`}>
-      <Menu position="top-start" width={200} shadow="md">
+      <Menu position="top-start" width={200} shadow="md" opened={menuOpened} onChange={setMenuOpened}>
         <Menu.Target>
           <UnstyledButton className={`${classes.userRow} ${collapsed ? classes.userRowCollapsed : ''}`}>
             <Tooltip label={userName} position="right" withArrow disabled={!collapsed}>
@@ -1115,7 +1215,7 @@ function SidebarUserFooter({
             />
           </UnstyledButton>
         </Menu.Target>
-        <Menu.Dropdown>
+        <Menu.Dropdown data-tour="user-menu">
           <Menu.Item component={Link} href="/profile" leftSection={<IconUser size={16} />}>
             My Profile
           </Menu.Item>

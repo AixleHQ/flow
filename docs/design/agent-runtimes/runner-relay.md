@@ -78,7 +78,7 @@ environment variables only, read once at start; the service never reads `config/
 | `RUNNER_RELAY_LISTEN`, `RUNNER_RELAY_ADMIN_LISTEN` | Listen addresses | `:8080`, `:9090` |
 | `RUNNER_RELAY_REDIS_URL`, `RUNNER_RELAY_REDIS_CHANNEL_PREFIX` | The platform's Redis. The prefix is `config/cable.yml`'s `channel_prefix` as it is (`aixle_<env>`, no colon), because Rails publishes through `ActionCable.server.pubsub`, which names the channel `<prefix>:<channel>`. **Both are required in both roles** (Action Cable always prefixes its channels): the process refuses to start without either, with the other configuration errors | none, none |
 | `RUNNER_RELAY_RAILS_URL` | The web app's internal URL, for the short calls of §8.2 | none |
-| `RUNNER_RELAY_GATEWAY_URL` | The runner gateway's in-cluster address (`http://runner-gateway:4003`), for the callback proxy's authorization (§10.3). Required | none |
+| `RUNNER_RELAY_GATEWAY_URL` | The web app's address (`http://web:4000` in the cluster, `http://127.0.0.1:${PORT:-4000}` in Compose), for the callback proxy's authorization (§10.3). Required | none |
 | `RUNNER_RELAY_INTERNAL_TOKEN` | Bearer for those calls (§8.2) | none |
 | `RUNNER_RELAY_TICKET_KEY` | HMAC key that verifies tunnel tickets (§3.1) | none |
 | `RUNNER_RELAY_ROLE` | `full` or `stateless` (§10.2.6). `stateless` serves `/runner/v1/ops` and `/runner/v1/proxy/` only and needs only the Redis URL and prefix and the gateway URL | `full` |
@@ -1000,7 +1000,7 @@ streamed the answer. The first is short and stays in Rails; the other two are th
      upstream's thread until TCP gives up;
    - the 2 MiB cap of PROTOCOL.md §2: the `413` (plain text, not the JSON shape, no refusal header) is answered
      before the gateway is asked when the request declares a longer body, and when a body of unknown length passes
-     the cap while it streams. The gateway's Puma no longer sees these bodies.
+     the cap while it streams. The ingress or the relay caps the body, so the web app does not.
 
    `runner_relay_proxy_requests_total{result}` (`forwarded`, `refused`, `too_large`, `unavailable`) and
    `runner_relay_proxy_in_flight` count them, and each request is logged with its route, method, status and

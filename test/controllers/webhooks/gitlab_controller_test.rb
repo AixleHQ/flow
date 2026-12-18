@@ -44,7 +44,7 @@ class Webhooks::GitlabControllerTest < ActionController::TestCase
   end
 
   test "rejects request when repository has no webhook_secret" do
-    @repository.update_column(:webhook_secret, nil)
+    @repository.update!(webhook_secret: nil)
     post_json(pipeline_payload(status: "success"), token: @webhook_secret)
     assert_response :unauthorized
   end

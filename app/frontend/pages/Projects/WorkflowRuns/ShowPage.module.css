@@ -157,3 +157,14 @@
     padding: 16px 16px 40px;
   }
 }
+
+.simpleStatus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 8px;
+  background: var(--app-bg-paper);
+  font-size: 14px;
+}

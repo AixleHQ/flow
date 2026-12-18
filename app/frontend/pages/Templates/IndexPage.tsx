@@ -10,6 +10,7 @@ import { PageHeader } from 'shared/ui/PageHeader';
 import { KindBadge } from './components/KindBadge';
 import { PublisherLabel } from './components/PublisherLabel';
 import { TemplatesShell } from './components/TemplatesShell';
+import classes from './IndexPage.module.css';
 import { describeIncludes, KIND_LABELS, templatePath, type TemplateKind, type TemplateSummary } from './types';
 
 interface Props {
@@ -120,12 +121,19 @@ const IndexPage = () => {
               withBorder
               padding="lg"
               radius="md"
+              className={classes.card}
               data-tour={`template-card:${template.namespace}/${template.slug}`}
             >
               <Stack gap="xs" h="100%">
                 <Group gap="xs">
                   <KindBadge kind={template.kind} />
-                  <Anchor component={Link} href={templatePath(template)} fw={600} c="var(--app-text-primary)">
+                  <Anchor
+                    component={Link}
+                    href={templatePath(template)}
+                    fw={600}
+                    c="var(--app-text-primary)"
+                    className={classes.nameLink}
+                  >
                     {template.name}
                   </Anchor>
                 </Group>

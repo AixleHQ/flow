@@ -846,6 +846,9 @@ scope module: :web, defaults: { format: :html } do
           end
         end
         resources :workflow_runs, only: %i[index show create] do
+          collection do
+            get :latest
+          end
           member do
             get :status
             post :cancel

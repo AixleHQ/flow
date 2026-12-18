@@ -374,6 +374,20 @@ describe('Projects/Board/BoardPage', () => {
     expect(router.get).not.toHaveBeenCalled();
   });
 
+  it('opens a card with Enter on its link', async () => {
+    renderAuthedPage(<BoardPage />, { props: populatedProps });
+    const user = userEvent.setup();
+
+    screen.getByRole('link', { name: /Wire up authentication/ }).focus();
+    await user.keyboard('{Enter}');
+
+    expect(router.get).toHaveBeenCalledWith(
+      '/company/projects/7/board',
+      { n: 11 },
+      expect.objectContaining({ preserveState: true }),
+    );
+  });
+
   // --- toolbar filters ---
 
   it('filters by task type via the Type select and shows a Clear control', async () => {

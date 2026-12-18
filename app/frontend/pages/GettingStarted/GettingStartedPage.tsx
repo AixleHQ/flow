@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Anchor, Badge, Button, Card, Group, Stack, Text, Tooltip } from '@mantine/core';
-import { IconChartBar, IconLayoutKanban, IconLock, IconPlayerPlay } from '@tabler/icons-react';
+import { IconChartBar, IconCheck, IconLayoutKanban, IconLock, IconPlayerPlay } from '@tabler/icons-react';
 import { useId, type ReactNode } from 'react';
 
 import { AuthLayout } from 'layouts/AuthLayout';
@@ -111,13 +111,27 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function TourActions({
   paused,
+  finished,
   onStart,
   onResume,
 }: {
   paused: PausedTour | null;
+  finished: boolean;
   onStart: () => void;
   onResume: () => void;
 }) {
+  if (!paused && finished) {
+    return (
+      <>
+        <Badge color="green" variant="light" leftSection={<IconCheck size={12} />}>
+          Completed
+        </Badge>
+        <Button variant="default" onClick={onStart}>
+          Replay tour
+        </Button>
+      </>
+    );
+  }
   if (!paused) return <Button onClick={onStart}>Start tour</Button>;
 
   return (
@@ -137,8 +151,8 @@ function subtitle({ viewer, agent, hello }: { viewer: boolean; agent: boolean; h
   if (viewer) return 'Take a quick tour to see how your team runs AI workflows in Flow.';
   if (hello) {
     return agent
-      ? 'Your agent is connected. Take a quick tour and run your first workflow in about 5 minutes.'
-      : 'Connect an agent, then take a quick tour. You’ll run your first workflow in about 5 minutes.';
+      ? 'Your agent is connected. Take a quick tour and run your first workflow: about 5 minutes, 3 of them while the agents work.'
+      : 'Connect an agent, then take a quick tour. You’ll run your first workflow: about 5 minutes, 3 of them while the agents work.';
   }
   return agent
     ? 'Your agent is connected. Start from a template or build a workflow of your own.'
@@ -152,6 +166,8 @@ export default function GettingStartedPage() {
   const agentConnected = (currentUser?.configuredAgents.length ?? 0) > 0;
   const variant = canWrite ? 'a' : 'b';
   const pausedHere = paused?.variant === variant ? paused : null;
+  const tourState = currentUser?.productTour;
+  const tourFinished = Boolean(variant === 'a' ? tourState?.aFinished : tourState?.bFinished);
   const firstName = currentUser?.name.trim().split(/\s+/)[0];
 
   const header = (
@@ -180,7 +196,7 @@ export default function GettingStartedPage() {
             <StepCard
               illustration={<TourIllustration locked={false} runTip={false} />}
               title="Take the product tour"
-              description="See how projects, workflows and runs fit together. Takes about 5 minutes."
+              description="See how projects, workflows and runs fit together. 4 steps, about a minute."
             >
               <Stack gap={14} w="100%">
                 <ul className={classes.topics}>
@@ -192,7 +208,12 @@ export default function GettingStartedPage() {
                   ))}
                 </ul>
                 <Group gap={10}>
-                  <TourActions paused={pausedHere} onStart={() => start('b')} onResume={resume} />
+                  <TourActions
+                    paused={pausedHere}
+                    finished={tourFinished}
+                    onStart={() => start('b')}
+                    onResume={resume}
+                  />
                 </Group>
               </Stack>
             </StepCard>
@@ -240,11 +261,11 @@ export default function GettingStartedPage() {
             <StepCard
               illustration={<TourIllustration locked={!agentConnected} />}
               title="Take the product tour"
-              description="See how Flow works and run your first workflow. Takes about 5 minutes."
+              description="Set up a small assistant that researches a company and makes a one-page profile. 13 steps, about 5 minutes, 3 of them while the agents work."
               state={agentConnected ? undefined : 'locked'}
             >
               {agentConnected ? (
-                <TourActions paused={pausedHere} onStart={() => start('a')} onResume={resume} />
+                <TourActions paused={pausedHere} finished={tourFinished} onStart={() => start('a')} onResume={resume} />
               ) : (
                 <>
                   <BlockedButton>Start tour</BlockedButton>

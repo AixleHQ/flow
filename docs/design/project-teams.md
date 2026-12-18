@@ -162,7 +162,9 @@ from the first source that has it:
 
 1. the `resets_at` of every usage window at 99% or more — Kiro's `nextDateReset`
    from GetUsageLimits (`KiroCliAdapter#credit_window`), Claude's 5-hour or weekly
-   window (`ClaudeCodeAdapter`) — read fresh once, the latest of them;
+   window (`ClaudeCodeAdapter`) — read fresh once, the latest of them. Claude's
+   per-model weeklies (`seven_day_opus`, `seven_day_sonnet`) are left out: its CLI
+   goes on with another model after one of them is full;
 2. the date in the CLI's own message, where it prints one ("You will regain access
    on …");
 3. a fixed hold of one hour, after which the credential is tried again.
@@ -170,8 +172,22 @@ from the first source that has it:
 The hold is written with `update_column`: `updated_at` keys the usage cache, and a
 hold is not a new login. A new sign-in (`AgentCredential.from_artifacts` with
 `new_authorization: true`) clears it; a replaced credential is a new row without
-one; a hold in the past is ignored. The field is not team-specific — a run owned by
-one person is not affected by it — and the Teams page shows it per member.
+one; a hold in the past is ignored. The field is not team-specific, and the Teams page
+shows it per member.
+
+A step on a held login, in a team or not, is queued and waits for a worker like any
+other, and is refused once it gets one, before its container starts:
+`SessionService.revalidate_admission!` raises `AgentCredential::QuotaHeld` for a
+`workflow_step` session whose login is held (from `SessionLaunchRelay.dispatch`, and
+again at each admitted phase up to `exec`, for a hold that lands meanwhile). The relay
+fails the session, not cancels it: a cancelled step session cancels its whole run. The
+message names the runtime, the login's owner and when the hold ends, and
+`CompleteStepActivity` reads a failed session carrying it as a quota stop, with the
+hold left as it was: `quota_exceeded` on the step, the run's `failure_reason`, the
+`workflow_run.quota_exceeded` event, the Inbox item, and the team's next member takes
+the run as below. A step that pins no runtime lands on a held login only when none of
+its owner's runtimes can start. A session a person starts by hand is not refused: the
+CLI tells them.
 
 ## Handing a run on
 
