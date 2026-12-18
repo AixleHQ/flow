@@ -1000,13 +1000,21 @@ for.
    - **Both ways in**, by the user's call on 2026-10-01, like Jira: the deployment's OAuth app,
      installed by a workspace admin with `actor=app`, and a personal API key.
    - **OAuth app.** It acts as itself, so its identity is always dedicated. Access tokens last 24
-     hours and refresh tokens rotate, so `Linear::Credential` renews under a row lock, as Jira's
-     does; there is no sweep. Its events come from the app's own webhook, which Linear creates for
-     every workspace that installs the app: one URL (`/webhooks/trackers/app/linear`), signed with
-     the app's secret, routed by the payload's `organizationId` to the `app` subscriptions of that
-     workspace's OAuth connections. Linear offers the app in its mention picker and as an assignee
-     only with its agent scopes (`app:mentionable`, `app:assignable`), which are not requested, so
-     its intake is a state move; a comment that types the app's `@username` still counts as a mention.
+     hours and refresh tokens rotate. Linear keeps one installation of the app per workspace, and a
+     new authorization replaces its tokens, so every app connection to a workspace, in any project or
+     company, holds the same grant (`Linear::Installation`): a connect hands the new grant to all of
+     them, and `Linear::Credential` renews under a lock over all of them, first taking the newest
+     grant any of them holds. Only connections acting as the app's Linear user share it: a member
+     who strips `actor=app` from the install link gets a grant of their own, approved by no admin,
+     which must neither reach other companies nor receive the app's. There is no sweep. The first
+     build kept a grant per connection, and each connect in one project left the others holding
+     tokens Linear had already replaced. Its events
+     come from the app's own webhook, which Linear creates for every workspace that installs the
+     app: one URL (`/webhooks/trackers/app/linear`), signed with the app's secret, routed by the
+     payload's `organizationId` to the `app` subscriptions of that workspace's OAuth connections.
+     Linear offers the app in its mention picker and as an assignee only with its agent scopes
+     (`app:mentionable`, `app:assignable`), which are not requested, so its intake is a state move;
+     a comment that types the app's `@username` still counts as a mention.
    - **API key.** It acts as its owner; the account counts as Aixle's own only when marked as kept
      for Aixle. Its events need one webhook per team, registered through `webhookCreate` with a
      secret of ours when a tracker trigger first waits (`Trackers::Linear::Subscriptions`). Linear
