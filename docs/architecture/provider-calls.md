@@ -38,7 +38,8 @@ it already had. The gitlab gem makes one attempt on a 429 inside a web request.
 A request has a time limit for all its provider calls together
 (`Settings.provider_calls`): 30 seconds for a page, 90 seconds for an agent's tool
 call, and 90 seconds for connecting, editing or testing a connection, the OAuth
-callbacks of Jira, GitLab, Linear and Azure DevOps, and inspecting an Azure DevOps
+callbacks of Jira, GitLab, Linear and Azure DevOps, GitHub's App setup redirect, and
+inspecting an Azure DevOps
 organization (`connect_deadline` on those actions), whose chains of calls a slow but
 working provider would otherwise fail every time. Azure's connect chain can be run
 again after it stops partway: the projects are approved only at its end. Each call gets the lesser of its own timeout and the time left; with no time

@@ -367,6 +367,20 @@ module PullRequests
         assert_requested merge, times: 1
       end
 
+      test "a merge the request had no time left to send was never sent, even though a PUT is retried" do
+        stub_request(:get, "#{REPO}/pulls/7").to_return(json(pr(7)))
+        merge = stub_request(:put, "#{REPO}/pulls/7/merge")
+        @provider.get(@repository, 7)
+        Current.provider_deadline = Http::Deadline.now + (Http::Deadline::WRITE_FLOOR / 2)
+
+        error = assert_raises(PullRequests::Error) do
+          @provider.merge(@repository, 7, expected_head_sha: HEAD, strategy: nil, delete_source_branch: false, message: nil)
+        end
+
+        assert_equal "provider_error", error.code
+        assert_not_requested merge
+      end
+
       test "GitHub's own head guard firing is a conflict" do
         stub_request(:get, "#{REPO}/pulls/7").to_return(json(pr(7)))
         stub_request(:put, "#{REPO}/pulls/7/merge")

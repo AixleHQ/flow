@@ -66,13 +66,13 @@ module Http
         request = env.request
         write = READS.exclude?(env.method)
         sent_before = env[:deadline_sent]
-        env[:deadline_sent] = true
         if options[:whole] && write
           raise Expired if Deadline.left <= 0
         else
           request.timeout = Deadline.timeout(request.timeout, write: write)
           request.open_timeout = Deadline.timeout(request.open_timeout, write: write)
         end
+        env[:deadline_sent] = true
       rescue Expired
         raise if !write || !sent_before
 
