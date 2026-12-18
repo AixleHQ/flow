@@ -159,17 +159,17 @@
   cursor: pointer;
 }
 
-.root .filterBar .filterButton:hover,
-.root .filterBar .filterButton:focus,
+.root .filterButton:hover,
+.root .filterButton:focus,
 .root .filterBar .clearFilters:hover,
 .root .filterBar .clearFilters:focus {
   background: var(--app-bg-elevated);
   color: var(--app-text-primary);
 }
 
-.root .filterBar .filterButton.filterSet,
-.root .filterBar .filterButton.filterSet:hover,
-.root .filterBar .filterButton.filterSet:focus {
+.root .filterButton.filterSet,
+.root .filterButton.filterSet:hover,
+.root .filterButton.filterSet:focus {
   border-color: var(--app-primary);
   color: var(--app-primary-strong);
 }
@@ -199,6 +199,54 @@
   border-radius: 8px;
   background: var(--app-bg-paper);
   box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.root .filterRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.root .filterRow .filterBar {
+  flex: 1;
+  margin: 0;
+}
+
+.root .filterPopover.filterPopoverEnd {
+  right: 0;
+  left: auto;
+}
+
+.root .filterPopover .columnGroups {
+  display: grid;
+  grid-template-columns: repeat(3, max-content);
+  gap: 14px 28px;
+}
+
+.root .filterPopover .columnGroupLegend {
+  margin: 0 0 2px;
+  padding: 0;
+  color: var(--app-text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.root .filterPopover .showAll {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--app-primary-strong);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.root .filterPopover .showAll:disabled {
+  color: var(--app-text-secondary);
+  cursor: default;
 }
 
 .root .filterPopover .filterGroup {

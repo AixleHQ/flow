@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   buildAgencyCost,
@@ -887,5 +887,74 @@ describe('Dashboard, an agency’s copy', () => {
     );
     expect(dialog.queryByRole('link', { name: 'Company record' })).not.toBeInTheDocument();
     expect(dialog.queryByText(/Not billed|Paying/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Dashboard, choosing columns', () => {
+  const columnsButton = () => screen.getByRole('button', { name: /^Columns/ });
+  const headers = () => screen.getAllByRole('columnheader').map((header) => header.textContent ?? '');
+
+  beforeEach(() => {
+    answerFetch({ 'GET /admin/dashboard/waits.json': [] });
+    window.history.replaceState(null, '', '/admin/dashboard');
+    window.localStorage.clear();
+  });
+
+  afterEach(() => window.localStorage.clear());
+
+  it('offers the columns of this copy in groups, all shown at first', async () => {
+    render(<Dashboard paths={paths} data={data} now={now} />);
+
+    await userEvent.click(columnsButton());
+
+    expect(
+      within(screen.getByRole('group', { name: 'Queue' })).getByRole('checkbox', { name: 'p95 wait' }),
+    ).toBeChecked();
+    expect(within(screen.getByRole('group', { name: 'Sessions' })).getAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.queryByRole('checkbox', { name: 'Billable hours' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Agency session cost' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Company' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show all' })).toBeDisabled();
+  });
+
+  it('hides a column from the header, every row and the total, and remembers it in this browser', async () => {
+    const { unmount } = render(<Dashboard paths={paths} data={data} now={now} />);
+
+    await userEvent.click(columnsButton());
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Successful sessions' }));
+
+    expect(headers()).not.toContain('Successful sessions');
+    expect(within(rowOf('Acme')).getAllByRole('cell')).toHaveLength(headers().length - 1);
+    expect(within(rowOf('Total, companies shown')).getAllByRole('cell')).toHaveLength(headers().length - 1);
+    expect(columnsButton()).toHaveTextContent('Columns: 1 hidden');
+
+    unmount();
+    render(<Dashboard paths={paths} data={data} now={now} />);
+
+    expect(headers()).not.toContain('Successful sessions');
+    expect(headers()).toContain('Failed sessions');
+  });
+
+  it('shows every column again with Show all', async () => {
+    render(<Dashboard paths={paths} data={data} now={now} />);
+    await userEvent.click(columnsButton());
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Utilization' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Busy hours' }));
+    expect(headers()).not.toContain('Busy hours');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
+
+    expect(headers()).toEqual(expect.arrayContaining(['Utilization', 'Busy hours']));
+    expect(columnsButton()).toHaveTextContent(/^Columns$/);
+  });
+
+  it('goes back to sorting by company when the sorted column is hidden', async () => {
+    render(<Dashboard paths={paths} data={data} now={now} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Successful sessions' }));
+
+    await userEvent.click(columnsButton());
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Successful sessions' }));
+
+    expect(screen.getByRole('columnheader', { name: 'Company' })).toHaveAttribute('aria-sort', 'ascending');
   });
 });

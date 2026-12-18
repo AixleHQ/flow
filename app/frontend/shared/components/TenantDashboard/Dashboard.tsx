@@ -20,6 +20,8 @@ import {
   type TenantSummary,
   type Totals,
 } from './aggregate';
+import ColumnPicker from './ColumnPicker';
+import { readHiddenColumns, writeHiddenColumns, type ColumnGroup } from './columns';
 import CompanyDetail from './CompanyDetail';
 import classes from './Dashboard.module.css';
 import FilterBar from './FilterBar';
@@ -342,6 +344,32 @@ const COLUMNS: Column[] = [
 ];
 
 const [COMPANY_COLUMN, ...VALUE_COLUMNS] = COLUMNS;
+const VALUE_KEYS = VALUE_COLUMNS.map((column) => column.key);
+
+const GROUP_OF: Record<Exclude<SortKey, 'name'>, ColumnGroup> = {
+  utilization: 'Queue',
+  avgWaitSeconds: 'Queue',
+  p95WaitSeconds: 'Queue',
+  createdAt: 'Account',
+  accountStatus: 'Account',
+  accountType: 'Account',
+  billingMethod: 'Account',
+  channel: 'Account',
+  workerHours: 'Hours',
+  billableHours: 'Hours',
+  trialHours: 'Hours',
+  managedHours: 'Hours',
+  notBilledHours: 'Hours',
+  busyHours: 'Hours',
+  expectedRevenue: 'Money',
+  managedCost: 'Money',
+  agencyCostCents: 'Money',
+  minWorkers: 'Workers',
+  maxWorkers: 'Workers',
+  peakWorkers: 'Workers',
+  sessionsSucceeded: 'Sessions',
+  sessionsFailed: 'Sessions',
+};
 
 const PLATFORM_ONLY: SortKey[] = ['accountType', 'billingMethod', 'channel'];
 const AGENCY_ONLY: SortKey[] = ['agencyCostCents'];
@@ -423,7 +451,9 @@ export default function Dashboard({
   const workerHourRate = ours ? (data.pricing?.workerHourRate ?? null) : null;
   const billing = workerHourRate !== null;
   const hidden = hiddenColumns(variant, billing);
-  const valueColumns = VALUE_COLUMNS.filter((column) => !hidden.includes(column.key));
+  const offeredColumns = VALUE_COLUMNS.filter((column) => !hidden.includes(column.key));
+  const [chosenHidden, setChosenHidden] = useState(() => readHiddenColumns(variant, VALUE_KEYS));
+  const valueColumns = offeredColumns.filter((column) => !chosenHidden.includes(column.key));
   const channels = useMemo(() => channelChoices(data.tenants), [data.tenants]);
   const defaultSegments = ours ? DEFAULT_SEGMENTS : NO_SEGMENTS;
   const [initial] = useState(() => viewFromSearch(window.location.search, today, defaultSegments));
@@ -431,9 +461,18 @@ export default function Dashboard({
   const [chosenPeriod, setChosenPeriod] = useState<string | null>(initial.period);
   const [custom, setCustom] = useState<DayRange>(initial.custom);
   const [filters, setFilters] = useState<Filters>(() => offeredFilters(initial.filters, variant, channels));
-  const [sort, setSort] = useState<Sort>(() => (hidden.includes(initial.sort.key) ? DEFAULT_SORT : initial.sort));
+  const [sort, setSort] = useState<Sort>(() =>
+    hidden.includes(initial.sort.key) || chosenHidden.includes(initial.sort.key) ? DEFAULT_SORT : initial.sort,
+  );
   const [opened, setOpened] = useState<TenantSummary | null>(null);
   const closeDetail = useCallback(() => setOpened(null), []);
+
+  useEffect(() => writeHiddenColumns(variant, chosenHidden), [variant, chosenHidden]);
+
+  const chooseHidden = (next: SortKey[]) => {
+    setChosenHidden(next);
+    if (next.includes(sort.key)) setSort(DEFAULT_SORT);
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -733,7 +772,18 @@ export default function Dashboard({
         />
       </div>
 
-      <FilterBar filters={filters} today={today} variant={variant} channels={channels} onChange={setFilters} />
+      <div className={classes.filterRow}>
+        <FilterBar filters={filters} today={today} variant={variant} channels={channels} onChange={setFilters} />
+        <ColumnPicker
+          columns={offeredColumns.map((column) => ({
+            key: column.key,
+            label: column.label,
+            group: GROUP_OF[column.key as Exclude<SortKey, 'name'>],
+          }))}
+          hidden={chosenHidden}
+          onChange={chooseHidden}
+        />
+      </div>
 
       <p className={classes.span}>{span}</p>
       {compare && <p className={classes.compare}>{compare}</p>}
