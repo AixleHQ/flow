@@ -56,18 +56,10 @@ OasRails.configure do |config|
     signed-in user — login, invitations, webhooks, MCP, share links — are, and
     answer 429 when a client exceeds its limit.
   HEREDOC
-  config.info.contact.name = "Aixle Flow Support"
-  config.info.contact.email = "support@aixle.com"
-  config.info.contact.url = "https://aixle.com/support"
+  config.info.contact.name = "Aixle Flow"
+  config.info.contact.url = "https://github.com/AixleHQ/flow"
 
-  # Servers Information
-  config.servers = [
-    # { url: 'https://api.aixle.com', description: 'Production' },
-    # { url: 'https://staging-api.aixle.com', description: 'Staging' },
-    { url: "http://localhost:4000", description: "Aixle Flow Development" },
-    { url: "https://staging.flow.aixle.com", description: "Aixle Flow Staging" },
-    { url: "https://flow.aixle.com", description: "Aixle Flow Production" }
-  ]
+  config.servers = [ { url: "#{Settings.protocol}://#{Settings.domain}", description: "This installation" } ]
 
   # Tag Information
   # config.tags = [{ name: "Users", description: "Manage the `amazing` Users table." }]

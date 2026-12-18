@@ -7,7 +7,7 @@ require "test_helper"
 # lockfile that decides it. Research reports and specs record what was true when they
 # were written, so they are not checked.
 class DocumentationDriftTest < ActiveSupport::TestCase
-  TOP_LEVEL_DOCS = %w[ARCHITECTURE.md README.md CONTRIBUTING.md ROADMAP.md].freeze
+  TOP_LEVEL_DOCS = %w[ARCHITECTURE.md README.md CONTRIBUTING.md].freeze
   HISTORICAL_DIRS = %w[
     docs/research docs/implementation-artifacts docs/planning-artifacts docs/specs
   ].freeze

@@ -47,8 +47,7 @@ objects within a reasonable review window. For anything substantial:
   cross-cutting changes should be discussed in an issue first.
 - **Architectural or breaking changes** are discussed openly (issue or
   discussion) and decided by maintainer consensus.
-- **Product direction and roadmap** are set by Aixle in consultation with
-  maintainers; the public roadmap lives in [`ROADMAP.md`](ROADMAP.md).
+- **Product direction** is set by Aixle in consultation with maintainers.
 - If consensus cannot be reached, the maintainer group decides by simple
   majority; ties are resolved by the project lead.
 

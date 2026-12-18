@@ -11,15 +11,16 @@ reports in those areas with particular care.
 
 ## Supported versions
 
-Aixle Flow is pre-1.0 and moves fast. Security fixes are applied to the
-**latest released version on the default branch only**. Once we cut tagged
-releases (see [`ROADMAP.md`](ROADMAP.md)), this table will list the supported
-release lines.
+Aixle Flow is released as `vX.Y.Z` tags on `develop`
+([releases](https://github.com/AixleHQ/flow/releases)). Security fixes go into
+`develop` and ship in the next release; older releases do not get backports, so
+upgrade to the latest one.
 
-| Version            | Supported |
-| ------------------ | :-------: |
-| Latest (`develop`) |     ✅     |
-| Older / forks      |     ❌     |
+| Version              | Supported |
+| -------------------- | :-------: |
+| Latest release       |     ✅     |
+| `develop`            |     ✅     |
+| Older releases, forks |     ❌     |
 
 ## Reporting a vulnerability
 

@@ -27,7 +27,6 @@
 # Docs, community health, and project meta
 /docs/                          @AixleHQ/maintainers
 /README.md                      @AixleHQ/maintainers
-/ROADMAP.md                     @AixleHQ/maintainers
 /ARCHITECTURE.md                @AixleHQ/maintainers
 /GOVERNANCE.md                  @AixleHQ/maintainers
 /SECURITY.md                    @AixleHQ/maintainers

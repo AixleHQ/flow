@@ -128,7 +128,8 @@ The heart of the platform: running agents and tools safely and reproducibly.
   `WorkflowExecutionWorkflow` walks a workflow run's steps. Scheduled sweeps
   are declared in `app/temporal/schedules.yml`.
 - **Agent adapters:** one per runtime in `app/services/agents/` — Claude Code,
-  Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, and Kiro CLI. Each
+  Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, Copilot CLI and
+  OpenCode. Each
   defines auth paths, config generation, and usage/cost collection; see
   [`docs/user-guide/runtimes.md`](docs/user-guide/runtimes.md).
 

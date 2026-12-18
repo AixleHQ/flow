@@ -1,7 +1,7 @@
 # Configuring sign-in methods
 
 For whoever runs the installation. What a workspace owner does from the UI is in
-[Signing in & SSO](/docs/signing-in).
+[Signing in & SSO](signing-in.md).
 
 ## Availability is derived, not declared
 
@@ -69,7 +69,7 @@ MICROSOFT_TENANT_ID=common
 
 A client secret (`MICROSOFT_CLIENT_SECRET`) also works, and is used only when no
 private key is set. The same registration can serve the
-[Azure DevOps integration](/docs/azure-devops): give both features the same
+[Azure DevOps integration](azure-devops.md): give both features the same
 client id and certificate.
 
 `MICROSOFT_TENANT_ID` is the **authority** — which directory's login endpoint to
@@ -129,4 +129,4 @@ not a true claim.
 ## Reference
 
 Every variable, with its default, is in the
-[configuration reference](/docs/config-schema).
+[configuration reference](../reference/configuration.md).

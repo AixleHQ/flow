@@ -683,7 +683,7 @@ One correction to "only truthful": `ListInferenceProfiles` answers *what exists 
 account*, not *what this connection may invoke*, and there is no API that answers the second
 question. An account that curates its models does it by creating application profiles and
 scoping `bedrock:InvokeModel` to exactly those ARNs — every system-defined profile then stays
-**visible but denied**. Measured against the real `541894707537` account, whose permission set
+**visible but denied**. Measured against a real account, whose permission set
 allows four Opus/Sonnet/Haiku ids: a system-defined *Fable* profile was listed, sorted to the
 top as the newest generation, and was denied on the first invocation.
 

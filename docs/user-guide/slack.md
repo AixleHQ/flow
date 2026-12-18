@@ -562,5 +562,5 @@ The links in status cards are built from `PROTOCOL` and `DOMAIN`.
 | A run failed but Slack heard nothing | **Report back in the thread** is **Nothing**, the run was started again by hand, or the install is inactive | Choose **A status card that follows the run** or **Only when a run fails**, or check the row |
 | Files from the message are missing in the run | Over 50 MB, after the tenth file, not hosted by Slack, or Slack stopped answering while they were read | Share them another way, for example as project assets |
 
-See [Triggers & gates](/docs/triggers-and-gates) for how triggers and subjects
-work in general, and [Tools](/docs/tools) for attaching tools to steps.
+See [Triggers & gates](triggers-and-gates.md) for how triggers and subjects
+work in general, and [Tools](tools.md) for attaching tools to steps.

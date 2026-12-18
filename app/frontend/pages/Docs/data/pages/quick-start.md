@@ -5,7 +5,7 @@ minutes** on first run (most of the time is Docker building the web image
 and downloading about 2 GB of agent images); subsequent starts are seconds.
 
 > **info** **Goal: under 5 minutes.** We're not there yet. The web image build
-> and the agent image download are the slow steps. Tracking it on the public roadmap (`ROADMAP.md`).
+> and the agent image download are the slow steps.
 
 ## Prerequisites
 
