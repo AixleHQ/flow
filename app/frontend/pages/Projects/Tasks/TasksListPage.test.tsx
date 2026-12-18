@@ -320,7 +320,7 @@ describe('Projects/Tasks/TasksListPage', () => {
   });
 
   it('saves the current filters as a view with the saved-view keys', async () => {
-    answerTasks(() => ({ rows: [reviewTask] }));
+    const fetchSpy = answerTasks(() => ({ rows: [reviewTask] }));
     renderAuthedPage(<TasksListPage />, { props: pageProps });
     await screen.findByRole('link', { name: 'Refine the export dialog' });
 
@@ -328,7 +328,12 @@ describe('Projects/Tasks/TasksListPage', () => {
     await userEvent.click(screen.getByRole('option', { name: 'Dev' }));
     await userEvent.click(screen.getByRole('radio', { name: 'Archived' }));
 
-    const postSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 201 }));
+    // A fresh answer for each request: the list's own refetch after the filter clicks may
+    // still be in flight, and one Response's body can be read only once.
+    const listTasks = fetchSpy.getMockImplementation()!;
+    fetchSpy.mockImplementation(async (input, init) =>
+      init?.method === 'POST' ? new Response('{}', { status: 201 }) : listTasks(input, init),
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Presets' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Save current filters' }));
     const dialog = await screen.findByRole('dialog', { name: 'Save Filter Preset' });
@@ -336,13 +341,12 @@ describe('Projects/Tasks/TasksListPage', () => {
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Share with team members' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(postSpy).toHaveBeenCalled());
-    const [url, init] = postSpy.mock.calls.at(-1)!;
+    await waitFor(() => expect(router.reload).toHaveBeenCalledWith({ only: ['view_presets'] }));
+    const [url, init] = fetchSpy.mock.calls.find(([, request]) => request?.method === 'POST')!;
     expect(url).toBe('/api/v1/projects/7/view_presets');
     expect(JSON.parse(String((init as RequestInit).body))).toEqual({
       boardViewPreset: { name: 'Dev archive', shared: true, filters: { board_ids: [1], archived: 'archived' } },
     });
-    await waitFor(() => expect(router.reload).toHaveBeenCalledWith({ only: ['view_presets'] }));
   });
 
   it('lets a viewer read and filter, but not save a view', async () => {
