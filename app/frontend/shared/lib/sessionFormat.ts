@@ -76,7 +76,7 @@ export function formatFileSize(bytes: number | null | undefined): string {
 /**
  * Model identifiers arrive as full inference-profile ARNs or region-prefixed
  * ids. Printed raw they filled the column with
- * `arn:aws:bedrock:us-east-1:541894707537:application-inference-profi…` — all
+ * `arn:aws:bedrock:us-east-1:123456789012:application-inference-profi…` — all
  * prefix, no model. Keep the part that identifies the model; the full string
  * belongs in a tooltip.
  */

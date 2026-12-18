@@ -6,9 +6,8 @@ body:
     attributes:
       value: |
         Thanks for the suggestion! Please check
-        [existing issues](https://github.com/AixleHQ/flow/issues) and the
-        [roadmap](https://github.com/AixleHQ/flow/blob/develop/ROADMAP.md)
-        first.
+        [existing issues](https://github.com/AixleHQ/flow/issues) and
+        [Discussions](https://github.com/AixleHQ/flow/discussions) first.
   - type: textarea
     id: problem
     attributes:

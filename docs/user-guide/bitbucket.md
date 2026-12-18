@@ -21,7 +21,7 @@ Either way, from then on:
 - a CI gate on a board task waits for the pull request's builds.
 
 Bitbucket Data Center is not supported. Bitbucket issues are not a tracker —
-connect Jira for that ([Jira](/docs/jira)).
+connect Jira for that ([Jira](jira.md)).
 
 ## Who does what
 
@@ -30,7 +30,7 @@ connect Jira for that ([Jira](/docs/jira)).
 - A member who can change the Flow project connects Bitbucket there and adds
   repositories; viewers cannot.
 - The operator registers the app for the deployment once and sets the
-  `BITBUCKET_FORGE_*` variables ([Configuration](/docs/configuration); the
+  `BITBUCKET_FORGE_*` variables ([Configuration](configuration.md); the
   procedure is `docs/operations/bitbucket-app.md` in the repository). Without
   them, the connect dialog offers only the token path.
 
@@ -182,7 +182,7 @@ Otherwise the call is refused with the same message as the token tools, and noth
 ## CI gates
 
 A gate holds a board task until CI finishes (see
-[Triggers and gates](/docs/triggers-and-gates)). For Bitbucket, an agent calls
+[Triggers and gates](triggers-and-gates.md)). For Bitbucket, an agent calls
 `board_create_gate` with:
 
 - `gate_type`: `bitbucket_pr_statuses_completed`
@@ -192,7 +192,7 @@ A gate holds a board task until CI finishes (see
 - `on_pass` / `on_fail` (optional): the board columns the task moves to when the
   gate passes, or when it fails or goes stale. Without them the column's workflow
   runs again once the gate ends (see
-  [Where the task goes next](/docs/triggers-and-gates#where-the-task-goes-next)).
+  [Where the task goes next](triggers-and-gates.md#where-the-task-goes-next)).
 
 The gate resolves when every CI status Bitbucket shows on the pull request's
 head commit has finished — Bitbucket Pipelines and any other CI that reports
@@ -212,7 +212,7 @@ By default an agent's pushes, pull requests and comments are the Bitbucket
 connection's: the app's bot or the token's account. To have work in your own
 name, connect your own Bitbucket account and let agents use it. (GitHub and
 GitLab have the same:
-[GitHub](/docs/github#acting-as-yourself), [GitLab](/docs/gitlab#acting-as-yourself).)
+[GitHub](github.md#acting-as-yourself), [GitLab](gitlab.md#acting-as-yourself).)
 
 **Connect.** Open **Profile → Connected accounts** and press **Connect
 Bitbucket**. Bitbucket asks you to authorize the operator's OAuth client; Flow
@@ -307,12 +307,12 @@ curl -sS -H "Authorization: Bearer $TOKEN" -X POST "$API_URL/repositories/$WORKS
 - Bitbucket Cloud only.
 - The app reaches the whole workspace; per-repository narrowing needs
   repository access tokens.
-- Pull request triggers ([Pull request events](/docs/triggers-and-gates#pull-request-events))
+- Pull request triggers ([Pull request events](triggers-and-gates.md#pull-request-events))
   need the app: an approval, a request for changes or a comment starts them,
   and a token connection sends no events. Pushes do not start workflows.
 - Coder workspaces clone Bitbucket repositories with the connection's
   credential: a token connection hands over its own token, which reaches
-  everything the token reaches ([Coder](/docs/coder#limits)).
+  everything the token reaches ([Coder](coder.md#limits)).
 - A repository renamed in Bitbucket while a session is running keeps its old
   address in that session's checkout, and its fetches and pushes stop
   authenticating. The next session clones it under the new name.

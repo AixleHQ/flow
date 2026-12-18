@@ -193,7 +193,7 @@ By default a `coder` runner runs the agent in a container on the workspace, as
 a `manual` machine does. In **host mode** the agent's CLI runs on the
 workspace's own machine, with the toolchain the template installed and its
 Docker, the way a developer works there: it can run `docker compose up`. The
-terminal, the IDE, the watcher and the MITM proxy still run, in one *support
+terminal, the IDE, the watcher and the logging proxy still run, in one *support
 container* that Aixle starts beside the CLI.
 
 The form offers the **Execution mode** only when the `external_runners_host`

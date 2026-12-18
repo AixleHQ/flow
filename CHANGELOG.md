@@ -33,6 +33,9 @@ governance, community health — carry none.
 
 ### Changed
 
+- SECURITY.md supports the latest release and `develop`, and the out-of-date ROADMAP.md is removed.
+- For operators: `/api-docs` lists the installation's own address, from `PROTOCOL` and `DOMAIN`, as its API server instead of Aixle's development, staging and production hosts.
+- For operators: the runtimes guide describes the logging proxy in every session container: which calls it logs, what it redacts, where its `http.log` goes and who can download it.
 - Code of Conduct reports go to `legal.flow@aixle.com`, and GOVERNANCE.md names the `@AixleHQ/maintainers` team as the project's maintainers.
 - **Workflows**: a step, a workflow's **Base Resources** and a new session give pages in one **Pages** list, where each page is set to **Read** or **Edit**, instead of two lists, **Pages to read** and **Pages to edit**. A page can no longer be picked for both. A step's list also shows the pages it gets from Base Resources and, as **Pages this run makes**, the pages it may edit without listing them.
 - **Tasks**: task fields are set in a Task fields card on the project's Settings page instead of from the board toolbar; members who may only view the project see them there read-only. The board page is titled Boards.

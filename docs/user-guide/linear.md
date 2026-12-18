@@ -40,7 +40,7 @@ Linear does not offer the app in its mention picker or as an assignee — that
 takes Linear's agent features, which Flow does not use. A comment that types
 the app's username as `@name` still counts as mentioning it, but the dependable
 way into a workflow is a state move
-([Connect a board column](/docs/trackers#connect-a-board-column)) or a new
+([Connect a board column](trackers.md#connect-a-board-column)) or a new
 issue. If you want "assign it to Aixle" to start work, connect with the API key
 of an account kept for Flow instead.
 

@@ -12,10 +12,10 @@ have.
 | ----------------- | ------------ | ----------------------- | ----------------------------------------------------------------------- |
 | `claude_code`     | Anthropic    | `aixle/claude-code`     | Default; also runs on your own Amazon Bedrock account.                  |
 | `cursor_cli`      | Cursor AI    | `aixle/cursor-cli`      | Editor-style autocomplete and edits.                                    |
-| `codex`           | OpenAI       | `aixle/codex`           | OpenAI Codex CLI.                                                       |
+| `codex`           | OpenAI                                                                                     |
 | `gemini_cli`      | Google       | `aixle/gemini-cli`      | Google Gemini CLI.                                                      |
 | `antigravity_cli` | Google       | `aixle/antigravity-cli` | Google Antigravity CLI; separate runtime, not a Gemini CLI replacement. |
-| `grok`            | xAI          | `aixle/grok`            | xAI Grok CLI.                                                           |
+| `grok`            | xAI                                                                                        |
 | `kiro_cli`        | AWS          | `aixle/kiro-cli`        | AWS Kiro CLI, run on its V3 engine. Metered in credits, not tokens.     |
 | `copilot_cli`     | GitHub       | `aixle/copilot-cli`     | GitHub Copilot CLI; one Copilot plan, models from several vendors.     |
 | `opencode`        | Anomaly      | `aixle/opencode`        | The open-source OpenCode agent, on the model provider you sign in to.   |
@@ -41,10 +41,10 @@ injected only at container start — it never lives in the image.
 | ----------------- | -------------------------------------------------------------------------------------- |
 | `claude_code`     | An Anthropic API key, a Claude subscription login, or an Amazon Bedrock connection.    |
 | `cursor_cli`      | A Cursor account (`agent login`).                                                      |
-| `codex`           | A ChatGPT account, signed in with the device-code flow.                                |
+| `codex`           | A ChatGPT account, signed in with the device-code flow.                                    |
 | `gemini_cli`      | A Gemini API key.                                                                      |
 | `antigravity_cli` | A Google account, signed in through `agy`'s own interactive OAuth login.               |
-| `grok`            | An xAI account, signed in with the device-code flow (or an xAI API key).               |
+| `grok`            | An xAI account, signed in with the device-code flow (or an xAI API key).                   |
 | `kiro_cli`        | A Kiro account, signed in with the device-code flow.                                   |
 | `copilot_cli`     | A GitHub account with a Copilot plan, signed in with the device-code flow.             |
 | `opencode`        | One model provider, signed in through OpenCode's own `opencode auth login`: an API key, a LiteLLM proxy's address and key, or a ChatGPT, xAI, GitLab, OpenCode Console, Snowflake Cortex, GitHub Copilot or Poe sign-in. |
@@ -77,11 +77,11 @@ the numbers come from depends on the runtime:
 | ----------------- | ------------------------------------------------------------------------------------------ |
 | `claude_code`     | OpenTelemetry, streamed during the session.                                                |
 | `cursor_cli`      | What Cursor bills, Cursor's token rate on Teams plans included: its usage API, read at cleanup for the session's own chats, its subagents' included. |
-| `codex`           | OpenTelemetry, streamed; the MITM log at cleanup as a fallback.                            |
+| `codex`           | OpenTelemetry, streamed; the proxy log at cleanup as a fallback.                           |
 | `gemini_cli`      | OpenTelemetry, streamed.                                                                   |
 | `antigravity_cli` | Per-model token totals from `agy`'s conversation transcripts, read at cleanup, priced from each model's configured pricing. |
-| `grok`            | The session's MITM log, priced from the xAI model catalogue.                              |
-| `kiro_cli`        | Credits: the CLI's own credit telemetry, else the running total in its session transcript, else the credits on its model responses in the MITM log, else the change in the account's credit counter. |
+| `grok`            | The session's proxy log, priced from the xAI model catalogue.                              |
+| `kiro_cli`        | Credits: the CLI's own credit telemetry, else the running total in its session transcript, else the credits on its model responses in the proxy log, else the change in the account's credit counter. |
 | `copilot_cli`     | GitHub AI credits per model call, from the CLI's OpenTelemetry traces, streamed (`COPILOT_AI_CREDIT_USD` per credit). |
 | `opencode`        | OpenTelemetry traces, streamed: each model call's tokens and OpenCode's cost for it; at cleanup, what OpenCode's own session totals hold beyond them. The cost is the provider's where it reports one, else OpenCode's catalogue price; a ChatGPT or Copilot sign-in reports 0. |
 
@@ -90,6 +90,28 @@ each call to a model itself and does not say which.
 
 If `cost_cents` is `null` on a finished session, the runtime didn't emit
 usage events; check **Admin → Session Logs**.
+
+### The proxy in the session container
+
+Every session container starts [mitmproxy](https://mitmproxy.org) on
+`localhost:8888`. The container makes its own certificate authority when it starts,
+trusts it, and points the agent's `HTTPS_PROXY` at the proxy, so the agent's HTTPS
+calls pass through it. The proxy writes `http.log`, and only for the runtime's own
+provider hosts (`api.anthropic.com` for Claude Code, `chatgpt.com` for Codex, and so
+on); everything else passes through unlogged.
+
+- **What a line holds.** Method, URL, status and headers, with credential headers
+  (`Authorization`, cookies, API-key headers) replaced by `<redacted>`. A body is kept
+  only for the calls a runtime's usage is read from (Codex's responses and metrics,
+  Grok's completions, Kiro's responses), never for sign-in or token endpoints, and the
+  session's own secrets (config items, tokens, cloud credentials) are masked in it.
+- **Where it goes.** At cleanup the container uploads `http.log` to the platform's file
+  storage with the session's other logs. Codex (as a fallback), Grok and Kiro price
+  their usage from it, as the table above says. When a project sends its telemetry to
+  Aixle Insights, the entries that kept a body go there too.
+- **Who sees it.** Only a platform super admin can download it, from
+  **Admin → Session Logs**, and each download is recorded in the operator audit log. It
+  is deleted with its session or project.
 
 ## Usage limits
 
@@ -103,7 +125,7 @@ The source depends on the runtime:
 | `claude_code`     | Anthropic's OAuth usage endpoint — 5-hour and weekly windows (subscription logins only). |
 | `codex`           | ChatGPT's usage endpoint — primary/secondary windows and monthly spend (ChatGPT logins only). |
 | `cursor_cli`      | Cursor's dashboard `usage-summary` — plan allowance, Cursor Models / Other Models, on-demand. |
-| `grok`            | The CLI's billing endpoint — weekly credit and monthly spend (signed-in sessions only). |
+| `grok`            | The CLI's billing endpoint — weekly credit and monthly spend (signed-in sessions only).    |
 | `kiro_cli`        | Kiro's credit allowance for the billing period, from its control-plane API.            |
 | `antigravity_cli` | A snapshot of `agy`'s own `/usage` view, captured at the end of each session.          |
 | `gemini_cli`      | — (API-key only; no subscription quota to read).                                       |

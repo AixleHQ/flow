@@ -46,7 +46,7 @@ body:
         - Runtime: Docker / Kubernetes
         - OS:
         - Browser (if UI):
-        - Agent(s) involved (Claude Code / Cursor CLI / Codex / Gemini CLI):
+        - Agent(s) involved (Claude Code / Cursor CLI / Codex / Gemini CLI / Antigravity CLI / Grok / Kiro CLI / Copilot CLI / OpenCode):
     validations:
       required: true
   - type: textarea

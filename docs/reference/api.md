@@ -296,5 +296,4 @@ up.
 
 The API is versioned at the path level (`/api/v1/...`). Breaking
 changes within `v1` are avoided. New major versions will be additive
-(`v2` mounted alongside `v1`). See [ROADMAP.md](../../ROADMAP.md) for
-API stability status.
+(`v2` mounted alongside `v1`).

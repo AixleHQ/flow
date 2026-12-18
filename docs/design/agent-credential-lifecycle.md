@@ -93,7 +93,7 @@ rest.
 
 ## 3. Why it works locally and not in production
 
-### 3.2 Refresh audit (investigated 2026-09-24, palad-prod)
+### 3.2 Refresh audit (investigated 2026-09-24, production)
 
 Every credential row, the sweep's log in Sentry, and live containers, per runtime:
 
@@ -103,28 +103,28 @@ Every credential row, the sweep's log in Sentry, and live containers, per runtim
   `AgentCredential::RefreshFailed` via `Rails.error` (source `agent_credential.refresh`,
   forwarded by `config/initializers/sentry.rb`, one issue per runtime × caller × permanent).
   Before, every failure was a `Rails.logger.warn` that reached Sentry only as an INFO log line,
-  and the 401 path recorded nothing: 43 Cursor `Token refresh failed: 404` lines in 14 days,
-  every Cursor row at `refresh_failure_count = 0`.
+  and the 401 path recorded nothing: Cursor logged `Token refresh failed: 404` for days while
+  every Cursor row stayed at `refresh_failure_count = 0`.
 - **The `:held` guard applies only to rotating refresh tokens.** Cursor and Antigravity renew
   with a static refresh token, so a holder's copy stays valid and waiting for it to go quiet
   only lets the token expire.
 - **Production lags develop.** The deployed image had neither the Cursor endpoint fix (#287)
-  nor the `refresh_due` clause that selects rows whose `expires_at` was never derived, so 10
-  Cursor, 3 Claude and 1 Kiro credential with long-expired tokens sat `active` with a NULL
-  `expires_at`, never swept and never flagged.
-- **Kiro IdC hits a hard cap.** Credential 121 (start URL `*.awsapps.com`, OIDC in us-west-2)
-  was refreshed at 19:00, 19:05 and 19:10 and each time came back with the same expiry,
-  19:13:51 — eight hours after the first token — and at 19:15 `CreateToken` answered
+  nor the `refresh_due` clause that selects rows whose `expires_at` was never derived, so Cursor,
+  Claude and Kiro credentials with long-expired tokens sat `active` with a NULL `expires_at`,
+  never swept and never flagged.
+- **Kiro IdC hits a hard cap.** A credential signed in through IAM Identity Center was
+  refreshed three times, five minutes apart, and each time came back with the same expiry —
+  eight hours after the first token — and right after it `CreateToken` answered
   `invalid_grant "Invalid refresh token provided"`. The refresh is correct; the directory's
   session duration ended the login, and only a new sign-in renews it.
 - **Antigravity and Grok already renewed in the container** (a session on a four-day-stale
   Antigravity token ran and wrote back a fresh one; the Grok binary documents silent OIDC
   refresh), so server-side refresh closes the sweep gap rather than a runtime failure.
 - Unrelated, found on the way: Antigravity sessions on the deployed image die on
-  `--print took "--output-format" as its prompt` (fixed on develop, #260/#261), and two
+  `--print took "--output-format" as its prompt` (fixed on develop, #260/#261), and some
   `gemini_cli` rows hold an empty blob.
 
-### 3.1 What production actually does (investigated 2026-09-17, palad-prod)
+### 3.1 What production actually does (investigated 2026-09-17)
 
 The chain below was read off the production database and logs, and it is the reason this
 document exists rather than a smaller fix:
@@ -133,19 +133,19 @@ document exists rather than a smaller fix:
    `active` session holds it. `ready` counts, and interactive `agent_session` / `auth_setup`
    sessions sit in `ready` until the 25-hour reaper.
 2. **The token therefore dies while pinned, silently**: `refresh_error = nil`,
-   `refresh_failure_count = 0`, because nothing ever attempted a refresh. Observed: one credential
-   pinned about 20 hours by a `ready` session, and another pinned about 21 hours by its own
-   `auth_setup` session. **Six `claude_code` credentials have since gone
-   permanently `claudeAiOauth invalid_grant — reconnection required`.**
+   `refresh_failure_count = 0`, because nothing ever attempted a refresh. Observed: credentials
+   pinned for most of a day by a `ready` session or by their own `auth_setup` session.
+   **Several `claude_code` credentials have since gone permanently
+   `claudeAiOauth invalid_grant — reconnection required`.**
 3. The next container launches with the dead token. Claude Code prints
    `Login expired · Please run /login` and produces nothing — M4 does not stop this, because
    the row is still `active`.
-4. `ScanNoOutputSessionsActivity` cancels the session after 30 minutes. **355 such sessions in
-   14 days, 138 of them (41%) carrying the auth banner** in `terminal_output.log`.
+4. `ScanNoOutputSessionsActivity` cancels the session after 30 minutes. **Many such sessions,
+   a large share of them carrying the auth banner** in `terminal_output.log`.
 5. `CompleteStepActivity` fails a step only when `session.state == "failed"`; the watchdog
-   leaves `cancelled`, so the step falls through to `mark_completed!`. **53 step runs completed
-   on a cancelled or failed session in 14 days; 52 workflow runs reported COMPLETED with zero
-   sub-steps done.**
+   leaves `cancelled`, so the step falls through to `mark_completed!`. **Step runs completed
+   on a cancelled or failed session, and workflow runs reported COMPLETED with no sub-step
+   done.**
 
 So the damage is not only "auth keeps dropping". It is auth dropping *invisibly* and then being
 reported as a green run — points 4 and 5 are adjacent to this design (they belong to the
