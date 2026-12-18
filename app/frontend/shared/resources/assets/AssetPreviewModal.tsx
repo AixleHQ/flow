@@ -236,7 +236,7 @@ export function AssetPreviewModal({ items, index, onIndexChange, onClose, onUnsh
 
   return (
     <Modal opened onClose={onClose} title={title} centered size="xl">
-      <Stack gap="md">
+      <Stack gap="md" data-tour="asset-preview">
         {item.shareUrl && (
           <Alert icon={<IconWorld size={16} />} color="yellow" variant="light" title="Shared publicly">
             <Group justify="space-between" wrap="nowrap" gap="sm">

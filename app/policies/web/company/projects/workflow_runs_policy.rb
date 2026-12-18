@@ -7,6 +7,7 @@ module Web
         def index? = project_accessible?
         def show? = project_accessible?
         def status? = project_accessible?
+        def latest? = project_accessible?
         def create? = project_writable?
         def cancel? = controllable?
         def approve_step? = controllable?
