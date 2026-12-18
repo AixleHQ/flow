@@ -34,10 +34,10 @@ values before the first boot, create the file yourself first:
 cp .env.example .env.development
 ```
 
-`make` generates the password only when `.env.development` does not exist yet,
-so a copied file keeps the example's public placeholder: set `ADMIN_PASSWORD`
-to a password of your own. You can leave most other values as-is to boot the
-app. To enable OAuth sign-in, fill in the matching provider section:
+`make` still replaces the example's placeholder `ADMIN_PASSWORD` in a copied
+file with a random one; a password you set yourself stays. You can leave most
+other values as-is to boot the app. To enable OAuth sign-in, fill in the
+matching provider section:
 
 | Want to enable…                  | Variables to set                                              |
 | -------------------------------- | ------------------------------------------------------------- |
