@@ -16,16 +16,33 @@ class TriggerEvent < ApplicationRecord
   validates :event_type, presence: true
 
   # Relay lifecycle: pending → dispatching (claimed) → dispatched (done) |
-  # failed (gave up after retries). A "dispatching" row whose router crashed is
-  # re-swept once it ages past the grace window.
+  # failed (gave up after retries). relay_claimed_at is when a router or the relay
+  # last took the row, as on WorkflowRun; next_attempt_at is when a failed row may
+  # be tried again. A "dispatching" row whose claim is older than RELAY_LEASE lost
+  # its router to a crash.
   RELAY_STATES = %w[pending dispatching dispatched failed].freeze
   # How long to let the inline dispatch finish before the relay treats a
-  # pending/dispatching event as a crash victim and sweeps it.
+  # pending event as a crash victim and sweeps it.
   RELAY_GRACE = 2.minutes
+  # How long a claim keeps other routers off the row: longer than the relay
+  # activity's 300 s start_to_close_timeout (OutboxRelayWorkflow). Nothing stops
+  # a router at its lease (Temporal does not stop an activity that sends no
+  # heartbeat), so one that runs past it may see the event routed again: workflow
+  # launches are deduplicated, chat replies are claimed before they are sent, and
+  # only the router still holding the claim finishes the event.
+  RELAY_LEASE = 6.minutes
+  # Failed attempts wait 1, 2, 4 … minutes, at most an hour, before the next.
+  RELAY_BACKOFF_BASE = 1.minute
+  RELAY_BACKOFF_MAX = 1.hour
   # Stop re-dispatching an event whose routing keeps RAISING, so one poison event
-  # can't churn forever. High enough (~33h at the grace cadence) that a long
-  # transient outage is ridden out, not buried.
-  RELAY_MAX_ATTEMPTS = 1000
+  # can't churn forever. With the backoff above, the last attempt comes about
+  # 24 h after the first failure.
+  RELAY_MAX_ATTEMPTS = 30
+
+  # The wait after the given number of failed attempts.
+  def self.relay_backoff(attempts)
+    [ RELAY_BACKOFF_BASE * (2**(attempts - 1).clamp(0, 30)), RELAY_BACKOFF_MAX ].min
+  end
 
   # event_type conventions (reverse-DNS-ish):
   #   board.column.auto_triggered   — task entered a column with an auto binding
@@ -35,12 +52,20 @@ class TriggerEvent < ApplicationRecord
   #   webhook.received              — generic inbound webhook via the gateway
   scope :recent, -> { order(created_at: :desc) }
 
-  # Events the relay should (re)dispatch: pending past the grace window and not
-  # yet exhausted. Ordered by id (monotonic) so older events drain first.
-  scope :stuck_for_relay, ->(now = Time.current) {
+  # Unfinished events the relay may take now: past the grace window, not held by
+  # a live claim, and not waiting out a backoff. Events that never failed come
+  # first, then failed ones by their next attempt, so events in backoff wait
+  # behind newer ones instead of filling every sweep.
+  scope :due_for_relay, ->(now = Time.current) {
     where(relay_state: %w[pending dispatching])
-      .where(relay_attempts: ...RELAY_MAX_ATTEMPTS)
       .where(created_at: ..(now - RELAY_GRACE))
-      .order(:id)
+      .where("relay_claimed_at IS NULL OR relay_claimed_at <= ?", now - RELAY_LEASE)
+      .where("next_attempt_at IS NULL OR next_attempt_at <= ?", now)
+      .order(Arel.sql("next_attempt_at ASC NULLS FIRST"), :id)
   }
+  # Events the relay should (re)dispatch.
+  scope :stuck_for_relay, ->(now = Time.current) { due_for_relay(now).where(relay_attempts: ...RELAY_MAX_ATTEMPTS) }
+  # Events out of attempts that no router finished, such as those left over
+  # when RELAY_MAX_ATTEMPTS is lowered.
+  scope :exhausted_for_relay, ->(now = Time.current) { due_for_relay(now).where(relay_attempts: RELAY_MAX_ATTEMPTS..) }
 end

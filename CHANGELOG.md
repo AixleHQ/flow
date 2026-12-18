@@ -25,6 +25,8 @@ governance, community health — carry none.
 
 - **Integrations**: connecting one Linear workspace through Aixle's Linear app in several projects, even in different companies, no longer disconnects the others. Linear keeps one installation of an app per workspace and replaces its authorization on every connect, so each connect used to leave every other connection to that workspace on *"Linear no longer accepts this connection's authorization"*. Now they all share the latest authorization, and the ones that broke this way come back by themselves.
 
+- **Triggers & gates**: during an outage, triggers that keep failing no longer hold up newer ones: a failing trigger event is retried after 1, 2, 4 … minutes, at most an hour apart, and given up about a day after its first failure, while newer events go first. Before, up to 50 failing events took every retry pass until each had failed 1,000 times. Two overlapping retry passes no longer route the same event, and a chat message retried after a crash is not answered a second time.
+
 - **Connectors**: an installation served over plain http (local development, a self-hosted install without TLS) can now connect an MCP server whose OAuth server accepts client ID metadata documents. Flow registers with the server instead, since such a document must be served over https. Before, every authorization failed there. A client left from an earlier failed attempt is replaced on the next connect.
 
 ### Changed

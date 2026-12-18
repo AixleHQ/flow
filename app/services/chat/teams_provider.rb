@@ -90,6 +90,8 @@ module Chat
 
     def answer_private(event) = Teams::HelpResponder.call(event, hint: true)
 
+    def command?(event) = Teams::Commands.command(event).present?
+
     def answer_command(event) = Teams::Commands.call(event)
 
     def report_failure(run) = Teams::RunFailureNotifier.call(run)
