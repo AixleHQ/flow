@@ -35,7 +35,6 @@ own agent containers; leave them unset and nothing changes.
    PORT=4010
    VITE_RUBY_PORT=4011
    MCP_PORT=4012
-   RUNNER_GATEWAY_PORT=4013
    RUNNER_RELAY_PORT=4014
    RUNNER_RELAY_ADMIN_PORT=4015
    TEMPORAL_HOST_PORT=7333
@@ -66,7 +65,7 @@ own agent containers; leave them unset and nothing changes.
 | `DOCKER_AGENT_NETWORK` | `app_agents` | Agent containers join the other stack's agent network (`Settings.docker.agent_network`) and reach its `web` |
 | `WEB_IMAGE` | `web` | A build in the worktree overwrites the image the main stack runs |
 | `PORT`, `VITE_RUBY_PORT`, `MCP_PORT` | `4000`–`4002` | Port bind conflict |
-| `RUNNER_GATEWAY_PORT`, `RUNNER_RELAY_PORT`, `RUNNER_RELAY_ADMIN_PORT` | `4003`–`4005` | Port bind conflict (`web` publishes all three, with or without the `runners` profile) |
+| `RUNNER_RELAY_PORT`, `RUNNER_RELAY_ADMIN_PORT` | `4004`, `4005` | Port bind conflict (`web` publishes both, with or without the `runners` profile) |
 | `TEMPORAL_HOST_PORT`, `TEMPORAL_UI_HOST_PORT` | `7233`, `8080` | Port bind conflict (in-network traffic still uses `temporal:7233`) |
 | `OTLP_HOST_PORT` | `4318` | Port bind conflict |
 | `HTTP_HOST_PORT`, `HTTPS_HOST_PORT`, `TRAEFIK_DASHBOARD_HOST_PORT` | `80`, `443`, `8090` | Port bind conflict |

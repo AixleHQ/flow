@@ -18,7 +18,6 @@ const makeRepo = (overrides: Partial<Repository> = {}): Repository =>
     isPrivate: false,
     description: 'Core API service',
     purpose: 'Primary Rails app',
-    scopeIndicator: 'company',
     integration: buildIntegration({ id: 10, name: 'Acme GitHub', provider: 'github' }),
     createdAt: '2026-01-01T00:00:00Z',
     ...overrides,
@@ -62,7 +61,7 @@ describe('RepositoriesContent', () => {
     renderPage(
       <RepositoriesContent
         title="Code Repositories"
-        basePath="/companies/1/repositories"
+        basePath="/company/projects/1/repositories"
         repositories={[
           makeRepo({ id: 1, fullName: 'acme/backend' }),
           makeRepo({ id: 2, fullName: 'acme/frontend', sourceBranch: 'develop' }),
@@ -80,7 +79,7 @@ describe('RepositoriesContent', () => {
 
   it('shows the empty state when there are no repositories', () => {
     renderPage(
-      <RepositoriesContent title="Code Repositories" basePath="/companies/1/repositories" repositories={[]} />,
+      <RepositoriesContent title="Code Repositories" basePath="/company/projects/1/repositories" repositories={[]} />,
     );
 
     expect(screen.getByText('No repositories added')).toBeInTheDocument();
@@ -88,7 +87,7 @@ describe('RepositoriesContent', () => {
     expect(screen.getAllByRole('button', { name: /add repository/i }).length).toBeGreaterThanOrEqual(2);
   });
 
-  it('filters by scope in a project context', async () => {
+  it('filters by scope', async () => {
     renderPage(
       <RepositoriesContent
         title="Project Repositories"
@@ -113,7 +112,7 @@ describe('RepositoriesContent', () => {
     renderPage(
       <RepositoriesContent
         title="Code Repositories"
-        basePath="/companies/1/repositories"
+        basePath="/company/projects/1/repositories"
         repositories={[makeRepo()]}
       />,
       // AddRepositoryModal reads integrations off usePage().props
@@ -133,7 +132,7 @@ describe('RepositoriesContent', () => {
     renderPage(
       <RepositoriesContent
         title="Code Repositories"
-        basePath="/companies/1/repositories"
+        basePath="/company/projects/1/repositories"
         repositories={[makeRepo({ id: 42, fullName: 'acme/legacy' })]}
       />,
     );
@@ -146,7 +145,7 @@ describe('RepositoriesContent', () => {
 
     await waitFor(() =>
       expect(router.delete).toHaveBeenCalledWith(
-        '/companies/1/repositories/42',
+        '/company/projects/1/repositories/42',
         expect.objectContaining({ preserveScroll: true }),
       ),
     );

@@ -42,7 +42,7 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `board_get_board_info` | Return the current board with its columns and its task fields (key, type, choices). |
 | `board_list_tasks` | List a page of tasks (no descriptions), searched by title or `#N`, filtered by column / tag / type / assignee and by task field values (`fields`). Archived tasks only with `include_archived`. |
 | `board_get_task` | Full details for a task (the workflow's bound task when neither is given). |
-| `board_create_task` | Create a task, optionally in a specific column, assigned to a person (`assignee_id`) or a team (`assignee_team_id`), and with task field values (`fields`). |
+| `board_create_task` | Create a task, optionally in a specific column, assigned to a person (`assignee_id`) or a team (`assignee_team_id`), and with task field values (`fields`). A task created in a column with an automatic workflow starts that workflow. |
 | `board_update_task` | Update title, description, priority, tags, type, task field values (`fields`), or assignee — a person (`assignee_id`) or a team (`assignee_team_id`); `unassign` clears either. |
 | `board_list_members` | List the project's people and teams, with the ids a task can be assigned to. |
 | `board_move_task` | Move a task to another column by name, optionally to a `position` in it (0 = top; bottom by default). |

@@ -33,9 +33,15 @@ export type AccountStatus =
   | 'canceled'
   | 'locked_nonpayment'
   | 'pending_activation'
+  | 'active_internal'
+  | 'active_partner'
+  | 'pending_deletion'
   | 'inactive';
 
 export type AccountType = 'paid' | 'managed';
+
+/** Company::ACCOUNT_SEGMENTS: who the account is to us, set by hand in the admin. */
+export type AccountSegment = 'customer' | 'internal' | 'partner';
 
 export type BillingMethod = 'saas_stripe' | 'saas_aws_marketplace' | 'self_hosted_aws_marketplace';
 
@@ -51,6 +57,8 @@ export interface Tenant {
   billingMethod: BillingMethod | null;
   /** The agency the company is attached to now, by name; null when it came to us directly. Our copy only. */
   channel?: string | null;
+  /** Null in an agency's copy: who the account is to us is ours alone. */
+  accountSegment?: AccountSegment | null;
 }
 
 export interface Snapshot {
@@ -59,6 +67,8 @@ export interface Snapshot {
   projects: number;
   /** The platform's report only: how many of the active companies are an agency's clients now. */
   agencyClients?: number;
+  /** The platform's report only: the active companies of each segment, and the agency clients among them. */
+  segments?: Record<AccountSegment, { companies: number; agencyClients: number }>;
 }
 
 /** The model cost of the sessions an agency's own people ran in one client on one UTC day of the attachment. */

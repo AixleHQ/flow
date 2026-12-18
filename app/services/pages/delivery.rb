@@ -149,7 +149,7 @@ module Pages
       clients = snapshot.clients
       return false if !steady || clients.nil? || clients.input_within?(PERSON_QUIET)
 
-      !PromptReadyDetector.measured?(session.agent_type) || PromptReadyDetector.ready?(screen, agent_type: session.agent_type)
+      !PromptReadyDetector.measured?(session.screen_kind) || PromptReadyDetector.ready?(screen, agent_type: session.screen_kind)
     rescue ContainerRuntime::ContainerUnreachableError
       false
     end

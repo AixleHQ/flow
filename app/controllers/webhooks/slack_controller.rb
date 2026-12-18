@@ -76,7 +76,7 @@ class Webhooks::SlackController < ActionController::API
   def commands
     # Once the app is publicly distributed, Slack posts `ssl_check=1` to the command
     # URL now and then to check its certificate and asks for a 200. The request does
-    # not pass the signature check; while it got a 401, Slack sent no command here.
+    # not pass the signature check.
     # https://docs.slack.dev/interactivity/implementing-slash-commands/
     return head :ok if params[:ssl_check] == "1"
     return head :unauthorized unless verified?(request.raw_post)

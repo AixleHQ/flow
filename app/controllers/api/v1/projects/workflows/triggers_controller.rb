@@ -187,7 +187,7 @@ module Api
               :name, :trigger_mode, :enabled, :cooldown_seconds, :status_reporting,
               :subject_policy, :subject_column_id, :subject_title_template, :project_tracker_id, :repository_id, :aixle_changes,
               :copy_attachments, :chat_channel_id, :clickable_by, :lock_buttons,
-              filter_predicate: {}, schedule_config: %i[cron timezone]
+              filter_predicate: {}, schedule_config: %i[cron timezone skip_while_running]
             )
           end
 

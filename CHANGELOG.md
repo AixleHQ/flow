@@ -17,7 +17,58 @@ governance, community health — carry none.
 
 - **Tasks**: dropping a card on the board no longer reloads the page and opens that card. It happened when the card was released quickly or the board was slow to draw.
 - **Tasks**: a card dragged down onto the card below it in the same column now stays where you dropped it. It used to jump back to its old place until the server answered, and only then moved.
+- **Workflows**: a step on an agent account already stopped at its usage limit now fails as soon as it gets a worker, before its agent starts, with a message that names the account, its owner and when the hold ends (*Kiro CLI account limit reached: …'s account is on hold until …*). Before, it started the agent, only for the provider to refuse it minutes later. A team still hands the run to its next member, and the owner gets the Inbox item a quota stop sends. A Claude Code account held after its 5-hour or weekly limit is no longer held until a full per-model weekly resets.
+
+- **Integrations**: a member who is not an owner of a GitHub organization can now connect the GitHub App an owner installed there: **Connect → GitHub → The app is already installed on my organization** asks GitHub which installations of the app they can see and connects the one they pick. Before, GitHub never sent them back to Flow, and the project stayed with no GitHub connection. Flow also says what to do when GitHub returns someone who only requested the app.
+
+- **Connectors**: an installation served over plain http (local development, a self-hosted install without TLS) can now connect an MCP server whose OAuth server accepts client ID metadata documents. Flow registers with the server instead, since such a document must be served over https. Before, every authorization failed there. A client left from an earlier failed attempt is replaced on the next connect.
+
+### Changed
+
+- Runners: for operators, the separate runner gateway process is gone. The web app serves `/runner/v1/*` itself, on its own port, and `RUNNER_GATEWAY_PORT`, `RUNNER_GATEWAY_MAX_THREADS`, `RUNNER_GATEWAY_MIN_THREADS`, `RUNNER_GATEWAY_PIDFILE` and `AIXLE_PROCESS_MODE` no longer do anything. An installation that routed `/runner/v1` to the gateway's port routes it to the web port instead. The web app no longer caps request bodies on that path, so cap them at 2 MiB in your reverse proxy. Compose's `RUNNER_RELAY_GATEWAY_URL` points at the web port. The ops wait and the callback proxy's forward stay in the web app for setups with no relay in front.
+- **Workflows**: the **Suggest models** window shows again what the workflow needs: a line above the runtime tabs lists each kind of work its steps call for (coding, reading documents, writing…) with how many steps need it. Clicking one marks those steps and says how sure the rating is that each needs it; Why shows that probability too.
+- **Triggers & gates**: where we host Flow, the Slack slash command is `/flow` (`/flow run`, `/flow status`) instead of `/aixle`. In a workspace where another app also registers `/aixle`, Slack sent the command to that app and answered that the app did not respond; the 2.2.0 entry put this down to Slack's certificate check. A self-hosted Slack app keeps the name it registered, and *Connecting Slack* now asks for a name no other app in the workspace uses.
+
+## [2.2.0] - 2026-12-16
+
+### Added
+
+- **Triggers & gates**: a schedule trigger can skip a time while the run it started before is still going: tick **Skip while the last run is still going** on the trigger, or pass `skip_while_running` in `schedule_config` through the MCP tools or a template. It is off by default, so a run that outlasts the gap between two times is still joined by the next one.
+- **Admin**: a company can be marked Pending Deletion from its admin page: nobody can sign in to it, its owners are emailed once, and it is deleted six months later unless an operator activates it again. A company that ever paid, or one a subscription still bills, is refused. Its members see on the sign-in page that the workspace is pending deletion and whom to write to.
+- **Admin**: each company has a segment — Customer, Internal or Partner — set on its admin page. The dashboard opens on customers only, with a Segment filter to show the others, and reads an internal or partner account in good standing as Active Internal or Active Partner.
+- **Admin**: where we host, a customer whose trial ended, or whose AWS Marketplace subscription was never confirmed, 90 days ago without ever paying is marked Pending Deletion by a daily sweep, which also deletes the companies whose six months are up. Operators: `SUPPORT_EMAIL` (default `support@aixle.com`) is the address members of such a workspace are told to write to.
+- **Sessions & Runs**: a session can run as a chat: Aixle drives the agent CLI over its own protocol (ACP, Claude Code's stream-json, Codex's app-server) for all nine runtimes, and the session page shows the conversation — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan). Its owner writes to the agent from the chat, where a `/` lists the CLI's commands with what each does, and **Stop** ends the agent's turn. A chat session's quota stops, refused logins and silent turns are caught as a terminal session's are.
+- **Sessions & Runs**: **Interface** on the new-session form and on a workflow step picks chat or terminal for that session or step; unset, **Session interface** on the profile decides, and until that is set Engineering and QA people get the terminal, everyone else the chat. A session shows the way it runs, its chat or its terminal, from start to end, and its header says which. A session on a runner that runs the CLI on its own machine runs in the terminal.
+- Self-hosting: building the web image with a `SENTRY_AUTH_TOKEN` build secret and the `SENTRY_ORG` and
+  `SENTRY_PROJECT` build arguments uploads the frontend's source maps to that Sentry project, so frontend
+  errors in Sentry show the original source. The image itself carries no source maps.
+- **Reviews**: reviewers can read and comment on a page's documents (Word, PDF, sheets and images in the version's `documents/` folder) as the files themselves, on Flow's review and page screens and on the page's own address. Each note names the file and its page or cell, and the agent gets it that way. A Word file shows its tracked changes marked, and a sheet keeps its column widths, hidden rows and columns, and cell formats. An agent's page tools return the page's, the task's, the run's and the review's screens in Flow for it to link, and the `flow-canvas` skill uses documents, notes for reviewers and Flow links only when a step's instructions or the person ask.
+
+### Changed
+
+- **Integrations**: Aixle Insights now learns how each exported session's agent is paid for: on a subscription (with the plan, such as Claude Max or ChatGPT Pro, when the login names it) or per token through an API key or Amazon Bedrock. Flow reads this from the login the session started on and sends no part of the login itself.
+- **Workflows**: the **Suggest models** window is simpler: each runtime tab lists every step as now → suggested model, with how much cheaper it is, the steps with nothing to change last, and the reasons under Why. A step whose model is below its bar is now offered the cheapest model that is enough, marked *costs more*.
+- **Profile**: calls your own AI assistant makes to Flow's MCP server now count in product analytics wherever it is on: which tool, how long it took, whether it failed and which assistant called. What was asked and what Flow answered is never sent.
+- Runners: a `coder` runner's workspace is no longer stopped by the template's autostop while a session runs on it. The platform moves the workspace's autostop deadline forward through the Coder API while the environment is in use, so the template's autostop can stay on. An idle workspace still stops by the autostop, and the next session then builds a new one.
+- **Reviews**: the review screen keeps the page and its review panel in one window. A verdict is optional: **Looks good** and **Needs changes** are toggles, and **No verdict** is gone. Your unsent notes are on **Review**, the feedback sent so far on **Submitted** (a note's place there shows it on the page), earlier reviews on **History**, and the run and step behind **Review details**. The page's screen in Flow puts its chat and review on the right, as the review screen and the page itself do, and the page itself shows the agent's review note as formatted text.
+
+### Fixed
+
+- **Sign-in & onboarding**: a password sign-in that finds no workspace to let the person in no longer shows "Welcome back!" beside the screen that says so.
+- **Sessions & Runs**: an automatic step on Claude Code, Codex, Gemini CLI or Grok whose agent ends its turn without calling `finish_session` now gets the reminder Kiro, Copilot, Antigravity, Cursor and OpenCode agents already got, up to 3 times, and then fails with a message saying so, instead of staying running until someone cancels it. The 30-minute silence limit now judges a Codex step by its screen, so a terminal that only redraws an unchanged screen, as it does when someone opens it, no longer keeps a parked step alive.
+- **Sessions & Runs**: an OpenCode session started without a model runs on a model of the provider you signed in
+  with. OpenCode could pick its default from OpenCode Zen instead, which a Go subscription refuses as "billed from
+  your balance".
+- **Workflows**: a step whose earlier steps wrote thousands of files gets a count per folder in its context instead of one line per file, and stops copying those files as soon as its start runs out of time.
 - **Triggers & gates**: the Slack slash command (`/aixle run`, `/aixle status`) reaches Flow again when the Slack app is publicly distributed, instead of Slack answering that the app did not respond. Flow refused the certificate check Slack sends to such an app's command URL, and Slack then stopped sending the command.
+- **Tasks**: a task an agent creates in a column with an automatic workflow now starts that workflow,
+  and an agent's new tasks, edits, comments, attachments and tag changes show in the task's activity
+  like a person's. Two tag changes at the same moment no longer overwrite each other. An agent that
+  creates cards in such a column now starts one run per card, and those runs can create more cards
+  that start runs of their own ([#1149](https://github.com/AixleHQ/flow/pull/1149)).
+- **Tasks**: a board card that fails to render now shows its number and title instead of replacing the whole board with the crash screen. A card that a filtered board's columns returned twice while it was being moved now shows once.
+- **Admin**: **Destroy** on a user refuses a company's only owner or only admin, with the same message as permanent delete, instead of leaving the company with nobody to manage it. A soft-deleted user no longer counts as another owner or admin when a member who can still sign in is demoted, suspended, removed or deleted, and is never picked to inherit a leaving member's projects. The project handover dialog no longer preselects a partner agency's admin as the heir.
+- **Sign-in & onboarding**: confirming a company's sign-in requirement with a passkey or a redirect provider right after signing in no longer fails until the page is reloaded. Those buttons sent the security token of the session before the sign-in; so did the SSO choice page, the passkey and sign-in method buttons under **Profile → Security**, the provider check under **Settings → Access** and the Azure DevOps connection dialogs.
 
 ## [2.1.2] - 2026-12-15
 
@@ -2336,7 +2387,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.2...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.2.0...develop
+[2.2.0]: https://github.com/AixleHQ/flow/compare/v2.1.2...v2.2.0
 [2.1.2]: https://github.com/AixleHQ/flow/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/AixleHQ/flow/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/AixleHQ/flow/compare/v2.0.1...v2.1.0

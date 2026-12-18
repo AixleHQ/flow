@@ -18,7 +18,8 @@ export interface RatedStep {
   rated: true;
   difficulty: number;
   rung: Rung;
-  kinds: { id: string; label: string; group: string; deciding: boolean }[];
+  /** The kinds of work rated NEEDED or more, each with the classifier's probability that the step needs it. */
+  kinds: { id: string; label: string; group: string; deciding: boolean; probability: number }[];
   decidingGroups: string[];
   verdicts: Record<string, Verdict>;
 }
@@ -126,8 +127,8 @@ export const groupList = (data: Suggestions, groups: string[]) =>
   groups.map((g) => (data.groups[g] ?? g).toLowerCase()).join(', ');
 
 /**
- * On the step's own runtime a suggestion is offered only when it is cheaper than the current
- * model, or when the current one has no known price to compare with.
+ * A suggestion on the step's own runtime counts as cheaper when its price is below the current
+ * model's, or when the current one has no known price to compare with.
  */
 export function isCheaper(data: Suggestions, pickId: string, currentId: string | null): boolean {
   const pick = scoredModel(data, pickId);
@@ -135,6 +136,14 @@ export function isCheaper(data: Suggestions, pickId: string, currentId: string |
   if (!pick || pick.blendedPrice == null) return false;
   if (!current || current.blendedPrice == null) return true;
   return pick.blendedPrice < current.blendedPrice;
+}
+
+/** How much the suggested model's price differs from the current one's, in whole percent; null when either is unknown. */
+export function priceChange(data: Suggestions, pickId: string, currentId: string | null): number | null {
+  const pick = scoredModel(data, pickId)?.blendedPrice;
+  const current = scoredModel(data, currentId)?.blendedPrice;
+  if (pick == null || !current) return null;
+  return Math.round(((pick - current) / current) * 100);
 }
 
 /** The step fields a Use sets: the runtime and model, and a reasoning level the model still offers. */

@@ -125,6 +125,16 @@ class Company < ApplicationRecord
   # carry.
   TRIAL_RUNS_ONE_WORKER = "is one until a card is added — tick Managed by Aixle to set another"
 
+  # Who an account is to us, which the admin dashboard counts apart: a customer,
+  # one of our own (testing, demos), or a partner who resells or implements
+  # Aixle. Set by hand in the admin; it changes nothing but the counts
+  # (docs/design/account-segments-and-deletion.md).
+  ACCOUNT_SEGMENTS = %w[customer internal partner].freeze
+
+  # How long a company marked for deletion waits, closed to everyone, before
+  # Companies::Purge destroys it.
+  DELETION_GRACE = 6.months
+
   # Constants
   RESERVED_DOMAINS = %w[
     admin.com api.com www.com app.com mail.com ftp.com
@@ -156,6 +166,7 @@ class Company < ApplicationRecord
   validates :billing_state, inclusion: { in: BILLING_STATES }
   validates :billing_block_reason, inclusion: { in: BILLING_BLOCK_REASONS }, allow_nil: true
   validates :billing_provider, inclusion: { in: BILLING_PROVIDERS }
+  validates :account_segment, inclusion: { in: ACCOUNT_SEGMENTS }
   validates :email_domain, presence: true, uniqueness: { case_sensitive: false },
                            format: { with: /\A[a-z0-9-]+(\.[a-z0-9-]+)+\z/, message: "must be a valid domain (e.g., acme.com, aixle.com)" }
   validate :email_domain_not_reserved
@@ -164,6 +175,7 @@ class Company < ApplicationRecord
   validate :trial_last_day_allowed, if: :setting_trial_last_day?
   validate :trial_keeps_one_worker, if: -> { @session_concurrency_limit_assigned && Billing::Trial.workers_fixed?(self) }
   validate :initial_admin_invitable, on: :create, if: -> { initial_admin_email.present? }
+  validate :deletable, if: -> { will_save_change_to_state?(to: "pending_deletion") }
 
   # Callbacks
   before_validation :generate_slug, on: :create
@@ -186,6 +198,11 @@ class Company < ApplicationRecord
   # Here rather than in the three paths that switch the payer, so a fourth
   # cannot forget it. Billing::CapacityWindow reads it.
   before_save :stamp_the_payer_change, if: -> { persisted? && will_save_change_to_billing_provider? }
+  # Here rather than in the webhooks, so every path that starts a subscription
+  # stamps it: a company that ever paid is kept, never deleted (#deletion_refusal).
+  before_save :stamp_first_payment, if: :first_payment?
+  before_save :set_deletion_due, if: -> { will_save_change_to_state?(to: "pending_deletion") }
+  before_save :forget_deletion, if: -> { will_save_change_to_state?(from: "pending_deletion") }
   # After commit, like the capacity log beside it: an entry for a state that
   # was rolled back would bill against something that never happened.
   #
@@ -197,6 +214,7 @@ class Company < ApplicationRecord
   after_commit :record_billing_state_change, on: %i[create update],
                                              if: -> { previously_new_record? || saved_change_to_billing_state? }
   after_save :apply_session_concurrency_limit
+  after_commit :tell_owners_of_deletion, on: :update, if: -> { saved_change_to_state?(to: "pending_deletion") }
 
   scope :billing_billable, -> { where(billing_state: "active", managed_by_aixle: false) }
 
@@ -246,6 +264,17 @@ class Company < ApplicationRecord
   def session_concurrency_limit=(value)
     @session_concurrency_limit = value.to_s.strip.presence
     @session_concurrency_limit_assigned = true
+  end
+
+  # Why this company cannot be marked for deletion, or nil. A customer who stops
+  # paying stays a Canceled Customer and is kept; a subscription still running
+  # has to be cancelled first.
+  def deletion_refusal
+    if first_paid_at.present?
+      "This company has paid for a subscription, so it is kept as a canceled customer and never deleted"
+    elsif subscription_running? || marketplace_licenses.metered.exists?
+      "A subscription still bills this company; cancel it before marking the company for deletion"
+    end
   end
 
   def refuse_while_runtimes_remain
@@ -437,6 +466,34 @@ class Company < ApplicationRecord
   # for from one it was running.
   def record_billing_state_change
     CompanyBillingStateChange.record!(company_id: id, billing_state: billing_state)
+  end
+
+  def first_payment?
+    first_paid_at.nil? && billing_active? &&
+      (stripe_subscription_id.present? || billing_provider == BILLING_PROVIDER_AWS_MARKETPLACE)
+  end
+
+  def stamp_first_payment
+    self.first_paid_at = Time.current
+  end
+
+  def deletable
+    refusal = deletion_refusal
+    errors.add(:base, refusal) if refusal
+  end
+
+  def set_deletion_due
+    self.deletion_due_at = Time.current + DELETION_GRACE
+  end
+
+  # Companies::AbandonedTrials counts its 90 days again from here.
+  def forget_deletion
+    self.deletion_due_at = nil
+    self.deletion_restored_at = Time.current
+  end
+
+  def tell_owners_of_deletion
+    owners.find_each { |owner| CompanyDeletionMailer.scheduled(self, owner).deliver_later }
   end
 
   def forget_billing_block

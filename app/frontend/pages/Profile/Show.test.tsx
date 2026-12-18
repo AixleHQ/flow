@@ -41,6 +41,7 @@ const buildProfile = (overrides: Partial<CurrentUser> = {}): CurrentUser => ({
   shareCompletedSessions: true,
   excludeFromTeams: false,
   dashboardViewer: false,
+  sessionView: 'chat',
   currentRole: 'admin',
   currentCompany: acmeCompany,
   memberships: [
@@ -87,6 +88,7 @@ const pinForm = (name: string, preferredAgentLanguage = 'en') => {
       shareActiveSessions: false,
       shareCompletedSessions: true,
       excludeFromTeams: false,
+      sessionView: 'chat',
     },
     name: '',
     description: '',
@@ -738,6 +740,29 @@ describe('Profile/Show', () => {
     expect(form.setData).toHaveBeenCalledWith('profile', expect.objectContaining({ shareActiveSessions: true }));
   });
 
+  it('shows how the person runs sessions and records a change on the form', async () => {
+    const profile = buildProfile({ sessionView: 'terminal' });
+    const form = makeFormStub({
+      profile: {
+        name: 'Maria Sokolova',
+        preferredAgentLanguage: 'en',
+        shareActiveSessions: false,
+        shareCompletedSessions: true,
+        excludeFromTeams: false,
+        sessionView: 'terminal',
+      },
+      name: '',
+      description: '',
+    });
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile), form });
+
+    const views = screen.getByRole('radiogroup', { name: 'Session interface' });
+    expect(within(views).getByRole('radio', { name: 'Terminal' })).toBeChecked();
+    await userEvent.click(within(views).getByRole('radio', { name: 'Chat' }));
+
+    expect(form.setData).toHaveBeenCalledWith('profile', expect.objectContaining({ sessionView: 'chat' }));
+  });
+
   it('shows the team opt-out in the state the profile reports and records a flip on the form', async () => {
     const profile = buildProfile({ excludeFromTeams: false });
     const form = pinForm('Maria Sokolova');
@@ -785,6 +810,7 @@ describe('Profile/Show', () => {
         shareActiveSessions: false,
         shareCompletedSessions: true,
         excludeFromTeams: false,
+        sessionView: 'chat',
       },
       name: '',
       description: '',

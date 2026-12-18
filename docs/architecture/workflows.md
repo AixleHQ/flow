@@ -805,8 +805,8 @@ pass and hands the snapshot to them (task #211).
   | `Checks::BlockingPrompt` | the same, `non_interactive` only | `scrollback` | fails the session on a dialog it cannot answer (`InteractivePromptDetector`) |
   | `Checks::AgentExited` | the same, `ready` only | `agent_exit` | fails the session once its agent CLI, the pane's own process, has exited, with its status and what it printed (below) |
   | `Checks::AuthPause` | the same as `QuotaError` | `scrollback`, `log_mtime` | pauses, heals, unpauses or expires a refused login (`Sessions::AuthPause`) |
-  | `Checks::TurnEnd` | `ready`, `non_interactive`, not auth-paused | `scrollback`, `clients` | types a reminder after a turn end, fails after the last one (below) |
-  | `Checks::NoOutput` | `ready` steps that are not interactive and not auth-paused, from their start | `scrollback`, `log_mtime` | fails a session whose screen (Kiro) or log (other runtimes) has not changed for 30 minutes (below) |
+  | `Checks::TurnEnd` | `ready`, `non_interactive`, not auth-paused | `scrollback`, `styled_screen`, `clients` | types a reminder after a turn end, fails after the last one (below) |
+  | `Checks::NoOutput` | `ready` steps that are not interactive and not auth-paused, from their start | `scrollback`, `styled_screen`, `log_mtime` | fails a session whose screen (Kiro, Codex) or log (other runtimes) has not changed for 30 minutes (below) |
 
 - **The re-check before acting, and the conditional state change.** The
   snapshot and the row it came with can be seconds old. Every state change a
@@ -881,7 +881,7 @@ Automatic sessions run each CLI's TUI. When a turn ends, the TUI waits at its
 prompt for a person, whether the model forgot `finish_session` or a provider
 error ended the turn. Two sweeps cover that state:
 
-- **The reminder (Kiro, Copilot CLI, Antigravity CLI, Cursor CLI, OpenCode).** `Sessions::Monitor` reads each session's
+- **The reminder (every built-in runtime).** `Sessions::Monitor` reads each session's
   pane once a minute. When `TurnEndDetector` sees the runtime's idle prompt on two
   reads of the same screen — Kiro's under a `▸ Credits: turn …` summary, Copilot's
   `← open sidebar · Interactive` hint four lines under its `Session: … AIC used`
@@ -889,7 +889,8 @@ error ended the turn. Two sweeps cover that state:
   above it, Cursor's `→ Add a follow-up` prompt box without `ctrl+c to stop` on its
   line (before its first turn the box reads `→ Plan, search, build anything`),
   OpenCode's `/workspace:<branch>` footer with a turn summary (`… · 14.7s · …`)
-  above an empty input box —
+  above an empty input box, or the empty input box of Claude Code, Codex, Gemini
+  CLI and Grok at rest (below) —
   `Sessions::Checks::TurnEnd` types a reminder into the pane: call
   `finish_session` if the work is done, otherwise continue. The agent takes it
   as its next message. `Sessions::PaneInput` sends the text and `Enter` in one
@@ -912,10 +913,33 @@ error ended the turn. Two sweeps cover that state:
     `finish_session` 4 times. The failure is a compare-and-set under the row
     lock: a session that started finishing, was finished or was auth-paused
     since the pass loaded it is left as it is.
+  - Claude Code, Codex, Gemini CLI and Grok print no summary that every turn end
+    has: Codex's `Worked for 6s • 14:41` and Claude Code's `✻ Baked for 4s` are
+    missing after a turn that a provider error ended. Their turn end is their input
+    box at rest and empty, as `PromptReadyDetector` reads it on the styled screen
+    (`styled_screen`, `capture-pane -e`): Claude Code and Codex draw the placeholder
+    of an empty box dim, and only the attribute tells it from a draft
+    (`TurnEndDetector::AT_REST_SIGNATURES`). The box looks the same before the first
+    turn, but an automatic session's prompt is the CLI's argument and its turn
+    starts with the CLI. On top of the box at rest:
+    - Codex shows nothing while it streams its answer, so the box needs a finished
+      turn's mark within 8 lines above it: `Worked for …`, or the `■` line of a turn
+      an error or an interrupt ended. A turn that left a command in a background
+      terminal (`1 background terminal running`) is a turn end: Codex does not take
+      the turn up again when the command ends.
+    - Claude Code takes its turn up again by itself when a shell it left running in
+      the background ends, so a screen that shows one (`· 1 shell still running` in
+      the turn's summary, `· 1 shell · ↓ to manage` on the mode line, cut to
+      `bypass permissions on ·` at 30 columns) is no turn end.
+    - Gemini CLI and Grok keep their spinner above the box for the whole turn. A
+      Gemini turn that an unknown model ended shows a `Keep trying / Stop` dialog in
+      place of the box; it is not a turn end, and the silence watchdog ends it.
   - Kiro's prompt is matched on its start (`› ask a question`), because a narrow
     pane wraps the placeholder. The signature is checked against captures at
     30x20, 80x24, 160x45 and 220x50. Cursor's is checked at 80x24 only, on
-    automatic sessions' terminal logs replayed into tmux.
+    automatic sessions' terminal logs replayed into tmux. Claude Code's, Codex's,
+    Gemini CLI's and Grok's are checked on automatic sessions at 30x20, 40x20,
+    80x24 and 160x45.
 - **A CLI that exited.** An automatic session's CLI is the agent pane's own process:
   `AgentSessionStrategy#launch_agent_in_tmux` writes the command and its prompt
   argument to `/tmp/.aixle-launch`, sets `remain-on-exit` on the pane and replaces its
@@ -948,24 +972,26 @@ error ended the turn. Two sweeps cover that state:
   `Sessions::Monitor`, last, and reads every unattended `ready` step from its
   start, so a silent session is ended 30 to 31 minutes after it stopped
   changing.
-  - **Kiro: judged by its screen.** The check keeps a digest of the current
-    screen (`screen_digest`, `screen_changed_at`) and fails the session
+  - **Kiro and Codex: judged by their screen.** The check keeps a digest of the
+    current screen (`screen_digest`, `screen_changed_at`) and fails the session
     once its rendered screen has not changed for 30 minutes. The mtime of
     `/tmp/terminal_output.log` is not enough, because an idle TUI repaints its
     unchanged screen whenever the pane is resized, for example by an attached
     web terminal. A working Kiro keeps its screen changing
-    (`Kiro is working · 1m 15s`).
+    (`Kiro is working · 1m 15s`), and so does a working Codex, whose working line
+    counts the time of a command it waits on
+    (`• Working (1m 44s • esc to interrupt)`).
   - **Other runtimes: judged by the log's mtime, as before.** The screen rule is
     opt-in through `Checks::NoOutput::SCREEN_RULE_RUNTIMES`, which holds
-    `kiro_cli` only. A runtime joins once its working screen, tool calls
+    `kiro_cli` and `codex`. A runtime joins once its working screen, tool calls
     included, has been captured on its pinned CLI and shown to change between
     reads; an indicator that animates only through colour would otherwise read
     as silence while its agent works.
-  - When the pane shows Kiro's idle prompt, the failure says the agent stopped
-    without `finish_session`.
+  - When the pane shows the runtime's turn end, the failure says the agent
+    stopped without `finish_session`.
   - The token-refresh sweep reads the same verdict through
     `silent_for?(snapshot, 10.minutes)`, on an on-demand snapshot (above). A
-    Kiro session parked at its prompt counts as
+    Kiro or Codex session parked at its prompt counts as
     parked even while it repaints, and a working one does not. Other runtimes
     count as parked only when their log got no bytes for 10 minutes, as before.
 
@@ -973,10 +999,6 @@ Kiro's `Stop` hook was measured as an alternative on kiro-cli 3.0.0 and not
 used: a `{"decision":"block"}` answer makes the agent continue, but the hook
 runs only once per prompt, does not run when a provider error ends the turn,
 and receives only the CLI's own `session_id`, `hook_event_name` and `cwd`.
-The runtimes without a `TurnEndDetector` signature (Claude Code, Codex,
-Gemini CLI, Grok) have the same gap and get only the mtime watchdog until a
-signature for their idle prompt and a capture of their working screen are
-measured.
 
 ### 6.1 list_sub_steps
 

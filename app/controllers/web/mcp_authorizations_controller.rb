@@ -61,7 +61,7 @@ class Web::MCPAuthorizationsController < Web::ApplicationController
     return render_page(state: "impersonating") if impersonated?
 
     company_id = params[:company_id].to_i
-    unless current_user.company_memberships.active.exists?(company_id: company_id)
+    unless current_user.company_memberships.usable.exists?(company_id: company_id)
       return redirect_to(mcp_oauth_authorize_path(authorization.params))
     end
 
@@ -79,7 +79,7 @@ class Web::MCPAuthorizationsController < Web::ApplicationController
 
   def render_consent(authorization)
     reachable = Company.where(id: reachable_company_ids).order(:name).pluck(:name)
-    excluded = Company.where(id: current_user.company_memberships.active.select(:company_id))
+    excluded = Company.where(id: current_user.company_memberships.usable.select(:company_id))
                       .where.not(id: reachable_company_ids).order(:name)
     client = authorization.client
 
@@ -110,7 +110,7 @@ class Web::MCPAuthorizationsController < Web::ApplicationController
 
   def reachable_company_ids
     @reachable_company_ids ||= Auth::PolicyResolver.satisfied_company_ids(
-      company_ids: current_user.company_memberships.active.select(:company_id),
+      company_ids: current_user.company_memberships.usable.select(:company_id),
       provider_ids: proved_provider_ids
     ).to_a
   end

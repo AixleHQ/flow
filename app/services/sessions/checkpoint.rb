@@ -99,6 +99,22 @@ module Sessions
       nil
     end
 
+    # A chat-interface session also keeps what its bridge recorded, and the id the bridge
+    # was given for the conversation, which is the one to go on with over the protocol.
+    def conversation_paths
+      @session.chat_interface? ? [ *@adapter.conversation_paths, Chat::Bridge::DIR ] : @adapter.conversation_paths
+    end
+
+    # A chat's id is the bridge's; the CLI's own command still runs, for what it leaves in
+    # its conversation paths (OpenCode's export of the conversation).
+    def conversation_id_command
+      own = @adapter.conversation_id_command
+      return own || "true" unless @session.chat_interface?
+
+      bridge = "cat #{Chat::Bridge::SESSION_ID_FILE} 2>/dev/null"
+      own ? "{ #{own}; } >/dev/null 2>&1; #{bridge}" : bridge
+    end
+
     def failure_message(lines, stderr, code)
       reason = lines.find { |fields| %w[TOO_LARGE UPLOAD_FAILED].include?(fields.first) }&.join(" ")
       "checkpoint script exited #{code}#{": #{reason}" if reason}#{": #{Array(stderr).join.strip.truncate(300)}" if reason.nil? && stderr.present?}"
@@ -108,8 +124,8 @@ module Sessions
       [
         "--url", url, "--max-bytes", MAX_BYTES, "--upload-timeout", UPLOAD_TIMEOUT,
         "--workspace", WORKSPACE, "--home", @adapter.home_dir,
-        "--conversation-id-command", @adapter.conversation_id_command || "true",
-        *@adapter.conversation_paths.flat_map { |path| [ "--conversation", path ] },
+        "--conversation-id-command", conversation_id_command,
+        *conversation_paths.flat_map { |path| [ "--conversation", path ] },
         *repositories.flat_map { |id, path| [ "--repo", id, path ] },
         *workspace_excludes.flat_map { |pattern| [ "--exclude", pattern ] }
       ].map(&:to_s)

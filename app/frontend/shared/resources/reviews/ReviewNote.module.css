@@ -1,0 +1,24 @@
+.root {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--app-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.root > :first-child {
+  margin-top: 0;
+}
+
+.root > :last-child {
+  margin-bottom: 0;
+}
+
+.root p,
+.root ul,
+.root ol {
+  margin: 0 0 6px;
+}
+
+.root ul,
+.root ol {
+  padding-left: 18px;
+}

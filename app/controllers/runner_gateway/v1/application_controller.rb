@@ -6,8 +6,8 @@ module RunnerGateway
     # §6): the JSON API `aixle-runner` calls. No cookie session and no CSRF:
     # every request carries `Authorization: Bearer <token>`,
     # `X-Aixle-Runner-Protocol: 1` and `X-Aixle-Runner-Version: <semver>`.
-    # It is served by its own Puma (config/puma_runner_gateway.rb) so that held
-    # long-polls never take the UI's threads.
+    # The web app serves it (runner-relay.md §10.4); the relay's `stateless` role
+    # takes the held long-polls and the callback proxy in front of it.
     #
     # Every authenticated request re-checks, in this order: the token, the
     # runner's status (revoked or deleted answers 401, cached for at most

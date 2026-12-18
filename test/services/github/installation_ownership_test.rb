@@ -22,7 +22,11 @@ module Github
       stub_request(:get, %r{\Ahttps://api\.github\.com/user/installations})
         .with(headers: { "Authorization" => "token ghu_user_token" })
         .to_return(status: 200,
-                   body: { total_count: ids.size, installations: ids.map { |id| { id: id, account: { login: "acme" } } } }.to_json,
+                   body: { total_count: ids.size,
+                           installations: ids.map do |id|
+                             { id: id, account: { login: "acme-#{id}", type: "Organization" }, repository_selection: "all",
+                               target_type: "Organization", app_id: 999 }
+                           end }.to_json,
                    headers: { "Content-Type" => "application/json" })
     end
 
@@ -60,6 +64,30 @@ module Github
       stub_user_installations([ 111 ])
 
       assert_not InstallationOwnership.new(code: "the-code").includes?(222)
+    end
+
+    test "lists the installations the user can see, with the account each is on" do
+      stub_code_exchange
+      stub_user_installations([ 111, 222 ])
+
+      assert_equal [
+        { "id" => 111, "account_login" => "acme-111", "account_type" => "Organization", "repository_selection" => "all" },
+        { "id" => 222, "account_login" => "acme-222", "account_type" => "Organization", "repository_selection" => "all" }
+      ], InstallationOwnership.new(code: "the-code").installations
+    end
+
+    test "a list given instead of a code is the one checked, without asking GitHub" do
+      ownership = InstallationOwnership.new(installations: [ { "id" => 111, "account_login" => "acme" } ])
+
+      assert ownership.includes?("111")
+      assert_not ownership.includes?(222)
+    end
+
+    test "cannot list installations without a code, or when GitHub rejects it" do
+      assert_raises(InstallationOwnership::Error) { InstallationOwnership.new(code: nil).installations }
+
+      stub_request(:post, "https://github.com/login/oauth/access_token").to_return(status: 500)
+      assert_raises(InstallationOwnership::Error) { InstallationOwnership.new(code: "the-code").installations }
     end
 
     test "refuses without a code, and when GitHub rejects the code" do

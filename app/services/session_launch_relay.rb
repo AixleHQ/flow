@@ -60,17 +60,23 @@ class SessionLaunchRelay
   rescue SessionAdmissionService::Stopped, *SessionService::PREFLIGHT_REFUSALS => e
     admission.update!(last_error: e.message)
     if session && !start_attempted
-      SessionAdmissionService.transaction do
+      quota_held = e.is_a?(AgentCredential::QuotaHeld)
+      refused = SessionAdmissionService.transaction do
         admission.reload.lock!
-        if admission.claim_token == claim
-          admission.update!(launch_state: "pending", claimed_at: nil)
-          # The refusal has to reach the session too. Only the admission carried
-          # it, and nothing on the board reads that — a step refused at the gate
-          # showed up as a bare "cancelled" with an empty error, so the run's
-          # owner had no way to learn that a connection needed reconnecting.
-          Sessions::Lifecycle.cancel(session, error_message: e.message)
-        end
+        next false unless admission.claim_token == claim
+
+        admission.update!(launch_state: "pending", claimed_at: nil)
+        # The refusal has to reach the session too. Only the admission carried
+        # it, and nothing on the board reads that — a step refused at the gate
+        # showed up as a bare "cancelled" with an empty error, so the run's
+        # owner had no way to learn that a connection needed reconnecting.
+        Sessions::Lifecycle.cancel(session, error_message: e.message) unless quota_held
+        true
       end
+      # Failed, not cancelled: a cancelled step session cancels its whole run
+      # (WorkflowExecutionWorkflowV2), and a quota stop is the run's to hand to the
+      # team's next member. After the commit, so the run it wakes reads the failure.
+      Sessions::Lifecycle.fail_if(session, error_message: e.message) if refused && quota_held
     end
   rescue StandardError => e
     admission.update!(last_error: "#{e.class}: #{e.message}")

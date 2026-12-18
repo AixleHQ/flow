@@ -124,15 +124,24 @@ cold start.
 - **Root or passwordless `sudo`**: the runner is installed as a system service.
 - **systemd**, and **Docker**: sessions run in containers, as on a `manual`
   machine.
-- **Autostop off, or longer than a session.** If the template stops the
-  workspace while a session runs, the session fails. Turn the template's
-  autostop off, or set it longer than your longest session. For Reset and Reuse
-  it must also be longer than the gap between sessions: a workspace that Coder
-  stopped is not started again. The platform retires it as soon as the runner on
-  it is not heard, about one and a half to two and a half minutes after it went
-  silent, and the next session builds a new workspace, a cold start. The same
-  happens to a runner that sends no heartbeat for over 90 seconds, for example in
-  a network blip.
+- **Keep the template's autostop on, or turn it off.** While a session runs,
+  the platform moves the workspace's autostop deadline forward through the
+  Coder API, so a busy workspace is not stopped. An idle workspace is not kept
+  up: it stops by the template's autostop, at the latest about an hour after its
+  last session. For Reset and Reuse, a longer gap than that means a workspace
+  that Coder stopped is not started again. The platform retires it as soon as the runner on it is not heard, about one and a
+  half to two and a half minutes after it went silent, and the next session
+  builds a new workspace, a cold start. Set the autostop longer than the gap
+  between sessions if you want warm starts. The same retirement happens to
+  a runner that sends no heartbeat for over 90 seconds, for example in a network
+  blip.
+  The template's **maximum deadline** (its autostop requirement or maximum TTL)
+  must be longer than your longest session: the platform cannot move a deadline
+  past it, and the session fails when the workspace stops. A template whose
+  shutdown is manual needs nothing. An autostop shorter than about five minutes
+  is not supported, because the first minutes of a workspace are not covered.
+  The integration's token must own the workspaces, which it does for the ones
+  the platform makes.
 - **A new template version reaches a runner's workspaces only when an idle
   environment is Revoked.** A warm workspace stays on the version it was built
   from. Revoke is how you renew a machine: the next session builds a new
@@ -404,8 +413,8 @@ to start with the Docker daemon's own message.
 - A revoked runner offers no **Add machine**, and the platform refuses to
   create a token for it (`runner_revoked`). Revoking a runner revokes every
   token and credential it has issued.
-- On a self-hosted installation the machine must reach the runner gateway
-  (`/runner/v1`) on the platform's host. If the gateway is served on a private
+- On a self-hosted installation the machine must reach `/runner/v1`
+  on the platform's host. If the platform is served on a private
   address, the machine has to be inside that network or on its VPN.
 
 ## What the runner's status means

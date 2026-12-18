@@ -7,7 +7,7 @@ class Billing::AccountClassificationTest < ActiveSupport::TestCase
     Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
   end
 
-  def classify(company) = Billing::AccountClassification.of(company)
+  def classify(company) = Billing::AccountClassification.of(company).except(:account_segment)
 
   test "a company paying through Stripe is an active paid customer billed by Stripe" do
     assert_equal({ account_status: "active_customer", account_type: "paid", billing_method: "saas_stripe" },
@@ -79,6 +79,31 @@ class Billing::AccountClassificationTest < ActiveSupport::TestCase
 
     assert_equal "inactive", classify(suspended)[:account_status]
     assert_equal "inactive", classify(archived)[:account_status]
+  end
+
+  test "one of our own accounts or a partner's in good standing reads as such; one whose billing stopped shows why" do
+    internal = create(:company, :subscribed, account_segment: "internal")
+    partner = create(:company, :managed_by_aixle, account_segment: "partner")
+    expired = create(:company, :billing_blocked, billing_block_reason: "allowance", account_segment: "internal")
+
+    assert_equal "active_internal", classify(internal)[:account_status]
+    assert_equal "active_partner", classify(partner)[:account_status]
+    assert_equal "trial_expired", classify(expired)[:account_status]
+    assert_equal "partner", Billing::AccountClassification.of(partner)[:account_segment]
+  end
+
+  test "an agency is told an internal account in good standing is an active customer, nothing more" do
+    company = create(:company, :subscribed, account_segment: "internal")
+
+    assert_equal "active_customer", Billing::AccountClassification.new(company).account_status(with_segment: false)
+  end
+
+  test "a company pending deletion reads as such whatever its billing or segment" do
+    company = create(:company, :trialing, account_segment: "partner")
+    company.schedule_deletion
+    company.save!
+
+    assert_equal "pending_deletion", classify(company)[:account_status]
   end
 
   test "every company of an AWS Marketplace installation is self-hosted through AWS; a self-hosted one has no method" do

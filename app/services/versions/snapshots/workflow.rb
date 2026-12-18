@@ -13,7 +13,7 @@ module Versions
                     current_version_number created_at updated_at draft_of_id draft_base_version].freeze
       STEP_FIELDS = %w[id name instructions position agent_id preferred_model reasoning_effort required_agent_runtime
                        skip_policy on_failure max_retries bmad_enabled allow_non_interactive input_asset_specs
-                       output_asset_specs depends_on_step_ids runner_id].freeze
+                       output_asset_specs depends_on_step_ids runner_id interface].freeze
       STEP_EXCLUDED = %w[workflow_id deleted_at created_at updated_at origin_step_id].freeze
       SUB_STEP_FIELDS = %w[id name instructions position required].freeze
       SUB_STEP_EXCLUDED = %w[step_id deleted_at created_at updated_at origin_sub_step_id].freeze
@@ -46,8 +46,10 @@ module Versions
               STEP_REFERENCES.keys.index_with { |list| step.public_send(list) },
               "sub_steps" => sub_steps.map { |sub| sub.attributes.slice(*SUB_STEP_FIELDS) }
             )
-            # A step on the run's runner has no key, as a hosted workflow has none (below).
+            # A step on the run's runner has no key, as a hosted workflow has none (below); so
+            # has one whose sessions run as their person's profile says.
             attributes.delete("runner_id") if attributes["runner_id"].nil?
+            attributes.delete("interface") if attributes["interface"].nil?
             attributes
           end
           super.merge("steps" => steps).tap do |snapshot|

@@ -92,6 +92,17 @@ class SessionServiceTest < ActiveSupport::TestCase
     assert_not_nil session.reload.temporal_workflow_id
   end
 
+  test "a session runs as its creator asked, over the profile's setting" do
+    mock_temporal_start
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+    @user.update!(session_view: "chat")
+    start = ->(params) { SessionService.create_and_start(user: @user, project: @project, session_type: "agent_session",
+                                                          agent_type: "claude_code", params: params) }
+
+    assert_equal "terminal", start.call({ interface: "terminal" }).interface
+    assert_equal "chat", start.call({}).interface
+  end
+
   test "create_and_start returns unsaved session on validation failure" do
     session = SessionService.create_and_start(
       user: @user,
@@ -470,6 +481,17 @@ class SessionServiceTest < ActiveSupport::TestCase
 
     assert_equal AgentCredential::PreflightError::NO_CREDENTIALS, error.message
     assert_equal 0, TerminalSession.count
+  end
+
+  test "a step's sessions run as the step says, and as the run's person's profile says when it does not" do
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+    @user.update!(session_view: "terminal")
+    workflow = create(:workflow, scope: @project)
+    run = create(:workflow_run, workflow: workflow, project: @project, user: @user)
+    session_for = ->(step) { SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step)) }
+
+    assert_equal "chat", session_for.call(create(:step, workflow: workflow, interface: "chat")).interface
+    assert_equal "terminal", session_for.call(create(:step, workflow: workflow)).interface
   end
 
   test "a step that pins no runtime starts on the next runtime in its owner's order when the first is on hold" do

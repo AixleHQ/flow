@@ -85,15 +85,15 @@ interface Capacity {
   billed: boolean;
 }
 
-interface Props {
+type Props = {
   company: CompanyProps;
   capacity: Capacity;
   canManage: boolean;
-}
+};
 
 const SettingsPage = () => {
-  const { company, capacity, canManage } = usePage<{ props: Props }>().props as unknown as Props;
-  const pageErrors = (usePage().props as unknown as { errors?: Record<string, string> }).errors;
+  const { company, capacity, canManage } = usePage<Props>().props;
+  const pageErrors = usePage().props.errors;
   const pageUrl = usePage().url;
   // The add-workers prompt links here with ?focus=workers.
   const workersInput = useRef<HTMLInputElement>(null);

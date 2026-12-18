@@ -55,7 +55,7 @@ type fakeRails struct {
 func newFakeRails() *fakeRails {
 	return &fakeRails{page: rails.Page{
 		PublicID: pageID, Title: "Launch plan", State: "enabled", PasswordVersion: 1, Chat: true, LatestVersion: 2,
-		Versions: []rails.Version{{Number: 1, CreatedAt: "a"}, {Number: 2, CreatedAt: "b"}}, Status: "ready", App: true, AppAvailable: true,
+		Versions: []rails.Version{{Number: 1, CreatedAt: "a"}, {Number: 2, CreatedAt: "b", Documents: []string{"documents/report.docx"}}}, Status: "ready", App: true, AppAvailable: true,
 	}}
 }
 

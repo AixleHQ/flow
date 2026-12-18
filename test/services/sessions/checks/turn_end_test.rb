@@ -55,6 +55,20 @@ module Sessions
         assert_equal "ready", @session.state
       end
 
+      # Codex, Claude Code, Gemini CLI and Grok are read off the styled screen the same pass
+      # captures (TurnEndDetector::AT_REST_SIGNATURES).
+      test "a Codex turn end on two reads gets the reminder, and Codex streaming its answer does not" do
+        @session.update!(agent_type: "codex")
+        codex = ->(name) { file_fixture("terminal_panes/codex/automatic_#{name}.ansi").read }
+
+        assert_nil observe_twice(codex.call("streaming_80x24"))
+        assert_equal 0, reminders
+
+        travel 1.minute
+        assert_equal :nudged, observe_twice(codex.call("turn_ended_80x24"))
+        assert_equal 1, reminders
+      end
+
       test "a turn ended by a provider error gets the reminder too" do
         assert_equal :nudged, observe_twice(pane("turn_ended_provider_error"))
       end

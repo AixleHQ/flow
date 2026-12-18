@@ -234,6 +234,9 @@ namespace :api, defaults: { format: :json } do
         post :restore
         post :reset
         get :terminal_log
+        get :chat
+        post :chat_message
+        post :chat_stop
       end
     end
 
@@ -894,6 +897,10 @@ scope module: :web, defaults: { format: :html } do
           collection do
             get :slack_oauth_start
             get :github_app_install
+            # A member who cannot install the App links an installation GitHub
+            # lists for them, and picks one when it lists several.
+            get :github_app_link
+            post :github_app_link_pick
             # Azure DevOps self-service onboarding. `inspect` proves the
             # caller administers the organization and lists its projects;
             # `connect` entitles the application and records the binding.

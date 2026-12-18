@@ -142,7 +142,9 @@ module ModelSuggestions
       bar = @scores.bar(rating.rung)
       {
         key: step[:key], name: step[:name], rated: true, difficulty: rating.difficulty.round(2), rung: rating.rung,
-        kinds: rating.needed_kinds.map { |k| { id: k.id, label: k.label, group: k.group, deciding: k.deciding } },
+        kinds: rating.needed_kinds.map do |k|
+          { id: k.id, label: k.label, group: k.group, deciding: k.deciding, probability: rating.need(k.id).round(2) }
+        end,
         decidingGroups: deciding,
         verdicts: rated.index_with { |key| verdict(@scores.model(key), bar, deciding) }
       }

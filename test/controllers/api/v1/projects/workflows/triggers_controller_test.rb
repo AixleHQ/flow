@@ -241,6 +241,17 @@ module Api
             assert_equal "0 9 * * 1-5", json["schedule_config"]["cron"]
           end
 
+          test "a schedule trigger keeps its choice to skip while its last run is still going" do
+            post :create, params: {
+              project_id: @project.id, workflow_id: @workflow.id,
+              trigger: { kind: "schedule", schedule_config: { cron: "*/10 * * * *", timezone: "UTC", skip_while_running: "true" },
+                         subject_policy: "none" }
+            }
+
+            assert_response :created
+            assert_equal true, json["schedule_config"]["skip_while_running"] # rubocop:disable Minitest/AssertTruthy
+          end
+
           test "unsupported kind is rejected" do
             post :create, params: { project_id: @project.id, workflow_id: @workflow.id, trigger: { kind: "nonsense" } }
             assert_response :unprocessable_entity

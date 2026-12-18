@@ -73,6 +73,32 @@ class UserTest < ActiveSupport::TestCase
     assert_raises(ActiveRecord::RecordNotFound) { user.restore! }
   end
 
+  test "soft_delete! inside a transaction ends the sessions only once it commits" do
+    user = create(:user)
+    session = create(:user_session, user: user)
+
+    User.transaction do
+      user.soft_delete!
+      assert_nil session.reload.revoked_at
+    end
+
+    assert user.reload.deleted?
+    assert_not_nil session.reload.revoked_at
+  end
+
+  test "soft_delete! rolled back leaves the sessions alone" do
+    user = create(:user)
+    session = create(:user_session, user: user)
+
+    User.transaction do
+      user.soft_delete!
+      raise ActiveRecord::Rollback
+    end
+
+    assert_not user.reload.deleted?
+    assert_nil session.reload.revoked_at
+  end
+
   test "soft_delete! preserves board activities authored by the user" do
     user = create(:user, company: @company)
     project = create(:project, company: @company, owner: user)

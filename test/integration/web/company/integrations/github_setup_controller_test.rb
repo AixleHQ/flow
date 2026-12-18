@@ -23,6 +23,24 @@ class Web::Company::Integrations::GithubSetupControllerTest < ActionDispatch::In
     )
   end
 
+  # A signed state as IntegrationsController#github_app_link mints it.
+  def link_state(project:, user:)
+    Oauth::State.encode(
+      owner_type: "Project", owner_id: project.id, user_id: user.id,
+      return_to: "/", code_verifier: nil, provider: "github_setup", context: { "mode" => "link" }
+    )
+  end
+
+  # GitHub lists these installations for the person who brought `code`.
+  def github_lists(installations, code: "user-code")
+    listed = Github::InstallationOwnership.new(installations: installations)
+    Github::InstallationOwnership.stubs(:new).with(code: code).returns(listed)
+  end
+
+  def installation(id, login)
+    { "id" => id, "account_login" => login, "account_type" => "Organization", "repository_selection" => "all" }
+  end
+
   def stub_token_service
     Github::TokenService.stubs(:new).returns(
       FakeGithub::TokenService.new(installation: { account_login: "acme", account_type: "Organization",
@@ -241,6 +259,79 @@ class Web::Company::Integrations::GithubSetupControllerTest < ActionDispatch::In
 
     assert_redirected_to company_project_integrations_path(@project)
     assert_equal "GitHub connected", flash[:notice]
+  end
+
+  test "GitHub sending a member back with a request says what to do once an owner approves" do
+    assert_no_difference("Integration.count") do
+      get company_integrations_github_setup_path,
+          params: { state: signed_state(project: @project, user: @user), setup_action: "request" }
+    end
+
+    assert_redirected_to company_project_integrations_path(@project)
+    assert_match(/went to the organization's owners/, flash[:notice])
+  end
+
+  test "linking connects the one installation GitHub lists for the person, with no installation id from GitHub" do
+    stub_token_service
+    verify_installation_owners!
+    github_lists([ installation(424_242, "acme") ])
+
+    assert_difference("Integration.count", 1) do
+      get company_integrations_github_setup_path, params: { state: link_state(project: @project, user: @user), code: "user-code" }
+    end
+
+    assert_redirected_to company_project_integrations_path(@project)
+    assert_equal "GitHub connected", flash[:notice]
+    assert_equal [ 424_242 ], Integration.where(project: @project, status: "active").pluck(:github_installation_id)
+  end
+
+  test "linking keeps the installations for the person to pick from when GitHub lists several" do
+    verify_installation_owners!
+    listed = [ installation(1, "acme"), installation(2, "globex") ]
+    github_lists(listed)
+
+    assert_no_difference("Integration.count") do
+      get company_integrations_github_setup_path, params: { state: link_state(project: @project, user: @user), code: "user-code" }
+    end
+
+    assert_redirected_to company_project_integrations_path(@project, github_link: "choose")
+    assert_equal listed, Github::InstallationChoices.read(user: @user, project: @project)
+  end
+
+  test "linking when GitHub lists no installation for the person says to install the app" do
+    verify_installation_owners!
+    github_lists([])
+
+    assert_no_difference("Integration.count") do
+      get company_integrations_github_setup_path, params: { state: link_state(project: @project, user: @user), code: "user-code" }
+    end
+
+    assert_redirected_to company_project_integrations_path(@project)
+    assert_match(/GitHub lists no installation of the app that you can see/, flash[:alert])
+  end
+
+  test "linking declined on GitHub connects nothing" do
+    verify_installation_owners!
+
+    assert_no_difference("Integration.count") do
+      get company_integrations_github_setup_path,
+          params: { state: link_state(project: @project, user: @user), error: "access_denied" }
+    end
+
+    assert_redirected_to company_project_integrations_path(@project)
+    assert_equal "GitHub did not list your installations — connect GitHub again.", flash[:alert]
+  end
+
+  test "a link state is single-use like any other" do
+    stub_token_service
+    verify_installation_owners!
+    github_lists([ installation(424_242, "acme") ])
+    state = link_state(project: @project, user: @user)
+    get company_integrations_github_setup_path, params: { state: state, code: "user-code" }
+
+    get company_integrations_github_setup_path, params: { state: state, code: "user-code" }
+
+    assert_equal "GitHub setup link expired or already used — start the connection again.", flash[:alert]
   end
 
   test "records the installation's account so repository owners can be checked" do

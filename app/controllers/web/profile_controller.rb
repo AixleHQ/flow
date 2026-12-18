@@ -272,7 +272,8 @@ class Web::ProfileController < Web::ApplicationController
   # what the person is willing to let colleagues watch, which does not change
   # when they switch company.
   def profile_params
-    params.require(:profile).permit(:name, :share_active_sessions, :share_completed_sessions, :exclude_from_teams)
+    params.require(:profile).permit(:name, :share_active_sessions, :share_completed_sessions, :exclude_from_teams,
+                                    :session_view)
   end
 
   # Per-company answers editable from the profile. Super admins have no

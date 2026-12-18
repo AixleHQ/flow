@@ -14,6 +14,7 @@ const renderModal = (github: GithubProps = { appConfigured: true }, onClose = ()
 
 const APP_MODE = /I own the organization/;
 const PAT_MODE = /just want to try it/;
+const LINK_MODE = /already installed on my organization/;
 
 describe('GithubConnectModal', () => {
   // window.location is read-only in jsdom; swap it for a plain object so the
@@ -43,6 +44,22 @@ describe('GithubConnectModal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue to GitHub' }));
 
     expect(window.location.href).toBe(`${BASE}/github_app_install`);
+    expect(router.post).not.toHaveBeenCalled();
+  });
+
+  it('offers linking an installed app only where the deployment can list installations', () => {
+    renderModal({ appConfigured: true, linkAvailable: false });
+
+    expect(screen.queryByRole('radio', { name: LINK_MODE })).not.toBeInTheDocument();
+  });
+
+  it('sends the link path to the server link endpoint', async () => {
+    renderModal({ appConfigured: true, linkAvailable: true });
+
+    await userEvent.click(screen.getByRole('radio', { name: LINK_MODE }));
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to GitHub' }));
+
+    expect(window.location.href).toBe(`${BASE}/github_app_link`);
     expect(router.post).not.toHaveBeenCalled();
   });
 

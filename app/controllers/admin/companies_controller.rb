@@ -124,10 +124,17 @@ module Admin
     end
 
     def update_notice(company, new_trial)
+      return deletion_notice(company) if company.saved_change_to_state?(to: "pending_deletion")
+
       started = company.billing_trialing? && company.saved_change_to_billing_state?
       return trial_notice(company) if new_trial || started || company.trial_last_day
 
       translate_with_resource("update.success")
+    end
+
+    def deletion_notice(company)
+      "#{company.name} is pending deletion: nobody can sign in to it, and it is deleted on " \
+        "#{company.deletion_due_at.strftime('%B %-d, %Y')}. Its owners were emailed. Activate it to restore it."
     end
 
     def trial_notice(company)

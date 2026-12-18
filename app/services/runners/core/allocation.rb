@@ -173,6 +173,11 @@ module Runners
       # 4. a `gone` one is asked once more, for a hold left on its machine, which the adapter
       #    deletes before it lets the hold go (not one whose runner has no integration left).
       #
+      # 5. a held idle environment of a runner with an integration gets its machine's
+      #    autostop deadline moved forward (`Adapter#keep_alive!`, runner-coder.md §19). It runs
+      #    last, so a slow Coder cannot delay the teardown retries, and an integration that does
+      #    not answer is asked once for the pass.
+      #
       # Steps 3 and 4 start or retry at most `Settings.runners.max_teardowns_per_run`
       # deletions, shared. The teardown a session's own cleanup starts is not counted, and
       # an answer of `:gone` for a `gone` one (nothing held) costs nothing.
@@ -180,7 +185,8 @@ module Runners
       # Answers how many of each were done.
       def reconcile!(now: Time.current)
         Infrastructure::Store::Transactions.none_open!("Core::Allocation.reconcile!")
-        counts = { retired: 0, timed_out: 0, failed: 0, retried: 0, swept: 0, errors: 0 }
+        counts = { retired: 0, timed_out: 0, failed: 0, retried: 0, swept: 0, errors: 0,
+                   extended: 0, deadline_refused: 0, deadline_unreachable: 0 }
         budget = Settings.runners.max_teardowns_per_run.to_i
 
         silent = RunnerEnvironment.platform_made.idle_unheld.not_heard_since(now - RunnerEnvironment::ONLINE_WINDOW)
@@ -212,8 +218,26 @@ module Runners
           budget -= 1
           counts[:swept] += 1
         end
+        keep_held_alive!(now, counts)
         counts
       end
+
+      def keep_held_alive!(now, counts)
+        held = RunnerEnvironment.platform_made.idle_held.with_integration
+        unreachable = Set.new
+        each_reconciled(held, counts) do |environment, adapter|
+          next if unreachable.include?(environment.runner.integration_id)
+
+          case adapter.keep_alive!(environment, now: now)
+          when :extended then counts[:extended] += 1
+          when :refused then counts[:deadline_refused] += 1
+          when :unreachable
+            counts[:deadline_unreachable] += 1
+            unreachable << environment.runner.integration_id
+          end
+        end
+      end
+      private_class_method :keep_held_alive!
 
       def each_reconciled(scope, counts, until_spent: -> { false })
         scope.includes(:runner).to_a.each do |environment|

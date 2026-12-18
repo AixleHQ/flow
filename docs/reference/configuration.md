@@ -42,11 +42,6 @@ Read straight from the environment, before or outside the settings files.
 | `MCP_MAX_THREADS`               | no       | `RAILS_MAX_THREADS` | MCP Puma thread budget.                                      |
 | `MCP_MIN_THREADS`               | no       | `MCP_MAX_THREADS`   | MCP Puma minimum thread count.                               |
 | `MCP_PIDFILE`                   | no       | `tmp/pids/mcp.pid`  | MCP Puma pidfile.                                            |
-| `RUNNER_GATEWAY_PORT`           | no       | `4003`              | Port the runner gateway Puma listens on (`config/puma_runner_gateway.rb`), which serves `/runner/v1/*`. |
-| `RUNNER_GATEWAY_MAX_THREADS`    | no       | `RAILS_MAX_THREADS` | Runner gateway Puma thread budget.                           |
-| `RUNNER_GATEWAY_MIN_THREADS`    | no       | `RUNNER_GATEWAY_MAX_THREADS` | Runner gateway Puma minimum thread count.           |
-| `RUNNER_GATEWAY_PIDFILE`        | no       | `tmp/pids/runner_gateway.pid` | Runner gateway Puma pidfile.                       |
-| `AIXLE_PROCESS_MODE`            | no       | unset               | Which routes the process draws (`config/routes.rb`). `config/puma_runner_gateway.rb` sets it to `runner_gateway`, which routes `/runner/v1/*` and `/up` only; unset routes everything else. Do not set it yourself. |
 | `RAILS_ENV`                     | no       | `development`       | Rails environment; also selects the per-environment settings file. |
 | `RAILS_LOG_TO_STDOUT`           | no       | unset               | Log to stdout — set it in containers.                        |
 | `RAILS_LOG_LEVEL`               | no       | `info`              | Log level in production and QA (`error` in test).            |
@@ -510,6 +505,7 @@ is not shown.
 | `MAILER_USERNAME`       | no       | unset   | SMTP username.                       |
 | `MAILER_PASSWORD`       | no       | unset   | SMTP password.                       |
 | `MAILER_AUTHENTICATION` | no       | `plain` | SMTP auth mechanism.                 |
+| `SUPPORT_EMAIL`         | no       | `support@aixle.com` | The address a person is told to write to when their workspace is pending deletion: on the sign-in page and in the email its owners get. |
 
 ## Inbound email
 
@@ -682,6 +678,8 @@ then logged; the change it reports stands regardless.
 | `POSTHOG_INTERNAL_DOMAINS`    | no       | `acmeorbit.com`              | Comma-separated email domains of test tenants; their events carry `internal_company=true`. |
 | `POSTHOG_ENABLE_IN_DEV`       | no       | unset                        | `1` lets a development server send to `POSTHOG_KEY`; otherwise development never sends. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no       | `http://otlp-ingest:4318`    | Base OTLP endpoint handed to agent containers, which append their own signal paths. No OpenTelemetry SDK runs in this app. |
+
+**Frontend source maps** are a build input, not a runtime variable. Build the image with a `SENTRY_AUTH_TOKEN` build secret and the `SENTRY_ORG` and `SENTRY_PROJECT` build arguments (`docker build --target production --secret id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN --build-arg SENTRY_ORG=… --build-arg SENTRY_PROJECT=… .`), and the frontend's source maps are uploaded to that Sentry project, so its frontend stack traces show the original source. A Sentry organization token (scope `org:ci`) is enough. The image never contains the maps, and without the secret nothing is uploaded.
 
 ## Catalogs & limits
 

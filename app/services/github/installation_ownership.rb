@@ -11,6 +11,11 @@ module Github
   # one, so GithubSetupController sends a person who arrives without a code
   # through .authorize_url, which comes back with one.
   #
+  # A member who is not an organization owner never gets back from GitHub with
+  # an installation id: GitHub only lets them request the App, and once it is
+  # installed its Configure page has nothing for them to save. They link it
+  # through .authorize_url alone, choosing among #installations.
+  #
   # Enforced once the deployment sets GITHUB_APP_VERIFY_INSTALLATION_OWNER and configures
   # the App's client id and secret. The client credentials alone only enable
   # connecting a user's own account.
@@ -29,22 +34,46 @@ module Github
       "#{AUTHORIZE_URL}?#{URI.encode_www_form(client_id: Settings.github.client_id, redirect_uri: redirect_uri, state: state)}"
     end
 
-    def initialize(code:)
+    class Error < StandardError; end
+
+    # `installations` stands in for a code when they were listed for this person
+    # moments ago (Github::InstallationChoices).
+    def initialize(code: nil, installations: nil)
       @code = code.to_s
+      @installations = installations
     end
 
     def includes?(installation_id)
-      return false if @code.blank?
+      installations.any? { |installation| installation["id"] == installation_id.to_i }
+    rescue Error
+      false
+    end
+
+    # The App's installations the person can see, as
+    # { "id", "account_login", "account_type", "repository_selection" }.
+    # The code is single-use, so the list is fetched once per instance.
+    def installations
+      @installations ||= fetch_installations
+    end
+
+    private
+
+    def fetch_installations
+      raise Error, "no code" if @code.blank?
 
       token = Octokit.exchange_code_for_token(@code, Settings.github.client_id, Settings.github.client_secret)
       access_token = token.respond_to?(:access_token) ? token.access_token : token[:access_token]
-      return false if access_token.blank?
+      raise Error, "GitHub returned no token for the code" if access_token.blank?
 
-      installations = Octokit::Client.new(access_token: access_token).find_user_installations(per_page: 100)
-      Array(installations[:installations]).any? { |installation| installation[:id].to_i == installation_id.to_i }
+      response = Octokit::Client.new(access_token: access_token).find_user_installations(per_page: 100)
+      Array(response[:installations]).map do |installation|
+        { "id" => installation[:id].to_i, "account_login" => installation.dig(:account, :login).to_s,
+          "account_type" => installation.dig(:account, :type).to_s,
+          "repository_selection" => installation[:repository_selection].to_s }
+      end
     rescue Octokit::Error, Faraday::Error => e
       Rails.logger.warn("[Github::InstallationOwnership] verification failed: #{e.class}")
-      false
+      raise Error, e.class.name
     end
   end
 end
