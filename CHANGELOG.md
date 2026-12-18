@@ -15,6 +15,10 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Tasks**: dropping a card on the board no longer reloads the page and opens that card. It happened when the card was released quickly or the board was slow to draw.
+- **Tasks**: a card dragged down onto the card below it in the same column now stays where you dropped it. It used to jump back to its old place until the server answered, and only then moved.
+- **Tasks**: a card dragged into another column and back to its own, or dragged and then cancelled with Escape, now goes back to its place. It used to stay at the bottom of its column, or in the other column, until the board refreshed, though it had not moved.
+- **Tasks**: Enter on a card reached with Tab opens it, instead of picking it up to move. Space picks a card up.
 - **Workflows**: a step on an agent account already stopped at its usage limit now fails as soon as it gets a worker, before its agent starts, with a message that names the account, its owner and when the hold ends (*Kiro CLI account limit reached: …'s account is on hold until …*). Before, it started the agent, only for the provider to refuse it minutes later. A team still hands the run to its next member, and the owner gets the Inbox item a quota stop sends. A Claude Code account held after its 5-hour or weekly limit is no longer held until a full per-model weekly resets.
 
 - **Integrations**: a member who is not an owner of a GitHub organization can now connect the GitHub App an owner installed there: **Connect → GitHub → The app is already installed on my organization** asks GitHub which installations of the app they can see and connects the one they pick. Before, GitHub never sent them back to Flow, and the project stayed with no GitHub connection. Flow also says what to do when GitHub returns someone who only requested the app.

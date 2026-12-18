@@ -3,6 +3,8 @@ import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, us
 import { apiFetch } from 'shared/lib/apiFetch';
 import { apiV1ProjectTasksPath } from 'shared/routes';
 
+import { placeTask } from './placeTask';
+
 // Per-column pagination for the board. The board page props carry only the first page of every
 // column plus each column's total, so this hook owns everything after that first page: it pulls
 // the next page when a column is scrolled, and — once a filter is on — re-queries every column
@@ -159,18 +161,23 @@ function serverShowsMove(task: PagedTask, pin: Pin): boolean {
   return pin.fromColumnId !== pin.boardColumnId || task.position === pin.position;
 }
 
+// A list that does not show the move yet shows the cards around it in their old places too, so the
+// move is replayed on it: setting the card's own position alone would tie it with the card it was
+// dropped on, and the tie can put it back above that card.
 function holdPinned<T extends PagedTask>(server: T[], pins: Map<number, Pin>, now: number): T[] {
-  if (pins.size === 0) return server;
-  return server.map((task) => {
-    const pin = pins.get(task.id);
-    if (!pin) return task;
+  let held = server;
+  for (const [taskId, pin] of pins) {
+    const task = server.find((t) => t.id === taskId);
+    if (!task) continue;
     const expired = pin.savedAt !== null && now - pin.savedAt > PIN_TTL_MS;
     if (expired || serverShowsMove(task, pin)) {
-      pins.delete(task.id);
-      return task;
+      pins.delete(taskId);
+      continue;
     }
-    return { ...task, boardColumnId: pin.boardColumnId, position: pin.position };
-  });
+    const from = held.find((t) => t.id === taskId) ?? task;
+    held = placeTask(held, taskId, from, pin);
+  }
+  return held;
 }
 
 function countByColumn(tasks: PagedTask[]): Record<number, number> {

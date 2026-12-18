@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 
-import type { DragEndEvent, DragStartEvent } from '@dnd-kit/core';
+import type { DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
 import { router } from '@inertiajs/react';
 import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
@@ -24,6 +24,21 @@ const IN_PROGRESS = buildBoardColumn({ id: 200, name: 'In Progress', position: 1
 // build the minimum the board's drag logic consumes rather than a full sensor-produced event.
 const pickUp = (task: BoardTask): DragStartEvent =>
   ({ active: { id: `task-${task.id}`, data: { current: { type: 'task', task } } } }) as unknown as DragStartEvent;
+
+const pickUpWithKeyboard = (task: BoardTask): DragStartEvent =>
+  ({ ...pickUp(task), activatorEvent: new KeyboardEvent('keydown', { code: 'Space' }) }) as DragStartEvent;
+
+const dragOverColumn = (task: BoardTask, column: BoardColumn): DragOverEvent =>
+  ({
+    active: { id: `task-${task.id}`, data: { current: { type: 'task', task } } },
+    over: { id: `column-${column.id}`, data: { current: { columnId: column.id } } },
+  }) as unknown as DragOverEvent;
+
+const dropOutside = (task: BoardTask): DragEndEvent =>
+  ({
+    active: { id: `task-${task.id}`, data: { current: { type: 'task', task } } },
+    over: null,
+  }) as unknown as DragEndEvent;
 
 const dropOnColumn = (task: BoardTask, column: BoardColumn): DragEndEvent =>
   ({
@@ -102,8 +117,14 @@ const reorderCalls = (calls: FetchCall[]) =>
 
 const moveBody = (call: FetchCall) => JSON.parse((call[1] as RequestInit).body as string);
 
+// A pointer drag arms a page-wide guard against the click that ends it, until the next press.
+const press = () => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+
 describe('useBoardDnd', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    press();
+    vi.restoreAllMocks();
+  });
 
   it('persists the move of a task created after mount, without a reload', async () => {
     const fetchSpy = answerFetch({ 'PATCH /api/v1/projects/:project/tasks/:task/move': {} });
@@ -139,6 +160,62 @@ describe('useBoardDnd', () => {
     await waitFor(() => expect(moveCalls(fetchSpy.mock.calls, dragged.id)).toHaveLength(1));
     expect(moveBody(moveCalls(fetchSpy.mock.calls, dragged.id)[0])).toEqual({ columnId: 200, position: 0 });
     expect(result.current.tasks.find((t) => t.id === dragged.id)?.boardColumnId).toBe(200);
+  });
+
+  describe('reordering within a column', () => {
+    // The server numbers a column from 1 and keeps gaps; the board must show what it will persist.
+    const column = () => [
+      buildBoardTask({ id: 1, title: 'Wire up authentication', boardColumnId: 100, position: 1 }),
+      buildBoardTask({ id: 2, title: 'Render dashboard charts', boardColumnId: 100, position: 2 }),
+      buildBoardTask({ id: 3, title: 'Write the release notes', boardColumnId: 100, position: 3 }),
+      buildBoardTask({ id: 4, title: 'Triage the inbox', boardColumnId: 100, position: 4 }),
+    ];
+    const order = (tasks: BoardTask[]) => [...tasks].sort((a, b) => a.position - b.position).map((t) => t.id);
+
+    const dropOn = async (draggedId: number, overId: number) => {
+      const fetchSpy = answerFetch({ 'PATCH /api/v1/projects/:project/tasks/:task/move': {} });
+      const tasks = column();
+      const dragged = tasks.find((t) => t.id === draggedId)!;
+      const over = tasks.find((t) => t.id === overId)!;
+      const { result } = renderHook(() => useBoardHarness(tasks));
+      act(() => result.current.handleDragStart(pickUp(dragged)));
+      await act(async () => {
+        await result.current.handleDragEnd(dropOnCard(dragged, over));
+      });
+      await waitFor(() => expect(moveCalls(fetchSpy.mock.calls, draggedId)).toHaveLength(1));
+      return { result, body: moveBody(moveCalls(fetchSpy.mock.calls, draggedId)[0]) };
+    };
+
+    it('puts a card dropped on the card below it after that card', async () => {
+      const { result, body } = await dropOn(2, 3);
+
+      expect(order(result.current.tasks)).toEqual([1, 3, 2, 4]);
+      expect(body).toEqual({ columnId: 100, position: 3 });
+    });
+
+    it('puts a card dropped on a card further down after that card', async () => {
+      const { result } = await dropOn(1, 4);
+
+      expect(order(result.current.tasks)).toEqual([2, 3, 4, 1]);
+    });
+
+    it('puts a card dropped on the card above it before that card', async () => {
+      const { result, body } = await dropOn(3, 2);
+
+      expect(order(result.current.tasks)).toEqual([1, 3, 2, 4]);
+      expect(body).toEqual({ columnId: 100, position: 2 });
+    });
+
+    it("keeps the positions in the server's numbering, which starts at 1", async () => {
+      const { result } = await dropOn(2, 3);
+
+      expect(result.current.tasks.map((t) => [t.id, t.position])).toEqual([
+        [1, 1],
+        [2, 3],
+        [3, 2],
+        [4, 4],
+      ]);
+    });
   });
 
   it('restores the pre-drag board when the move request fails', async () => {
@@ -177,6 +254,23 @@ describe('useBoardDnd', () => {
     expect(columnOf(card.id)).toBe(200);
     rerender({ server: [{ ...card }, { ...other }] });
     expect(columnOf(card.id)).toBe(100);
+  });
+
+  it('keeps a card dropped on the one below it there when a reload from before the save lands', async () => {
+    answerFetch({ 'PATCH /api/v1/projects/:project/tasks/:task/move': {} });
+    const server = [1, 2, 3, 4].map((id) => buildBoardTask({ id, boardColumnId: 100, position: id }));
+    const { result, rerender } = renderHook(({ tasks }: { tasks: BoardTask[] }) => useWiredBoard(tasks), {
+      initialProps: { tasks: server },
+    });
+    const order = () => [...result.current.tasks].sort((a, b) => a.position - b.position).map((t) => t.id);
+
+    act(() => result.current.handleDragStart(pickUp(server[1])));
+    await act(async () => {
+      await result.current.handleDragEnd(dropOnCard(server[1], server[2]));
+    });
+
+    rerender({ tasks: server.map((t) => ({ ...t })) });
+    expect(order()).toEqual([1, 3, 2, 4]);
   });
 
   // fetch resolves for a refusal too; a 403/422 must not leave the card where it was dropped.
@@ -258,5 +352,104 @@ describe('useBoardDnd', () => {
     });
 
     await waitFor(() => expect(result.current.columns.map((c) => c.id)).toEqual([100, 200, 300]));
+  });
+
+  describe('the click that ends a drag', () => {
+    // False when the click was cancelled, so the browser would not follow a card's link.
+    const click = (detail: number) =>
+      document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+
+    const dragAndDrop = async () => {
+      const task = buildBoardTask({ id: 1, boardColumnId: 100, position: 0 });
+      const { result } = renderHook(() => useBoardHarness([task]));
+      act(() => result.current.handleDragStart(pickUp(task)));
+      await act(async () => {
+        await result.current.handleDragEnd(dropOnCard(task, task));
+      });
+    };
+
+    it('does not follow the link of the dropped card', async () => {
+      await dragAndDrop();
+
+      expect(click(1)).toBe(false);
+    });
+
+    it('leaves the next ordinary click alone', async () => {
+      await dragAndDrop();
+      press();
+
+      expect(click(1)).toBe(true);
+    });
+
+    it('leaves a keyboard click on a card alone', async () => {
+      await dragAndDrop();
+
+      expect(click(0)).toBe(true);
+    });
+
+    it('leaves clicks alone after a drag made with the keyboard, which ends with a key', async () => {
+      const task = buildBoardTask({ id: 1, boardColumnId: 100, position: 0 });
+      const { result } = renderHook(() => useBoardHarness([task]));
+
+      act(() => result.current.handleDragStart(pickUpWithKeyboard(task)));
+      await act(async () => {
+        await result.current.handleDragEnd(dropOnCard(task, task));
+      });
+
+      expect(click(1)).toBe(true);
+    });
+  });
+
+  describe('a drag that moves nothing', () => {
+    // Crossing a column moves the card into it on screen; the drag then has to take it back.
+    const pickUpAndCross = () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      const card = buildBoardTask({ id: 1, title: 'Wire up authentication', boardColumnId: 100, position: 1 });
+      const below = buildBoardTask({ id: 2, title: 'Render dashboard charts', boardColumnId: 100, position: 2 });
+      const { result } = renderHook(() => useBoardHarness([card, below]));
+      act(() => result.current.handleDragStart(pickUp(card)));
+      act(() => result.current.handleDragOver(dragOverColumn(card, IN_PROGRESS)));
+      act(() => result.current.handleDragOver(dragOverColumn(card, BACKLOG)));
+      const placeOfCard = () => {
+        const found = result.current.tasks.find((t) => t.id === card.id);
+        return [found?.boardColumnId, found?.position];
+      };
+      return { fetchSpy, card, result, placeOfCard };
+    };
+
+    it('puts a card dropped back on its own column where it was', async () => {
+      const { fetchSpy, card, result, placeOfCard } = pickUpAndCross();
+
+      await act(async () => {
+        await result.current.handleDragEnd(dropOnColumn(card, BACKLOG));
+      });
+
+      expect(placeOfCard()).toEqual([100, 1]);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('puts a card dropped outside any column where it was', async () => {
+      const { fetchSpy, card, result, placeOfCard } = pickUpAndCross();
+      act(() => result.current.handleDragOver(dragOverColumn(card, IN_PROGRESS)));
+
+      await act(async () => {
+        await result.current.handleDragEnd(dropOutside(card));
+      });
+
+      expect(placeOfCard()).toEqual([100, 1]);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('puts the card back and clears the column outline when the drag is cancelled', () => {
+      const { fetchSpy, card, result, placeOfCard } = pickUpAndCross();
+      act(() => result.current.handleDragOver(dragOverColumn(card, IN_PROGRESS)));
+
+      act(() => result.current.handleDragCancel());
+
+      expect(placeOfCard()).toEqual([100, 1]);
+      expect(result.current.hoverColumnId).toBeNull();
+      expect(result.current.activeTask).toBeNull();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
   });
 });
