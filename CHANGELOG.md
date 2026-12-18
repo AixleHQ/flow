@@ -34,17 +34,15 @@ governance, community health — carry none.
 
 - **Connectors**: an installation served over plain http (local development, a self-hosted install without TLS) can now connect an MCP server whose OAuth server accepts client ID metadata documents. Flow registers with the server instead, since such a document must be served over https. Before, every authorization failed there. A client left from an earlier failed attempt is replaced on the next connect.
 
+- **Integrations**: a Slack workspace that stops answering no longer holds a request or a run for a minute or more: calls to Slack give up after 15 seconds, and an agent is told that a message Slack did not confirm may still have been posted.
+- **Integrations**: a file from Slack or Teams whose download is cut off is no longer saved to the project as if it were whole. A Slack download is tried again up to twice before the file is left out.
+- **Tasks**: on a filtered board, a column whose refresh fails keeps the cards it showed instead of emptying.
+
 ### Changed
 
 - Runners: for operators, the separate runner gateway process is gone. The web app serves `/runner/v1/*` itself, on its own port, and `RUNNER_GATEWAY_PORT`, `RUNNER_GATEWAY_MAX_THREADS`, `RUNNER_GATEWAY_MIN_THREADS`, `RUNNER_GATEWAY_PIDFILE` and `AIXLE_PROCESS_MODE` no longer do anything. An installation that routed `/runner/v1` to the gateway's port routes it to the web port instead. The web app no longer caps request bodies on that path, so cap them at 2 MiB in your reverse proxy. Compose's `RUNNER_RELAY_GATEWAY_URL` points at the web port. The ops wait and the callback proxy's forward stay in the web app for setups with no relay in front.
 - **Workflows**: the **Suggest models** window shows again what the workflow needs: a line above the runtime tabs lists each kind of work its steps call for (coding, reading documents, writing…) with how many steps need it. Clicking one marks those steps and says how sure the rating is that each needs it; Why shows that probability too.
 - **Triggers & gates**: where we host Flow, the Slack slash command is `/flow` (`/flow run`, `/flow status`) instead of `/aixle`. In a workspace where another app also registers `/aixle`, Slack sent the command to that app and answered that the app did not respond; the 2.2.0 entry put this down to Slack's certificate check. A self-hosted Slack app keeps the name it registered, and *Connecting Slack* now asks for a name no other app in the workspace uses.
-- **Tasks**: `GET /api/v1/projects/:id/tasks` now answers at most 100 tasks per request, and 100 when `limit` is absent, where it used to return the whole board. Scripts and agents that read the full list page through it with `limit` and `offset` until `offset` reaches the `X-Total-Count` header. An unreadable `limit` or `offset` is treated as absent instead of failing with a server error.
-
-### Fixed
-
-- **Integrations**: a file from Slack or Teams whose download is cut off is no longer saved to the project as if it were complete. A Slack download is tried again up to twice; a file that still cannot be read whole is left out, as with any other failed download.
-- **Integrations**: a Slack workspace that stops answering no longer holds a request or a run for a minute or more. Calls to Slack now give up after 5 seconds to connect and 15 seconds to read (under 3 seconds in all for opening and submitting a **Run workflow** window, which is as long as Slack waits), and a stalled file download starts over instead of appending to what it had already received. Connecting Slack, replies from agents and run status cards report "Slack could not be reached" instead of failing with a server error, and the status card is retried. An agent is told that a message Slack did not confirm may have been posted, so that it checks before sending it again.
 
 ## [2.2.0] - 2026-12-16
 
