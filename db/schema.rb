@@ -2633,7 +2633,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_162131) do
     t.bigint "cache_read_tokens", default: 0, null: false
     t.bigint "cache_write_tokens", default: 0, null: false
     t.datetime "collected_at"
-    t.bigint "company_id"
+    t.bigint "company_id", null: false
     t.bigint "configured_agent_id"
     t.string "container_id"
     t.jsonb "context_metadata"
