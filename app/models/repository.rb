@@ -2,6 +2,10 @@
 
 class Repository < ApplicationRecord
   include AnalyticsResource
+  include Encryptable
+
+  encryption_key :integrations_key
+  encrypted_column :encrypted_webhook_secret
 
   analytics_resource_type "repository"
 
@@ -77,6 +81,23 @@ class Repository < ApplicationRecord
   # an inbound CI webhook out to every project that owns the repo.
   def self.project_ids_for(repo_full_name)
     where(full_name: repo_full_name, scope_type: "Project").pluck(:scope_id).uniq
+  end
+
+  # The secret of the GitLab hook this row registered: GitLab sends it back with
+  # every delivery, and the endpoint authenticates the delivery by it.
+  #
+  # Encrypted at rest. The `webhook_secret` column holds plaintext written before
+  # encryption, or by a process still on the old code during a rollout. Every
+  # write here empties it, so a non-empty one is the newest copy and wins. The
+  # next release encrypts what is left and drops the column; nothing here may
+  # query it, so that this release keeps working once it is gone.
+  def webhook_secret
+    plaintext_webhook_secret.presence || decrypt_secret(encrypted_webhook_secret, column: "encrypted_webhook_secret")
+  end
+
+  def webhook_secret=(value)
+    self.encrypted_webhook_secret = encrypt_secret(value.presence&.to_s, column: "encrypted_webhook_secret")
+    self[:webhook_secret] = nil if has_attribute?(:webhook_secret)
   end
 
   def picker_name
@@ -159,6 +180,10 @@ class Repository < ApplicationRecord
   end
 
   private
+
+  def plaintext_webhook_secret
+    self[:webhook_secret] if has_attribute?(:webhook_secret)
+  end
 
   def set_clone_url
     case integration.provider.to_s

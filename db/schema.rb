@@ -1908,6 +1908,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.bigint "company_id"
     t.datetime "created_at", null: false
     t.text "description"
+    t.text "encrypted_webhook_secret"
     t.string "external_id"
     t.string "external_organization_id"
     t.string "external_project_id"
