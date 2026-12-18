@@ -256,4 +256,86 @@ class RepositoryTest < ActiveSupport::TestCase
     assert build(:repository, scope: project,
                               integration: create(:integration, company: project.company, project: project)).valid?
   end
+
+  test "the webhook secret is stored encrypted, and no plaintext copy is kept" do
+    repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
+
+    row = Repository.connection.select_one("SELECT webhook_secret, encrypted_webhook_secret FROM repositories WHERE id = #{repository.id}")
+    assert_nil row["webhook_secret"]
+    assert_not_includes row["encrypted_webhook_secret"], "hook-secret"
+    assert_equal "hook-secret", repository.reload.webhook_secret
+  end
+
+  test "a plaintext webhook secret left by the previous release is read, and the next write replaces it" do
+    repository = create(:repository, scope: @project, webhook_secret: "older-secret")
+    repository.update_columns(webhook_secret: "written-by-an-old-pod")
+    assert_equal "written-by-an-old-pod", repository.reload.webhook_secret
+
+    repository.update!(webhook_secret: "newest-secret")
+
+    assert_nil repository.reload[:webhook_secret]
+    assert_equal "newest-secret", repository.webhook_secret
+  end
+
+  test "clearing the webhook secret clears both copies" do
+    repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
+    repository.update_columns(webhook_secret: "plain-copy")
+
+    repository.reload.update!(webhook_secret: nil)
+
+    assert_nil repository.reload.webhook_secret
+    assert_nil repository.encrypted_webhook_secret
+  end
+
+  test "a webhook secret no configured key can read raises, never reads as no secret" do
+    repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
+    repository.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+
+    assert_raises(Encryptable::DecryptionError) { repository.reload.webhook_secret }
+  end
+
+  test "webhook_secret? says whether a hook was registered, without decrypting" do
+    hooked = create(:repository, scope: @project, webhook_secret: "hook-secret")
+    hooked.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+    legacy = create(:repository, full_name: "group/legacy", scope: @project)
+    legacy.update_columns(webhook_secret: "written-by-an-old-pod")
+
+    assert hooked.reload.webhook_secret?
+    assert legacy.reload.webhook_secret?
+    assert_not create(:repository, full_name: "group/none", scope: @project).webhook_secret?
+  end
+
+  test "webhook_secret_matches? is true for the row's own secret only" do
+    repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
+
+    assert repository.webhook_secret_matches?("hook-secret")
+    assert_not repository.webhook_secret_matches?("other-secret")
+    assert_not repository.webhook_secret_matches?("")
+    assert_not repository.webhook_secret_matches?(nil)
+    assert_not create(:repository, full_name: "group/none", scope: @project).webhook_secret_matches?("")
+  end
+
+  test "webhook_secret_matches? takes the plaintext secret a pod of the previous release wrote" do
+    repository = create(:repository, scope: @project, webhook_secret: "older-secret")
+    repository.update_columns(webhook_secret: "written-by-an-old-pod")
+
+    assert repository.reload.webhook_secret_matches?("written-by-an-old-pod")
+    assert_not repository.webhook_secret_matches?("older-secret")
+  end
+
+  test "webhook_secret_matches? is false, not an error, for a secret no configured key can read" do
+    repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
+    repository.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+
+    assert_not repository.reload.webhook_secret_matches?("hook-secret")
+  end
+
+  test "the webhook secret is read without its plaintext column, as after the column is dropped" do
+    repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
+    loaded = Repository.select(Repository.column_names - [ "webhook_secret" ]).find(repository.id)
+
+    assert_equal "hook-secret", loaded.webhook_secret
+    loaded.update!(webhook_secret: "next-secret")
+    assert_equal "next-secret", repository.reload.webhook_secret
+  end
 end

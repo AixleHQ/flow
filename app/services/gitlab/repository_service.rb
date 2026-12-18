@@ -73,7 +73,7 @@ module Gitlab
     end
 
     def remove(repository)
-      return if repository.webhook_secret.blank?
+      return unless repository.webhook_secret?
 
       client = token_service.client
       hook_ids = repository.gitlab_hook_id ? [ repository.gitlab_hook_id ] : unclaimed_hook_ids(client, repository)
@@ -104,10 +104,10 @@ module Gitlab
       others = Repository.joins(:integration)
                          .where(integrations: { provider: "gitlab" }, full_name: repository.full_name)
                          .where.not(id: repository.id)
-                         .where.not(webhook_secret: [ nil, "" ])
-      return [] if others.where(gitlab_hook_id: nil).exists?
+                         .select(&:webhook_secret?)
+      return [] if others.any? { |other| other.gitlab_hook_id.nil? }
 
-      claimed = others.pluck(:gitlab_hook_id)
+      claimed = others.map(&:gitlab_hook_id)
       client.project_hooks(repository.full_name)
             .select { |hook| hook.url == Gitlab::AppConfig.webhook_url }
             .map(&:id) - claimed

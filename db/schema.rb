@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_162131) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_095503) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1884,6 +1884,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_162131) do
     t.bigint "company_id"
     t.datetime "created_at", null: false
     t.text "description"
+    t.text "encrypted_webhook_secret"
     t.string "external_id"
     t.string "external_organization_id"
     t.string "external_project_id"
