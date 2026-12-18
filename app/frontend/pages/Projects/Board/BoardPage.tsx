@@ -28,7 +28,6 @@ import {
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDebouncedValue } from '@mantine/hooks';
-import { modals } from '@mantine/modals';
 import {
   IconActivity,
   IconArrowsMaximize,
@@ -38,7 +37,6 @@ import {
   IconCheck,
   IconCheckbox,
   IconFlag,
-  IconForms,
   IconLayoutGrid,
   IconListDetails,
   IconPlus,
@@ -69,7 +67,7 @@ import type TaskStatistics from 'types/generated/TaskStatistics';
 import type TaskWorkflowRun from 'types/generated/TaskWorkflowRun';
 
 import { phName } from 'shared/lib/analytics';
-import { apiMutate, apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
+import { ApiError, apiMutate, apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { useLocalStorageSet } from 'shared/lib/hooks/useLocalStorage';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
@@ -84,6 +82,7 @@ import {
   reorderApiV1ProjectColumnsPath,
   companyProjectBoardPath,
 } from 'shared/routes';
+import { ConfirmDeleteModal } from 'shared/ui/ConfirmDeleteModal';
 import { PageHeader } from 'shared/ui/PageHeader';
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
@@ -101,7 +100,6 @@ import { TaskCardUI } from './TaskCardUI';
 import { TaskDetailSidebar } from './TaskDetailSidebar';
 import { TaskFieldInput } from './TaskFieldInput';
 import { TaskFieldLabel } from './TaskFieldRows';
-import { TaskFieldsDialog } from './TaskFieldsDialog';
 import { jsonHeaders, type BoardFilters, type Column, type Task } from './types';
 import { useBoardDnd } from './useBoardDnd';
 import { useBoardTaskPages } from './useBoardTaskPages';
@@ -124,6 +122,7 @@ const TASK_DETAIL_PROPS = [
 interface Props {
   project: Project;
   board: Board | null;
+  boards?: BoardRef[];
   boardPresets?: BoardPreset[];
   columns: Column[];
   // First page of each column only; the rest arrives through useBoardTaskPages.
@@ -203,11 +202,33 @@ const NO_COLUMNS: Column[] = [];
 const NO_EPICS: Array<{ id: number; number: number; title: string }> = [];
 const NO_TEAMS: BoardTeam[] = [];
 const NO_FIELDS: BoardField[] = [];
+const NO_BOARDS: BoardRef[] = [];
+
+interface BoardRef {
+  key: string;
+  name: string;
+}
+
+interface ColumnDeletion {
+  column: Column;
+  /** Why the column cannot be deleted; null while it may be. */
+  refusal: string | null;
+  archivedOnly: boolean;
+}
+
+const holdsTasks = (column: Column) =>
+  column.tasksCount === 1
+    ? `${column.name} has 1 task. Move it to another column, then delete the column.`
+    : `${column.name} has ${column.tasksCount} tasks. Move them to another column, then delete it.`;
+
+const refusedForTasks = (error: unknown): error is ApiError =>
+  error instanceof ApiError && (error.body as { code?: unknown } | undefined)?.code === 'column_has_tasks';
 
 const BoardPage = () => {
   const {
     project,
     board,
+    boards = NO_BOARDS,
     boardPresets,
     columns,
     tasks: serverTasks,
@@ -301,7 +322,7 @@ const BoardPage = () => {
   const collapsedColumnsStorageKey = board ? `board:${board.id}:collapsedColumns` : null;
   const [collapsedColumns, setCollapsedColumns] = useLocalStorageSet<number>(collapsedColumnsStorageKey, new Set());
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [fieldsOpen, setFieldsOpen] = useState(false);
+  const [columnDeletion, setColumnDeletion] = useState<ColumnDeletion | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -618,21 +639,26 @@ const BoardPage = () => {
     [project.id],
   );
 
-  const handleDeleteColumn = useCallback(
-    (columnId: number) => {
-      modals.openConfirmModal({
-        title: 'Delete column',
-        children: <Text size="sm">Tasks inside will be moved to the first column. This action cannot be undone.</Text>,
-        labels: { confirm: 'Delete', cancel: 'Cancel' },
-        confirmProps: { color: 'red' },
-        onConfirm: async () => {
-          await apiMutate(apiV1ProjectColumnPath(project.id, columnId), { method: 'DELETE' });
-          router.reload({ only: ['columns', 'tasks'] });
-        },
-      });
-    },
-    [project.id],
-  );
+  const handleDeleteColumn = (column: Column) =>
+    setColumnDeletion({ column, refusal: column.tasksCount > 0 ? holdsTasks(column) : null, archivedOnly: false });
+
+  const deleteColumn = async () => {
+    if (!columnDeletion) return;
+    const { column } = columnDeletion;
+    try {
+      await apiRequest(apiV1ProjectColumnPath(project.id, column.id), { method: 'DELETE' });
+    } catch (error) {
+      // `tasksCount` leaves archived tasks out, so only the server knows a column still holds those.
+      if (refusedForTasks(error)) {
+        setColumnDeletion({ column, refusal: error.message, archivedOnly: column.tasksCount === 0 });
+      } else {
+        notifyApiFailure(error, 'The column was not deleted');
+      }
+      return;
+    }
+    setColumnDeletion(null);
+    router.reload({ only: ['columns', 'tasks'] });
+  };
 
   const handleAddColumnInline = useCallback(async () => {
     try {
@@ -694,7 +720,7 @@ const BoardPage = () => {
       <Box className={styles.boardRoot}>
         {/* Page header */}
         <PageHeader
-          title="Tasks"
+          title={boards.length > 1 ? board.name : 'Boards'}
           subtitle="Plan manual and agent work side by side — drop a task into an automated column to run its workflow, and track every run's progress, status, and cost right on the card."
           mb={16}
         />
@@ -939,14 +965,6 @@ const BoardPage = () => {
               Activity
             </Button>
 
-            {canExecute && (
-              <Tooltip label="Task fields">
-                <ActionIcon variant="subtle" size="sm" aria-label="Task fields" onClick={() => setFieldsOpen(true)}>
-                  <IconForms size={16} />
-                </ActionIcon>
-              </Tooltip>
-            )}
-
             {/* Board settings — the only entry point to BoardSettingsDialog */}
             {canExecute && (
               <Tooltip label="Board settings">
@@ -1051,7 +1069,7 @@ const BoardPage = () => {
                         }
                       : undefined
                   }
-                  onDeleteColumn={() => handleDeleteColumn(col.id)}
+                  onDeleteColumn={() => handleDeleteColumn(col)}
                   onRenameColumn={handleRenameColumn}
                   isFiltered={hasActiveFilters}
                   isDropTarget={hoverColumnId === col.id}
@@ -1159,11 +1177,27 @@ const BoardPage = () => {
         currentUserId={currentUserId ?? 0}
         boardFields={boardFields}
       />
-      <TaskFieldsDialog
-        opened={fieldsOpen}
-        onClose={() => setFieldsOpen(false)}
-        projectId={project.id}
-        fields={boardFields}
+      <ConfirmDeleteModal
+        opened={!!columnDeletion}
+        onClose={() => setColumnDeletion(null)}
+        title="Delete column"
+        itemId={columnDeletion?.column.id ?? null}
+        description={columnDeletion?.refusal ?? `Delete ${columnDeletion?.column.name}? This action cannot be undone.`}
+        onConfirm={deleteColumn}
+        blocked={!!columnDeletion?.refusal}
+        blockedAction={
+          columnDeletion?.archivedOnly && (
+            <Button
+              variant="default"
+              onClick={() => {
+                setFilters((f) => ({ ...f, showArchived: true }));
+                setColumnDeletion(null);
+              }}
+            >
+              Show archived
+            </Button>
+          )
+        }
       />
       <BoardSettingsDialog
         opened={settingsOpen}

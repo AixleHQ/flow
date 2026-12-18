@@ -149,16 +149,27 @@ class TaskComments::MentionsTest < ActiveSupport::TestCase
     answered = comment("@[Sam Lee](user:#{@sam.id}) budget?")
     answered.mentions.sole.answer!(by: @owner, resolution: "answered")
 
-    rows = TaskComments::MentionList.new(@task.board).rows
+    rows = TaskComments::MentionList.new(@project).rows
     assert_equal [ "Ana Ruiz", "Design" ], rows.map { |row| row[:waiting_on][:name] }
     assert_equal first.id, rows.first[:comment_id]
     assert_match(%r{/tasks/#{@task.number}#comment-#{first.id}\z}, rows.first[:url])
     assert_equal "@Ana Ruiz provider?", rows.first[:text]
 
-    assert_equal [ "Design" ], TaskComments::MentionList.new(@task.board, user_id: @sam.id).rows.map { |r| r[:waiting_on][:name] }
-    assert_equal [ "Sam Lee" ], TaskComments::MentionList.new(@task.board, state: "answered").rows.map { |r| r[:waiting_on][:name] }
+    assert_equal [ "Design" ], TaskComments::MentionList.new(@project, user_id: @sam.id).rows.map { |r| r[:waiting_on][:name] }
+    assert_equal [ "Sam Lee" ], TaskComments::MentionList.new(@project, state: "answered").rows.map { |r| r[:waiting_on][:name] }
 
     @task.update!(archived_at: Time.current)
-    assert_empty TaskComments::MentionList.new(@task.board).rows
+    assert_empty TaskComments::MentionList.new(@project).rows
+  end
+
+  test "the list holds the questions of every board of the project, and of no other project" do
+    board = create(:board, project: @project)
+    other = create(:board_task, board_column: create(:board_column, board: board), title: "Pricing")
+    TaskService.add_comment(task: other, params: { body: "#{ask_ana} price?" }, actor: @owner)
+    comment("#{ask_ana} provider?")
+    elsewhere = create(:board_column, board: create(:board, project: create(:project, company: @company, owner: @owner)))
+    create(:task_comment, board_task: create(:board_task, board_column: elsewhere)).mentions.create!(user: @ana)
+
+    assert_equal [ other.number, @task.number ].sort, TaskComments::MentionList.new(@project).rows.pluck(:task_number).sort
   end
 end

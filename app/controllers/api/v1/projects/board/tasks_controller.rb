@@ -25,7 +25,7 @@ module Api
             tasks = tasks.limit(limit).offset(offset).to_a
             recent = WorkflowRun.recent_by_task(tasks.map(&:id), limit: BoardTaskResource::RECENT_RUNS)
             waiting = WorkflowRun.waiting_for_slot_ids(recent.values.flatten.map(&:id))
-            run_waits = SessionAdmissionForecast.waits_by_run(current_board.project.company_id, waiting.to_a)
+            run_waits = SessionAdmissionForecast.waits_by_run(current_project.company_id, waiting.to_a)
             card_params = { waiting_runs: waiting, run_waits: run_waits, recent_runs: recent,
                             column_names: BoardTaskResource.route_column_names(tasks),
                             without_description: params[:view] == "card" }
@@ -33,12 +33,12 @@ module Api
           end
 
           def show
-            task = current_board.board_tasks.find(params[:id])
+            task = current_project.board_tasks.find(params[:id])
             render json: task_json(task)
           end
 
           def create
-            task = TaskService.create(board: current_board, params: task_params, actor: current_user)
+            task = TaskService.create(project: current_project, params: task_params, actor: current_user)
             if task.persisted?
               render json: task_json(task), status: :created
             else
@@ -47,7 +47,7 @@ module Api
           end
 
           def update
-            task = current_board.board_tasks.find(params[:id])
+            task = current_project.board_tasks.find(params[:id])
             task = TaskService.update(task: task, params: task_params, actor: current_user)
             if task.errors.empty?
               render json: task_json(task)
@@ -57,29 +57,29 @@ module Api
           end
 
           def destroy
-            task = current_board.board_tasks.find(params[:id])
+            task = current_project.board_tasks.find(params[:id])
             TaskService.destroy(task: task, actor: current_user)
             head :no_content
           end
 
           # @summary Move a board task to a column and position
           def move
-            task = current_board.board_tasks.find(params[:id])
-            target_column = current_board.board_columns.find(params[:column_id])
+            task = current_project.board_tasks.find(params[:id])
+            target_column = current_project.board_columns.find(params[:column_id])
             moved_task = TaskService.move(task: task, to_column: target_column, position: params[:position]&.to_i, actor: current_user)
             render json: task_json(moved_task)
           end
 
           # @summary Archive a board task (drops it from the default board load)
           def archive
-            task = current_board.board_tasks.find(params[:id])
+            task = current_project.board_tasks.find(params[:id])
             task = TaskService.archive(task: task, actor: current_user)
             render json: task_json(task)
           end
 
           # @summary Unarchive a board task (restores it to the default board load)
           def unarchive
-            task = current_board.board_tasks.find(params[:id])
+            task = current_project.board_tasks.find(params[:id])
             task = TaskService.unarchive(task: task, actor: current_user)
             render json: task_json(task)
           end
@@ -102,7 +102,7 @@ module Api
               render json: { errors: [ "task_ids is required" ] }, status: :bad_request and return
             end
 
-            tasks = current_board.board_tasks.where(id: task_ids)
+            tasks = current_project.board_tasks.where(id: task_ids)
 
             to_column = case action
             when :move_to_column
@@ -110,7 +110,7 @@ module Api
               unless col_id.present?
                 render json: { errors: [ "column_id is required" ] }, status: :bad_request and return
               end
-              col = current_board.board_columns.find_by(id: col_id)
+              col = current_project.board_columns.find_by(id: col_id)
               unless col
                 render json: { errors: [ "Column not found" ] }, status: :not_found and return
               end
@@ -129,7 +129,7 @@ module Api
 
           # @summary List workflow runs for a board task
           def workflow_runs
-            task = current_board.board_tasks.find(params[:id])
+            task = current_project.board_tasks.find(params[:id])
             runs = task.workflow_runs.with_total_cost_cents.includes(:workflow, :runner, :user, :team, step_runs: %i[step terminal_session])
                        .order(created_at: :desc)
             render json: runs.map { |r| TaskWorkflowRunResource.new(r).to_h }
@@ -137,7 +137,7 @@ module Api
 
           # @summary Trigger the bound workflow for a board task
           def trigger_workflow
-            task = current_board.board_tasks.find(params[:id])
+            task = current_project.board_tasks.find(params[:id])
             binding = task.board_column.column_workflow_binding
             # `runner_id` (null for hosted) overrides the workflow's runner for this run.
             pick = params.key?(:runner_id) ? { runner_id: params[:runner_id].presence } : {}
@@ -169,7 +169,7 @@ module Api
           end
 
           def filtered_tasks
-            scope = current_board.board_tasks
+            scope = current_project.board_tasks
             scope = scope.where(board_column_id: params[:board_column_id]) if params[:board_column_id].present?
             scope = filter_by_tags(scope)
             filter_by_archived(scope).ransack(q_params).result

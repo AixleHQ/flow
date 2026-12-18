@@ -103,7 +103,7 @@ module Ci
     end
 
     def project
-      @project ||= gate.board_task&.board&.project
+      @project ||= gate.board_task&.project
     end
   end
 end

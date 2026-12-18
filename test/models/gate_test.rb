@@ -14,15 +14,24 @@ class GateTest < ActiveSupport::TestCase
 
   # == routes ==
 
-  test "a gate routes its task only to a column of the task's own board" do
+  test "a gate routes its task only to a column of the task's own project" do
     other = create(:board_column, board: create(:board, project: create(:project, company: @company, owner: @user)))
 
     gate = Gate.new(board_task: @task, gate_type: :review, on_pass_column: create(:board_column, board: @board),
                     on_fail_column: other)
 
     assert_not gate.valid?
-    assert_equal [ "must be a column of the task's board" ], gate.errors[:on_fail_column]
+    assert_equal [ "must be a column of the task's project" ], gate.errors[:on_fail_column]
     assert_empty gate.errors[:on_pass_column]
+  end
+
+  test "a gate routes its task to a column on another board of the task's project" do
+    elsewhere = create(:board_column, board: create(:board, project: @project))
+
+    gate = Gate.new(board_task: @task, gate_type: :review, on_pass_column: elsewhere,
+                    on_fail_column: create(:board_column, project: @project))
+
+    assert gate.valid?, gate.errors.full_messages.to_sentence
   end
 
   # == TTL ==

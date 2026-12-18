@@ -7,9 +7,9 @@ class TaskAssetTest < ActiveSupport::TestCase
     @company = create(:company)
     @owner = create(:user, company: @company)
     @project = create(:project, company: @company, owner: @owner)
-    @board = Board.create!(name: "Board", project: @project)
-    @col = BoardColumn.create!(name: "Backlog", board: @board, position: 1)
-    @task = BoardTask.create!(title: "Task", board: @board, board_column: @col)
+    @board = create(:board, project: @project, name: "Board")
+    @col = create(:board_column, board: @board, name: "Backlog", position: 1)
+    @task = BoardTask.create!(title: "Task", board_column: @col)
   end
 
   test "valid with all required fields" do

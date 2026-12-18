@@ -150,21 +150,19 @@ module Templates
     # ---- board ------------------------------------------------------------
 
     def create_board
-      board = @project.board
       columns = Array(@package.board&.dig("columns"))
       to_create = columns.select { |column| @plan.column_map[column["key"]] == "create" }
       case @plan.board_action
       when "create"
-        board = Board.create_from_columns(project: @project, name: @package.board["name"].presence || "Board",
-                                          columns: to_create.map { |c| board_column_attributes(c) })
+        Board.create_from_columns(project: @project, columns: to_create.map { |c| board_column_attributes(c) })
       when "merge"
-        position = board.board_columns.maximum(:position).to_i
-        to_create.each { |column| board.board_columns.create!(board_column_attributes(column).merge(position: position += 1)) }
+        board = @project.boards.first
+        to_create.each { |column| Boards::Columns.create!(board: board, **board_column_attributes(column)) }
       end
 
       columns.each do |column|
         target = @plan.column_map[column["key"]]
-        @ids["columns"][column["key"]] = target == "create" ? board.board_columns.find_by!(name: column["name"]).id : target
+        @ids["columns"][column["key"]] = target == "create" ? @project.board_columns.named(column["name"]).first!.id : target
       end
     end
 

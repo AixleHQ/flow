@@ -495,7 +495,7 @@ module Activities
         run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
 
         activity = BoardActivity.find_by!(board_task: task, event_type: "step_completed_by_person")
-        assert_equal [ @user, "human" ], [ activity.actor, activity.actor_type ]
+        assert_equal [ @user, "human", @project ], [ activity.actor, activity.actor_type, activity.project ]
         assert_equal({ "step_name" => @step.name, "workflow_name" => @workflow.name, "workflow_run_id" => @run.id },
                      activity.metadata)
       end

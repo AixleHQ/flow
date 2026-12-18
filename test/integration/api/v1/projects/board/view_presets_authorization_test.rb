@@ -14,9 +14,7 @@ require "test_helper"
 #
 # current_project resolves via Project.for_user(current_user).find(:project_id), so
 # an inaccessible project raises RecordNotFound (404) BEFORE the policy — that is
-# why strangers / foreign admins get 404, not 403. current_board is current_project
-# .board (else RecordNotFound), and a project has no auto-created board, so the
-# board is built in setup.
+# why strangers / foreign admins get 404, not 403.
 #
 # destroy has an in-action ownership guard (`preset.user_id == current_user.id`
 # else 403) that runs AFTER the policy, so each allowed role deletes a self-owned
@@ -48,7 +46,7 @@ class Api::V1::Projects::Board::ViewPresetsAuthorizationTest < ActionDispatch::I
   # role deletes its own throwaway preset. Denied/scoped-out roles never reach it.
   test "destroy is a project write" do
     assert_project_write(transport: :api) do |role|
-      preset = BoardViewPreset.create!(board: @board, user: user_for(role),
+      preset = BoardViewPreset.create!(project: @project, user: user_for(role),
                                        name: "Disposable #{role}", filters: { "status" => "done" })
       delete api_v1_project_view_preset_path(@project, preset)
     end

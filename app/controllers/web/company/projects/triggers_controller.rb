@@ -9,9 +9,9 @@ class Web::Company::Projects::TriggersController < Web::Company::Projects::Appli
     render inertia: "Projects/Triggers/TriggersPage", props: {
       project: project_props,
       workflows: current_project.workflows.active.not_drafts.order(:name).map { |w| { id: w.id, name: w.name } },
-      board_columns: current_project.board&.board_columns&.includes(column_workflow_binding: :workflow)&.order(:position)&.map { |c|
+      board_columns: current_project.board_columns.in_project_order.preload(column_workflow_binding: :workflow).map { |c|
         { id: c.id, name: c.name, bound_workflow_name: c.column_workflow_binding&.workflow&.name }
-      } || [],
+      },
       # Detached ones too: a trigger keeps the tracker it names through a detach.
       trackers: ProjectTracker.for_project(current_project).for_picker.order(:created_at).map { |t| TrackerPickerResource.new(t).to_h },
       chat_providers: Chat.trigger_options(current_project),

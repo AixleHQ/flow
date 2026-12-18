@@ -62,10 +62,8 @@ module PersonalTools
         authorize!(project, :show?, policy: Web::Company::Projects::WorkflowRunsPolicy, project: project)
         WorkflowRun.where(project: project).find_by(id: params[:run_id])&.workflow_run_assets&.find_by(id: params[:asset_id])
       when "task"
-        return nil unless project.board
-
-        authorize!(project.board, :show?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
-        find_task(project.board.board_tasks)&.task_assets&.find_by(id: params[:asset_id])
+        authorize!(project, :show?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
+        find_task(project.board_tasks)&.task_assets&.find_by(id: params[:asset_id])
       when "project"
         authorize!(project, :index?, policy: Web::Company::Projects::AssetsPolicy, project: project)
         Asset.accessible_from_project(project).find_by(id: params[:asset_id])

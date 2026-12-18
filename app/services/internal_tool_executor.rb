@@ -18,7 +18,7 @@ class InternalToolExecutor
       handler_class = resolve_handler(tool)
       handler = handler_class.new(params: params || {}, session: session, mcp_server: mcp_server)
       handler.execute
-    rescue InternalTools::WorkflowContextError => e
+    rescue InternalTools::WorkflowContextError, Boards::Error => e
       { exit_code: 1, stdout: "", stderr: e.message }
     rescue StandardError => e
       unless Rails.env.test?
@@ -44,7 +44,8 @@ class InternalToolExecutor
       return if required.empty?
 
       params_keys = (params || {}).keys.map(&:to_s)
-      missing = required.map(&:to_s) - params_keys
+      answered = "InternalTools::#{tool.name.camelize}".safe_constantize.try(:answers_missing) || []
+      missing = required.map(&:to_s) - params_keys - answered
       raise ArgumentError, "Missing required parameters: #{missing.join(', ')}" if missing.any?
     end
   end

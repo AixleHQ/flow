@@ -175,26 +175,24 @@ puts "Project created: #{research_project.name} (owner: #{research_project.owner
 # ===========================================================================
 puts "Creating board demo data..."
 
-demo_board = Board.find_or_create_by!(project: primary_project) do |board|
-  board.name = "Development Board"
-end
-
 board_columns_data = [
-  { name: "Backlog", position: 1, purpose: "Planned work and ideas" },
-  { name: "In Progress", position: 2, purpose: "Tasks currently in delivery" },
-  { name: "Done", position: 3, purpose: "Completed tasks" }
+  { name: "Backlog", purpose: "Planned work and ideas" },
+  { name: "In Progress", purpose: "Tasks currently in delivery" },
+  { name: "Done", purpose: "Completed tasks" }
 ]
 
+demo_board = primary_project.boards.first ||
+             Board.create_from_columns(project: primary_project, columns: board_columns_data)
+
 board_columns_data.each do |column_data|
-  column = demo_board.board_columns.find_or_initialize_by(name: column_data[:name])
-  column.update!(
-    position: column_data[:position],
-    purpose: column_data[:purpose]
-  )
+  column = primary_project.board_columns.named(column_data[:name]).first ||
+           Boards::Columns.create!(board: demo_board, name: column_data[:name])
+  column.update!(purpose: column_data[:purpose])
+  demo_board.place!(column)
 end
 
-backlog_column = demo_board.board_columns.find_by!(name: "Backlog")
-demo_task = demo_board.board_tasks.find_or_initialize_by(title: "Set up project workflows")
+backlog_column = primary_project.board_columns.named("Backlog").first!
+demo_task = primary_project.board_tasks.find_or_initialize_by(title: "Set up project workflows")
 demo_task.update!(
   board_column: backlog_column,
   assignee: john,
@@ -204,7 +202,7 @@ demo_task.update!(
   tags: [ "seed", "demo" ]
 )
 
-puts "Board seeded: #{demo_board.name} (#{demo_board.board_columns.count} columns, #{demo_board.board_tasks.count} tasks)"
+puts "Board seeded: #{demo_board.label} (#{demo_board.board_columns.count} columns, #{primary_project.board_tasks.count} tasks)"
 
 # NOTE: Company-scoped demo seeds (Context7 MCP server, Semgrep tool, Code Report
 # agent/workflow) were removed along with the company-level entity screens —

@@ -66,7 +66,7 @@ class Web::Company::Projects::BoardsControllerTest < ActionDispatch::Integration
   test "the board's fields reach the page, a task's values keep their keys, and its activity names them by label" do
     board = create(:board, project: @project)
     col = create(:board_column, board: board)
-    board.board_fields.create!(label: "Start date", field_type: "date")
+    @project.board_fields.create!(label: "Start date", field_type: "date")
     task = create(:board_task, board: board, board_column: col)
     TaskService.update(task: task, params: { fields: { "start_date" => "2026-12-19" } }, actor: @user)
     TaskService.update(task: task, params: { fields: { "start_date" => "2026-12-20" } }, actor: @user)
@@ -176,5 +176,40 @@ class Web::Company::Projects::BoardsControllerTest < ActionDispatch::Integration
       task2_data = props[:tasks].find { |t| t[:id] == task2.id }
       task1_data[:assetsCount] == 2 && task2_data[:assetsCount] == 1
     end
+  end
+
+  test "the page of a one-board project shows its board, columns in board order and their tasks" do
+    board = Board.create_from_columns(project: @project, columns: [ { name: "Todo" }, { name: "Doing" } ])
+    todo, doing = board.ordered_columns.to_a
+    task = create(:board_task, board_column: doing, title: "Write the release notes")
+
+    get company_project_board_path(@project)
+
+    assert_inertia_page "Projects/Board/BoardPage"
+    assert_equal [ board.id, "DEF", "Default", board.lock_version ],
+                 inertia.props[:board].values_at("id", "key", "name", "version")
+    assert_equal [ { "key" => "DEF", "name" => "Default" } ], inertia.props[:boards]
+    assert_equal [ [ todo.id, "Todo", 1 ], [ doing.id, "Doing", 2 ] ],
+                 inertia.props[:columns].map { |c| c.values_at("id", "name", "position") }
+    assert_equal [ [ task.id, doing.id ] ], inertia.props[:tasks].map { |t| t.values_at("id", "boardColumnId") }
+    assert_equal [ board.id ], BoardVisit.where(user: @user).pluck(:board_id)
+  end
+
+  test "a project of two boards opens the board the person opened last, with only that board's tasks" do
+    first = create(:board, project: @project, key: "DEF")
+    ops = create(:board, project: @project, key: "OPS")
+    shared = create(:board_column, board: first, name: "Shared")
+    ops.place!(shared)
+    only_first = create(:board_column, board: first, name: "Only first")
+    shared_task = create(:board_task, board_column: shared)
+    create(:board_task, board_column: only_first)
+    BoardVisit.record!(@user, ops)
+
+    get company_project_board_path(@project)
+
+    assert_equal "OPS", inertia.props[:board]["key"]
+    assert_equal [ shared.id ], inertia.props[:columns].pluck("id")
+    assert_equal [ shared_task.id ], inertia.props[:tasks].pluck("id")
+    assert_equal %w[DEF OPS], inertia.props[:boards].pluck("key")
   end
 end

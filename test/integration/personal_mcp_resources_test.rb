@@ -64,7 +64,7 @@ class PersonalMCPResourcesTest < ActionDispatch::IntegrationTest
 
     row = platform.find { |t| t["name"] == "board_create_task" }
     assert_equal "Board Create Task", row["display_name"]
-    assert_match(/board task/i, row["description"])
+    assert_match(/create a task/i, row["description"])
     assert_includes row["tags"], "board"
     assert row["enabled"]
   end

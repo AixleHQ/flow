@@ -90,6 +90,12 @@ class Templates::ValidatorTest < ActiveSupport::TestCase
                    "template's board" ], errors
   end
 
+  test "board columns need names that differ, as a project's columns do" do
+    errors = errors_for { |d| d["board"]["columns"] << { "key" => "done_again", "name" => " done " } }
+
+    assert_equal [ "board.columns: duplicate name Done" ], errors
+  end
+
   test "a docker image without a digest is refused" do
     errors = errors_for { |d| d["tools"].first["docker_image"] = "ghcr.io/acme/runner:latest" }
     assert_match(%r{/tools/0}, errors.join)

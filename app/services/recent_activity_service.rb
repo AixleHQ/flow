@@ -32,19 +32,10 @@ class RecentActivityService
 
   attr_reader :company, :project
 
-  def board_ids
-    @board_ids ||= if project
-      Board.where(project_id: project.id).pluck(:id)
-    else
-      Board.joins(:project).where(projects: { company_id: company.id }).pluck(:id)
-    end
-  end
-
   def board_activity_items
-    return [] if board_ids.empty?
+    scope = project ? BoardActivity.where(project_id: project.id) : BoardActivity.where(project_id: company.projects.select(:id))
 
-    BoardActivity
-      .where(board_id: board_ids)
+    scope
       .includes(:actor, :board_task)
       .order(created_at: :desc)
       .limit(BOARD_FETCH_LIMIT)

@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
 class BoardContextResolver
-  def self.resolve(session)
-    if session.step_run&.workflow_run&.board_task_id.present?
-      return session.step_run.workflow_run.board_task.board
-    end
+  # The project a session's board tools work on: the project of the task its
+  # workflow run is attached to, else the session's own.
+  def self.project(session)
+    task = session.step_run&.workflow_run&.board_task
+    return task.project if task
 
-    session.project&.board
+    session.project
   end
 end

@@ -43,8 +43,7 @@ class PersonalMCPMyTasksTest < ActionDispatch::IntegrationTest
   end
 
   def task_on(project, **attrs)
-    column = column_on(project)
-    create(:board_task, board: column.board, board_column: column, **attrs)
+    create(:board_task, board_column: column_on(project), **attrs)
   end
 
   test "lists tasks assigned to the caller or their team across the company's projects" do
@@ -67,7 +66,8 @@ class PersonalMCPMyTasksTest < ActionDispatch::IntegrationTest
     assert_equal({ "Alpha" => [ "Mine" ], "Beta" => [ "Team's" ] }, titles_by_project(result))
     assert_equal [ @alpha.id, @beta.id ], result["projects"].map { |g| g["project_id"] }
     assert_equal({ "number" => mine.number, "title" => "Mine", "task_type" => "not_specified",
-                   "priority" => "high", "column" => "To Do", "tags" => %w[api] },
+                   "priority" => "high", "column" => "To Do", "boards" => [ @alpha.boards.sole.key ],
+                   "tags" => %w[api] },
                  result["projects"].first["tasks"].first)
     assert_equal "Backend", result["projects"].last["tasks"].first["team"]
     assert_equal [ 2, false ], result.values_at("total", "has_more")
@@ -106,7 +106,7 @@ class PersonalMCPMyTasksTest < ActionDispatch::IntegrationTest
   test "pages through the tasks in project, then board, order" do
     done = column_on(@alpha, name: "Done", position: 2)
     task_on(@beta, title: "Beta one", assignee: @user)
-    create(:board_task, board: done.board, board_column: done, title: "Alpha done", assignee: @user)
+    create(:board_task, board_column: done, title: "Alpha done", assignee: @user)
     task_on(@alpha, title: "Alpha todo", assignee: @user)
 
     first_page = payload(limit: 2)

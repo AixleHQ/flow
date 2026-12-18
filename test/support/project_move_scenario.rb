@@ -1,18 +1,19 @@
 # frozen_string_literal: true
 
-# A project with something in every place a project move touches: board, history,
-# triggers, project resources, integrations on both sides of the company line,
-# company assets its steps point at, people inside and outside the target, a run
-# that has not started, and a reservation the target cannot hold.
+# A project with something in every place a project move touches: two boards
+# sharing a column, board visits, history, triggers, project resources,
+# integrations on both sides of the company line, company assets its steps point
+# at, people inside and outside the target, a run that has not started, and a
+# reservation the target cannot hold.
 #
 #   scenario = ProjectMoveScenario.new.build
 #   scenario.project, scenario.target, scenario.outsider, ...
 class ProjectMoveScenario
   include FactoryBot::Syntax::Methods
 
-  attr_reader :source, :target, :owner, :shared_member, :outsider, :target_admin, :project, :board, :parent_task,
-              :child_task, :comment, :workflow, :step, :sub_step, :completed_run, :pending_run, :finished_session,
-              :company_asset, :project_asset, :company_repository, :project_repository, :project_integration,
+  attr_reader :source, :target, :owner, :shared_member, :outsider, :target_admin, :project, :board, :release_board,
+              :parent_task, :child_task, :comment, :workflow, :step, :sub_step, :completed_run, :pending_run,
+              :finished_session, :company_asset, :project_asset, :company_repository, :project_repository, :project_integration,
               :company_integration, :schedule_binding, :chat_binding, :webhook_endpoint, :reservation,
               :trigger_event, :entity_version, :config_item, :mcp_server, :tool, :skill, :agent, :folder
 
@@ -45,9 +46,14 @@ class ProjectMoveScenario
   private
 
   def build_board
-    @board = create(:board, project: @project)
+    @board = create(:board, project: @project, name: "Default", key: "DEF")
     todo = create(:board_column, board: @board, name: "To do")
-    create(:board_column, board: @board, name: "Done")
+    done = create(:board_column, board: @board, name: "Done")
+    @release_board = create(:board, project: @project, name: "Release", key: "REL")
+    @release_board.place!(done)
+    create(:board_column, board: @release_board, name: "Shipped")
+    BoardVisit.record!(@owner, @release_board)
+    BoardVisit.record!(@outsider, @board)
     @parent_task = create(:board_task, board: @board, board_column: todo, title: "Ship the launch", task_type: :epic,
                                        assignee: @outsider)
     @child_task = create(:board_task, board: @board, board_column: todo, title: "Write release notes",

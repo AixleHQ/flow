@@ -54,9 +54,16 @@ class Project < ApplicationRecord
   has_many :integrations, dependent: :destroy
   has_many :project_trackers, dependent: :destroy
   has_many :email_inboxes, dependent: :destroy
-  # Board must be destroyed before workflows: Workflow#check_column_bindings aborts
-  # while ColumnWorkflowBindings exist, and column_transitions.workflow_run_id is RESTRICT.
-  has_one :board, dependent: :destroy
+  # Tasks, then columns, then boards, all before workflows: tasks restrict their
+  # column, Workflow#check_column_bindings aborts while ColumnWorkflowBindings
+  # exist, and column_transitions.workflow_run_id is RESTRICT.
+  has_many :board_activities, dependent: :delete_all
+  has_many :board_tasks, dependent: :destroy
+  has_many :board_columns, dependent: :destroy
+  has_many :boards, -> { in_order }, dependent: :destroy, inverse_of: :project
+  has_many :board_column_placements, dependent: :delete_all
+  has_many :board_fields, -> { order(:position, :id) }, dependent: :delete_all, inverse_of: :project
+  has_many :board_view_presets, dependent: :destroy
   has_many :workflows, as: :scope, dependent: :destroy
   has_many :workflow_runs, dependent: :destroy
   has_many :task_budget_defaults, dependent: :destroy
@@ -90,7 +97,7 @@ class Project < ApplicationRecord
       "(SELECT COUNT(*) FROM terminal_sessions WHERE terminal_sessions.project_id = projects.id) AS cached_sessions_count",
       "(SELECT MAX(terminal_sessions.started_at) FROM terminal_sessions WHERE terminal_sessions.project_id = projects.id) AS cached_last_activity_at",
       "(SELECT COUNT(*) FROM workflows WHERE workflows.scope_id = projects.id AND workflows.scope_type = 'Project' AND workflows.deleted_at IS NULL AND workflows.draft_of_id IS NULL) AS cached_workflows_count",
-      "(SELECT COUNT(*) FROM board_tasks INNER JOIN boards ON boards.id = board_tasks.board_id WHERE boards.project_id = projects.id) AS cached_board_tasks_count",
+      "(SELECT COUNT(*) FROM board_tasks WHERE board_tasks.project_id = projects.id) AS cached_board_tasks_count",
       "(SELECT COUNT(*) FROM project_collaborators WHERE project_collaborators.project_id = projects.id) AS cached_collaborators_count"
     )
   }
@@ -272,6 +279,15 @@ class Project < ApplicationRecord
   INSIGHTS_DEFAULTS = { "export" => false, "project_id" => nil }.freeze
 
   # The export switch and the Insights project it maps to (docs/design/insights-otlp-relay.md §3).
+  # Bumping and reading the counter in one UPDATE row-locks the project until the
+  # transaction ends, so concurrent creates get distinct numbers. The counter only
+  # grows: a deleted task's number is never handed out again.
+  def next_task_number!
+    self.class.connection.select_value(self.class.sanitize_sql_array([ <<~SQL.squish, id ]))
+      UPDATE projects SET last_task_number = last_task_number + 1 WHERE id = ? RETURNING last_task_number
+    SQL
+  end
+
   def insights_settings
     stored = settings.is_a?(Hash) && settings["insights"].is_a?(Hash) ? settings["insights"] : {}
     INSIGHTS_DEFAULTS.merge(stored.slice(*INSIGHTS_DEFAULTS.keys))

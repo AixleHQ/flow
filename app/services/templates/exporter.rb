@@ -75,7 +75,7 @@ module Templates
       @mcp_server_ids.each { |id| server_key(id, "MCP server #{id}") }
       @asset_ids.each { |id| chosen_asset_key(id) }
       @chosen_config_item_ids.each { |id| config_item_name(id, "config item #{id}") }
-      definition["board"] = export_board if @include_board && @project.board
+      definition["board"] = export_board if @include_board && first_board
       definition["agents"] = @agents.values if @agents.any?
       definition["skills"] = @skills.values if @skills.any?
       definition["mcp_servers"] = @servers.values if @servers.any?
@@ -432,29 +432,39 @@ module Templates
 
     # ---- board, triggers, config, requirements ----------------------------
 
+    # The template format holds one board: the project's first, in its column order.
+    def first_board = @first_board ||= @project.boards.first
+
     def export_board
-      board = @project.board
-      if board.board_fields.any?
-        @notes << "The board's task fields are not exported: add them on the installed board under Task fields."
+      board = first_board
+      if @project.board_fields.any?
+        @notes << "The project's task fields are not exported: add them to the installed project under Task fields."
+      end
+      columns = board.board_columns.to_a
+      left_out = @project.board_columns.where.not(id: columns.map(&:id)).order(:name).pluck(:name)
+      if left_out.any?
+        @notes << "Only the #{board.name} board is exported, so the columns it does not hold are left out: #{left_out.join(', ')}."
       end
       { "name" => board.name,
-        "columns" => board.board_columns.map do |column|
+        "columns" => columns.map do |column|
           { "key" => key_for("columns", column.id, column.name), "name" => column.name, "purpose" => column.purpose.presence }.compact
         end }
     end
 
     def export_triggers
       workflow_ids = @keys["workflows"].keys
-      column_triggers = ColumnWorkflowBinding.joins(board_column: :board)
-                                             .where(boards: { project_id: @project.id }, workflow_id: workflow_ids)
+      column_triggers = ColumnWorkflowBinding.joins(:board_column)
+                                             .where(board_columns: { project_id: @project.id }, workflow_id: workflow_ids)
       bindings = TriggerBinding.where(project: @project, workflow_id: workflow_ids).order(:id)
       triggers = []
       if @include_board
-        triggers += column_triggers.map do |binding|
+        exported, left_out = column_triggers.partition { |binding| @keys["columns"].key?(binding.board_column_id) }
+        triggers += exported.map do |binding|
           { "kind" => "column", "workflow" => @keys["workflows"][binding.workflow_id],
             "column" => @keys["columns"][binding.board_column_id], "trigger_mode" => binding.trigger_mode.to_s,
             "cooldown_seconds" => binding.cooldown_seconds }
         end
+        @notes << "Column triggers on columns the exported board does not hold are left out." if left_out.any?
       elsif column_triggers.any?
         @notes << "Column triggers are left out because the board is not exported."
       end

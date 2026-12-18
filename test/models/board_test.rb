@@ -11,87 +11,110 @@ class BoardTest < ActiveSupport::TestCase
 
   # == Validations ==
 
-  test "valid with all required fields" do
+  test "valid with a name and a project; the key comes from the name" do
     board = Board.new(name: "Sprint Board", project: @project)
-    assert board.valid?
+
+    assert_predicate board, :valid?
+    assert_equal "SPR", board.key
   end
 
-  test "invalid without name" do
-    board = Board.new(project: @project)
-    refute_predicate board, :valid?
-    assert board.errors[:name].present?
+  test "invalid without name or project" do
+    assert_predicate Board.new(project: @project).tap(&:valid?).errors[:name], :present?
+    assert_predicate Board.new(name: "Board", key: "BO").tap(&:valid?).errors[:project], :present?
   end
 
-  test "invalid without project" do
-    board = Board.new(name: "Board")
-    refute_predicate board, :valid?
-    assert board.errors[:project].present?
+  test "a project holds several boards, each with its own name and key" do
+    create(:board, project: @project, name: "Dev", key: "DEV")
+
+    assert_predicate Board.new(project: @project, name: "QA", key: "QA"), :valid?
+    assert_predicate Board.new(project: @project, name: "dev", key: "DV").tap(&:valid?).errors[:name], :present?
+    assert_predicate Board.new(project: @project, name: "Ops", key: "dev").tap(&:valid?).errors[:key], :present?
+    assert_predicate Board.new(project: create(:project, company: @company, owner: @owner), name: "Dev", key: "DEV"), :valid?
   end
 
-  test "enforces one board per project" do
-    Board.create!(name: "First", project: @project)
-    duplicate = Board.new(name: "Second", project: @project)
-    refute_predicate duplicate, :valid?
-    assert duplicate.errors[:project_id].present?
-  end
-
-  test "different projects can each have a board" do
-    other_project = create(:project, company: @company, owner: @owner)
-    Board.create!(name: "Board A", project: @project)
-    board_b = Board.new(name: "Board B", project: other_project)
-    assert board_b.valid?
+  test "a key is 2–5 letters or digits and never MAP" do
+    %w[A ABCDEF A-B MAP].each do |key|
+      assert_predicate Board.new(project: @project, name: "B #{key}", key: key).tap(&:valid?).errors[:key], :present?, key
+    end
+    assert_equal "AB1", Board.create!(project: @project, name: "Board", key: " ab1 ").key
   end
 
   # == Associations ==
 
-  test "belongs to project" do
-    board = Board.create!(name: "Board", project: @project)
-    assert_equal @project, board.project
+  test "destroying project destroys its boards" do
+    create(:board, project: @project)
+    create(:board, project: @project)
+
+    assert_difference("Board.count", -2) { @project.destroy }
   end
 
-  test "destroying project destroys board" do
-    Board.create!(name: "Board", project: @project)
-    assert_difference("Board.count", -1) do
-      @project.destroy
-    end
+  test "deleting a board removes its placements, never its columns or tasks" do
+    board = create(:board, project: @project)
+    column = create(:board_column, board: board)
+    task = create(:board_task, board_column: column)
+
+    board.destroy!
+
+    assert_predicate column.reload, :persisted?
+    assert_equal column, task.reload.board_column
+    assert_empty column.boards
   end
 
-  test "has_many board_columns ordered by position" do
-    board = Board.create!(name: "Board", project: @project)
-    assert_equal [], board.board_columns.to_a
-    assert_respond_to board, :board_columns
+  test "a board's columns and tasks are those of the columns it holds, in its order" do
+    board = create(:board, project: @project)
+    other = create(:board, project: @project)
+    later = create(:board_column, board: board, name: "Later")
+    first = create(:board_column, board: board, name: "First", position: 1)
+    elsewhere = create(:board_column, board: other)
+    task = create(:board_task, board_column: first)
+    create(:board_task, board_column: elsewhere)
+
+    assert_equal [ first, later ], board.board_columns.to_a
+    assert_equal [ [ "First", 1 ], [ "Later", 2 ] ], board.ordered_columns.map { |c| [ c.name, c.board_position ] }
+    assert_equal [ task ], board.board_tasks.to_a
+  end
+
+  test "a column is placed once, at the end or at a position, and removed without leaving a gap" do
+    board = create(:board, project: @project)
+    a = create(:board_column, board: board, name: "A")
+    b = create(:board_column, board: board, name: "B")
+    c = create(:board_column, project: @project, name: "C")
+
+    board.place!(c, position: 1)
+    board.place!(a)
+
+    assert_equal [ c.id, a.id, b.id ], board.ordered_column_ids
+    board.remove!(a)
+    assert_equal [ [ c.id, 1 ], [ b.id, 2 ] ], board.board_column_placements.reload.pluck(:board_column_id, :position)
+  end
+
+  test "a column of another project cannot be placed" do
+    board = create(:board, project: @project)
+    foreign = create(:board_column, project: create(:project, company: @company, owner: @owner))
+
+    assert_raises(ActiveRecord::RecordInvalid) { board.place!(foreign) }
   end
 
   # == create_from_preset ==
 
-  test "create_from_preset creates board with columns" do
+  test "create_from_preset makes the project's first board, Default (DEF), from the preset's columns" do
     board = Board.create_from_preset(project: @project, preset_key: :dev_team)
 
-    assert board.persisted?
-    assert_equal "Dev Team", board.name
-    assert_equal "dev_team", board.preset_origin
+    assert_equal [ "Default", "DEF", "dev_team" ], [ board.name, board.key, board.preset_origin ]
     assert_equal 7, board.board_columns.count
     assert_equal "Backlog", board.board_columns.first.name
-  end
-
-  test "create_from_preset with custom name" do
-    board = Board.create_from_preset(project: @project, preset_key: :simple_kanban, name: "My Board")
-
-    assert_equal "My Board", board.name
-    assert_equal "simple_kanban", board.preset_origin
-    assert_equal 3, board.board_columns.count
+    assert_equal @project, board.board_columns.first.project
   end
 
   test "create_from_columns creates the columns in list order with their purposes" do
-    board = Board.create_from_columns(project: @project, name: "Delivery", columns: [
+    board = Board.create_from_columns(project: @project, columns: [
       { name: "Backlog", purpose: "Waiting." },
       { "name" => "Review", "purpose" => "Being reviewed." }
     ])
 
-    assert_equal "Delivery", board.name
     assert_nil board.preset_origin
     assert_equal [ [ "Backlog", 1, "Waiting." ], [ "Review", 2, "Being reviewed." ] ],
-                 board.board_columns.map { |c| [ c.name, c.position, c.purpose ] }
+                 board.ordered_columns.map { |c| [ c.name, c.board_position, c.purpose ] }
   end
 
   test "create_from_preset raises for invalid preset" do
@@ -100,25 +123,10 @@ class BoardTest < ActiveSupport::TestCase
     end
   end
 
-  test "create_from_preset columns have correct positions and purposes" do
-    board = Board.create_from_preset(project: @project, preset_key: :simple_kanban)
-    columns = board.board_columns.order(:position)
-
-    assert_equal [ 1, 2, 3 ], columns.map(&:position)
-    assert columns.all? { |c| c.purpose.present? }
-  end
-
   # == Ransack ==
 
-  test "ransackable_attributes returns expected fields" do
-    attrs = Board.ransackable_attributes
-    assert_includes attrs, "name"
-    assert_includes attrs, "preset_origin"
-  end
-
-  test "ransackable_associations returns expected associations" do
-    assocs = Board.ransackable_associations
-    assert_includes assocs, "project"
-    assert_includes assocs, "board_columns"
+  test "ransackable attributes and associations" do
+    assert_includes Board.ransackable_attributes, "key"
+    assert_includes Board.ransackable_associations, "board_columns"
   end
 end

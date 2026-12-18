@@ -65,7 +65,7 @@ class InternalTools::BoardCreateGateTest < ActiveSupport::TestCase
     assert_nil gate.metadata["draft_test"]
   end
 
-  test "refuses a column the board does not have, naming the ones it does" do
+  test "refuses a column the project does not have, naming the ones it does" do
     assert_no_difference -> { Gate.count } do
       result = InternalTools::BoardCreateGate.new(
         params: { task_id: @task.id, gate_type: "github_checks_completed", repo_full_name: @repo_name, pr_number: 42,
@@ -74,7 +74,7 @@ class InternalTools::BoardCreateGateTest < ActiveSupport::TestCase
       ).execute
 
       assert_equal 1, result[:exit_code]
-      assert_equal "on_fail: no column 'Backlog' on this board. Columns: In Progress", result[:stderr]
+      assert_equal "on_fail: no column 'Backlog' in this project. Columns: In Progress", result[:stderr]
     end
   end
 

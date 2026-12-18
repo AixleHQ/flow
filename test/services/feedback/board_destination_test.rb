@@ -80,10 +80,19 @@ class Feedback::BoardDestinationTest < ActiveSupport::TestCase
     deliver
     deliver
 
-    assert_equal 1, @board.board_tasks.count
+    assert_equal 1, @project.board_tasks.count
   end
 
-  test "refuses a column that is not on the configured project's board" do
+  test "delivers to a column on another board of the configured project" do
+    column = create(:board_column, board: create(:board, project: @project), name: "Triage")
+    configure(board_project_id: @project.id, board_column_id: column.id)
+
+    deliver
+
+    assert_equal "Bug: Board is blank after archiving a column", column.board_tasks.sole.title
+  end
+
+  test "refuses a column of another project than the configured one" do
     other_column = create(:board_column, board: create(:board, project: project))
     configure(board_project_id: @project.id, board_column_id: other_column.id)
 

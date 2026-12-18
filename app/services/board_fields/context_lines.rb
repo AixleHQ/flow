@@ -10,7 +10,7 @@ module BoardFields
     module_function
 
     def for(task)
-      fields = task.board.board_fields.to_a
+      fields = task.project.board_fields.to_a
       return [] if fields.empty?
 
       values = task.field_values

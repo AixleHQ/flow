@@ -12,7 +12,7 @@ module TaskBudgets
     # with no limit is deleted. Raises Invalid for a value the model refuses.
     def replace!(project:, workflow:, limits:)
       row = write!(project: project, workflow_id: workflow&.id, limits: limits)
-      BoardRefresh.request(project.board)
+      BoardRefresh.request_project(project)
       row
     rescue ActiveRecord::RecordInvalid => e
       raise Invalid, e.record.errors.full_messages.to_sentence

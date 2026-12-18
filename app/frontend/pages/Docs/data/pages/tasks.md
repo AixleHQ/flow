@@ -65,8 +65,8 @@ happened on the board recently — it stays open while you keep working.
 
 A board can keep data of its own on every card — a start date, an hours
 estimate, the stage a piece of work is in — instead of in tags or the
-description. **Task fields** (the form icon beside the board settings button)
-is where you add them: give each a label, a type — **Text**, **Number**,
+description. The **Task fields** card of the project's **Settings** is where
+you add them: give each a label, a type — **Text**, **Number**,
 **Date**, or **Choice** (one of a list you type in) — and, if you like, a
 description that shows when you hover over its name.
 

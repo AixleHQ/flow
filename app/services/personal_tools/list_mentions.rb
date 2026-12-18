@@ -26,18 +26,15 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :index?, policy: Web::Company::Projects::Board::Task::CommentsPolicy, project: project)
-      board = project.board
-      return error("Project #{project.id} has no board") unless board
-
+      authorize!(project, :index?, policy: Web::Company::Projects::Board::Task::CommentsPolicy, project: project)
       task = nil
       if params[:task_number].present?
-        task = find_task(board.board_tasks)
+        task = find_task(project.board_tasks)
         return error(task_not_found) unless task
       end
-      rows = TaskComments::MentionList.new(board, state: params[:state], user_id: params[:user_id].presence,
-                                                  team_id: params[:team_id].presence, task: task,
-                                                  limit: params[:limit]).rows
+      rows = TaskComments::MentionList.new(project, state: params[:state], user_id: params[:user_id].presence,
+                                                    team_id: params[:team_id].presence, task: task,
+                                                    limit: params[:limit]).rows
       success(project_id: project.id, mentions: rows)
     end
   end

@@ -9,7 +9,7 @@ module InternalTools
                   "inside it (in order) with name, state, retries, error and the id of the step's " \
                   "session, which session_log and session_log_full read. Takes a task number; " \
                   "without one it reads the task this run is attached to. Scoped to this session's " \
-                  "own board."
+                  "own project."
       tags :board_supervision
       read_only
       param :task_number, type: :integer, description: Tools::TaskLookup::TASK_NUMBER_PARAM
@@ -22,10 +22,10 @@ module InternalTools
     MAX_LIMIT = 100
 
     def execute
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
+      project = BoardContextResolver.project(session)
+      return error("No project in the current context") unless project
 
-      task = find_task(board.board_tasks, default_id: workflow_run&.board_task_id)
+      task = find_task(project.board_tasks, default_id: workflow_run&.board_task_id)
       return error(task_not_found) unless task
 
       limit = (params[:limit].present? ? params[:limit].to_i : DEFAULT_LIMIT).clamp(1, MAX_LIMIT)

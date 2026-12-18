@@ -37,7 +37,7 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     assert_equal "manual", definition["triggers"].first["trigger_mode"], "exports what the project runs now"
 
     copy = install(result.package).project
-    assert_equal @source.board.board_columns.pluck(:name), copy.board.board_columns.pluck(:name)
+    assert_equal @source.boards.sole.board_columns.pluck(:name), copy.boards.sole.board_columns.pluck(:name)
     assert_equal @source.workflows.sole.steps.order(:position).pluck(:name, :instructions),
                  copy.workflows.sole.steps.order(:position).pluck(:name, :instructions)
     assert_equal @source.agents.pluck(:name, :persona), copy.agents.pluck(:name, :persona)
@@ -267,12 +267,45 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     assert_equal "workflow", result.package.kind
   end
 
-  test "a board with task fields exports without them and says so" do
-    @source.board.board_fields.create!(label: "Start date", field_type: "date")
+  test "a project with task fields exports without them and says so" do
+    @source.board_fields.create!(label: "Start date", field_type: "date")
 
     result = export
 
     assert_match(/task fields are not exported/, result.notes.join)
+  end
+
+  test "a one-board project exports its board in the template's one-board shape, in board order" do
+    board = @source.boards.sole
+    backlog, design, review, done = board.board_columns.to_a
+    board.reorder_columns!([ design.id, backlog.id, review.id, done.id ])
+
+    result = export
+
+    assert_equal({ "name" => "Default",
+                   "columns" => [ { "key" => "tech_design", "name" => "Tech Design", "purpose" => "Write a design note." },
+                                  { "key" => "backlog", "name" => "Backlog", "purpose" => "Tasks ready for development." },
+                                  { "key" => "code_review", "name" => "Code Review", "purpose" => "Review the change." },
+                                  { "key" => "done", "name" => "Done" } ] },
+                 result.package.board)
+    assert_equal "tech_design", result.package.section("triggers").find { |t| t["kind"] == "column" }["column"]
+    assert_no_match(/left out/, result.notes.join)
+  end
+
+  test "a project of several boards exports its first board and leaves out the columns only other boards hold" do
+    review = @source.board_columns.named("Code Review").first
+    second = create(:board, project: @source, name: "Release", key: "REL")
+    second.place!(review)
+    staging = create(:board_column, board: second, name: "Staging")
+    ColumnWorkflowBinding.create!(board_column: staging, workflow: @source.workflows.sole, trigger_mode: "manual")
+
+    result = export
+
+    assert_equal [ "Default", [ "Backlog", "Tech Design", "Code Review", "Done" ] ],
+                 [ result.package.board["name"], result.package.board["columns"].pluck("name") ]
+    assert_equal [ "tech_design" ], result.package.section("triggers").select { |t| t["kind"] == "column" }.pluck("column")
+    assert_match(/Only the Default board is exported, so the columns it does not hold are left out: Staging\./, result.notes.join)
+    assert_match(/Column triggers on columns the exported board does not hold are left out/, result.notes.join)
   end
 
   test "a tracker trigger exports for any tracker of the installing project" do

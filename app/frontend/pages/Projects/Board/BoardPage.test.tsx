@@ -12,7 +12,7 @@ import { buildTaskAsset } from 'test/factories/taskAsset';
 import { buildTaskComment } from 'test/factories/taskComment';
 import { buildTaskStatistics } from 'test/factories/taskStatistics';
 import { buildTaskWorkflowRun } from 'test/factories/taskWorkflowRun';
-import { answerFetch } from 'test/fetchStub';
+import { answerFetch, jsonResponse } from 'test/fetchStub';
 import { inertiaState } from 'test/inertiaMock';
 import { act, cleanup, fireEvent, renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 import type BoardTask from 'types/generated/BoardTask';
@@ -3501,6 +3501,114 @@ describe('Projects/Board/BoardPage', () => {
     expect(await screen.findByRole('menuitem', { name: 'Rename' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Collapse' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Delete column' })).toBeInTheDocument();
+  });
+
+  describe('deleting a column', () => {
+    const deleteFrom = async (name: string) => {
+      await userEvent.click(screen.getByRole('button', { name: `Column actions for ${name}` }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete column' }));
+      return screen.findByRole('dialog', { name: 'Delete column' });
+    };
+
+    it('says to move the tasks out first while the column holds any, and offers only Close', async () => {
+      const fetchSpy = answerFetch({});
+      renderAuthedPage(<BoardPage />, {
+        props: {
+          ...populatedProps,
+          columns: [
+            buildBoardColumn({ id: 100, name: 'Code review', position: 0, tasksCount: 4 }),
+            buildBoardColumn({ id: 200, name: 'Done', position: 1, tasksCount: 1 }),
+          ],
+        },
+      });
+
+      const notice = await deleteFrom('Code review');
+      expect(
+        within(notice).getByText('Code review has 4 tasks. Move them to another column, then delete it.'),
+      ).toBeInTheDocument();
+      expect(within(notice).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+      await userEvent.click(within(notice).getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete column' })).not.toBeInTheDocument());
+
+      expect(await deleteFrom('Done')).toHaveTextContent(
+        'Done has 1 task. Move it to another column, then delete the column.',
+      );
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('deletes an empty column once confirmed', async () => {
+      const fetchSpy = answerFetch({ 'DELETE /api/v1/projects/7/columns/200': new Response(null, { status: 204 }) });
+      renderAuthedPage(<BoardPage />, { props: populatedProps });
+
+      const confirm = await deleteFrom('In Progress');
+      expect(within(confirm).getByText('Delete In Progress? This action cannot be undone.')).toBeInTheDocument();
+      await userEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+
+      await waitFor(() => expect(router.reload).toHaveBeenCalledWith({ only: ['columns', 'tasks'] }));
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/v1/projects/7/columns/200',
+        expect.objectContaining({ method: 'DELETE' }),
+      );
+      expect(screen.queryByRole('dialog', { name: 'Delete column' })).not.toBeInTheDocument();
+    });
+
+    it('shows why the server kept a column that holds archived tasks, and Show archived turns the filter on', async () => {
+      const refusal = 'In Progress has 2 archived tasks. Move them to another column, then delete it.';
+      answerFetch({
+        'DELETE /api/v1/projects/7/columns/200': jsonResponse({ error: refusal, code: 'column_has_tasks' }, 422),
+        'GET /api/v1/projects/7/tasks': [],
+      });
+      renderAuthedPage(<BoardPage />, { props: populatedProps });
+
+      await userEvent.click(within(await deleteFrom('In Progress')).getByRole('button', { name: 'Delete' }));
+
+      const notice = screen.getByRole('dialog', { name: 'Delete column' });
+      expect(await within(notice).findByText(refusal)).toBeInTheDocument();
+      expect(within(notice).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+      expect(router.reload).not.toHaveBeenCalled();
+
+      await userEvent.click(within(notice).getByRole('button', { name: 'Show archived' }));
+
+      expect(screen.getByRole('checkbox', { name: 'Archived' })).toBeChecked();
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete column' })).not.toBeInTheDocument());
+    });
+  });
+
+  describe('page title', () => {
+    it('reads Boards and names no board while the project has one', () => {
+      renderAuthedPage(<BoardPage />, {
+        props: {
+          ...populatedProps,
+          board: buildBoard({ name: 'Delivery' }),
+          boards: [{ key: 'DEL', name: 'Delivery' }],
+        },
+      });
+
+      expect(screen.getByRole('heading', { level: 1, name: 'Boards' })).toBeInTheDocument();
+      expect(screen.queryByText('Delivery')).not.toBeInTheDocument();
+    });
+
+    it('names the open board once the project has several', () => {
+      renderAuthedPage(<BoardPage />, {
+        props: {
+          ...populatedProps,
+          board: buildBoard({ name: 'Delivery' }),
+          boards: [
+            { key: 'DEL', name: 'Delivery' },
+            { key: 'QA', name: 'Quality' },
+          ],
+        },
+      });
+
+      expect(screen.getByRole('heading', { level: 1, name: 'Delivery' })).toBeInTheDocument();
+    });
+  });
+
+  it('leaves task fields to the project settings: the toolbar has no Task fields button', () => {
+    renderAuthedPage(<BoardPage />, { props: populatedProps });
+
+    expect(screen.getByRole('button', { name: 'Board settings' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Task fields' })).not.toBeInTheDocument();
   });
 
   it('shows a bolt ActionIcon in the column header for columns with a workflowBinding', () => {

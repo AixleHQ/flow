@@ -4,7 +4,7 @@ module InternalTools
   class BoardListTasks < Base
     tool do
       display_name "Board List Tasks"
-      description "List tasks on the current board one page at a time, with optional filters for " \
+      description "List tasks of the current project one page at a time, with optional filters for " \
                   "search text, parent epic, column, tag, task type, assignee or field values. Each row carries the task's " \
                   "`number`, the #N people see on the board. Rows carry no description — read a task's " \
                   "description with board_get_task. Archived tasks are left out, as on the board, " \
@@ -14,6 +14,10 @@ module InternalTools
         type: "object",
         required: [],
         properties: {
+          board: {
+            type: "string",
+            description: BOARD_PARAM
+          },
           query: {
             type: "string",
             description: "Words from the task title, or a task number (`12` or `#12`) — the board's search box"
@@ -36,7 +40,7 @@ module InternalTools
           },
           column_name: {
             type: "string",
-            description: "Filter tasks to a board column by name"
+            description: "Filter tasks to a column by name"
           },
           include_archived: {
             type: "boolean",
@@ -75,11 +79,13 @@ module InternalTools
 
     def execute
       require_workflow_context!
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
+      project = BoardContextResolver.project(session)
+      return error("No project in the current context") unless project
 
-      scope = filtered(board.board_tasks)
-      scope = BoardFields::Filter.apply(scope, board: board, conditions: params[:fields])
+      scope = filtered(project.board_tasks)
+      board = named_board(project)
+      scope = scope.where(board_column_id: board.board_column_placements.select(:board_column_id)) if board
+      scope = BoardFields::Filter.apply(scope, project: project, conditions: params[:fields])
       total = scope.count
       limit = requested_limit
       offset = requested_offset
@@ -100,7 +106,7 @@ module InternalTools
       scope = scope.active unless ActiveModel::Type::Boolean.new.cast(params[:include_archived])
       scope = scope.matching(params[:query]) if params[:query].present?
       scope = scope.where(parent_task_id: params[:parent_task_id]) if params[:parent_task_id].present?
-      scope = scope.joins(:board_column).where(board_columns: { name: params[:column_name] }) if params[:column_name].present?
+      scope = scope.joins(:board_column).merge(BoardColumn.named(params[:column_name])) if params[:column_name].present?
       scope = scope.with_tag(params[:tag]) if params[:tag].present?
       scope = scope.where(task_type: params[:task_type]) if params[:task_type].present?
       scope = scope.where(assignee_id: params[:assignee_id]) if params[:assignee_id].present?
@@ -114,7 +120,7 @@ module InternalTools
     def page(scope, limit, offset)
       scope.select(Arel.sql(COUNTS_SQL))
            .preload(:assignee, :workflow_runs, :gates, :task_budgets)
-           .in_flat_board_order
+           .in_flat_order
            .limit(limit)
            .offset(offset)
     end

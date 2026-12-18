@@ -142,11 +142,11 @@ module Pages
       task = review.board_task
       return unless task
 
-      BoardActivity.create!(board: task.board, board_task: task, event_type: event, actor: actor || review.requested_by,
+      BoardActivity.create!(project: task.project, board_task: task, event_type: event, actor: actor || review.requested_by,
                             actor_type: actor_type,
                             metadata: { "page_title" => review.page.title, "page_id" => review.page.public_id,
                                         "review_id" => review.id }.merge(extra))
-      BoardRefresh.request(task.board)
+      BoardRefresh.request_columns(task.board_column_id)
     rescue StandardError => e
       Rails.logger.warn("[Pages::Reviews] activity #{event} not recorded: #{e.message}")
     end

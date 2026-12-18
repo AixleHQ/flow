@@ -52,7 +52,7 @@ class Gate < ApplicationRecord
   validates :gate_type, presence: true
   validates :status, presence: true
   validates :expires_at, presence: true
-  validate :routes_stay_on_the_task_board
+  validate :routes_stay_in_the_task_project
 
   before_validation :set_expires_at, on: :create
 
@@ -128,19 +128,19 @@ class Gate < ApplicationRecord
                             .where(external_id: repository_uuid, scope_type: "Project", integrations: { provider: "bitbucket" })
                             .pluck(:scope_id).uniq
     where(gate_type: "bitbucket_pr_statuses_completed")
-      .joins(board_task: { board_column: { board: :project } })
+      .joins(board_task: :project)
       .where(projects: { id: project_ids })
       .where("metadata->>'external_repository_id' = ?", repository_uuid.to_s)
   }
 
   scope :for_projects, ->(project_ids) {
-    joins(board_task: { board_column: { board: :project } }).where(projects: { id: project_ids })
+    joins(board_task: :project).where(projects: { id: project_ids })
   }
 
-  # Scope gates to tasks whose boards belong to projects connected to the given
-  # repository. Handles both project-scoped and company-scoped repositories.
+  # Scope gates to tasks of the projects connected to the given repository.
+  # Handles both project-scoped and company-scoped repositories.
   scope :for_repository, ->(repo_full_name) {
-    joins(board_task: { board_column: { board: :project } })
+    joins(board_task: :project)
       .where(projects: { id: Repository.project_ids_for(repo_full_name) })
   }
 
@@ -151,7 +151,7 @@ class Gate < ApplicationRecord
   scope :for_azure_repository, ->(external_repository_id) {
     project_ids = Repository.where(external_id: external_repository_id, scope_type: "Project")
                             .pluck(:scope_id).uniq
-    joins(board_task: { board_column: { board: :project } })
+    joins(board_task: :project)
       .where(projects: { id: project_ids })
       .where("metadata->>'external_repository_id' = ?", external_repository_id.to_s)
   }
@@ -298,10 +298,10 @@ class Gate < ApplicationRecord
 
   private
 
-  def routes_stay_on_the_task_board
-    board_id = board_task&.board_column&.board_id
+  def routes_stay_in_the_task_project
+    project_id = board_task&.project_id
     { on_pass_column: on_pass_column, on_fail_column: on_fail_column }.each do |attr, column|
-      errors.add(attr, "must be a column of the task's board") if column && column.board_id != board_id
+      errors.add(attr, "must be a column of the task's project") if column && column.project_id != project_id
     end
   end
 

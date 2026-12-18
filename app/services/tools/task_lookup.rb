@@ -28,8 +28,8 @@ module Tools
       id = params[:task_id].presence
       number = params[:task_number].presence
       if id && number then "Pass task_number or task_id, not both"
-      elsif number then "Task ##{number} not found on this board"
-      elsif id then "Task not found on this board: no task has id #{id}. The #N people see on the board goes in task_number"
+      elsif number then "Task ##{number} not found in this project"
+      elsif id then "Task not found in this project: no task has id #{id}. The #N people see on the board goes in task_number"
       else "Pass task_number (the #N on the board) or task_id"
       end
     end

@@ -95,6 +95,10 @@ module Templates
     def check_unique_keys
       %w[agents skills mcp_servers tools assets workflows].each { |section| check_unique(keys(section), section) }
       check_unique(Array(@package.board&.dig("columns")).pluck("key"), "board.columns")
+      # A project's column names are unique, compared as BoardColumn.named compares them.
+      Array(@package.board&.dig("columns")).pluck("name").group_by { |name| name.to_s.strip.downcase }.each_value do |names|
+        @errors << "board.columns: duplicate name #{names.first}" if names.size > 1
+      end
       check_unique(Array(@package.requires["repositories"]).pluck("key"), "requires.repositories")
       check_unique(@package.inputs.pluck("key"), "inputs")
       check_unique(@package.variables.pluck("name") + @package.secrets.pluck("name"), "config items")
@@ -324,7 +328,7 @@ module Templates
     end
 
     # Gates::Route finds the column by its exact name when the agent opens the gate, and
-    # refuses one that is not on the board, so a template with a board routes to its own
+    # refuses one that is not in the project, so a template with a board routes to its own
     # columns.
     def check_gate_routes
       columns = Array(@package.board&.dig("columns")).pluck("name")

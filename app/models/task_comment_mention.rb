@@ -15,7 +15,7 @@ class TaskCommentMention < ApplicationRecord
   scope :unanswered, -> { where(resolved_at: nil) }
   scope :answered, -> { where.not(resolved_at: nil) }
   scope :of_task, ->(task) { joins(:task_comment).where(task_comments: { board_task_id: task.id }) }
-  scope :of_board, ->(board) { joins(task_comment: :board_task).where(board_tasks: { board_id: board.id }) }
+  scope :of_project, ->(project) { joins(task_comment: :board_task).where(board_tasks: { project_id: project.id }) }
   scope :waiting_on, lambda { |user_id|
     where(user_id: user_id).or(where(project_team_id: ProjectTeamMember.where(user_id: user_id).select(:project_team_id)))
   }

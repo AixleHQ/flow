@@ -308,34 +308,34 @@ module Templates
     # column_map: column key → an existing column id, "create", or nil (unavailable).
     def plan_board(plan)
       columns = Array(plan.package.board&.dig("columns"))
-      board = plan.project&.board
+      project_columns = plan.project&.board_columns
       plan.board_action =
         if plan.package.board.nil? then "none"
         elsif plan.project.nil? then "create"
-        elsif !Web::Company::Projects::BoardsPolicy.new(ProjectContext.new(@user, {}, project: plan.project), board).update?
+        elsif !Web::Company::Projects::BoardsPolicy.new(ProjectContext.new(@user, {}, project: plan.project), plan.project).update?
           "skip"
-        elsif board then "merge"
+        elsif plan.project.boards.exists? then "merge"
         else "create"
         end
       plan.warnings << "You cannot change this project's board, so the board part of this template is skipped." if plan.board_action == "skip"
 
       columns.each do |column|
-        existing = board&.board_columns&.find_by(id: @resolutions["columns.#{column['key']}"]) if @resolutions["columns.#{column['key']}"].present?
-        existing ||= board&.board_columns&.find_by(name: column["name"]) if plan.board_action == "merge"
+        existing = project_columns&.find_by(id: @resolutions["columns.#{column['key']}"]) if @resolutions["columns.#{column['key']}"].present?
+        existing ||= project_columns&.named(column["name"])&.first if plan.board_action == "merge"
         plan.column_map[column["key"]] = existing&.id || (%w[create merge].include?(plan.board_action) ? "create" : nil)
       end
     end
 
     # A step routes a gate by the column's name (Gates::Route), which the agent's gate call
-    # refuses when the board has no such column. A template with a board is a project
+    # refuses when the project has no such column. A template with a board is a project
     # template: it creates every column it routes to (Validator#check_gate_routes).
     def plan_routes(plan)
       return if plan.package.board
 
-      on_board = plan.project&.board&.board_columns&.pluck(:name).to_a
-      (Validator.gate_routes(plan.package).map(&:column).uniq - on_board).each do |name|
-        plan.warnings << "Steps route tasks to the column #{name}, which is not on the board: add it, or edit " \
-                         "the steps' instructions to name one of the board's columns."
+      in_project = plan.project&.board_columns&.pluck(:name).to_a
+      (Validator.gate_routes(plan.package).map(&:column).uniq - in_project).each do |name|
+        plan.warnings << "Steps route tasks to the column #{name}, which is not in this project: add it, or edit " \
+                         "the steps' instructions to name one of the project's columns."
       end
     end
 

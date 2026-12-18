@@ -22,7 +22,7 @@ class Api::V1::Projects::Board::Task::ActivitiesAuthorizationTest < ActionDispat
     @column = create(:board_column, board: @board)
     @task = create(:board_task, board: @board, board_column: @column)
     @activity = BoardActivity.create!(
-      board: @board, board_task: @task, actor: @owner, actor_type: :human, event_type: :task_updated,
+      project: @project, board_task: @task, actor: @owner, actor_type: :human, event_type: :task_updated,
       metadata: { "changes" => { "title" => [ "Draft", "Ship it" ], "priority" => [ nil, "high" ] } }
     )
   end

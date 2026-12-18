@@ -108,7 +108,7 @@ matched as literal text.
   `create_board_field`, `update_board_field`, `delete_board_field`.
 - **REST API.** `/api/v1/projects/:project_id/fields` (index, create, update,
   destroy, `PATCH reorder`); a task's `fields` in the task API.
-- **UI.** **Task fields** in the board header defines them; the task drawer,
+- **UI.** The **Task fields** card of the project's Settings defines them; the task drawer,
   the task page and the Create task drawer show and edit the values.
 
 ## Not built

@@ -4,11 +4,12 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
   include BoardTaskDetail
 
   def show
-    board = current_project.board
+    board = BoardVisit.latest_board(current_user, current_project.boards) || current_project.boards.first
 
-    if board && (legacy_task = legacy_linked_task(board))
+    if board && (legacy_task = legacy_linked_task)
       redirect_to company_project_board_path(current_project, n: legacy_task.number)
     elsif board
+      BoardVisit.record!(current_user, board)
       render_board_page(board)
     else
       render_empty_board_page
@@ -32,35 +33,37 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
   end
 
   def render_board_page(board)
-    task = params[:n].present? ? find_board_task(board, params[:n]) : nil
+    task = params[:n].present? ? find_project_task(params[:n]) : nil
 
     render inertia: "Projects/Board/BoardPage", props: {
       board: -> { BoardResource.new(board).to_h },
+      boards: -> { current_project.boards.map { |b| { key: b.key, name: b.name } } },
       **board_options_props(board),
       # Only the first page of each column. The column pulls its later pages from
       # Api::V1::Projects::Board::TasksController as it is scrolled, so this payload
       # stays the same size whether the board holds fifty tasks or five thousand.
       tasks: -> {
-        board.board_tasks
-             .active
-             .first_per_column(BoardTask::PAGE_SIZE)
-             .with_card_counts
-             .includes(:assignee, :assignee_team, :gates, :task_budgets)
-             .in_board_order.then { |tasks| serialize_board_tasks(tasks) }
+        current_project.board_tasks
+                       .where(board_column_id: board.board_column_placements.select(:board_column_id))
+                       .active
+                       .first_per_column(BoardTask::PAGE_SIZE)
+                       .with_card_counts
+                       .includes(:assignee, :assignee_team, :gates, :task_budgets)
+                       .in_board_order.then { |tasks| serialize_board_tasks(tasks) }
       },
       tasks_page_size: BoardTask::PAGE_SIZE,
       workflows: -> { current_project.workflows.not_drafts.order(:name).map { |w| BoardWorkflowResource.new(w).to_h } },
       view_presets: -> {
-        board.board_view_presets.visible_to(current_user).order(:name)
-             .map { |p| BoardViewPresetResource.new(p).to_h }
+        current_project.board_view_presets.visible_to(current_user).order(:name)
+                       .map { |p| BoardViewPresetResource.new(p).to_h }
       },
       current_user_id: -> { current_user.id },
       cable_stream: -> { inertia_cable_stream(board) },
       recent_activities: InertiaRails.defer {
-        field_labels = BoardField.labels_for(board.id)
-        board.board_activities.includes(:actor, :board_task)
-             .order(created_at: :desc).limit(20)
-             .map { |a| BoardActivityResource.new(a, params: { without_changes: true, field_labels: field_labels }).to_h }
+        field_labels = BoardField.labels_for(current_project.id)
+        BoardActivity.for_board(board).includes(:actor, :board_task)
+                     .order(created_at: :desc).limit(20)
+                     .map { |a| BoardActivityResource.new(a, params: { without_changes: true, field_labels: field_labels }).to_h }
       },
       **task_detail_props(task)
     }
@@ -69,6 +72,7 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
   def render_empty_board_page
     render inertia: "Projects/Board/BoardPage", props: {
       board: nil,
+      boards: [],
       board_presets: -> { BoardPresets.all.map { |p| BoardPresetResource.new(p).to_h } },
       columns: [],
       tasks: [],
@@ -92,11 +96,11 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
     }
   end
 
-  # `?task=` carried the global task id before tasks were numbered per board, and
-  # links with it are still around, so it keeps meaning the id.
-  def legacy_linked_task(board)
+  # `?task=` carried the global task id before tasks were numbered, and links
+  # with it are still around, so it keeps meaning the id.
+  def legacy_linked_task
     return if params[:task].blank? || params[:n].present?
 
-    board.board_tasks.find_by(id: params[:task])
+    current_project.board_tasks.find_by(id: params[:task])
   end
 end

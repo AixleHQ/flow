@@ -67,6 +67,17 @@ class SessionAdmissionQueueOrderTest < ActiveSupport::TestCase
     assert_equal [ a, b, c ], grants(3)
   end
 
+  test "furthest along reads the project's column order, so a later board's own column is further right" do
+    release = create(:board, project: @project)
+    release.place!(@a.board_column)
+    deploy = create(:board_column, board: release)
+    order!(:furthest_along)
+    c, b, a = join_c_b_a
+    d = session_for(create(:board_task, board_column: deploy))
+
+    assert_equal [ d, a, b, c ], grants(4)
+  end
+
   test "UC-4.4: task priority first starts the highest priority, then the oldest work" do
     order!(:task_priority)
     c, b, a = join_c_b_a

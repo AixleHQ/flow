@@ -88,10 +88,10 @@ module InternalTools
 
     def execute
       require_workflow_context!
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
+      project = BoardContextResolver.project(session)
+      return error("No project in the current context") unless project
 
-      task = find_task(board.board_tasks)
+      task = find_task(project.board_tasks)
       return error(task_not_found) unless task
 
       gate_type = params[:gate_type]
@@ -103,7 +103,7 @@ module InternalTools
       metadata = build_metadata(gate_type, task)
       return metadata if metadata.is_a?(Hash) && metadata.key?(:exit_code)
 
-      route = Gates::Route.columns(board, on_pass: params[:on_pass], on_fail: params[:on_fail])
+      route = Gates::Route.columns(project, on_pass: params[:on_pass], on_fail: params[:on_fail])
       metadata = metadata.merge(draft_test: true) if draft_test_run?
       # No TaskService path or activity: no human path creates this kind of gate to match,
       # and Pages::Reviews records its own activity for review gates.
@@ -135,8 +135,7 @@ module InternalTools
       return error("#{reference_key} must be a positive integer") unless reference > 0
       return error("repository_id is required for an Azure DevOps gate") if params[:repository_id].blank?
 
-      project = task.board.project
-      repository = Repository.visible_for_project(project).find_by(id: params[:repository_id])
+      repository = Repository.visible_for_project(task.project).find_by(id: params[:repository_id])
       return error("Repository #{params[:repository_id]} is not linked to this task's project") if repository.nil?
       return error("Repository #{repository.id} is not an Azure DevOps repository") unless repository.azure_devops?
 
@@ -154,7 +153,7 @@ module InternalTools
       return error("pull_request_id must be a positive integer") unless pull_request_id > 0
       return error("repository_id is required for a Bitbucket gate") if params[:repository_id].blank?
 
-      repository = Repository.visible_for_project(task.board.project).find_by(id: params[:repository_id])
+      repository = Repository.visible_for_project(task.project).find_by(id: params[:repository_id])
       return error("Repository #{params[:repository_id]} is not linked to this task's project") if repository.nil?
       return error("Repository #{repository.id} is not a Bitbucket repository") unless repository.bitbucket?
 
@@ -177,8 +176,7 @@ module InternalTools
         return error("repo_full_name is required") if repo_full_name.blank?
         return error("pr_number must be a positive integer") unless pr_number > 0
 
-        project = task.board.project
-        unless Repository.visible_for_project(project).where(full_name: repo_full_name).exists?
+        unless Repository.visible_for_project(task.project).where(full_name: repo_full_name).exists?
           return error("Repository #{repo_full_name} is not linked to this task's project")
         end
 
@@ -191,8 +189,7 @@ module InternalTools
         return error("repo_full_name is required") if repo_full_name.blank?
         return error("run_id must be a positive integer") unless run_id > 0
 
-        project = task.board.project
-        unless Repository.visible_for_project(project).where(full_name: repo_full_name).exists?
+        unless Repository.visible_for_project(task.project).where(full_name: repo_full_name).exists?
           return error("Repository #{repo_full_name} is not linked to this task's project")
         end
 
@@ -214,8 +211,7 @@ module InternalTools
         return error("repo_full_name is required") if repo_full_name.blank?
         return error("pipeline_id must be a positive integer") unless pipeline_id > 0
 
-        project = task.board.project
-        unless Repository.visible_for_project(project).where(full_name: repo_full_name).exists?
+        unless Repository.visible_for_project(task.project).where(full_name: repo_full_name).exists?
           return error("Repository #{repo_full_name} is not linked to this task's project")
         end
 

@@ -125,7 +125,7 @@ module InternalTools
       def issue_task(tracker, issue)
         tasks = ExternalResource.identifying(provider: tracker.provider, instance: tracker.tracker_provider.instance,
                                              external_id: issue.id)
-                                .joins(board_task: :board).where(boards: { project_id: project&.id })
+                                .joins(:board_task).where(board_tasks: { project_id: project&.id })
                                 .merge(BoardTask.active).order(:created_at, :id).map(&:board_task)
         own = workflow_run&.board_task
         tasks.include?(own) ? own : tasks.first

@@ -77,7 +77,7 @@ module Trackers
       identity = event.data["external_resource"].to_h
       ExternalResource.identifying(provider: identity["provider"], instance: identity["instance"],
                                    external_id: identity["external_id"])
-                      .joins(board_task: :board).where(boards: { project_id: binding.project_id })
+                      .joins(:board_task).where(board_tasks: { project_id: binding.project_id })
                       .merge(BoardTask.active).includes(:board_task).order(:created_at, :id)
     end
 

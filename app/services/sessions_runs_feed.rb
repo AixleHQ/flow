@@ -177,7 +177,7 @@ class SessionsRunsFeed
       scope = scope.where(workflow_id: Workflow.with_drafts_of(filters[:workflow_id]).select(:id))
     end
     if filters[:task_number].present?
-      tasks = BoardTask.joins(:board).where(boards: { project_id: project.id }, number: filters[:task_number])
+      tasks = project.board_tasks.where(number: filters[:task_number])
       scope = scope.where(board_task_id: tasks.select(:id))
     end
     scope = scope.where(user_id: filters[:user_id]) if filters[:user_id].present?

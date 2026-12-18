@@ -5,6 +5,13 @@ module InternalTools
     extend Tools::DefinitionDSL
     include Tools::TaskLookup
 
+    # Required parameters the tool answers for itself when left out, with a
+    # message that tells the agent what to send instead of the generic one.
+    class_attribute :answers_missing, default: [].freeze
+
+    BOARD_PARAM = "Board key (e.g. DEV) from the Boards list in your instructions. Optional: leave it out to " \
+                  "work on the whole project."
+
     attr_reader :params, :session, :mcp_server
 
     def initialize(params:, session:, mcp_server: nil)
@@ -45,6 +52,15 @@ module InternalTools
     # How the Inbox names the agent behind a change made through a tool.
     def agent_label
       session&.configured_agent&.name || session&.agent_type.to_s.titleize.presence || "Agent"
+    end
+
+    def board_resolver(project)
+      Boards::Resolver.new(project, tool: self.class.name.demodulize.underscore, caller_id: session&.id)
+    end
+
+    # The board the call names in `board`, nil when it names none.
+    def named_board(project)
+      board_resolver(project).find(params[:board])
     end
 
     def require_workflow_context!

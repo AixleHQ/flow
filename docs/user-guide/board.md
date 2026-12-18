@@ -95,8 +95,9 @@ for the full stack.
 
 A board can define fields of its own, which every task of the board can then
 hold a value for, besides the built-in ones: a start date, an hours estimate,
-the stage a piece of work is in. Open them with **Task fields** (the form icon
-next to Board settings).
+the stage a piece of work is in. Define them in the **Task fields** card of the
+project's **Settings**; members who may only view the project see the fields
+there without a way to change them.
 
 | Type     | Holds                                     | Example        |
 | -------- | ----------------------------------------- | -------------- |

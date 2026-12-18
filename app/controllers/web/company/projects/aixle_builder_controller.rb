@@ -11,7 +11,7 @@ class Web::Company::Projects::AixleBuilderController < Web::Company::Projects::A
   # What a "Publish as template" button may name, and where the resource lives.
   PUBLISHABLE = {
     "workflow" => ->(project, id) { project.workflows.active.not_drafts.find(id) },
-    "board" => ->(project, _id) { project.board || raise(ActiveRecord::RecordNotFound) },
+    "board" => ->(project, _id) { project.boards.first || raise(ActiveRecord::RecordNotFound) },
     "agent" => ->(project, id) { project.agents.find(id) },
     "skill" => ->(project, id) { project.skills.find(id) },
     "tool" => ->(project, id) { project.tools.find(id) },
@@ -94,16 +94,10 @@ class Web::Company::Projects::AixleBuilderController < Web::Company::Projects::A
         ).map { |w| WorkflowResource.new(w).to_h }
       },
       board_columns: InertiaRails.defer {
-        board = current_project.board
-        if board
-          board.board_columns
-               .with_tasks_count
-               .includes(column_workflow_binding: :workflow)
-               .order(:position)
-               .map { |c| BoardColumnResource.new(c).to_h }
-        else
-          []
-        end
+        current_project.board_columns.in_project_order
+                       .with_tasks_count
+                       .preload(:boards, column_workflow_binding: :workflow)
+                       .map { |c| BoardColumnResource.new(c).to_h }
       }
     }
   end

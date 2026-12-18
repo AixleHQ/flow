@@ -39,10 +39,10 @@ module InternalTools
 
     def execute
       require_workflow_context!
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
+      project = BoardContextResolver.project(session)
+      return error("No project in the current context") unless project
 
-      task = find_task(board.board_tasks)
+      task = find_task(project.board_tasks)
       return error(task_not_found) unless task
 
       file_data = resolve_file_data
@@ -63,7 +63,7 @@ module InternalTools
       )
       return error("Failed to attach asset: #{asset.errors.full_messages.to_sentence}") unless asset.persisted?
 
-      board.touch
+      BoardRefresh.request_columns(task.board_column_id)
 
       success({ id: asset.id, name: asset.name }.to_json)
     end

@@ -14,7 +14,7 @@ module Api
             @board = create(:board, project: @project)
             @column = create(:board_column, board: @board)
             @preset = BoardViewPreset.create!(
-              board: @board,
+              project: @project,
               user: @user,
               name: "Mine",
               filters: { "columns" => [ @column.id ] },

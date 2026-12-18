@@ -223,6 +223,7 @@ module ProjectMove
       dropped = missing - added
 
       @project.project_collaborators.where(user_id: [ @owner.id, *dropped.map(&:id) ]).delete_all
+      BoardVisit.where(board_id: @project.boards.select(:id), user_id: dropped.map(&:id)).delete_all
       previous_owner = preflight.people.find { |user| user.id == previous_owner_id }
       @project.add_collaborator(previous_owner) if previous_owner && previous_owner != @owner && dropped.exclude?(previous_owner)
       cleared = settle_assignees!(dropped)
@@ -241,7 +242,7 @@ module ProjectMove
     # becomes a collaborator if that is what it takes to see it; anyone else's
     # assignment is cleared rather than left pointing at someone without access.
     def settle_assignees!(dropped)
-      tasks = BoardTask.joins(:board).where(boards: { project_id: @project.id }).where.not(assignee_id: nil)
+      tasks = @project.board_tasks.where.not(assignee_id: nil)
       cleared = tasks.where(assignee_id: dropped.map(&:id))
       rows = cleared.pluck(:id, :number, :assignee_id).map { |id, number, user_id| { "task_id" => id, "number" => number, "user_id" => user_id } }
       BoardTask.where(id: cleared.select(:id)).update_all(assignee_id: nil, updated_at: Time.current)

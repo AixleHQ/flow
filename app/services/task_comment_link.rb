@@ -8,7 +8,7 @@ module TaskCommentLink
   def anchor(comment_id) = "comment-#{comment_id}"
 
   def url(comment, task: comment.board_task)
-    project = task.board.project
+    project = task.project
     Rails.application.routes.url_helpers.company_project_task_url(
       project, task.number, company_slug: project.company.slug, anchor: anchor(comment.id),
                             host: Settings.domain, protocol: Settings.protocol

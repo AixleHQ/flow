@@ -58,7 +58,9 @@ class Templates::InstallerTest < ActiveSupport::TestCase
     assert_equal "Dev team SDLC", project.name
     assert_equal @user, project.owner
     assert_equal "Delivery pipeline for main-based repositories.", project.description
-    assert_equal [ "Backlog", "Tech Design", "Code Review", "Done" ], project.board.board_columns.map(&:name)
+    board = project.boards.sole
+    assert_equal [ "Default", "DEF" ], [ board.name, board.key ]
+    assert_equal [ "Backlog", "Tech Design", "Code Review", "Done" ], board.board_columns.map(&:name)
 
     agent = project.agents.find_by!(name: "architect")
     assert_equal "Answer in German.", agent.principles
@@ -109,7 +111,7 @@ class Templates::InstallerTest < ActiveSupport::TestCase
   test "every trigger is installed inactive and the checklist records how to activate it" do
     project = installer.apply.project
 
-    column_trigger = ColumnWorkflowBinding.joins(board_column: :board).find_by!(boards: { project_id: project.id })
+    column_trigger = ColumnWorkflowBinding.joins(:board_column).find_by!(board_columns: { project_id: project.id })
     assert_equal "manual", column_trigger.trigger_mode
     assert_equal "Tech Design", column_trigger.board_column.name
     schedule = project.workflows.sole.trigger_bindings.sole
@@ -289,7 +291,7 @@ class Templates::InstallerTest < ActiveSupport::TestCase
 
   test "a board template merges columns into the board for a collaborator, not just the owner" do
     project = create(:project, company: @company, owner: @user)
-    Board.create_from_columns(project: project, name: "Main", columns: [ { name: "Backlog" } ])
+    Board.create_from_columns(project: project, columns: [ { name: "Backlog" } ])
     board_template = catalog_template(Templates::Package.new(definition: {
       "format_version" => 1, "namespace" => "acme", "slug" => "release-board", "version" => 1, "name" => "Release board",
       "board" => { "columns" => [ { "key" => "backlog", "name" => "Backlog" }, { "key" => "qa", "name" => "QA" } ] }
@@ -299,8 +301,27 @@ class Templates::InstallerTest < ActiveSupport::TestCase
     project.add_collaborator(collaborator)
     result = Templates::Installer.new(catalog_template: board_template, user: collaborator, target: { project: project },
                                       idempotency_key: "c1").apply
-    assert_equal %w[Backlog QA], project.board.reload.board_columns.map(&:name)
+    assert_equal %w[Backlog QA], project.boards.sole.board_columns.map(&:name)
     assert_not result.install.setup_items.exists?(kind: "board")
+  end
+
+  test "a board template merges into a project of several boards by column name and puts new columns on the first board" do
+    project = create(:project, company: @company, owner: @user)
+    first = Board.create_from_columns(project: project, columns: [ { name: "Backlog" } ])
+    second = create(:board, project: project, name: "Release", key: "REL")
+    qa = create(:board_column, board: second, name: "qa")
+    board_template = catalog_template(Templates::Package.new(definition: {
+      "format_version" => 1, "namespace" => "acme", "slug" => "release-board", "version" => 1, "name" => "Release board",
+      "board" => { "columns" => [ { "key" => "backlog", "name" => "Backlog" }, { "key" => "qa", "name" => "QA" },
+                                  { "key" => "done", "name" => "Done" } ] }
+    }))
+
+    installer(template: board_template, target: { project: project }).apply
+
+    assert_equal %w[Backlog Done], first.board_columns.map(&:name)
+    assert_equal %w[qa], second.board_columns.map(&:name)
+    assert_equal [ qa.id ], project.board_columns.named("QA").ids
+    assert_equal 2, project.boards.count
   end
 
   test "steps that publish pages get a new project with pages on, and an existing project a checklist item" do
@@ -332,14 +353,14 @@ class Templates::InstallerTest < ActiveSupport::TestCase
   test "a route to a column the board lacks is warned about" do
     create_page_tools
     project = create(:project, company: @company, owner: @user)
-    Board.create_from_columns(project: project, name: "Main", columns: [ { name: "Building" } ])
+    board = Board.create_from_columns(project: project, columns: [ { name: "Building" } ])
     template = catalog_template(pages_package)
 
     assert_includes installer(template: template, target: { project: project }).plan.warnings,
-                    "Steps route tasks to the column Build, which is not on the board: add it, or edit the steps' " \
-                    "instructions to name one of the board's columns."
+                    "Steps route tasks to the column Build, which is not in this project: add it, or edit the steps' " \
+                    "instructions to name one of the project's columns."
 
-    project.board.board_columns.create!(name: "Build", position: 2)
+    create(:board_column, board: board, name: "Build")
     assert_empty installer(template: template, target: { project: project }).plan.warnings.grep(/column/)
   end
 

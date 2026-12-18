@@ -19,8 +19,7 @@ require "test_helper"
 # (Project.for_user(...).find raises RecordNotFound before the policy).
 # (create_from_preset? is defined on the policy but is not a routed action.)
 #
-# The board is a per-project singleton (validates :project_id, uniqueness: true),
-# built in setup so update/destroy have a target.
+# The project's only board is built in setup so update/destroy have a target.
 class Api::V1::Projects::BoardAuthorizationTest < ActionDispatch::IntegrationTest
   include AuthorizationMatrix
 
@@ -46,11 +45,10 @@ class Api::V1::Projects::BoardAuthorizationTest < ActionDispatch::IntegrationTes
     end
   end
 
-  # destroy removes the singleton board, so re-create it before each allowed
-  # role's request (each allowed role deletes its own board => 204 no_content).
-  test "destroy is a project write" do
-    assert_project_write(transport: :api) do
-      create(:board, project: @project) unless Board.exists?(project: @project)
+  # The last board of a project is never deleted, so the allowed roles pass
+  # authorization and reach that refusal (422).
+  test "destroy is a project write (allowed roles hit the last-board 422 guard)" do
+    assert_project_write(transport: :api, allowed: :unprocessable_entity) do
       delete api_v1_project_board_path(@project)
     end
   end

@@ -4,13 +4,17 @@ module InternalTools
   class BoardMoveTask < Base
     tool do
       display_name "Board Move Task"
-      description "Move a task to another board column by name, optionally to a position within it " \
+      description "Move a task to another column of the project by name, optionally to a position within it " \
                   "(0 = top). Without a position the task goes to the bottom of the column."
       tags :board
       input_schema({
         type: "object",
         required: %w[column_name],
         properties: {
+          board: {
+            type: "string",
+            description: BOARD_PARAM
+          },
           task_id: {
             type: "integer",
             description: TASK_ID_PARAM
@@ -35,14 +39,16 @@ module InternalTools
 
     def execute
       require_workflow_context!
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
+      project = BoardContextResolver.project(session)
+      return error("No project in the current context") unless project
 
-      task = find_task(board.board_tasks)
+      task = find_task(project.board_tasks)
       return error(task_not_found) unless task
 
-      target_column = board.board_columns.find_by(name: params[:column_name])
-      return error("Column '#{params[:column_name]}' not found") unless target_column
+      target_column = project.board_columns.named(params[:column_name]).first if params[:column_name].present?
+      return error("Column '#{params[:column_name]}' not found in this project") unless target_column
+
+      board_resolver(project).check_column!(named_board(project), target_column)
 
       position = params[:position]
       return error("position must be a non-negative integer") unless position.nil? || (position.is_a?(Integer) && position >= 0)
@@ -58,6 +64,7 @@ module InternalTools
         position: position,
         actor: actor,
         actor_type: :agent,
+        workflow_run: workflow_run,
         start_column_workflow: !draft_test
       )
 

@@ -22,12 +22,11 @@ class BoardContextResolverTest < ActiveSupport::TestCase
     @session.reload
   end
 
-  test "resolves board from workflow_run board_task" do
-    board = BoardContextResolver.resolve(@session)
-    assert_equal @board, board
+  test "resolves the project of the workflow run's task" do
+    assert_equal @project, BoardContextResolver.project(@session)
   end
 
-  test "resolves board from project when no board_task" do
+  test "resolves the session's project when the run has no task" do
     workflow = create(:workflow, scope: @project)
     step = create(:step, workflow: workflow)
     run = create(:workflow_run, workflow: workflow, project: @project, user: @user, board_task: nil)
@@ -38,16 +37,20 @@ class BoardContextResolverTest < ActiveSupport::TestCase
     sr.update!(terminal_session: session)
     session.reload
 
-    board = BoardContextResolver.resolve(session)
-    assert_equal @board, board
+    assert_equal @project, BoardContextResolver.project(session)
   end
 
-  test "returns nil when no board exists" do
+  test "resolves a project that has no board" do
     project_no_board = create(:project, company: @company, owner: @user)
     session = create(:terminal_session, :running, :agent_session,
       user: @user, project: project_no_board, initial_prompt: "do work")
 
-    board = BoardContextResolver.resolve(session)
-    assert_nil board
+    assert_equal project_no_board, BoardContextResolver.project(session)
+  end
+
+  test "returns nil for a session without a project" do
+    session = create(:terminal_session, :running, :agent_session, user: @user, project: nil, initial_prompt: "do work")
+
+    assert_nil BoardContextResolver.project(session)
   end
 end

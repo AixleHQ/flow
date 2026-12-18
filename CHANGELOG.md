@@ -13,8 +13,16 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Tasks**: a project can hold several boards. A board is an ordered selection of the project's columns: a column can sit on several boards, where its tasks show on each, or on none. Task numbers, task fields and saved views belong to the project, and column names are unique in it. A project with one board works as before; its board is named "Default" with the key DEF.
+- **Tasks**: deleting a column that holds tasks, archived ones included, is refused with how many tasks to move first. It used to move them to the first column.
+- **Workflows**: an agent creating a task in a step always names the column. Left out, the tool answers with every board of the project and its columns; the step's instructions carry the same list.
+- For operators: the release migrates every board to the project model in eight migrations, `20261218111755` to `20261218111818`, and keeps every task's number and column. To roll back, stop the new pods, then run the down migrations with the new image, newest first: `bin/rails db:migrate:down VERSION=…` for `20261218111818`, `20261218111815`, `20261218111812`, `20261218111808`, `20261218111805`, `20261218111802`, `20261218111758`, `20261218111755`. They glue each project's boards into its first board. Then deploy the previous images.
+
 ### Changed
 
+- **Tasks**: task fields are set in a Task fields card on the project's Settings page instead of from the board toolbar; members who may only view the project see them there read-only. The board page is titled Boards.
 - **Sign-in & onboarding**: the product tour tells one story: you set up a small assistant that researches a company and makes a one-page profile. It opens with a welcome, walks the project's sidebar while the agents work, opens the finished one-pager on the card, and ends with what to do next. Its 13 steps count as 13, buttons do the drag and the typing for you, and popovers no longer cover what they point at.
 - **Templates**: a click anywhere on a template's card in the catalog opens the template, not only its name.
 - **Sign-in & onboarding**: Getting started says how long the tour takes and what it builds, and marks a finished tour as **Completed** with **Replay tour**.

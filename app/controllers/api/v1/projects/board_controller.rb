@@ -4,8 +4,12 @@ module Api
   module V1
     module Projects
       class BoardController < ApplicationController
+        def show
+          render json: BoardResource.new(resolved_board, params: { include_columns: true }).to_h
+        end
+
         def create
-          if current_project.board.present?
+          if current_project.boards.exists?
             head :unprocessable_entity
             return
           end
@@ -13,21 +17,23 @@ module Api
           if params[:board][:preset].present?
             create_from_preset
           else
-            board = current_project.build_board(board_params)
-            board.save!
+            board = ::Board.create_from_columns(project: current_project, columns: [])
             render json: BoardResource.new(board).to_h, status: :created
           end
         end
 
         def update
-          board = current_project.board || raise(ActiveRecord::RecordNotFound)
+          board = resolved_board
           board.update!(board_params)
           render json: BoardResource.new(board).to_h
         end
 
         def destroy
-          board = current_project.board || raise(ActiveRecord::RecordNotFound)
-          board.destroy
+          board = resolved_board
+          raise Boards::LastBoard if current_project.boards.where.not(id: board.id).none?
+
+          board.destroy!
+          BoardRefresh.request_project(current_project)
           head :no_content
         end
 
@@ -40,12 +46,15 @@ module Api
             return
           end
 
-          board = ::Board.create_from_preset(
-            project: current_project,
-            preset_key: preset_key,
-            name: params[:board][:name]
-          )
+          board = ::Board.create_from_preset(project: current_project, preset_key: preset_key)
           render json: BoardResource.new(board).to_h, status: :created
+        end
+
+        # `board` names the board by key (`?board=DEV`); on create and update it is
+        # the attributes object instead, which names none.
+        def resolved_board
+          key = params[:board]
+          Boards::Resolver.new(current_project).require!(key.is_a?(String) ? key : nil)
         end
 
         def board_params

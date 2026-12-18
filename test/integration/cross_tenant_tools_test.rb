@@ -204,8 +204,8 @@ class CrossTenantToolsTest < ActiveSupport::TestCase
       config_items: ConfigItem.unscoped.where(project_id: project.id).count,
       repositories: Repository.unscoped.where(project_id: project.id).count,
       assets: Asset.unscoped.where(project_id: project.id).count,
-      columns: BoardColumn.where(board_id: world[:column].board_id).count,
-      tasks: BoardTask.unscoped.where(board_id: world[:column].board_id).count,
+      columns: BoardColumn.where(project_id: world[:column].project_id).count,
+      tasks: BoardTask.unscoped.where(project_id: world[:column].project_id).count,
       triggers: TriggerBinding.where(project_id: project.id).count,
       column_bindings: ColumnWorkflowBinding.where(board_column_id: world[:column].id).count,
       collaborators: ProjectCollaborator.where(project_id: project.id).count
@@ -246,7 +246,7 @@ class CrossTenantToolsTest < ActiveSupport::TestCase
       agent: create(:agent, scope: project, name: "#{tag}_agent", title: "#{tag} agent"),
       asset: create(:asset, scope: project, created_by: user, name: "#{tag}.md"),
       column: column,
-      task: create(:board_task, board: board, board_column: column, title: "#{tag} task"),
+      task: create(:board_task, board_column: column, title: "#{tag} task"),
       trigger: create(:trigger_binding, project: project, workflow: workflow, created_by: user, name: "#{tag} trigger"),
       column_binding: ColumnWorkflowBinding.create!(board_column: column, workflow: workflow, created_by: user),
       tool_result: create(:tool_result, tool: tool, terminal_session: session, error: "#{tag} error")

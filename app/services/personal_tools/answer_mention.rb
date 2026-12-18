@@ -17,11 +17,8 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :update?, policy: Api::V1::Projects::Board::Task::MentionsPolicy, project: project)
-      board = project.board
-      return error("Project #{project.id} has no board") unless board
-
-      mention = TaskCommentMention.of_board(board).find_by(id: params[:mention_id])
+      authorize!(project, :update?, policy: Api::V1::Projects::Board::Task::MentionsPolicy, project: project)
+      mention = TaskCommentMention.of_project(project).find_by(id: params[:mention_id])
       return error("Mention #{params[:mention_id]} not found in project #{project.id}") unless mention
       return error("Mention #{mention.id} was already answered by #{mention.answered_by_name}") if mention.answered?
       unless mention.answerable_by?(user)
@@ -31,7 +28,7 @@ module PersonalTools
       mention.answer!(by: user, resolution: "answered")
       task = mention.task_comment.board_task
       task.touch
-      row = TaskComments::MentionList.new(board, state: "all", task: task).rows.find { |r| r[:id] == mention.id }
+      row = TaskComments::MentionList.new(project, state: "all", task: task).rows.find { |r| r[:id] == mention.id }
       success(project_id: project.id, mention: row)
     end
   end

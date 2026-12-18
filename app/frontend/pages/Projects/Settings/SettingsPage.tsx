@@ -36,8 +36,10 @@ import { zod4Resolver as zodResolver } from 'mantine-form-zod-resolver';
 import { useState } from 'react';
 import { z } from 'zod';
 
+import type BoardField from 'types/generated/BoardField';
 import type TaskBudgetDefault from 'types/generated/TaskBudgetDefault';
 
+import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
 import type { ProjectVisibility } from 'shared/lib/projectVisibility';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { companyProjectPath, companyProjectSettingsPath, companyProjectsPath } from 'shared/routes';
@@ -51,6 +53,7 @@ import { ProjectVisibilityCard } from './ProjectVisibilityCard';
 import { ProjectWorkersSection } from './ProjectWorkersSection';
 import classes from './SettingsPage.module.css';
 import { TaskBudgetDefaultCard } from './TaskBudgetDefaultCard';
+import { TaskFieldsCard } from './TaskFieldsCard';
 
 const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English' },
@@ -150,8 +153,11 @@ type Props = {
   project: ProjectSettings;
   concurrency: Concurrency;
   taskBudgetDefaults?: TaskBudgetDefault[];
+  boardFields?: BoardField[];
   ownership?: Ownership;
 };
+
+const NO_FIELDS: BoardField[] = [];
 
 function avatarInitials(name: string): string {
   return name
@@ -163,8 +169,15 @@ function avatarInitials(name: string): string {
 }
 
 const SettingsPage = () => {
-  const { project, concurrency, taskBudgetDefaults = [], ownership = NO_OWNERSHIP_TRANSFER } = usePage<Props>().props;
+  const {
+    project,
+    concurrency,
+    taskBudgetDefaults = [],
+    boardFields = NO_FIELDS,
+    ownership = NO_OWNERSHIP_TRANSFER,
+  } = usePage<Props>().props;
   const pageErrors = usePage().props.errors;
+  const { canExecute } = useProjectPermissions();
 
   const form = useForm({
     initialValues: {
@@ -423,6 +436,7 @@ const SettingsPage = () => {
             </form>
           </Card>
           <TaskBudgetDefaultCard projectId={project.id} defaults={taskBudgetDefaults} error={pageErrors?.taskBudgets} />
+          <TaskFieldsCard projectId={project.id} fields={boardFields} canEdit={canExecute} />
           {concurrency.split && <ProjectWorkersSection projectId={project.id} concurrency={concurrency} />}
         </div>
 

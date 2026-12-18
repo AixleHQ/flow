@@ -45,7 +45,7 @@ module Trackers
 
         import_one(ref, attachment, budget, taken, &block)
       end
-      @task.board.touch if @task && results.any? { |r| r.status == :copied }
+      BoardRefresh.request_columns(@task.board_column_id) if @task && results.any? { |r| r.status == :copied }
       results
     end
 

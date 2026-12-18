@@ -53,7 +53,7 @@ class ProjectResource < ApplicationResource
     if project.respond_to?(:cached_board_tasks_count)
       project.cached_board_tasks_count.to_i
     else
-      project.board&.board_tasks&.count || 0
+      project.board_tasks.count
     end
   end
 
