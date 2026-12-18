@@ -1037,6 +1037,38 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
     assert_equal({ page.id => "edit" }, SessionConfigResolver.resolve(session.reload)[:page_inputs])
   end
 
+  # --- Tool limits (docs/design/mcp-step-tool-allowlist.md §4.1) ---
+
+  test "a step session starts with the tools every route's limit allows" do
+    tracker = create(:mcp_server, :custom, scope: @project, transport: :http, url: "https://tracker.example.com/mcp")
+    docs = create(:mcp_server, :custom, scope: @project, transport: :http, url: "https://docs.example.com/mcp")
+    session = build_workflow_session(step_mcp_server_ids: [ tracker.id, docs.id ],
+                                     workflow_config: { "base_mcp_server_ids" => [ tracker.id ] })
+    session.step_run.step.update!(mcp_tool_limits: { tracker.id => %w[search_issues update_issue] })
+    session.step_run.workflow_run.workflow.update!(config: { "base_mcp_server_ids" => [ tracker.id ],
+                                                             "base_mcp_tool_limits" => { tracker.id => %w[search_issues get_issue] } })
+
+    limits = SessionConfigResolver.resolve(session.reload)[:mcp_tool_limits]
+
+    assert_equal({ tracker.id.to_s => %w[search_issues] }, limits)
+  end
+
+  test "a server every project resource brings has no limit unless a route to it carries one" do
+    tracker = create(:mcp_server, :custom, scope: @project, transport: :http, url: "https://tracker.example.com/mcp")
+    session = build_workflow_session(workflow_config: { "inherit_all_project_resources" => true })
+
+    resolved = SessionConfigResolver.resolve(session)
+
+    assert_includes resolved[:mcp_server_ids], tracker.id
+    assert_equal({}, resolved[:mcp_tool_limits])
+  end
+
+  test "an interactive session keeps the limits it was set up with" do
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, mcp_tool_limits: { 9 => %w[a] })
+
+    assert_equal({ "9" => %w[a] }, SessionConfigResolver.resolve(session)[:mcp_tool_limits])
+  end
+
   private
 
   def project_assets(count)

@@ -325,6 +325,46 @@ an operator registered by hand when the server does not allow that.
 - Every credential records who connected it, and is only ever sent to the
   origin it was issued for.
 
+## Limiting a step to some tools
+
+A step, a workflow's base list or an interactive session can limit a remote MCP
+server to some of its tools, for example only the tools that read. Flow
+enforces the limit: each session reaches its remote servers through Flow's MCP
+proxy, which leaves the other tools out of the agent's tool list and refuses a
+call to one of them. The agent never holds the server's credential, so it has no
+other way to reach the server.
+
+- Open the limit with the button next to the server under **MCP Servers**: in
+  the step editor, on the workflow's **Base Resources**, or in a new session.
+  Choose **Only the tools chosen** and check the tools. Each tool's description
+  is behind **Description**.
+- The picker offers the tool list Flow last read from the server. **Read the
+  tool list** asks the server now, with the credential a session would use:
+  your own connection for a per-user OAuth server, the project's for a shared
+  one. Connecting an OAuth server also offers **Connect and read tools**. Flow
+  reads the list only when someone asks, never in the background.
+- Without a list, type the names as the server gives them (`search_issues`, not
+  `mcp__sentry__search_issues`), or have an agent that has the server fill the
+  limit through your personal MCP: `update_workflow_step` takes
+  `mcp_tool_limits`, `update_workflow` takes `base_mcp_tool_limits`.
+- A step's limit narrows the workflow's: the step may call only a tool both
+  allow. A server neither limits gets every tool. With no tool chosen, the step
+  gets none of the server's tools.
+- A session keeps the limits it started with. A change applies from the next
+  session.
+- A refused call returns an error that tells the agent not to work around it.
+  Say in the step's instructions what the agent does then, for example: report
+  the refusal and stop.
+- Only a server on the `http` transport takes a limit. A `stdio` server runs
+  inside the agent's container, next to its credential, so Flow cannot limit
+  it: host it as a remote server instead. A legacy `sse` server takes none
+  either.
+- Limits stay with the step: saving a server list keeps the limit of every
+  server that stays on it, and duplicates, drafts, reverts and templates carry
+  them.
+- A deployment that runs no MCP proxy (`MCP_PROXY_URL` unset) leaves a limited
+  server out of the session altogether rather than give it every tool.
+
 ## URL safety
 
 Custom HTTP/SSE servers are validated against SSRF: the URL must be

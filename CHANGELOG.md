@@ -13,6 +13,11 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Workflows**: a step can be limited to some tools of a remote MCP server, for example only the tools that read, and Flow refuses every other tool: the agent does not see it, and a call to it is refused. Set it with the button next to the server under the step's **MCP Servers**, on the workflow's **Base Resources** (a step's limit only narrows the workflow's), or in a new session; agents set it through the personal MCP as `mcp_tool_limits`. The picker lists the server's tools with their descriptions, read when you ask: **Read the tool list**, or **Connect and read tools** when you connect an OAuth server. A server that runs inside the container (`stdio`) cannot be limited.
+- **Connectors**: agents reach remote MCP servers through Flow's MCP proxy, which holds the servers' credentials, so none is written into an agent's container any more. Operators: run the new `flow-mcp-proxy` image and set `MCP_PROXY_URL` and `MCP_PROXY_INTERNAL_TOKEN` on web and the worker (see Configuration). Without the proxy, sessions get server credentials as before, and a server with a tool limit is left out of the session.
+
 ### Changed
 
 - **Sign-in & onboarding**: the product tour tells one story: you set up a small assistant that researches a company and makes a one-page profile. It opens with a welcome, walks the project's sidebar while the agents work, opens the finished one-pager on the card, and ends with what to do next. Its 13 steps count as 13, buttons do the drag and the typing for you, and popovers no longer cover what they point at.

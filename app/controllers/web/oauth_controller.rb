@@ -192,7 +192,14 @@ class Web::OauthController < Web::ApplicationController
       token_response: resp,
       identity: identity
     )
-    redirect_to return_to, notice: "Connected"
+    return redirect_to(return_to, notice: "Connected") unless mcp_server && payload.dig("context", "read_tools")
+
+    read = MCP::ToolCatalog.fetch!(mcp_server, user: current_user)
+    if read.ok?
+      redirect_to return_to, notice: "Connected. Read #{helpers.pluralize(mcp_server.reload.tool_catalog.size, "tool")} of #{mcp_server.name}."
+    else
+      redirect_to return_to, notice: "Connected", alert: "The tool list of #{mcp_server.name} could not be read: #{read.error}"
+    end
   rescue Oauth::Refusal => e
     redirect_to safe_return_to(payload&.dig("return_to")), alert: e.message
   rescue Oauth::TokenExchangeError, Encryptable::DecryptionError => e
@@ -252,7 +259,10 @@ class Web::OauthController < Web::ApplicationController
       return_to: safe_return_to(params[:return_to]),
       code_verifier: code_verifier,
       resource: result.resource,
-      oauth_client_id: result.oauth_client.id
+      oauth_client_id: result.oauth_client.id,
+      # The member's consent to read the server's tool list with this connection, for
+      # tool limits (docs/design/mcp-step-tool-allowlist.md §4.1).
+      context: (params[:read_tools] == "1" ? { "read_tools" => true } : nil)
     )
 
     scope = result.scopes || result.oauth_client.scopes

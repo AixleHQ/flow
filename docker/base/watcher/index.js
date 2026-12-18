@@ -679,19 +679,26 @@ function checkAuthComplete(configContent, requiredKeys = AUTH_REQUIRED_KEYS) {
  * on an internal hop, the agent container forwards 127.0.0.1:<port> to it, so the URL
  * the CLI is given is a loopback one and the bytes still go to the same place.
  *
- * Inert unless MCP_FORWARD_PORT and MCP_FORWARD_TARGET are both set, so only the
- * runtimes that need it pay for it.
+ * Two forwards: MCP_FORWARD_* to the platform's own MCP server, and MCP_PROXY_FORWARD_*
+ * to the MCP proxy that the session's remote MCP servers are reached through. Each is
+ * inert unless its port and target are both set, so only the runtimes that need it pay
+ * for it.
  */
-function startMcpForwarder() {
-  const port = parseInt(process.env.MCP_FORWARD_PORT || '', 10);
-  const target = (process.env.MCP_FORWARD_TARGET || '').trim();
+function startMcpForwarders() {
+  startMcpForwarder('MCP_FORWARD_PORT', 'MCP_FORWARD_TARGET');
+  startMcpForwarder('MCP_PROXY_FORWARD_PORT', 'MCP_PROXY_FORWARD_TARGET');
+}
+
+function startMcpForwarder(portVariable, targetVariable) {
+  const port = parseInt(process.env[portVariable] || '', 10);
+  const target = (process.env[targetVariable] || '').trim();
   if (!port || !target) return;
 
   const separator = target.lastIndexOf(':');
   const targetHost = target.slice(0, separator);
   const targetPort = parseInt(target.slice(separator + 1), 10);
   if (!targetHost || !targetPort) {
-    log.error(`MCP forwarder: cannot parse MCP_FORWARD_TARGET "${target}"`);
+    log.error(`MCP forwarder: cannot parse ${targetVariable} "${target}"`);
     return;
   }
 
@@ -874,7 +881,7 @@ function handleUpload(req, res) {
  * Main server setup
  */
 function startServer() {
-  startMcpForwarder();
+  startMcpForwarders();
   http.createServer(handleUpload).listen(UPLOAD_PORT, HOST, () => log.info(`Upload server on ${HOST}:${UPLOAD_PORT}`));
   const server = http.createServer(handleRequest);
   const { WebSocketServer } = require('ws');

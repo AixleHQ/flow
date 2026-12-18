@@ -110,6 +110,20 @@ class Templates::ValidatorTest < ActiveSupport::TestCase
     assert_includes errors, "triggers[0] column: unknown key nowhere"
   end
 
+  test "a tool limit names a server on the same list" do
+    errors = errors_for do |d|
+      workflow = d["workflows"].first
+      server = d["mcp_servers"].first["key"]
+      workflow["base"]["mcp_servers"] = [ server ]
+      workflow["base"]["mcp_tool_limits"] = { server => [ "search_issues" ], "ghost" => [ "read" ] }
+      workflow["steps"].first["mcp_tool_limits"] = { server => [ "search_issues" ] }
+    end
+
+    assert_includes errors, "workflow delivery base.mcp_tool_limits: unknown key ghost"
+    assert_includes errors, "workflow delivery step design mcp_tool_limits: unknown key #{package.definition['mcp_servers'].first['key']}"
+    assert_equal 2, errors.count { |error| error.include?("mcp_tool_limits") }
+  end
+
   test "a chat trigger names its messenger" do
     workflow = package.definition["workflows"].first["key"]
     errors = errors_for do |d|

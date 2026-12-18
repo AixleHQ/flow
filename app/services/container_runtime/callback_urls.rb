@@ -10,6 +10,8 @@ module ContainerRuntime
   # local callback proxy (Runners::Infrastructure::Gateway::Proxy). The names:
   #
   # - `:mcp`: the session's MCP server (`Settings.mcp.server_url`);
+  # - `:mcp_proxy`: the MCP proxy its remote MCP servers are reached through
+  #   (`Settings.mcp.proxy_url`), blank where no proxy is deployed;
   # - `:agent_credential_sync`, `:agent_credential_refresh`: the agent
   #   credential write-back and the refresh broker;
   # - `:git_credentials`: git credentials for GitHub, GitLab and Bitbucket;
@@ -23,6 +25,7 @@ module ContainerRuntime
   module CallbackUrls
     HOSTED = {
       mcp: -> { Settings.mcp.server_url },
+      mcp_proxy: -> { Settings.mcp.proxy_url },
       agent_credential_sync: -> { Settings.agents.credential_sync_url },
       agent_credential_refresh: -> { Settings.agents.credential_refresh_url },
       git_credentials: -> { Settings.git.credentials_url },

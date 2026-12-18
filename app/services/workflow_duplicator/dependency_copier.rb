@@ -59,6 +59,18 @@ class WorkflowDuplicator
       map_ids(ids) { |id| mcp_map.fetch(id) { mcp_map[id] = copy_mcp_server(id) } }
     end
 
+    # A tool limit follows its server onto the copy: a copy without it would be a
+    # step that may call every tool.
+    def map_mcp_tool_limits(limits)
+      limits = MCP::ToolLimit.normalize_map(limits).compact
+      return limits if @project.nil?
+
+      limits.each_with_object({}) do |(id, tools), mapped|
+        copy = mcp_map.fetch(id) { mcp_map[id] = copy_mcp_server(id) }
+        mapped[copy] = tools if copy
+      end
+    end
+
     # Config items are the secrets boundary: the ROW is never copied, so the id
     # cannot be carried either — it would point the copy at another project's
     # vault. Resolve by NAME in the target project instead: an item the target

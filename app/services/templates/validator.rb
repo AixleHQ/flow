@@ -116,10 +116,13 @@ module Templates
         references.each do |field, known|
           unknown_refs(Array(workflow.dig("base", field)), known, "workflow #{workflow['key']} base.#{field}")
         end
+        unknown_refs(workflow.dig("base", "mcp_tool_limits").to_h.keys, Array(workflow.dig("base", "mcp_servers")),
+                     "workflow #{workflow['key']} base.mcp_tool_limits")
         workflow["steps"].each do |step|
           label = "workflow #{workflow['key']} step #{step['key']}"
           unknown_refs(Array(step["agent"]), keys("agents"), "#{label} agent")
           references.each { |field, known| unknown_refs(Array(step[field]), known, "#{label} #{field}") }
+          unknown_refs(step["mcp_tool_limits"].to_h.keys, Array(step["mcp_servers"]), "#{label} mcp_tool_limits")
         end
       end
     end

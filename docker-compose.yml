@@ -313,6 +313,32 @@ services:
     restart: on-failure:5
     attach: false
 
+  # The MCP proxy (docs/design/mcp-step-tool-allowlist.md §4.2): agent containers reach
+  # every remote MCP server of their session through it (Settings.mcp.proxy_url), with
+  # only their session key, and it asks web for the credential and the tool limit on each
+  # request. On the agent network so containers reach it; not published on the host.
+  mcp-proxy:
+    build:
+      context: ./mcp-proxy
+    image: ${MCP_PROXY_IMAGE:-mcp-proxy}
+    environment:
+      MCP_PROXY_LISTEN: 0.0.0.0:8080
+      MCP_PROXY_ADMIN_LISTEN: 127.0.0.1:9090
+      MCP_PROXY_RAILS_URL: http://web:${PORT:-4000}
+      # The development fallback of Settings.mcp.proxy_internal_token: the same value.
+      MCP_PROXY_INTERNAL_TOKEN: ${MCP_PROXY_INTERNAL_TOKEN:-mcp-proxy-development-internal-token}
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9090/readyz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [ default, agents ]
+    restart: on-failure:5
+    attach: false
+
   # The pages service (docs/design/interactive-pages.md §6.2): serves every host of the
   # pages domain, a subdomain of localhost here, which resolves to loopback without DNS.
   # Only with the `pages` profile. It reads the files the app's Shrine store writes under

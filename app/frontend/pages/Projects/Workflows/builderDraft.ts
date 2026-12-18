@@ -1,5 +1,7 @@
 import type { Step, SubStep, Workflow } from '@/types/generated';
 
+import { listedLimits } from 'shared/resources/mcp-servers/toolLimits';
+
 import type { Selection } from './SessionTreeNav';
 
 // The builder edits a local draft of the whole workflow and saves it in one
@@ -41,6 +43,7 @@ export function draftStep(steps: Step[], name: string): Step {
     requiredAgentRuntime: null,
     toolIds: [],
     mcpServerIds: [],
+    mcpToolLimits: {},
     skillIds: [],
     configItemIds: [],
     awsOidcRoleIds: [],
@@ -97,7 +100,10 @@ export function aggregatePayload(workflow: Workflow, sortedSteps: Step[]) {
     name: workflow.name,
     description: workflow.description ?? '',
     runnerId: workflow.runnerId ?? null,
-    config: Object.fromEntries(Object.entries(CONFIG_KEYS).map(([key, field]) => [key, workflow[field]])),
+    config: Object.fromEntries([
+      ...Object.entries(CONFIG_KEYS).map(([key, field]) => [key, workflow[field]]),
+      ['base_mcp_tool_limits', listedLimits(workflow.baseMCPToolLimits, workflow.baseMCPServerIds)],
+    ]),
     steps: sortedSteps.map((step) => ({
       id: isDraftId(step.id) ? null : step.id,
       key: stepKey(step.id),
@@ -118,6 +124,7 @@ export function aggregatePayload(workflow: Workflow, sortedSteps: Step[]) {
       outputAssetSpecs: step.outputAssetSpecs,
       toolIds: step.toolIds,
       mcpServerIds: step.mcpServerIds,
+      mcpToolLimits: listedLimits(step.mcpToolLimits, step.mcpServerIds),
       skillIds: step.skillIds,
       assetIds: step.assetIds,
       repositoryIds: step.repositoryIds,

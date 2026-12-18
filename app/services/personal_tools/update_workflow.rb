@@ -23,8 +23,12 @@ module PersonalTools
             items: { type: "integer" }
       param :base_mcp_server_ids, type: :array,
             description: "MCP server ids available to every step of this workflow. Replaces the whole list — " \
-                         "read the current value with get_workflow first.",
+                         "read the current value with get_workflow first. A server that stays on the list keeps its tool limit.",
             items: { type: "integer" }
+      param(:base_mcp_tool_limits, type: :object,
+                                   description: "#{MCP::ToolLimit.param_doc('base_mcp_server_ids', 'get_workflow')} " \
+                                                "A step's own limit on the same server narrows it further.")
+        .merge!(MCP::ToolLimit::LIMITS_SCHEMA)
       param :base_config_item_ids, type: :array,
             description: "Config item ids (secrets / environment variables) every step of this workflow " \
                          "may read with get_config_item. Attach a credential here instead of writing it " \
@@ -104,6 +108,12 @@ module PersonalTools
       attrs = ATTRS.each_with_object({}) { |k, h| h[k] = params[k] if params.key?(k) }
       config = CONFIG_ATTRS.each_with_object({}) { |k, h| h[k] = Array(params[k]).map(&:to_i) if params.key?(k) }
       CONFIG_FLAGS.each { |k| config[k] = ActiveModel::Type::Boolean.new.cast(params[k]) if params.key?(k) }
+      if params.key?(:base_mcp_tool_limits)
+        refusal = MCP::ToolLimit.unlimitable_error(params[:base_mcp_tool_limits])
+        return error(refusal) if refusal
+
+        config[:base_mcp_tool_limits] = params[:base_mcp_tool_limits]
+      end
       return error("No fields to update") if attrs.empty? && config.empty?
 
       Versions.save!(workflow, actor: version_actor, base_version: base_version) do
@@ -114,6 +124,7 @@ module PersonalTools
       success(id: workflow.id, name: workflow.name, description: workflow.description,
               base_tool_ids: workflow.base_tool_ids, base_skill_ids: workflow.base_skill_ids,
               base_mcp_server_ids: workflow.base_mcp_server_ids,
+              base_mcp_tool_limits: workflow.base_mcp_tool_limits,
               base_repository_ids: workflow.base_repository_ids,
               base_config_item_ids: workflow.base_config_item_ids,
               base_aws_oidc_role_ids: workflow.base_aws_oidc_role_ids,

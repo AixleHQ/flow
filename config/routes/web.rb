@@ -214,6 +214,10 @@ namespace :api, defaults: { format: :json } do
         resources :holders, only: :show, param: :route_token
         resources :checks, only: :create
       end
+      # The MCP proxy's authorization of each request (docs/design/mcp-step-tool-allowlist.md §4.2).
+      namespace :mcp_proxy do
+        resources :authorizations, only: :create
+      end
       # The `pages` service's calls (docs/design/interactive-pages.md §6.2).
       resources :pages, only: :show, param: :public_id do
         member do
@@ -301,6 +305,12 @@ namespace :api, defaults: { format: :json } do
         # Chat channels connected to the project's company, and the codes that connect them.
         resources :chat_channels, only: %i[index destroy]
         resources :chat_connect_codes, only: %i[create show]
+
+        resources :mcp_servers, only: [] do
+          scope module: :mcp_servers do
+            resource :tool_catalog, only: %i[show create]
+          end
+        end
 
         resources :workflows, only: %i[show update destroy] do
           scope module: :workflows do

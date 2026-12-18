@@ -505,6 +505,23 @@ module Agents
       assert_equal URI.parse(Settings.mcp.server_url).then { |u| "#{u.host}:#{u.port}" }, env["MCP_FORWARD_TARGET"]
     end
 
+    test "default_env_vars forwards a second loopback port to the MCP proxy" do
+      session = build(:terminal_session, agent_type: "kiro_cli", route_token: "tok-1")
+      callbacks = hosted_callbacks.merge(mcp_proxy: "http://mcp-proxy:8080/mcp/proxy")
+
+      env = @adapter.default_env_vars(session, callbacks: callbacks)
+
+      assert_equal "4012", env["MCP_PROXY_FORWARD_PORT"]
+      assert_equal "mcp-proxy:8080", env["MCP_PROXY_FORWARD_TARGET"]
+    end
+
+    test "a server reached through the MCP proxy gets the proxy's loopback port" do
+      Settings.mcp.stubs(:proxy_url).returns("http://mcp-proxy:8080/mcp/proxy")
+
+      assert_equal "http://localhost:4012/mcp/proxy/7", @adapter.send(:loopback_url, "http://mcp-proxy:8080/mcp/proxy/7")
+      assert_equal "http://localhost:4002/action_mcp", @adapter.send(:loopback_url, "http://web:4002/action_mcp")
+    end
+
     test "the proxy logs Kiro's own traffic, not the agent's AWS calls" do
       assert_equal "kiro.dev", @adapter.mitm_env["MITM_TRACKED_DOMAINS"]
     end

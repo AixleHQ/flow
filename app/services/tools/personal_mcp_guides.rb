@@ -575,6 +575,13 @@ module Tools
             list_mcp_servers, and read a skill's content with `get_skill` before
             deciding). Check the workflow's `base_*` lists in `get_workflow` first:
             those already apply to every step, so don't re-attach them here.
+          - `mcp_tool_limits` holds a step to some tools of a remote MCP server:
+            `{ "<server id>": ["search_crm_objects", "get_crm_object"] }`, with the
+            names exactly as the server's own tools/list gives them. The agent sees
+            only those tools, and a call to any other is refused. Ask the person which
+            tools the step needs; when you have the server yourself, list its tools
+            and propose the names. Say in the instructions what the agent does when
+            a call is refused (for example, report it and stop).
           - `depends_on_step_ids` builds the DAG: a step runs after every step it
             depends on. A step can't be deleted while others depend on it.
           - `allow_non_interactive` lets the step run unattended. Every step needs it

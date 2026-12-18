@@ -37,6 +37,7 @@ import { StatusBadge, type StatusTone } from 'shared/ui/StatusBadge';
 import { ConnectorCatalogModal } from '../connectors/ConnectorCatalogModal';
 
 import { ConnectorUpdateModal } from './ConnectorUpdateModal';
+import { ConnectServerModal } from './ConnectServerModal';
 import { DeleteMcpServerModal } from './DeleteMcpServerModal';
 import { McpServerFormModal } from './McpServerFormModal';
 import { driftedServers } from './serverHealth';
@@ -113,6 +114,7 @@ export function McpServersContent({
   // that looks like it ignored the click. The state is never cleared on purpose
   // — the browser navigating away is what ends it.
   const [connectingId, setConnectingId] = useState<number | null>(null);
+  const [connectAsk, setConnectAsk] = useState<MCPServer | null>(null);
   const [updateServer, setUpdateServer] = useState<MCPServer | null>(null);
   const catalogAvailable = !!connectorsPath && !!connectors;
 
@@ -374,10 +376,7 @@ export function McpServersContent({
                             loading={connectingId === server.id}
                             loaderProps={{ type: 'dots' }}
                             disabled={connectingId !== null && connectingId !== server.id}
-                            onClick={() => {
-                              setConnectingId(server.id);
-                              postNavigate(`/oauth/mcp/${server.id}/connect`, { return_to: basePath });
-                            }}
+                            onClick={() => setConnectAsk(server)}
                           >
                             {server.oauthStatus === 'error' || server.oauthStatus === 'expiring'
                               ? 'Reconnect'
@@ -446,6 +445,18 @@ export function McpServersContent({
         basePath={basePath}
       />
       <ToolDriftModal server={driftServer} basePath={basePath} onClose={() => setDriftServer(null)} />
+      <ConnectServerModal
+        server={connectAsk}
+        onClose={() => setConnectAsk(null)}
+        onConnect={(server, readTools) => {
+          setConnectAsk(null);
+          setConnectingId(server.id);
+          postNavigate(`/oauth/mcp/${server.id}/connect`, {
+            return_to: basePath,
+            ...(readTools ? { read_tools: '1' } : {}),
+          });
+        }}
+      />
       <ConnectorUpdateModal server={updateServer} basePath={basePath} onClose={() => setUpdateServer(null)} />
       {catalogAvailable && (
         <ConnectorCatalogModal

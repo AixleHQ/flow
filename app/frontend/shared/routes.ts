@@ -473,6 +473,11 @@ export function apiV1InternalRunnerRelayChecksPath(options?: object): string {
   return "/" + "api" + "/" + "v1" + "/" + "internal" + "/" + "runner_relay" + "/" + "checks" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
+/** /api/v1/internal/mcp_proxy/authorizations(.:format) */
+export function apiV1InternalMCPProxyAuthorizationsPath(options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "internal" + "/" + "mcp_proxy" + "/" + "authorizations" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
 /** /api/v1/internal/pages/:public_id/unlock(.:format) */
 export function unlockApiV1InternalPagePath(public_id: ScalarType, options?: object): string {
   return "/" + "api" + "/" + "v1" + "/" + "internal" + "/" + "pages" + "/" + public_id + "/" + "unlock" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["public_id","format"]);
@@ -686,6 +691,11 @@ export function apiV1ProjectChatConnectCodesPath(project_id: ScalarType, options
 /** /api/v1/projects/:project_id/chat_connect_codes/:id(.:format) */
 export function apiV1ProjectChatConnectCodePath(project_id: ScalarType, id: ScalarType, options?: object): string {
   return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "chat_connect_codes" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","id","format"]);
+}
+
+/** /api/v1/projects/:project_id/mcp_servers/:mcp_server_id/tool_catalog(.:format) */
+export function apiV1ProjectMCPServerToolCatalogPath(project_id: ScalarType, mcp_server_id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "mcp_servers" + "/" + mcp_server_id + "/" + "tool_catalog" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","mcp_server_id","format"]);
 }
 
 /** /api/v1/projects/:project_id/workflows/:workflow_id/steps/reorder(.:format) */

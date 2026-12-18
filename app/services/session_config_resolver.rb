@@ -29,6 +29,7 @@ class SessionConfigResolver
       tool_ids: resolve_tool_ids,
       skill_ids: resolve_skill_ids,
       mcp_server_ids: resolve_mcp_server_ids,
+      mcp_tool_limits: resolve_mcp_tool_limits,
       config_item_ids: resolve_config_item_ids,
       aws_oidc_role_ids: resolve_aws_oidc_role_ids,
       google_role_ids: resolve_google_role_ids,
@@ -309,6 +310,14 @@ class SessionConfigResolver
     ids += workflow&.base_mcp_server_ids || []
     ids += step&.mcp_server_ids || []
     ids.uniq
+  end
+
+  # The tool limits the session starts with: every route that carries one narrows,
+  # and a server brought by `inherit_all_project_resources` alone has none.
+  def resolve_mcp_tool_limits
+    return session.mcp_tool_limits.to_h if standalone_session?
+
+    MCP::ToolLimit.combine(resolve_mcp_server_ids, workflow&.base_mcp_tool_limits || {}, step&.mcp_tool_limits || {})
   end
 
   def resolve_repository_ids

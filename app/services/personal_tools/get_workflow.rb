@@ -29,6 +29,7 @@ module PersonalTools
               draft_workflow_id: workflow.open_draft&.id, draft_of_workflow_id: workflow.draft_of_id,
               base_tool_ids: workflow.base_tool_ids, base_skill_ids: workflow.base_skill_ids,
               base_mcp_server_ids: workflow.base_mcp_server_ids,
+              base_mcp_tool_limits: workflow.base_mcp_tool_limits,
               base_repository_ids: workflow.base_repository_ids,
               base_config_item_ids: workflow.base_config_item_ids,
               base_aws_oidc_role_ids: workflow.base_aws_oidc_role_ids,
@@ -54,6 +55,7 @@ module PersonalTools
         instructions: step.instructions,
         agent: step.agent && { id: step.agent.id, title: step.agent.title },
         tool_ids: step.tool_ids, skill_ids: step.skill_ids, mcp_server_ids: step.mcp_server_ids,
+        mcp_tool_limits: step.mcp_tool_limits,
         repository_ids: step.repository_ids,
         depends_on_step_ids: step.depends_on_step_ids,
         sub_steps: step.sub_steps.reject(&:deleted_at).map { |ss|

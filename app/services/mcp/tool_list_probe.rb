@@ -26,6 +26,7 @@ module MCP
   # so rather than implying a check happened.
   class ToolListProbe
     CONNECT_TIMEOUT = 10
+    DESCRIPTION_LIMIT = 4_000
 
     # status:
     #   :ok           — tools listed
@@ -47,12 +48,26 @@ module MCP
     end
 
     def call
+      probe { |tools| fingerprint(tools) }
+    end
+
+    # Each tool's name and description, for the tool limit picker
+    # (docs/design/mcp-step-tool-allowlist.md §4.1). Unlike the snapshot, this keeps
+    # text the server controls: it is shown as plain text to the people who edit a
+    # limit and never reaches an agent from Flow.
+    def catalog
+      probe { |tools| describe(tools) }
+    end
+
+    private
+
+    def probe
       return unsupported if @server.transport_stdio?
       return failure("Server has no URL") if @server.url.blank?
       return failure(url_errors.join(", ")) if url_errors.any?
       return unauthorized if needs_token_but_has_none?
 
-      Result.new(status: :ok, tools: fingerprint(list_tools))
+      Result.new(status: :ok, tools: yield(list_tools))
     rescue StandardError, LoadError => e
       # LoadError is caught alongside StandardError (it descends from
       # ScriptError, so it would otherwise escape) because the gem `require`s
@@ -77,8 +92,6 @@ module MCP
         failure("#{e.class}: #{e.message}")
       end
     end
-
-    private
 
     # Connected to the address the URL was vetted against (SafeHttp), not to a
     # second lookup of the name.
@@ -110,6 +123,12 @@ module MCP
           "schema_digest" => digest(tool.input_schema)
         }
       }.sort_by { |t| t["name"] }
+    end
+
+    def describe(tools)
+      Array(tools).map { |tool|
+        { "name" => tool.name.to_s, "description" => tool.description.to_s.truncate(DESCRIPTION_LIMIT) }
+      }.uniq { |t| t["name"] }.sort_by { |t| t["name"] }
     end
 
     def digest(value)

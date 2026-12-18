@@ -329,6 +329,9 @@ class MCPServer < ApplicationRecord
       self[field] = {}
       @secret_maps&.delete(field)
     end
+    # The tool list read for limits described the old destination's server.
+    self.tool_catalog = []
+    self.tool_catalog_at = nil
     @destination_moved = true
   end
 

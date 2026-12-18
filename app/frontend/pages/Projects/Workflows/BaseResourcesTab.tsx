@@ -17,6 +17,8 @@ import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { integrationLabel } from 'shared/lib/integrationLabel';
 import { type ToolGroup } from 'shared/lib/toolPicker';
 import { attachableTrackers, trackerLabel } from 'shared/lib/trackerLabel';
+import { ToolLimitList } from 'shared/resources/mcp-servers/ToolLimitList';
+import { listedLimits, type LimitableServer } from 'shared/resources/mcp-servers/toolLimits';
 import { RunnerSelect } from 'shared/resources/runners/runnerChoice';
 import { runnerUnusableReason } from 'shared/resources/runners/runnerCopy';
 import type { TrackerOption } from 'shared/resources/triggers/trackerTrigger';
@@ -34,6 +36,7 @@ type BaseResources = Pick<
   | 'baseToolIds'
   | 'baseSkillIds'
   | 'baseMCPServerIds'
+  | 'baseMCPToolLimits'
   | 'baseAssetIds'
   | 'baseRepositoryIds'
   | 'baseConfigItemIds'
@@ -52,7 +55,9 @@ interface BaseResourcesTabProps {
   tools: NamedItem[];
   toolGroups: ToolGroup[];
   skills: NamedItem[];
-  mcpServers: NamedItem[];
+  mcpServers: LimitableServer[];
+  /** For the tool limit picker; null outside a project. */
+  projectId?: number | null;
   assets: AssetPickerItem[];
   repositories: NamedItem[];
   configItems: ConfigItemPicker[];
@@ -79,6 +84,7 @@ export function BaseResourcesTab({
   toolGroups,
   skills,
   mcpServers,
+  projectId = null,
   assets,
   repositories,
   configItems,
@@ -231,7 +237,11 @@ export function BaseResourcesTab({
                 placeholder: 'Select MCP servers…',
                 data: toSelectData(mcpServers),
                 value: toStringArr(workflow.baseMCPServerIds),
-                onChange: (v: string[]) => onWorkflowChange('baseMCPServerIds', toNumberArr(v)),
+                onChange: (v: string[]) => {
+                  const ids = toNumberArr(v);
+                  onWorkflowChange('baseMCPServerIds', ids);
+                  onWorkflowChange('baseMCPToolLimits', listedLimits(workflow.baseMCPToolLimits, ids));
+                },
                 isEmpty: workflow.baseMCPServerIds.length === 0,
                 supersededByInherit: true,
                 emptyHint: 'None added',
@@ -301,6 +311,16 @@ export function BaseResourcesTab({
                       minHeight: 36,
                     },
                   }}
+                />
+              )}
+              {label === 'MCP Servers' && (
+                <ToolLimitList
+                  projectId={projectId}
+                  servers={workflow.baseMCPServerIds.flatMap((id) => mcpServers.filter((server) => server.id === id))}
+                  limits={workflow.baseMCPToolLimits}
+                  onChange={(limits) => onWorkflowChange('baseMCPToolLimits', limits)}
+                  subject="workflow"
+                  readOnly={readOnly}
                 />
               )}
             </Field>
