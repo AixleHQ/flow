@@ -32,6 +32,7 @@ class TriggerEngine
   # A schedule tick skipped because the trigger's last run had not ended
   # (TriggerBinding#skip_while_running?).
   SKIP_PREVIOUS_RUN_ACTIVE = "previous_run_active"
+  CHAT_REPLY_SOURCE = "chat_reply"
 
   class << self
     # Persist a normalized event WITHOUT dispatching.
@@ -81,28 +82,36 @@ class TriggerEngine
     def dispatch_pending(event)
       return [] if event.nil?
 
-      # Atomically claim the event so only one of the inline path / relay routes it.
-      # Accepts a stuck "dispatching" row (a router that died mid-flight, which the
-      # relay re-sweeps past the grace window); route_pending stays idempotent via
-      # the TriggerDispatch dedup_key, so a re-route never double-launches.
+      # Only the router that moves the event from pending to dispatching routes
+      # it. A "dispatching" row whose router died is put back to pending by
+      # OutboxRelay once its claim is older than RELAY_LEASE; a router that
+      # outlives its lease finds the event claimed by another and leaves it be.
+      claimed_at = Time.current
       claimed = TriggerEvent
-        .where(id: event.id, relay_state: %w[pending dispatching])
-        .update_all(relay_state: "dispatching", updated_at: Time.current)
+        .where(id: event.id, relay_state: "pending")
+        .update_all(relay_state: "dispatching", relay_claimed_at: claimed_at, updated_at: claimed_at)
       return [] unless claimed == 1
 
       event.reload
       runs = route_pending(event)
       # A chat provider's file links are needed until every run has its files.
-      data = Chat.provider_for(event)&.scrub(event.data) || event.data
-      event.update!(relay_state: "dispatched", dispatched_at: Time.current, data: data)
+      held_by_me(event, claimed_at).update_all(
+        relay_state: "dispatched", dispatched_at: Time.current, updated_at: Time.current, **Chat.scrubbed_attributes(event)
+      )
       Array(runs).compact
     rescue StandardError => e
+      if claimed_at.nil?
+        Rails.logger.error("[TriggerEngine] dispatch_pending could not claim event ##{event.id}: #{e.message}")
+        return []
+      end
+
       attempts = event.relay_attempts.to_i + 1
       next_state = attempts >= TriggerEvent::RELAY_MAX_ATTEMPTS ? "failed" : "pending"
       # Given up on: the file links it carried are dropped all the same.
-      data = next_state == "failed" ? (Chat.provider_for(event)&.scrub(event.data) || event.data) : event.data
-      event.update_columns(
-        relay_state: next_state, relay_attempts: attempts, data: data,
+      scrubbed = next_state == "failed" ? Chat.scrubbed_attributes(event) : {}
+      held_by_me(event, claimed_at).update_all(
+        relay_state: next_state, relay_attempts: attempts, **scrubbed,
+        relay_claimed_at: nil, next_attempt_at: Time.current + TriggerEvent.relay_backoff(attempts),
         relay_error: e.message.to_s.truncate(250), updated_at: Time.current
       )
       Rails.logger.error("[TriggerEngine] dispatch_pending failed for event ##{event.id} (attempt #{attempts}): #{e.message}")
@@ -117,23 +126,26 @@ class TriggerEngine
       return [] if event.project_id.blank? && event.company_id.blank?
 
       if Chat.connect_request?(event)
-        Chat.answer_connect(event)
+        answer_once(event) { Chat.answer_connect(event) }
         return []
       end
       if Chat.help_request?(event)
-        Chat.answer_help(event)
+        answer_once(event) { Chat.answer_help(event) }
         return []
       end
-      return [] if Chat.answer_command(event)
+      if Chat.command?(event)
+        answer_once(event) { Chat.answer_command(event) }
+        return []
+      end
 
       if Chat.private_request?(event)
-        Chat.answer_private(event)
+        answer_once(event) { Chat.answer_private(event) }
         return []
       end
 
       matched = TriggerBinding.for_event(event).select { |b| b.matches?(event.data) }
       if matched.empty? && Chat.message?(event)
-        Chat.answer_help(event)
+        answer_once(event) { Chat.answer_help(event) }
         return []
       end
 
@@ -481,6 +493,31 @@ class TriggerEngine
     # events carry a stable dedup_key (e.g. Slack event_id) → re-delivery of the
     # same event for the same binding is suppressed. Stable across inline + relay
     # retries for the same event, which is what makes re-dispatch safe.
+    # The event as long as this router's claim still holds it.
+    def held_by_me(event, claimed_at)
+      TriggerEvent.where(id: event.id, relay_state: "dispatching", relay_claimed_at: claimed_at)
+    end
+
+    # The chat answers a message at most once, however often the event is routed,
+    # even by two routers at a time: the ledger row is claimed before answering,
+    # so a router that dies after the claim leaves the message unanswered rather
+    # than answered twice. Answering always ends routing, so one row per event is
+    # enough.
+    def answer_once(event)
+      claim = claim_chat_reply(event)
+      yield if claim
+    rescue StandardError
+      claim&.destroy
+      raise
+    end
+
+    def claim_chat_reply(event)
+      TriggerDispatch.create!(trigger_event: event, source: CHAT_REPLY_SOURCE, status: "replied",
+                              dedup_key: dispatch_dedup_key(event, nil, CHAT_REPLY_SOURCE))
+    rescue ActiveRecord::RecordNotUnique
+      nil
+    end
+
     def dispatch_dedup_key(event, trigger_binding, source)
       base = event.dedup_key.presence || "event:#{event.id}"
       target = trigger_binding ? "binding:#{trigger_binding.id}" : source
