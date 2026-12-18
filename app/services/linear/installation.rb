@@ -6,6 +6,12 @@ module Linear
   # its tokens, and a refresh rotates them. So every connection to the
   # workspace through the app, in any project or company, holds the same grant,
   # and each change to it is written to all of them under one lock.
+  #
+  # The installation acts as one Linear user, the app's, and only connections
+  # that act as that user share its grant. A member can strip actor=app from
+  # the install link and authorize the app as themselves, with no admin's
+  # approval: that grant must neither reach other companies' connections nor
+  # receive the app's.
   class Installation
     def initialize(integration)
       @integration = integration
@@ -61,12 +67,15 @@ module Linear
     private
 
     def scope
-      organization = @integration.settings.to_h["organization_id"].presence
+      settings = @integration.settings.to_h
+      organization = settings["organization_id"].presence
+      actor = settings.dig("tracker_identity", "id").presence
       own = Integration.where(id: @integration.id)
-      return own unless organization
+      return own unless organization && actor
 
       own.or(Integration.where(provider: "linear").where("settings ->> 'auth_mode' = 'oauth'")
-                        .where("settings ->> 'organization_id' = ?", organization))
+                        .where("settings ->> 'organization_id' = ?", organization)
+                        .where("settings -> 'tracker_identity' ->> 'id' = ?", actor))
     end
 
     def expiry(grant)

@@ -1004,8 +1004,11 @@ for.
      new authorization replaces its tokens, so every app connection to a workspace, in any project or
      company, holds the same grant (`Linear::Installation`): a connect hands the new grant to all of
      them, and `Linear::Credential` renews under a lock over all of them, first taking the newest
-     grant any of them holds. There is no sweep. The first build kept a grant per connection, and each
-     connect in one project left the others holding tokens Linear had already replaced. Its events
+     grant any of them holds. Only connections acting as the app's Linear user share it: a member
+     who strips `actor=app` from the install link gets a grant of their own, approved by no admin,
+     which must neither reach other companies nor receive the app's. There is no sweep. The first
+     build kept a grant per connection, and each connect in one project left the others holding
+     tokens Linear had already replaced. Its events
      come from the app's own webhook, which Linear creates for every workspace that installs the
      app: one URL (`/webhooks/trackers/app/linear`), signed with the app's secret, routed by the
      payload's `organizationId` to the `app` subscriptions of that workspace's OAuth connections.

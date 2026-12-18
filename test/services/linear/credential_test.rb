@@ -58,6 +58,9 @@ class Linear::CredentialTest < ActiveSupport::TestCase
     api_key = create(:integration, :linear, :active)
     elsewhere = create(:integration, :linear_oauth, :active)
     elsewhere.update_columns(settings: elsewhere.settings.merge("organization_id" => "another-workspace"))
+    as_a_person = create(:integration, :linear_oauth, :active)
+    as_a_person.update!(credentials_data: as_a_person.credentials_data.merge("expires_at" => 1.day.ago.iso8601))
+    as_a_person.update_columns(settings: as_a_person.settings.merge("tracker_identity" => { "id" => "a-member" }))
     stub_request(:post, TOKEN).with(body: hash_including("refresh_token" => "lin_refresh"))
                               .to_return(status: 200, body: { access_token: "new-token", refresh_token: "rotated", expires_in: 86_399 }.to_json)
 
@@ -70,6 +73,7 @@ class Linear::CredentialTest < ActiveSupport::TestCase
     assert_equal [ "active", "inactive" ], [ refused.status.to_s, pending.status.to_s ]
     assert_equal api_key.credentials_data, api_key.reload.credentials_data
     assert_equal "lin_oauth_token", elsewhere.reload.credentials_data["access_token"]
+    assert_equal "lin_oauth_token", as_a_person.reload.credentials_data["access_token"], "a grant acting as a person is not the app's"
   end
 
   test "a connection whose grant another connection replaced takes the newer grant instead of refreshing" do
