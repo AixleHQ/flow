@@ -342,6 +342,8 @@ namespace :api, defaults: { format: :json } do
         end
 
         resource :board, only: %i[create update destroy], controller: "board"
+        resources :keyed_boards, path: "boards", controller: "boards", param: :key,
+                                 only: %i[index show create update destroy]
         scope module: :board do
           resources :view_presets, only: %i[index create destroy]
           resources :fields, only: %i[index create update destroy] do
@@ -358,6 +360,7 @@ namespace :api, defaults: { format: :json } do
             end
           end
           resources :activities, only: %i[index]
+          resources :moves, only: %i[index]
           resources :tasks do
             collection do
               post :bulk_actions
@@ -823,8 +826,10 @@ scope module: :web, defaults: { format: :html } do
         # Per-user star on the project tiles. Singular: there is at most one
         # favorite per (user, project), and the actor is always current_user.
         resource :favorite, only: %i[create destroy]
+        get "board/map", to: "column_maps#show", as: :board_map
         resource :board, only: %i[show]
-        resources :tasks, only: %i[show], param: :number
+        get "board/:board_key", to: "boards#show", as: :board_by_key
+        resources :tasks, only: %i[index show], param: :number
         resources :template_installs, only: %i[show] do
           resources :setup_items, only: %i[update]
         end
