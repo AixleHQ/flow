@@ -29,11 +29,13 @@ then its tasks are still in the project's **Tasks** list.
   boards, with each board's key and task count. Each board has its own address,
   `…/board/<KEY>`; `…/board` opens the board you opened last. A project with
   one board keeps `…/board`, and its page is titled **Boards**.
-- **New board** (in the title menu, or on the Column map) takes a name, a key
+- **New board** (the button at the top of the board page, the title menu, or
+  the Column map) takes a name, a key
   of 2–5 capital letters or digits (made from the name until you edit it; `MAP`
   is reserved) and its columns: columns the project already has, new ones, or both. Board names and
   keys are unique in the project, and so are column names: a column the
-  project already has is added, not created twice.
+  project already has is added, not created twice. The boards you already have
+  keep their names; rename one in its **Board settings**.
 - **Board settings** (the gear) change a board's name, key and columns. A column
   other boards also show is marked **Also on …**. **Remove from board** takes a
   column off this board only; its tasks stay in the project. Deleting a column

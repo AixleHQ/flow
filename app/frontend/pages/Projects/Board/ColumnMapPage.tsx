@@ -94,7 +94,6 @@ const ColumnMapPage = () => {
           onClose={() => setNewBoardOpen(false)}
           projectId={project.id}
           boards={boards}
-          soleBoard={boards.length === 1 ? { key: boards[0].key, name: boards[0].name } : null}
           projectColumns={columns.map(({ id, name, tasksCount, boards: on }) => ({ id, name, tasksCount, boards: on }))}
         />
       )}
