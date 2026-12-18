@@ -8,6 +8,13 @@ class BoardResource < ApplicationResource
     board.lock_version
   end
 
+  # The board's columns that sit on no other board: deleting the board leaves
+  # them on none, and the delete confirm names them.
+  typelize "string[]"
+  attribute :orphaned_column_names, if: proc { params[:include_orphans] } do |board|
+    Boards::Destroy.orphaned_columns(board).map(&:name)
+  end
+
   typelize "BoardColumn[]"
   attribute :board_columns, if: proc { params[:include_columns] } do |board|
     # params carries `snake_keys` through to the nested columns.
