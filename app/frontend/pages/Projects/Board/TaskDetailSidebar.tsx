@@ -7,6 +7,7 @@ import {
   CopyButton,
   Drawer,
   Group,
+  Loader,
   Modal,
   Paper,
   Select,
@@ -116,21 +117,34 @@ import {
 import { formatCostCents, formatDuration, formatTokens } from './boardFormat';
 import styles from './BoardPage.module.css';
 import { canEditComment } from './canEditComment';
+import { columnSelectData, groupOfColumn } from './columnGroups';
 import { CommentMarkdown, CommentQuestions } from './CommentMentions';
 import { gateCiStatus, gateDetail, gateLink, gateRoute, gateTooltip, isReviewGate, reviewGatePageId } from './gates';
 import { GATE_CHIP_WIDTH, GateStatusChip } from './GateStatusChip';
 import { InlineEditActions } from './InlineEditActions';
 import { InlineTagsEditor } from './InlineTagsEditor';
 import { LatestRunTile } from './LatestRunTile';
+import { notifyMovedOffBoard } from './movedOffBoard';
 import { TaskActivityEntry } from './TaskActivityEntry';
+import { TaskBoardsLine } from './TaskBoardsLine';
 import { TaskBudgetSection } from './TaskBudgetSection';
 import { TaskDetailSkeleton } from './TaskDetailSkeleton';
 import type { TaskFieldValue } from './TaskFieldInput';
 import { TaskFieldRows } from './TaskFieldRows';
+import { TaskJourney } from './TaskJourney';
 import { WORKFLOW_ACTIVE_STATES } from './taskRuns';
 import { TaskRunsPanel } from './TaskRunsPanel';
 import { TaskToolUsage } from './TaskToolUsage';
-import { jsonHeaders, TASK_TYPE_COLORS, type Column, type Gate, type Task } from './types';
+import {
+  jsonHeaders,
+  TASK_TYPE_COLORS,
+  type BoardLabel,
+  type Column,
+  type ColumnGroup,
+  type Gate,
+  type JourneyStep,
+  type Task,
+} from './types';
 
 const TRACKER_LABELS: Record<string, string> = {
   azure_devops: 'Azure Boards',
@@ -370,6 +384,10 @@ export function TaskDetailSidebar({
   currentUserId,
   boardFields = NO_FIELDS,
   variant = 'drawer',
+  boards,
+  columnsByBoard,
+  currentBoardKey,
+  journey,
 }: {
   task: Task | null;
   /** A task number whose props are still in flight — draws the skeleton until it resolves. */
@@ -401,8 +419,18 @@ export function TaskDetailSidebar({
   boardFields?: BoardField[];
   /** `page` is the task's own page: no drawer chrome, and the properties sit beside the description. */
   variant?: 'drawer' | 'page';
+  /** The project's boards. With two or more, the task shows the boards it is on. */
+  boards?: BoardLabel[];
+  /** Every column of the project grouped by board, for the Column select. Without it the select offers `columns`. */
+  columnsByBoard?: ColumnGroup[];
+  /** The board the drawer is open over: a move to a column it does not hold says where the task went. */
+  currentBoardKey?: string;
+  /** The columns the task went through, newest first. Without it there is no Journey tab. */
+  journey?: JourneyStep[];
 }) {
   const [tab, setTab] = useState<string | null>('details');
+  const multi = (boards?.length ?? 0) > 1;
+  const [movingTo, setMovingTo] = useState<string | null>(null);
   const [edits, setEdits] = useState<Partial<TaskDraft>>({});
   const [editing, setEditing] = useState<EditSection[]>([]);
   const [savingSection, setSavingSection] = useState<EditSection | null>(null);
@@ -724,12 +752,27 @@ export function TaskDetailSidebar({
 
   const moveToColumn = async (columnId: string) => {
     if (!task) return;
-    await apiMutate(moveApiV1ProjectTaskPath(projectId, task.id), {
+    setMovingTo(columnId);
+    const moved = await apiMutate(moveApiV1ProjectTaskPath(projectId, task.id), {
       method: 'PATCH',
       headers: jsonHeaders,
       body: JSON.stringify({ columnId: Number(columnId) }),
     });
-    router.reload({ only: ['tasks', 'selected_task'] });
+    if (!moved) {
+      setMovingTo(null);
+      return;
+    }
+    const group = multi && currentBoardKey && columnsByBoard ? groupOfColumn(columnsByBoard, Number(columnId)) : null;
+    if (group && group.board?.key !== currentBoardKey) {
+      notifyMovedOffBoard({
+        projectId,
+        what: `#${task.number}`,
+        taskNumber: task.number,
+        board: group.board,
+        columnName: group.columns.find((c) => c.id === Number(columnId))?.name ?? '',
+      });
+    }
+    router.reload({ only: ['tasks', 'selected_task', 'task_journey'], onFinish: () => setMovingTo(null) });
   };
 
   const handleSubmitComment = async () => {
@@ -1005,8 +1048,12 @@ export function TaskDetailSidebar({
           Column
         </Text>
         <Select
-          data={columns.map((c) => ({ value: String(c.id), label: c.name }))}
-          value={String(task.boardColumnId)}
+          data={
+            columnsByBoard
+              ? columnSelectData(columnsByBoard, multi)
+              : columns.map((c) => ({ value: String(c.id), label: c.name }))
+          }
+          value={movingTo ?? String(task.boardColumnId)}
           onChange={(v) => {
             if (v && v !== String(task.boardColumnId)) moveToColumn(v);
           }}
@@ -1014,8 +1061,18 @@ export function TaskDetailSidebar({
           size="xs"
           variant="unstyled"
           styles={{ input: { fontSize: 13, padding: '6px 9px', marginLeft: -9 } }}
-          disabled={!canExecute}
+          rightSection={movingTo ? <Loader size={12} aria-label="Moving" /> : undefined}
+          disabled={!canExecute || movingTo !== null}
         />
+
+        {multi && (
+          <>
+            <Text size="xs" c="dimmed" style={{ lineHeight: '24px' }}>
+              Boards
+            </Text>
+            <TaskBoardsLine projectId={projectId} taskNumber={task.number} boards={task.columnBoards ?? []} />
+          </>
+        )}
 
         <Text size="xs" c="dimmed" style={{ lineHeight: '24px' }}>
           Type
@@ -1588,6 +1645,7 @@ export function TaskDetailSidebar({
             Assets ({assetsCount})
           </Tabs.Tab>
           <Tabs.Tab value="activity">Activity</Tabs.Tab>
+          {journey && <Tabs.Tab value="journey">Journey</Tabs.Tab>}
           <Tabs.Tab value="statistics">Analytics</Tabs.Tab>
         </Tabs.List>
 
@@ -2298,6 +2356,12 @@ export function TaskDetailSidebar({
             ))
           )}
         </Tabs.Panel>
+
+        {journey && (
+          <Tabs.Panel value="journey" style={{ flex: 1, overflow: 'auto', padding: 20 }}>
+            <TaskJourney projectId={projectId} steps={journey} showBoards={multi} />
+          </Tabs.Panel>
+        )}
 
         {/* Analytics */}
         <Tabs.Panel value="statistics" p="md" style={{ flex: 1, overflow: 'auto' }}>

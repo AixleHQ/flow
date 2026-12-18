@@ -100,7 +100,9 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
 
   def render_board_page(board)
     task = params[:n].present? ? find_project_task(params[:n]) : nil
-    return redirect_to_task_home(task) if task && !board.holds?(task.board_column)
+    # A partial reload refreshes the page it is on: the drawer of a task just moved off this
+    # board stays open, where a redirect would merge another board's props into this one.
+    return redirect_to_task_home(task) if task && !board.holds?(task.board_column) && !request.inertia_partial?
 
     render inertia: "Projects/Board/BoardPage", props: {
       board: -> { BoardResource.new(board).to_h },

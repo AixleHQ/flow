@@ -1,5 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { Link } from '@inertiajs/react';
 import {
   ActionIcon,
   Badge,
@@ -52,6 +53,7 @@ export function SortableColumnRow({
   onAddWorkflow,
   budgetShared = false,
   submitted = false,
+  triggerHref,
 }: {
   col: ColState;
   /** The column's name as saved: the row may have a rename typed into it. */
@@ -67,6 +69,8 @@ export function SortableColumnRow({
   onAddWorkflow: (workflowId: number, triggerMode: 'auto' | 'manual') => Promise<boolean>;
   budgetShared?: boolean;
   submitted?: boolean;
+  /** Where the chip of a column's trigger leads: the trigger, open in the Triggers page's form. */
+  triggerHref?: (binding: Binding) => string;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: col.uid });
 
@@ -137,7 +141,14 @@ export function SortableColumnRow({
       {(col.id !== null || otherBoards.length > 0) && !col.removed && (
         <Group gap="sm" mt="xs" ml={22} wrap="wrap">
           {binding ? (
-            <Badge variant="light" radius="sm" tt="none" fw={500} leftSection={<IconBolt size={11} />}>
+            <Badge
+              variant="light"
+              radius="sm"
+              tt="none"
+              fw={500}
+              leftSection={<IconBolt size={11} />}
+              {...(triggerHref ? { component: Link, href: triggerHref(binding), style: { cursor: 'pointer' } } : {})}
+            >
               {`${binding.workflowName ?? 'Workflow'} · ${binding.triggerMode === 'manual' ? 'Manual' : 'Auto'}`}
             </Badge>
           ) : (

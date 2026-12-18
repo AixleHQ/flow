@@ -88,6 +88,31 @@ describe('BoardSettingsDialog', () => {
     expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).not.toBeInTheDocument();
   });
 
+  it("links a column's workflow chip to its trigger, open in the Triggers page's form", () => {
+    renderPage(
+      <BoardSettingsDialog
+        opened
+        onClose={vi.fn()}
+        projectId={7}
+        board={{ id: 11, key: 'DEF', name: 'Default', version: 0 }}
+        boards={[{ key: 'DEF', name: 'Default' }]}
+        columns={[
+          buildBoardColumn({
+            id: 100,
+            name: 'Backlog',
+            position: 0,
+            workflowBinding: { id: 42, workflowId: 3, workflowName: 'Intake', triggerMode: 'auto', cooldownSeconds: 5 },
+          }),
+        ]}
+      />,
+    );
+
+    expect(within(settingsDialog()).getByRole('link', { name: /Intake · Auto/ })).toHaveAttribute(
+      'href',
+      '/company/projects/7/triggers?edit=column%3A42',
+    );
+  });
+
   it('shows no name, key or Delete board while the project has one board', () => {
     renderDialog();
 

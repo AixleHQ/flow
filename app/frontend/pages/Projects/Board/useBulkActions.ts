@@ -62,9 +62,11 @@ function reportEach(label: string, updated: number, total: number, failure: stri
 interface UseBulkActionsOptions {
   projectId: number;
   onSuccess: () => void;
+  /** Tells about a move that went through in full, in place of the plain count; false leaves it to the count. */
+  announceMove?: (taskIds: number[], columnId: number) => boolean;
 }
 
-export function useBulkActions({ projectId, onSuccess }: UseBulkActionsOptions) {
+export function useBulkActions({ projectId, onSuccess, announceMove }: UseBulkActionsOptions) {
   const execute = useCallback(
     async (action: BulkAction, taskIds: number[], columnId?: number) => {
       try {
@@ -97,7 +99,11 @@ export function useBulkActions({ projectId, onSuccess }: UseBulkActionsOptions) 
             title: 'Partial success',
             message: `${actionLabel(action)} ${data.succeeded.length} of ${total} task${total === 1 ? '' : 's'}. ${data.skipped.length} skipped (active agent run).`,
           });
-        } else {
+        } else if (!(
+          action === 'move_to_column' &&
+          columnId !== undefined &&
+          announceMove?.(data.succeeded, columnId)
+        )) {
           notifications.show({
             color: 'green',
             message: `${actionLabel(action)} ${data.succeeded.length} task${data.succeeded.length === 1 ? '' : 's'}.`,
@@ -113,7 +119,7 @@ export function useBulkActions({ projectId, onSuccess }: UseBulkActionsOptions) 
         });
       }
     },
-    [projectId, onSuccess],
+    [projectId, onSuccess, announceMove],
   );
 
   // Bulk set priority: calls single-task PATCH for each selected task

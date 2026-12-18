@@ -489,7 +489,7 @@ describe('Projects/Board/BoardPage', () => {
   it('asks before discarding a task typed into the create drawer, and starts blank after Discard', async () => {
     renderAuthedPage(<BoardPage />, { props: populatedProps });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add task to Backlog' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add task to In Progress' }));
     const drawer = await screen.findByRole('dialog', { name: 'Create task' });
     await userEvent.type(within(drawer).getByPlaceholderText('Task title'), 'Half a thought');
     await userEvent.click(within(drawer).getByRole('button', { name: 'Clear' }));
@@ -500,10 +500,11 @@ describe('Projects/Board/BoardPage', () => {
     await userEvent.click(within(discard).getByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create task' })).not.toBeInTheDocument());
 
+    // `n` starts on the board's first column, not on the column the discarded draft came from.
     await userEvent.keyboard('n');
     const reopened = await screen.findByRole('dialog', { name: 'Create task' });
     expect(within(reopened).getByPlaceholderText('Task title')).toHaveValue('');
-    expect(within(reopened).queryByDisplayValue('Backlog')).not.toBeInTheDocument();
+    expect(within(reopened).getByRole('combobox', { name: 'Column' })).toHaveValue('Backlog');
   });
 
   it('opens the Board Settings dialog via the column ⋯ menu settings action', async () => {
@@ -2044,7 +2045,9 @@ describe('Projects/Board/BoardPage', () => {
         { version: 0, columnIds: [100, 200, 500] },
       ]),
     );
-    expect(router.reload).toHaveBeenCalledWith({ only: ['board', 'boards', 'project_columns', 'columns', 'tasks'] });
+    expect(router.reload).toHaveBeenCalledWith({
+      only: ['board', 'boards', 'project_columns', 'columns', 'columns_by_board', 'tasks'],
+    });
   });
 
   // Regression for #580: the collapsed column's own drag handle used to be dropped entirely —
@@ -3268,7 +3271,7 @@ describe('Projects/Board/BoardPage', () => {
             id: 1,
             name: 'Only Bugs',
             // As the server sends it: saved snake_case, camelized on the way out.
-            filters: { taskType: 'bug' },
+            filters: { task_type: 'bug' },
             shared: true,
             userId: 1,
             createdAt: '2026-01-01T00:00:00Z',
@@ -3304,7 +3307,7 @@ describe('Projects/Board/BoardPage', () => {
           {
             id: 1,
             name: 'Planner work',
-            filters: { assigneeTeamId: '7' },
+            filters: { assignee_team_id: '7' },
             shared: false,
             userId: 1,
             createdAt: '2026-01-01T00:00:00Z',
@@ -3420,7 +3423,11 @@ describe('Projects/Board/BoardPage', () => {
       const body = JSON.parse((call![1] as RequestInit).body as string);
       expect(body.columnId).toBe(200);
     });
-    await waitFor(() => expect(router.reload).toHaveBeenCalledWith({ only: ['tasks', 'selected_task'] }));
+    await waitFor(() =>
+      expect(router.reload).toHaveBeenCalledWith(
+        expect.objectContaining({ only: ['tasks', 'selected_task', 'task_journey'] }),
+      ),
+    );
 
     fetchSpy.mockRestore();
   });
@@ -4312,6 +4319,217 @@ describe('Projects/Board/BoardPage', () => {
           .getAllByRole('menuitem')
           .map((item) => item.textContent),
       ).toEqual(['Collapse']);
+    });
+
+    describe('tasks across boards', () => {
+      const columnsByBoard = [
+        {
+          board: { key: 'DEV', name: 'Dev' },
+          columns: devColumns.map(({ id, name }) => ({ id, name, triggerMode: null })),
+        },
+        { board: { key: 'QA', name: 'QA' }, columns: [{ id: 400, name: 'Testing', triggerMode: 'auto' as const }] },
+        { board: null, columns: [{ id: 500, name: 'Icebox', triggerMode: null }] },
+      ];
+      const projectColumns = [
+        ...severalProps.projectColumns,
+        { id: 400, name: 'Testing', tasksCount: 1, boards: [{ key: 'QA', name: 'QA' }] },
+        { id: 500, name: 'Icebox', tasksCount: 0, boards: [] },
+      ];
+      const acrossProps = { ...severalProps, columnsByBoard, projectColumns };
+      const openTask = {
+        ...makeTask({ id: 1, number: 11, title: 'Wire up authentication', boardColumnId: 100 }),
+        columnBoards: onDev,
+      };
+      const withDrawer = {
+        ...acrossProps,
+        selectedTask: openTask,
+        taskComments: [],
+        taskAssets: [],
+        taskActivities: [],
+        taskWorkflowRuns: [],
+      };
+      const elsewhere = makeTask({ id: 9, number: 485, title: 'Fix the export', boardColumnId: 400 });
+
+      // The board's own columns answer empty; a request for the other boards, or for one number,
+      // answers with the task on QA.
+      const stubTaskLookups = () =>
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+          const params = new URL(String(input), 'http://localhost').searchParams;
+          const items = params.has('exclude_board') || params.has('q[number_eq]') ? [elsewhere] : [];
+          return new Response(JSON.stringify(items), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json', 'X-Total-Count': String(items.length) },
+          });
+        });
+
+      it('shows the boards an open task is on, each a link to it there', () => {
+        renderAuthedPage(<BoardPage />, { props: withDrawer });
+
+        expect(
+          screen.getByRole('link', { name: 'Dev. From its column. Change the column to change the board.' }),
+        ).toHaveAttribute('href', `${devUrl}?n=11`);
+      });
+
+      it('offers every project column in the drawer, grouped by board, this board first', async () => {
+        renderAuthedPage(<BoardPage />, { props: withDrawer });
+
+        await userEvent.click(screen.getByRole('combobox', { name: 'Column' }));
+        const listbox = await screen.findByRole('listbox');
+        expect(
+          within(listbox)
+            .getAllByRole('option')
+            .map((option) => option.textContent),
+        ).toEqual(['Backlog', 'Code review', 'Ready for QA', 'Testing', 'Icebox']);
+        expect(
+          within(within(listbox).getByRole('group', { name: 'QA' })).getByRole('option', { name: 'Testing' }),
+        ).toBeInTheDocument();
+        expect(
+          within(within(listbox).getByRole('group', { name: 'Not on any board' })).getByRole('option', {
+            name: 'Icebox',
+          }),
+        ).toBeInTheDocument();
+      });
+
+      it('says where a task moved to another board went, with a way to follow it', async () => {
+        answerFetch({ 'PATCH /api/v1/projects/7/tasks/1/move': {} });
+        renderAuthedPage(<BoardPage />, { props: withDrawer });
+
+        await userEvent.click(screen.getByRole('combobox', { name: 'Column' }));
+        await userEvent.click(await screen.findByRole('option', { name: 'Testing' }));
+
+        expect(await screen.findByText('#11 moved to QA › Testing.')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Open QA' }));
+        expect(router.visit).toHaveBeenCalledWith('/company/acme/projects/7/board/QA?n=11');
+      });
+
+      it('says a task moved to a column on no board went there, with nowhere to follow it', async () => {
+        answerFetch({ 'PATCH /api/v1/projects/7/tasks/1/move': {} });
+        renderAuthedPage(<BoardPage />, { props: withDrawer });
+
+        await userEvent.click(screen.getByRole('combobox', { name: 'Column' }));
+        await userEvent.click(await screen.findByRole('option', { name: 'Icebox' }));
+
+        expect(await screen.findByText('#11 moved to Not on any board › Icebox.')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Open / })).not.toBeInTheDocument();
+      });
+
+      it('tells nothing extra about a move within this board', async () => {
+        answerFetch({ 'PATCH /api/v1/projects/7/tasks/1/move': {} });
+        renderAuthedPage(<BoardPage />, { props: withDrawer });
+
+        await userEvent.click(screen.getByRole('combobox', { name: 'Column' }));
+        await userEvent.click(await screen.findByRole('option', { name: 'Code review' }));
+
+        await waitFor(() => expect(router.reload).toHaveBeenCalled());
+        expect(screen.queryByText(/moved to/)).not.toBeInTheDocument();
+      });
+
+      it('shows the columns the task went through on the Journey tab', async () => {
+        renderAuthedPage(<BoardPage />, {
+          props: {
+            ...withDrawer,
+            taskJourney: [
+              {
+                column: { id: 100, name: 'Backlog', boards: onDev },
+                at: '2026-12-10T08:00:00Z',
+                created: true,
+                actorType: null,
+                actorName: null,
+                workflowRun: null,
+              },
+            ],
+          },
+        });
+
+        await userEvent.click(screen.getByRole('tab', { name: 'Journey' }));
+
+        const journey = await screen.findByRole('list', { name: 'Journey' });
+        expect(within(journey).getByRole('listitem')).toHaveTextContent('Backlog');
+      });
+
+      it('finds a search on the other boards when this one has no match', async () => {
+        const fetchSpy = stubTaskLookups();
+        renderAuthedPage(<BoardPage />, { props: acrossProps });
+
+        await userEvent.type(screen.getByRole('textbox', { name: 'Search tasks' }), 'export');
+
+        expect(await screen.findByText('No matches on Dev.')).toBeInTheDocument();
+        expect(await screen.findByText('Found on other boards:')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /#485/ })).toHaveAttribute(
+          'href',
+          '/company/acme/projects/7/board/QA?n=485',
+        );
+        expect(screen.getByRole('link', { name: /#485/ })).toHaveTextContent('· QA › Testing');
+        expect(screen.queryByRole('region', { name: 'Backlog' })).not.toBeInTheDocument();
+
+        fetchSpy.mockRestore();
+      });
+
+      it('opens a task of another board from a #number search on Enter', async () => {
+        const fetchSpy = stubTaskLookups();
+        renderAuthedPage(<BoardPage />, { props: acrossProps });
+
+        await userEvent.type(screen.getByRole('textbox', { name: 'Search tasks' }), '#485{Enter}');
+
+        await waitFor(() => expect(router.visit).toHaveBeenCalledWith(`${devUrl}?n=485`));
+        const lookup = fetchSpy.mock.calls
+          .map(([url]) => new URL(String(url), 'http://localhost').searchParams)
+          .find((params) => params.has('q[number_eq]'));
+        expect(lookup?.get('q[number_eq]')).toBe('485');
+
+        fetchSpy.mockRestore();
+      });
+
+      it('groups Bulk move by board and says where the tasks went', async () => {
+        const fetchSpy = answerFetch({ 'POST /api/v1/projects/7/tasks/bulk_actions': { succeeded: [1], skipped: [] } });
+        renderAuthedPage(<BoardPage />, { props: acrossProps });
+
+        await userEvent.click(screen.getByRole('button', { name: 'Bulk' }));
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Select Wire up authentication' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Move to' }));
+        const menu = await screen.findByRole('menu');
+        expect(within(menu).getByText('Not on any board')).toBeInTheDocument();
+        await userEvent.click(within(menu).getByRole('menuitem', { name: /Testing/ }));
+        const confirm = await screen.findByRole('dialog', { name: 'Move to column' });
+        expect(within(confirm).getByText('This will start 1 agent run.')).toBeInTheDocument();
+        await userEvent.click(within(confirm).getByRole('button', { name: 'Move' }));
+
+        expect(await screen.findByText('#11 moved to QA › Testing.')).toBeInTheDocument();
+        expect(screen.queryByText('Moved 1 task.')).not.toBeInTheDocument();
+        expect(sentBodies(fetchSpy, 'POST /api/v1/projects/7/tasks/bulk_actions')).toEqual([
+          { action_type: 'move_to_column', task_ids: [1], column_id: 400 },
+        ]);
+      });
+
+      it('offers every project column when creating a task, starting on this board’s first', async () => {
+        renderAuthedPage(<BoardPage />, { props: acrossProps });
+
+        await userEvent.keyboard('n');
+        const drawer = await screen.findByRole('dialog', { name: 'Create task' });
+        const column = within(drawer).getByRole('combobox', { name: 'Column' });
+        expect(column).toHaveValue('Backlog');
+
+        await userEvent.click(column);
+        const listbox = await screen.findByRole('listbox');
+        expect(
+          within(within(listbox).getByRole('group', { name: 'QA' })).getByRole('option', { name: 'Testing' }),
+        ).toBeInTheDocument();
+      });
+    });
+
+    it('says a board has no columns yet, and offers a writer the columns to add', () => {
+      renderAuthedPage(<BoardPage />, { props: { ...severalProps, columns: [], tasks: [] } });
+
+      expect(screen.getByText('No columns on this board')).toBeInTheDocument();
+      expect(screen.getByText('Add columns from this project or create new ones.')).toBeInTheDocument();
+      expect(screen.getByTestId('add-column-control')).toBeInTheDocument();
+    });
+
+    it('tells a viewer a board has no columns yet, with nothing to add', () => {
+      renderAuthedPage(<BoardPage />, { props: { ...severalProps, ...viewer, columns: [], tasks: [] } });
+
+      expect(screen.getByText('No columns on this board yet.')).toBeInTheDocument();
+      expect(screen.queryByTestId('add-column-control')).not.toBeInTheDocument();
     });
   });
 });

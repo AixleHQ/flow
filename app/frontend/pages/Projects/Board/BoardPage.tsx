@@ -37,6 +37,7 @@ import {
   IconBolt,
   IconCheck,
   IconCheckbox,
+  IconColumns,
   IconFlag,
   IconLayoutGrid,
   IconLayoutKanban,
@@ -102,19 +103,31 @@ import styles from './BoardPage.module.css';
 import { BoardPresetPicker } from './BoardPresetPicker';
 import { BoardSettingsDialog } from './BoardSettingsDialog';
 import { BoardSwitcher } from './BoardSwitcher';
-import { andJoin, tasksStay } from './boardText';
+import { andJoin, searchedNumber, tasksStay } from './boardText';
 import type { ColumnPick } from './ColumnCombobox';
+import { columnSelectData, groupOfColumn, NOT_ON_ANY_BOARD } from './columnGroups';
+import { notifyMovedOffBoard } from './movedOffBoard';
 import { NewBoardDialog } from './NewBoardDialog';
 import { normalizeTask } from './normalizeTask';
-import { SelectionBar } from './SelectionBar';
+import { SearchFallThrough } from './SearchFallThrough';
+import { SelectionBar, type BulkColumnGroup } from './SelectionBar';
 import { TagFilterCombobox } from './TagFilterCombobox';
 import { TaskCardUI } from './TaskCardUI';
 import { TaskDetailSidebar } from './TaskDetailSidebar';
 import { TaskFieldInput } from './TaskFieldInput';
 import { TaskFieldLabel } from './TaskFieldRows';
-import { jsonHeaders, type BoardFilters, type BoardRef, type Column, type ProjectColumn, type Task } from './types';
+import {
+  jsonHeaders,
+  type BoardFilters,
+  type BoardRef,
+  type Column,
+  type ColumnGroup,
+  type JourneyStep,
+  type ProjectColumn,
+  type Task,
+} from './types';
 import { useBoardDnd } from './useBoardDnd';
-import { useBoardTaskPages } from './useBoardTaskPages';
+import { boardFilterParams, useBoardTaskPages } from './useBoardTaskPages';
 import { useBulkActions } from './useBulkActions';
 import { ViewPresetMenu } from './ViewPresetMenu';
 
@@ -129,6 +142,7 @@ const TASK_DETAIL_PROPS = [
   'task_workflow_runs',
   'task_statistics',
   'task_cable_stream',
+  'task_journey',
 ];
 
 interface Props {
@@ -140,6 +154,8 @@ interface Props {
   projectColumns?: ProjectColumn[];
   boardPresets?: BoardPreset[];
   columns: Column[];
+  /** Every column of the project grouped by board, this board's first: the Column selects and Bulk move offer them. */
+  columnsByBoard?: ColumnGroup[];
   // First page of each column only; the rest arrives through useBoardTaskPages.
   tasks: BoardTask[];
   tasksPageSize?: number;
@@ -161,6 +177,7 @@ interface Props {
   taskActivities?: BoardActivity[];
   taskWorkflowRuns?: TaskWorkflowRun[];
   taskStatistics?: TaskStatistics | null;
+  taskJourney?: JourneyStep[];
   taskBudgetDefaults?: TaskBudgetDefault[];
   [key: string]: unknown;
 }
@@ -220,7 +237,7 @@ const NO_FIELDS: BoardField[] = [];
 const NO_BOARDS: BoardRef[] = [];
 const NO_PROJECT_COLUMNS: ProjectColumn[] = [];
 
-const BOARD_LAYOUT_PROPS = ['board', 'boards', 'project_columns', 'columns', 'tasks'];
+const BOARD_LAYOUT_PROPS = ['board', 'boards', 'project_columns', 'columns', 'columns_by_board', 'tasks'];
 
 const LINKED_COLUMN_MS = 2000;
 
@@ -252,6 +269,7 @@ const BoardPage = () => {
     projectColumns = NO_PROJECT_COLUMNS,
     boardPresets,
     columns,
+    columnsByBoard,
     tasks: serverTasks,
     tasksPageSize,
     boardFields = NO_FIELDS,
@@ -271,6 +289,7 @@ const BoardPage = () => {
     taskActivities,
     taskWorkflowRuns,
     taskStatistics,
+    taskJourney,
     taskBudgetDefaults,
   } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
@@ -294,6 +313,7 @@ const BoardPage = () => {
     hasMore: columnHasMore,
     loading: columnLoading,
     loadMore: loadMoreColumn,
+    settled: searchSettled,
   } = useBoardTaskPages<Task>({
     projectId: project.id,
     enabled: !!board,
@@ -330,14 +350,31 @@ const BoardPage = () => {
   // Agents change cards in quick bursts, one request per change, and every open board reloads on
   // each: a burst is folded into one reload, and a steady stream still reloads every few seconds.
   useInertiaCableStream(cableStream, {
-    only: ['tasks', 'columns', 'recent_activities', 'task_budget_defaults', 'board', 'boards', 'project_columns'],
+    only: [
+      'tasks',
+      'columns',
+      'columns_by_board',
+      'recent_activities',
+      'task_budget_defaults',
+      'board',
+      'boards',
+      'project_columns',
+    ],
     enabled: !!board,
     debounceMs: 1000,
     maxWaitMs: 3000,
   });
 
   useInertiaCableStream(taskCableStream ?? undefined, {
-    only: ['selected_task', 'task_comments', 'task_assets', 'task_activities', 'task_workflow_runs', 'task_statistics'],
+    only: [
+      'selected_task',
+      'task_comments',
+      'task_assets',
+      'task_activities',
+      'task_workflow_runs',
+      'task_statistics',
+      'task_journey',
+    ],
     enabled: !!selectedTaskProp,
   });
 
@@ -414,6 +451,24 @@ const BoardPage = () => {
     });
   }, []);
 
+  const announceBulkMove = useCallback(
+    (taskIds: number[], columnId: number) => {
+      if (!multi || !board || !columnsByBoard) return false;
+      const group = groupOfColumn(columnsByBoard, columnId);
+      if (!group || group.board?.key === board.key) return false;
+      const single = taskIds.length === 1 ? localTasks.find((t) => t.id === taskIds[0])?.number : undefined;
+      notifyMovedOffBoard({
+        projectId: project.id,
+        what: single !== undefined ? `#${single}` : `${taskIds.length} ${taskIds.length === 1 ? 'task' : 'tasks'}`,
+        taskNumber: single,
+        board: group.board,
+        columnName: group.columns.find((c) => c.id === columnId)?.name ?? '',
+      });
+      return true;
+    },
+    [multi, board, columnsByBoard, localTasks, project.id],
+  );
+
   const {
     execute: executeBulkAction,
     bulkSetPriority,
@@ -422,6 +477,7 @@ const BoardPage = () => {
   } = useBulkActions({
     projectId: project.id,
     onSuccess: clearSelection,
+    announceMove: announceBulkMove,
   });
 
   const toggleColumn = useCallback((_columnId: number, taskIds: number[], select: boolean) => {
@@ -645,6 +701,13 @@ const BoardPage = () => {
     setCreateOpen(true);
   };
 
+  // The `n` key's handler is registered once; this keeps it on the board's first column as it is now.
+  const openCreateOnFirstColumn = useRef(() => {});
+  openCreateOnFirstColumn.current = () => {
+    resetCreateForm(localColumns[0] ? String(localColumns[0].id) : '');
+    setCreateOpen(true);
+  };
+
   const requestCloseCreate = useUnsavedChanges({
     opened: canExecute && createOpen,
     dirty: form.isDirty(),
@@ -810,7 +873,7 @@ const BoardPage = () => {
       if (e.key === 'n' && !e.ctrlKey && !e.metaKey) {
         if (!canExecute) return;
         e.preventDefault();
-        setCreateOpen(true);
+        openCreateOnFirstColumn.current();
       } else if (e.key === '/' && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         searchInputRef.current?.focus();
@@ -832,6 +895,46 @@ const BoardPage = () => {
       </>
     );
   }
+
+  const searchMissed =
+    multi &&
+    filters.search.trim() !== '' &&
+    debouncedSearch === filters.search &&
+    searchSettled &&
+    localTasks.length === 0;
+
+  // A task off this board opens through `?n=`, which the server redirects to a board that holds its
+  // column, or to the task's page.
+  const openSearchedTask = async () => {
+    const number = searchedNumber(filters.search);
+    if (number === null) return;
+    if (localTasks.some((t) => t.number === number)) {
+      openTaskByNumber(number);
+      return;
+    }
+    const params = new URLSearchParams({ 'q[number_eq]': String(number), archived: 'all', limit: '1', view: 'card' });
+    let found: BoardTask | undefined;
+    try {
+      [found] = await apiRequest<BoardTask[]>(`${apiV1ProjectTasksPath(project.id)}?${params.toString()}`);
+    } catch (error) {
+      notifyApiFailure(error, 'The task could not be looked up');
+      return;
+    }
+    if (!found) return;
+    if (localColumns.some((c) => c.id === found.boardColumnId)) openTaskByNumber(number);
+    else router.visit(`${boardUrl}?n=${number}`);
+  };
+
+  const bulkColumnGroups: BulkColumnGroup[] | undefined =
+    multi && columnsByBoard
+      ? columnsByBoard.map((group) => ({
+          label: group.board?.name ?? NOT_ON_ANY_BOARD,
+          columns: group.columns.map((c) => {
+            const triggerMode = c.triggerMode ?? localColumns.find((l) => l.id === c.id)?.workflowBinding?.triggerMode;
+            return { id: c.id, name: c.name, workflowBinding: triggerMode ? { triggerMode } : null };
+          }),
+        }))
+      : undefined;
 
   const boardIsFresh =
     multi &&
@@ -879,6 +982,9 @@ const BoardPage = () => {
               // Capture before the functional updater — see the Archived toggle below.
               const search = e.currentTarget.value;
               setFilters((f) => ({ ...f, search }));
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void openSearchedTask();
             }}
             size="xs"
             w={{ base: '100%', xs: 180 }}
@@ -1134,6 +1240,7 @@ const BoardPage = () => {
           selectableCount={selectableTaskIds.length}
           onSelectAll={selectAll}
           columns={localColumns}
+          columnGroups={bulkColumnGroups}
           members={members}
           teams={teams}
           canExecute={canExecute}
@@ -1145,122 +1252,151 @@ const BoardPage = () => {
         />
 
         {/* Board area */}
-        <DndContext
-          sensors={sensors}
-          collisionDetection={collisionDetection}
-          onDragStart={handleDragStart}
-          onDragOver={handleDragOver}
-          onDragEnd={handleDragEnd}
-          onDragCancel={handleDragCancel}
-        >
-          <Box
-            className={[styles.boardArea, boardIsFresh && styles.boardAreaShort].filter(Boolean).join(' ')}
-            data-tour="board"
-          >
-            <SortableContext items={localColumns.map((c) => `col-${c.id}`)} strategy={horizontalListSortingStrategy}>
-              {/*
-                A collapsed column still renders its tickets as compact draggable chips, so tickets
-                can always be dragged out to another column instead of being trapped there.
-              */}
-              {localColumns.map((col, idx) => (
-                <BoardColumn
-                  key={col.id}
-                  column={col}
-                  dataTour={col.id === triggerColumnId ? 'board-trigger-column' : undefined}
-                  addTaskDataTour={idx === 0 ? 'board-add-task' : undefined}
-                  tasks={tasksByColumn[col.id] ?? []}
-                  totalCount={columnCounts[col.id] ?? (tasksByColumn[col.id] ?? []).length}
-                  hasMore={columnHasMore[col.id] ?? false}
-                  loadingMore={columnLoading[col.id] ?? false}
-                  onLoadMore={loadMoreColumn}
-                  taskHref={taskHref}
-                  onAddTask={openCreateForColumn}
-                  onTaskClick={openTask}
-                  onRetryTask={canExecute ? handleRetryTask : undefined}
-                  onTagClick={toggleTagFilter}
-                  activeTags={filters.tags}
-                  collapsed={collapsedColumns.has(col.id)}
-                  onToggleCollapse={handleToggleCollapse}
-                  onMoveLeft={
-                    idx > 0
-                      ? () => {
-                          const reordered = [...localColumns];
-                          [reordered[idx - 1], reordered[idx]] = [reordered[idx], reordered[idx - 1]];
-                          setLocalColumns(reordered);
-                          // No follow-up reload: the optimistic order above already matches what
-                          // gets persisted, and a reload here could race another in-flight one
-                          // and clobber it with stale data (#580) — see useBoardDnd's column
-                          // reorder for the full explanation.
-                          void apiMutate(reorderApiV1ProjectColumnsPath(project.id), {
-                            method: 'PATCH',
-                            headers: jsonHeaders,
-                            body: JSON.stringify({ board: board.key, columnIds: reordered.map((c) => c.id) }),
-                          }).then((saved) => {
-                            if (!saved) setLocalColumns(localColumns);
-                          });
-                        }
-                      : undefined
-                  }
-                  onMoveRight={
-                    idx < localColumns.length - 1
-                      ? () => {
-                          const reordered = [...localColumns];
-                          [reordered[idx], reordered[idx + 1]] = [reordered[idx + 1], reordered[idx]];
-                          setLocalColumns(reordered);
-                          void apiMutate(reorderApiV1ProjectColumnsPath(project.id), {
-                            method: 'PATCH',
-                            headers: jsonHeaders,
-                            body: JSON.stringify({ board: board.key, columnIds: reordered.map((c) => c.id) }),
-                          }).then((saved) => {
-                            if (!saved) setLocalColumns(localColumns);
-                          });
-                        }
-                      : undefined
-                  }
-                  onDeleteColumn={() => handleDeleteColumn(col)}
-                  onRemoveFromBoard={multi && canExecute ? () => void removeFromBoard(col) : undefined}
-                  onRenameColumn={handleRenameColumn}
-                  isFiltered={hasActiveFilters}
-                  isDropTarget={hoverColumnId === col.id}
-                  canExecute={canExecute}
-                  selectedIds={selectedIds}
-                  onToggleSelect={canExecute && bulkMode ? toggleSelect : undefined}
-                  onToggleColumn={canExecute && bulkMode ? toggleColumn : undefined}
-                  selectionMode={canExecute && bulkMode}
-                  currentBoardKey={board.key}
-                  highlighted={linkedColumnId === col.id}
+        {searchMissed ? (
+          <SearchFallThrough
+            projectId={project.id}
+            board={board}
+            search={filters.search}
+            query={boardFilterParams(serverFilters).toString()}
+            projectColumns={projectColumns}
+            onClearSearch={() => setFilters((f) => ({ ...f, search: '' }))}
+          />
+        ) : localColumns.length === 0 ? (
+          <EmptyState
+            icon={<IconColumns size={22} />}
+            title={canExecute ? 'No columns on this board' : 'No columns on this board yet.'}
+            description={canExecute ? 'Add columns from this project or create new ones.' : undefined}
+            action={
+              canExecute && (
+                <AddColumnControl
+                  orientation="horizontal"
+                  projectColumns={projectColumns}
+                  excludeIds={[]}
+                  boardName={multi ? board.name : 'New'}
+                  onPick={(pick) => void handleAddColumn(pick)}
                 />
-              ))}
-            </SortableContext>
+              )
+            }
+          />
+        ) : (
+          <DndContext
+            sensors={sensors}
+            collisionDetection={collisionDetection}
+            onDragStart={handleDragStart}
+            onDragOver={handleDragOver}
+            onDragEnd={handleDragEnd}
+            onDragCancel={handleDragCancel}
+          >
+            <Box
+              className={[styles.boardArea, boardIsFresh && styles.boardAreaShort].filter(Boolean).join(' ')}
+              data-tour="board"
+            >
+              <SortableContext items={localColumns.map((c) => `col-${c.id}`)} strategy={horizontalListSortingStrategy}>
+                {/*
+                  A collapsed column still renders its tickets as compact draggable chips, so tickets
+                  can always be dragged out to another column instead of being trapped there.
+                */}
+                {localColumns.map((col, idx) => (
+                  <BoardColumn
+                    key={col.id}
+                    column={col}
+                    dataTour={col.id === triggerColumnId ? 'board-trigger-column' : undefined}
+                    addTaskDataTour={idx === 0 ? 'board-add-task' : undefined}
+                    tasks={tasksByColumn[col.id] ?? []}
+                    totalCount={columnCounts[col.id] ?? (tasksByColumn[col.id] ?? []).length}
+                    hasMore={columnHasMore[col.id] ?? false}
+                    loadingMore={columnLoading[col.id] ?? false}
+                    onLoadMore={loadMoreColumn}
+                    taskHref={taskHref}
+                    onAddTask={openCreateForColumn}
+                    onTaskClick={openTask}
+                    onRetryTask={canExecute ? handleRetryTask : undefined}
+                    onTagClick={toggleTagFilter}
+                    activeTags={filters.tags}
+                    collapsed={collapsedColumns.has(col.id)}
+                    onToggleCollapse={handleToggleCollapse}
+                    onMoveLeft={
+                      idx > 0
+                        ? () => {
+                            const reordered = [...localColumns];
+                            [reordered[idx - 1], reordered[idx]] = [reordered[idx], reordered[idx - 1]];
+                            setLocalColumns(reordered);
+                            // No follow-up reload: the optimistic order above already matches what
+                            // gets persisted, and a reload here could race another in-flight one
+                            // and clobber it with stale data (#580) — see useBoardDnd's column
+                            // reorder for the full explanation.
+                            void apiMutate(reorderApiV1ProjectColumnsPath(project.id), {
+                              method: 'PATCH',
+                              headers: jsonHeaders,
+                              body: JSON.stringify({ board: board.key, columnIds: reordered.map((c) => c.id) }),
+                            }).then((saved) => {
+                              if (!saved) setLocalColumns(localColumns);
+                            });
+                          }
+                        : undefined
+                    }
+                    onMoveRight={
+                      idx < localColumns.length - 1
+                        ? () => {
+                            const reordered = [...localColumns];
+                            [reordered[idx], reordered[idx + 1]] = [reordered[idx + 1], reordered[idx]];
+                            setLocalColumns(reordered);
+                            void apiMutate(reorderApiV1ProjectColumnsPath(project.id), {
+                              method: 'PATCH',
+                              headers: jsonHeaders,
+                              body: JSON.stringify({ board: board.key, columnIds: reordered.map((c) => c.id) }),
+                            }).then((saved) => {
+                              if (!saved) setLocalColumns(localColumns);
+                            });
+                          }
+                        : undefined
+                    }
+                    onDeleteColumn={() => handleDeleteColumn(col)}
+                    onRemoveFromBoard={multi && canExecute ? () => void removeFromBoard(col) : undefined}
+                    onRenameColumn={handleRenameColumn}
+                    isFiltered={hasActiveFilters}
+                    isDropTarget={hoverColumnId === col.id}
+                    canExecute={canExecute}
+                    selectedIds={selectedIds}
+                    onToggleSelect={canExecute && bulkMode ? toggleSelect : undefined}
+                    onToggleColumn={canExecute && bulkMode ? toggleColumn : undefined}
+                    selectionMode={canExecute && bulkMode}
+                    currentBoardKey={board.key}
+                    highlighted={linkedColumnId === col.id}
+                  />
+                ))}
+              </SortableContext>
 
-            {canExecute && (
-              <AddColumnControl
-                orientation={localColumns.length > 0 ? 'vertical' : 'horizontal'}
-                projectColumns={projectColumns}
-                excludeIds={localColumns.map((c) => c.id)}
-                boardName={multi ? board.name : 'New'}
-                onPick={(pick) => void handleAddColumn(pick)}
+              {canExecute && (
+                <AddColumnControl
+                  orientation="vertical"
+                  projectColumns={projectColumns}
+                  excludeIds={localColumns.map((c) => c.id)}
+                  boardName={multi ? board.name : 'New'}
+                  onPick={(pick) => void handleAddColumn(pick)}
+                />
+              )}
+            </Box>
+            {boardIsFresh && (
+              <EmptyState
+                icon={<IconLayoutKanban size={22} />}
+                title={`${board.name} is ready`}
+                description={`Add a task to ${localColumns[0].name}, or move one here from another board.`}
               />
             )}
-          </Box>
-          {boardIsFresh && (
-            <EmptyState
-              icon={<IconLayoutKanban size={22} />}
-              title={`${board.name} is ready`}
-              description={`Add a task to ${localColumns[0].name}, or move one here from another board.`}
-            />
-          )}
-          <DragOverlay dropAnimation={{ duration: 200, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' }}>
-            {activeTask ? (
-              <Box w={280} style={{ transform: 'rotate(2deg)', filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.3))' }}>
-                <TaskCardUI task={activeTask} isDragOverlay />
-              </Box>
-            ) : null}
-          </DragOverlay>
-        </DndContext>
+            <DragOverlay dropAnimation={{ duration: 200, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' }}>
+              {activeTask ? (
+                <Box w={280} style={{ transform: 'rotate(2deg)', filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.3))' }}>
+                  <TaskCardUI task={activeTask} isDragOverlay />
+                </Box>
+              ) : null}
+            </DragOverlay>
+          </DndContext>
+        )}
 
         <ActivityFeedPanel
           projectId={project.id}
+          boardKey={board.key}
           initialActivities={recentActivities ?? []}
           opened={activityOpen}
           onClose={() => setActivityOpen(false)}
@@ -1288,6 +1424,10 @@ const BoardPage = () => {
         canExecute={canExecute}
         currentUserId={currentUserId ?? 0}
         boardFields={boardFields}
+        boards={boards}
+        columnsByBoard={columnsByBoard}
+        currentBoardKey={board.key}
+        journey={taskJourney}
       />
       <ConfirmDeleteModal
         opened={!!columnDeletion}
@@ -1445,7 +1585,12 @@ const BoardPage = () => {
                   Column
                 </Text>
                 <Select
-                  data={columns.map((c) => ({ value: String(c.id), label: c.name }))}
+                  data={
+                    columnsByBoard
+                      ? columnSelectData(columnsByBoard, multi)
+                      : columns.map((c) => ({ value: String(c.id), label: c.name }))
+                  }
+                  aria-label="Column"
                   required
                   size="xs"
                   variant="unstyled"

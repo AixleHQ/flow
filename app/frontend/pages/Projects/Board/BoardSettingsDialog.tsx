@@ -18,6 +18,7 @@ import {
   apiV1ProjectColumnWorkflowBindingPath,
   apiV1ProjectKeyedBoardPath,
   companyProjectBoardByKeyPath,
+  companyProjectTriggersPath,
   reorderApiV1ProjectColumnsPath,
 } from 'shared/routes';
 
@@ -404,6 +405,7 @@ export function BoardSettingsDialog({
                       otherBoards={(column?.boards ?? []).filter((b) => b.key !== board.key)}
                       tasksCount={column?.tasksCount ?? 0}
                       binding={binding}
+                      triggerHref={(b) => companyProjectTriggersPath(projectId, { edit: `column:${b.id}` })}
                       workflows={workflows}
                       updateCol={updateCol(idx)}
                       onToggleRemove={() => toggleRemove(idx)}

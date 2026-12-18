@@ -13,3 +13,8 @@ export const columnNameTaken = (column: { name: string; boards: Array<{ name: st
     ? `${column.name} already exists (not on any board). Pick another name.`
     : `${column.name} already exists on ${column.boards.map((b) => b.name).join(', ')}. Pick another name.`;
 
+/** A task number searched as `12` or `#12`, else null. */
+export function searchedNumber(search: string): number | null {
+  const match = search.trim().match(/^#?(\d+)$/);
+  return match ? Number(match[1]) : null;
+}

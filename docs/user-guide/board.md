@@ -29,9 +29,9 @@ then its tasks are still in the project's **Tasks** list.
   boards, with each board's key and task count. Each board has its own address,
   `…/board/<KEY>`; `…/board` opens the board you opened last. A project with
   one board keeps `…/board`, and its page is titled **Boards**.
-- **New board** (in the title menu) takes a name, a key of 2–5 capital letters
-  or digits (made from the name until you edit it; `MAP` is reserved) and its
-  columns: columns the project already has, new ones, or both. Board names and
+- **New board** (in the title menu, or on the Column map) takes a name, a key
+  of 2–5 capital letters or digits (made from the name until you edit it; `MAP`
+  is reserved) and its columns: columns the project already has, new ones, or both. Board names and
   keys are unique in the project, and so are column names: a column the
   project already has is added, not created twice.
 - **Board settings** (the gear) change a board's name, key and columns. A column
@@ -46,6 +46,11 @@ then its tasks are still in the project's **Tasks** list.
   project once, the boards that show it, and how tasks moved between columns.
 - A task's drawer shows the boards its column is on, and its **Journey** tab
   lists the columns it went through, who moved it and the workflow run that did.
+- The **Column** select and **Move to** offer every column of the project,
+  grouped by board. A task moved to another board's column leaves this board,
+  and a message says where it went, with a link to that board.
+- A search that finds nothing on the open board lists the matches on the other
+  boards. Typing `#12` and pressing Enter opens task 12 wherever it is.
 
 A column starts at most one workflow, on whichever board a card enters it.
 

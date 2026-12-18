@@ -213,6 +213,23 @@ describe('ColumnMapPage', () => {
     await screen.findByText('1 waiting · on fail');
   });
 
+  it('starts a new board from the header, naming the sole board first', async () => {
+    openMap({ boards: [boards[0]], columns: columns.slice(0, 3) });
+
+    await userEvent.click(screen.getByRole('button', { name: 'New board' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'New board' });
+    expect(within(dialog).getByRole('textbox', { name: 'Name the current board' })).toHaveValue('Dev');
+    await screen.findByText(/· PR review/);
+  });
+
+  it('offers a viewer no new board', async () => {
+    openMap({ projectPermissions: { canExecute: false, canManage: false, canManageCompany: false } });
+
+    expect(screen.queryByRole('button', { name: 'New board' })).not.toBeInTheDocument();
+    await screen.findByText('1 waiting · on fail');
+  });
+
   it('gives writers board settings from a row, and viewers none', async () => {
     openMap();
 

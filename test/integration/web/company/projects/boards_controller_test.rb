@@ -289,4 +289,35 @@ class Web::Company::Projects::BoardsControllerTest < ActionDispatch::Integration
                  inertia.props[:columnsByBoard].map { |g| [ g["board"]&.dig("key"), g["columns"].pluck("id") ] }
     assert_equal [ "Ready for QA" ], inertia.props[:taskJourney].map { |step| step["column"]["name"] }
   end
+
+  test "a column offered on another board says whether entering it starts a run" do
+    dev = create(:board, project: @project, name: "Dev", key: "DEV")
+    qa = create(:board, project: @project, name: "QA", key: "QA")
+    create(:board_column, board: dev, name: "Backlog")
+    testing = create(:board_column, board: qa, name: "Testing")
+    ColumnWorkflowBinding.create!(board_column: testing, workflow: create(:workflow, scope: @project),
+                                  trigger_mode: :auto, cooldown_seconds: 0)
+
+    get company_project_board_by_key_path(@project, "DEV")
+
+    assert_equal [ [ "Backlog", nil ], [ "Testing", "auto" ] ],
+                 inertia.props[:columnsByBoard].flat_map { |g| g["columns"].map { |c| c.values_at("name", "triggerMode") } }
+  end
+
+  test "a partial reload keeps open a task just moved off the board, where a visit opens it on its own board" do
+    dev = create(:board, project: @project, name: "Dev", key: "DEV")
+    qa = create(:board, project: @project, name: "QA", key: "QA")
+    create(:board_column, board: dev, name: "Backlog")
+    task = create(:board_task, board_column: create(:board_column, board: qa, name: "Testing"))
+
+    get company_project_board_by_key_path(@project, "DEV", n: task.number),
+        headers: { "X-Inertia" => "true", "X-Inertia-Partial-Component" => "Projects/Board/BoardPage",
+                   "X-Inertia-Partial-Data" => "selected_task,task_journey" }
+
+    assert_response :success
+    assert_equal %w[QA], inertia.props[:selectedTask]["columnBoards"].pluck("key")
+
+    get company_project_board_by_key_path(@project, "DEV", n: task.number)
+    assert_redirected_to company_project_board_by_key_path(@project, "QA", n: task.number)
+  end
 end

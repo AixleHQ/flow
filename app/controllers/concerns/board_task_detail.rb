@@ -22,13 +22,14 @@ module BoardTaskDetail
   end
 
   # What the task's pickers choose from: its column, fields, parent epic, tags and assignee.
-  def board_options_props(board = nil)
+  def board_options_props(board = nil, current: board)
     {
       columns: -> {
         columns = board ? board.ordered_columns : current_project.board_columns.in_project_order
         columns.with_tasks_count.preload(:boards, column_workflow_binding: :workflow)
                .map { |c| BoardColumnResource.new(c).to_h }
       },
+      columns_by_board: -> { columns_by_board(current) },
       board_fields: -> { current_project.board_fields.map { |field| BoardFieldResource.new(field).to_h } },
       board_tags: -> { current_project.board_tasks.active.distinct.pluck(Arel.sql("unnest(tags)")).compact.sort },
       epics: -> {
@@ -44,8 +45,33 @@ module BoardTaskDetail
     }
   end
 
+  # The Column select and Bulk move offer every project column once, grouped:
+  # the current board's first, then each other board's in creation order, then
+  # the columns on no board. Without a current board the first board leads.
+  # Each column carries its trigger mode: a move into another board's column
+  # can start runs, and the page holds no binding for that column.
+  def columns_by_board(current = nil)
+    boards = current_project.boards.in_order
+                            .includes(board_column_placements: { board_column: :column_workflow_binding }).to_a
+    boards.unshift(boards.delete(current)) if current && boards.include?(current)
+    seen = Set.new
+    groups = boards.map do |board|
+      columns = board.board_column_placements.map(&:board_column)
+                     .reject { |column| seen.include?(column.id) }.each { |column| seen << column.id }
+      { board: { key: board.key, name: board.name }, columns: columns.map { |c| column_option(c) } }
+    end
+    rest = current_project.board_columns.where.not(id: seen.to_a).includes(:column_workflow_binding).order(:name)
+    groups << { board: nil, columns: rest.map { |c| column_option(c) } } if rest.any?
+    groups.reject { |group| group[:columns].empty? }
+  end
+
+  def column_option(column)
+    { id: column.id, name: column.name, trigger_mode: column.column_workflow_binding&.trigger_mode }
+  end
+
   def task_detail_props(task)
     {
+      task_journey: -> { task ? Boards::Journey.for(task) : [] },
       task_cable_stream: -> { task ? inertia_cable_stream(task) : nil },
       selected_task: -> { task ? TaskDetailResource.new(task).to_h : nil },
       task_comments: -> {

@@ -12,7 +12,16 @@ export type Gate = BoardTask['pendingGates'][number];
 // per column loaded, the board cannot find an archived parent epic or an epic's children itself.
 export type Task = BoardTask &
   Partial<
-    Pick<TaskDetail, 'parentTaskTitle' | 'parentTaskNumber' | 'childTasks' | 'trackerIssues' | 'pullRequests' | 'pages'>
+    Pick<
+      TaskDetail,
+      | 'parentTaskTitle'
+      | 'parentTaskNumber'
+      | 'childTasks'
+      | 'trackerIssues'
+      | 'pullRequests'
+      | 'pages'
+      | 'columnBoards'
+    >
   >;
 
 export interface BoardFilters {
@@ -43,6 +52,26 @@ export interface ProjectColumn {
   name: string;
   tasksCount: number;
   boards: BoardLabel[];
+}
+
+/**
+ * The Column select's groups: the current board's columns, then each other board's, then (`board`
+ * null) the columns on no board. A column on several boards is listed once.
+ */
+export interface ColumnGroup {
+  board: BoardLabel | null;
+  columns: Array<{ id: number; name: string; triggerMode?: 'auto' | 'manual' | null }>;
+}
+
+/** One step of a task's Journey, newest first; the last is the column it was created in. */
+export interface JourneyStep {
+  /** Null for a column deleted since. */
+  column: { id: number; name: string; boards: BoardLabel[] } | null;
+  at: string;
+  created: boolean;
+  actorType: string | null;
+  actorName: string | null;
+  workflowRun: { id: number; workflowName: string | null } | null;
 }
 
 /** A column row of the Board settings dialog. `id` is null for a column the save creates. */

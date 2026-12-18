@@ -5,6 +5,10 @@ module Api
     module Projects
       module Board
         class TasksController < Board::ApplicationController
+          rescue_from BoardFields::Filter::Invalid do |e|
+            render json: { error: e.message }, status: :unprocessable_entity
+          end
+
           # @summary List board tasks, filtered and paginated
           #
           # This is the board's per-column pagination endpoint: a column asks for
@@ -20,7 +24,7 @@ module Api
             tasks = scope
               .with_card_counts
               .includes(:assignee, :assignee_team, :gates, :task_budgets)
-              .then { |s| exact_number_search? ? s.reorder(exact_number_first, :position, :id) : s.in_board_order }
+              .then { |s| ordered(s) }
             limit, offset = page_window
             tasks = tasks.limit(limit).offset(offset).to_a
             recent = WorkflowRun.recent_by_task(tasks.map(&:id), limit: BoardTaskResource::RECENT_RUNS)
@@ -171,8 +175,23 @@ module Api
           def filtered_tasks
             scope = current_project.board_tasks
             scope = scope.where(board_column_id: params[:board_column_id]) if params[:board_column_id].present?
+            if (board = board_resolver.find(board_key))
+              scope = scope.where(board_column_id: board.board_column_placements.select(:board_column_id))
+            end
+            # The board search's fall-through: the rest of the project.
+            if (excluded = board_resolver.find(params[:exclude_board].presence))
+              scope = scope.where.not(board_column_id: excluded.board_column_placements.select(:board_column_id))
+            end
             scope = filter_by_tags(scope)
+            scope = Boards::TaskFilter.apply(scope, project: current_project, filters: view_filters)
             filter_by_archived(scope).ransack(q_params).result
+          end
+
+          # The saved-view filters (docs/design/multi-boards.md, saved views), as
+          # the Tasks list sends them.
+          def view_filters
+            params.permit(:assignee_id, :assignee_team_id, :epic_id, :task_type, :priority, :search, :no_board,
+                          board_ids: [], column_ids: [], fields: {}).to_h
           end
 
           # `tags_match=all` narrows to tasks carrying *every* listed tag, which is what
@@ -200,6 +219,13 @@ module Api
           # to the top of results.
           def exact_search_number
             q_params.dig(:g, :"0", :number_eq).presence&.to_i
+          end
+
+          def ordered(scope)
+            return scope.reorder(exact_number_first, :position, :id) if exact_number_search?
+            return scope.reorder(updated_at: :desc, id: :desc) if params[:sort] == "updated"
+
+            scope.in_board_order
           end
 
           def exact_number_search?
