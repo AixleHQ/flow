@@ -26,6 +26,8 @@ governance, community health — carry none.
 - **Workflows**: an agent creating a task in a step always names the column. Left out, the tool answers with every board of the project and its columns; the step's instructions carry the same list.
 - **Templates**: a template carries every board of its project, with each board's name, key and columns, and installs them all into a new project. Into a project that already has boards, the install page asks for each template board **New board** or **Merge into** one of yours, and for another name or key when the project uses the template's; columns of the same name are shared, and a shared column that already runs another workflow keeps the one you choose. A whole-project template can now go into an existing project, and `install_template` over the personal MCP server takes the same choices.
 - For operators: the release migrates every board to the project model in eight migrations, `20261218111755` to `20261218111818`, and keeps every task's number and column. To roll back, stop the new pods, then run the down migrations with the new image, newest first: `bin/rails db:migrate:down VERSION=…` for `20261218111818`, `20261218111815`, `20261218111812`, `20261218111808`, `20261218111805`, `20261218111802`, `20261218111758`, `20261218111755`. They glue each project's boards into its first board. Then deploy the previous images.
+- **Admin**: the dashboard splits worker hours into billable, trial, managed and not billed hours, per company and in the total, and shows the expected revenue of the billable hours and what the managed hours are worth at the list price. Billable hours are what the meter sent Stripe and AWS Marketplace, split between the two, so they can be checked against the providers' reports. Operators: the price is `PRICING_QUEUE_HOURLY_RATE`.
+- **Admin**: a **Columns** menu on the dashboard hides the columns you do not need, such as the money for an engineering lead or the queue for finance, and your browser remembers the choice.
 
 ### Changed
 
@@ -37,6 +39,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Admin**: on the dashboard, the hours just before a trial converted, a subscription ended or a company was made managed now keep the billing class they had, instead of the one that followed. A migration corrects the hours already measured.
 - **Tasks**: dropping a card on the board no longer reloads the page and opens that card. It happened when the card was released quickly or the board was slow to draw.
 - **Tasks**: a card dragged down onto the card below it in the same column now stays where you dropped it. It used to jump back to its old place until the server answered, and only then moved.
 - **Tasks**: a card dragged into another column and back to its own, or dragged and then cancelled with Escape, now goes back to its place. It used to stay at the bottom of its column, or in the other column, until the board refreshed, though it had not moved.

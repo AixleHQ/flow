@@ -8,6 +8,15 @@ export const formatHours = (hours: number) => (hours < 10 ? tenths : whole).form
 
 export const formatCount = (value: number) => whole.format(value);
 
+/** Whether hours show as more than nothing once formatted to a tenth. */
+export const showsHours = (hours: number) => hours >= 0.05;
+
+const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const cents = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 });
+
+/** US dollars: whole from a thousand up, with cents below. */
+export const formatMoney = (amount: number) => (amount < 1000 ? cents : dollars).format(amount);
+
 export const formatWorkers = (value: number) => (Number.isFinite(value) ? whole.format(value) : '∞');
 
 export const formatAverageWorkers = (value: number) => (value > 0 && value < 0.05 ? '<0.1' : tenths.format(value));

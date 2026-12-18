@@ -94,7 +94,8 @@ module Usage
       end
       return 0 if rows.empty?
 
-      CompanyUsageHour.upsert_all(rows, unique_by: %i[company_id period_start], record_timestamps: false)
+      CompanyUsageHour.upsert_all(rows, unique_by: %i[company_id period_start], record_timestamps: false,
+                                        update_only: rows.first.keys - %i[company_id period_start billing_class])
       rows.size
     end
 
@@ -228,6 +229,9 @@ module Usage
       }
     end
 
+    # The company as it is now, so an hour keeps the class it was first measured
+    # with: the trailing runs come back to it up to TRAILING_HOURS later, after a
+    # trial has converted or a subscription has ended.
     def billing_class(company, limits, metered_by_aws)
       return "not_metered" if @mode == Deployment::SELF_HOSTED
       return "inactive" unless company.active?

@@ -69,11 +69,13 @@ function createdSummary({ createdFrom, createdTo }: Filters) {
 interface MenuProps {
   label: string;
   summary: string | null;
+  /** Which edge of the button the menu lines up with; `end` for a button at the right of the page. */
+  align?: 'start' | 'end';
   children: ReactNode;
 }
 
 /** A filter folded into a button; it opens under it and folds again on a click outside or Escape. */
-function FilterMenu({ label, summary, children }: MenuProps) {
+export function FilterMenu({ label, summary, align = 'start', children }: MenuProps) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -121,7 +123,7 @@ function FilterMenu({ label, summary, children }: MenuProps) {
         </svg>
       </button>
       {open && (
-        <div id={popoverId} className={classes.filterPopover}>
+        <div id={popoverId} className={`${classes.filterPopover} ${align === 'end' ? classes.filterPopoverEnd : ''}`}>
           {children}
         </div>
       )}
