@@ -24,6 +24,7 @@ const renderReview = (props: Record<string, unknown> = {}) =>
       canvasUrl,
       canvasVersion: 2,
       canvasOrigin,
+      documents: [],
       pageId: 31,
       canClose: true,
       cableStream: 'signed-stream',
@@ -31,7 +32,7 @@ const renderReview = (props: Record<string, unknown> = {}) =>
     },
   });
 
-const frameWindow = () => (screen.getByTitle(FRAME_TITLE) as HTMLIFrameElement).contentWindow;
+const frameWindow = () => (screen.getByTitle(/ under review$/) as HTMLIFrameElement).contentWindow;
 
 const fromCanvas = (
   data: unknown,
@@ -78,8 +79,8 @@ describe('Projects/Reviews/ReviewScreen', () => {
     fromCanvas(comment);
     fromCanvas({ type: 'flow:canvas', kind: 'choose', option: 'Plan B' });
     fromCanvas({ ...comment, label: 'love' });
-    await userEvent.click(screen.getByRole('radio', { name: 'Needs changes' }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Note' }), 'Close, but not yet');
+    await userEvent.click(screen.getByRole('button', { name: 'Needs changes' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Overall note' }), 'Close, but not yet');
     await userEvent.click(screen.getByRole('button', { name: 'Submit review (2 notes)' }));
 
     expect(router.post).toHaveBeenCalledWith(
@@ -101,13 +102,14 @@ describe('Projects/Reviews/ReviewScreen', () => {
     );
   });
 
-  it('says so when the page has moved on since the review was opened, and each feedback names its version', () => {
+  it('says so when the page has moved on since the review was opened, and each feedback names its version', async () => {
     renderReview({
       review: buildPageReview({ pageVersion: 1 }),
       submissions: [buildPageReviewSubmission({ pageVersion: 1, note: 'Looked at the first draft' })],
     });
 
     expect(screen.getByText('opened on version 1 · showing version 2')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: /Submitted/ }));
     expect(
       within(screen.getByRole('listitem', { name: 'Feedback from Olga' })).getByText(/on version 1/),
     ).toBeInTheDocument();
@@ -130,17 +132,18 @@ describe('Projects/Reviews/ReviewScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Submit review (1 note)' }));
     expect(screen.queryByDisplayValue('Make the price bigger')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit review' })).toBeDisabled();
+    expect(screen.getByRole('tab', { name: /Submitted/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('keeps the unsent notes and note through a reload, and forgets them once the review is taken', async () => {
     const { unmount } = renderReview();
     fromCanvas(comment);
-    await userEvent.type(screen.getByRole('textbox', { name: 'Note' }), 'Close, but not yet');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Overall note' }), 'Close, but not yet');
     unmount();
 
     renderReview();
     expect(screen.getByDisplayValue('Make the price bigger')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Note' })).toHaveValue('Close, but not yet');
+    expect(screen.getByRole('textbox', { name: 'Overall note' })).toHaveValue('Close, but not yet');
 
     vi.mocked(router.post).mockImplementationOnce((_url, _data, options) => {
       options?.onSuccess?.({ props: { flash: { notice: 'Review submitted' } } } as never);
@@ -203,6 +206,80 @@ describe('Projects/Reviews/ReviewScreen', () => {
     );
   });
 
+  it('shows a document of the page, places a note on it, and opens it again to highlight that note', async () => {
+    const reportUrl = `${canvasOrigin}/v/2/1767225600.sig/documents/report.docx?view=document`;
+    renderReview({
+      documents: [{ path: 'documents/report.docx', name: 'report.docx', kind: 'docx', url: reportUrl }],
+    });
+    const frame = () => screen.getByTitle(/ under review$/) as HTMLIFrameElement;
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Show' }));
+    await userEvent.click(screen.getByRole('option', { name: 'report.docx' }));
+    expect(frame()).toHaveAttribute('src', reportUrl);
+    expect(frame()).toHaveAttribute('title', 'report.docx — document under review');
+
+    fromCanvas(comment);
+    expect(screen.getByText('report.docx: “$49”')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Show' }));
+    expect(screen.getByRole('option', { name: 'report.docx · 1 note' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('option', { name: 'Page' }));
+    expect(frame()).toHaveAttribute('src', canvasUrl);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show note 1 on the page' }));
+    expect(frame()).toHaveAttribute('src', reportUrl);
+    const postMessage = vi.spyOn(frame().contentWindow as Window, 'postMessage').mockImplementation(() => {});
+    fireEvent.load(frame());
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'flow:documents', files: ['documents/report.docx'], open: true },
+      canvasOrigin,
+    );
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'flow:highlight', anchor: { ...comment.anchor, file: 'documents/report.docx' } },
+      canvasOrigin,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Submit review (1 note)' }));
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/reviews/71/submit',
+      expect.objectContaining({
+        notes: [expect.objectContaining({ anchor: expect.objectContaining({ file: 'documents/report.docx' }) })],
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('shows the place of a submitted note on a document, opening that document', async () => {
+    const reportUrl = `${canvasOrigin}/v/2/1767225600.sig/documents/report.docx?view=document`;
+    renderReview({
+      documents: [{ path: 'documents/report.docx', name: 'report.docx', kind: 'docx', url: reportUrl }],
+      submissions: [
+        buildPageReviewSubmission({
+          reviewerName: 'Pat',
+          notes: [
+            {
+              label: 'question',
+              text: 'Which week?',
+              anchor: { flowId: 'page-2', quote: '12', file: 'documents/report.docx' },
+            },
+          ],
+        }),
+      ],
+    });
+    const frame = () => screen.getByTitle(/ under review$/) as HTMLIFrameElement;
+
+    await userEvent.click(screen.getByRole('tab', { name: /Submitted/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show report.docx: “12” on the page' }));
+
+    expect(frame()).toHaveAttribute('src', reportUrl);
+    const postMessage = vi.spyOn(frame().contentWindow as Window, 'postMessage').mockImplementation(() => {});
+    fireEvent.load(frame());
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'flow:highlight', anchor: { flow_id: 'page-2', quote: '12', file: 'documents/report.docx' } },
+      canvasOrigin,
+    );
+  });
+
   it('says where each verdict sends the task when the review names a column', () => {
     renderReview({ review: buildPageReview({ onPass: 'Design' }) });
 
@@ -211,6 +288,25 @@ describe('Projects/Reviews/ReviewScreen', () => {
         /A member's verdict closes this review: Looks good moves task #12 to Design, Needs changes runs its column again\. Notes alone do not\./,
       ),
     ).toBeInTheDocument();
+  });
+
+  it('takes a verdict as optional: a chosen one says where the task goes, a second click takes it back', async () => {
+    renderReview({ review: buildPageReview({ onPass: 'Done', onFail: 'In Progress' }) });
+    fromCanvas(comment);
+
+    const good = screen.getByRole('button', { name: 'Looks good' });
+    await userEvent.click(good);
+    expect(good).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Closes this review and moves task #12 to Done.')).toBeInTheDocument();
+
+    await userEvent.click(good);
+    expect(good).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(screen.getByRole('button', { name: 'Submit review (1 note)' }));
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/reviews/71/submit',
+      expect.objectContaining({ verdict: 'none' }),
+      expect.anything(),
+    );
   });
 
   it('explains that a member verdict closes a review that holds a task', () => {
@@ -224,12 +320,14 @@ describe('Projects/Reviews/ReviewScreen', () => {
     ).toBeInTheDocument();
   });
 
-  it('says who asked and who decides: any member on an automatic step, any reviewer on an interactive session', () => {
+  it('says who asked and who decides: any member on an automatic step, any reviewer on an interactive session', async () => {
     const { unmount } = renderReview();
+    await userEvent.click(screen.getByRole('button', { name: 'Review details' }));
     expect(screen.getByText(/asked by Dana Kim · any member decides/)).toBeInTheDocument();
     unmount();
 
     renderReview({ review: buildPageReview({ mode: 'interactive', gated: false, boardTaskNumber: null }) });
+    await userEvent.click(screen.getByRole('button', { name: 'Review details' }));
     expect(screen.getByText(/asked by Dana Kim · any reviewer decides/)).toBeInTheDocument();
     expect(screen.getByText(/The first verdict closes the review, yours or anyone's on the page/)).toBeInTheDocument();
   });
@@ -249,6 +347,7 @@ describe('Projects/Reviews/ReviewScreen', () => {
       ],
     });
 
+    await userEvent.click(screen.getByRole('tab', { name: /Submitted/ }));
     expect(screen.getAllByRole('button', { name: 'Accept verdict' })).toHaveLength(1);
     const pat = screen.getByRole('listitem', { name: 'Feedback from Pat' });
     await userEvent.click(within(pat).getByRole('button', { name: 'Accept verdict' }));
@@ -276,20 +375,21 @@ describe('Projects/Reviews/ReviewScreen', () => {
       earlier: [buildPageReview({ id: 70, pageVersion: 1, state: 'completed', verdict: 'changes_requested' })],
     });
 
-    expect(screen.queryByRole('contentinfo', { name: 'Your review' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Your review' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Submit review/ })).not.toBeInTheDocument();
     fromCanvas(comment);
     expect(screen.queryByDisplayValue('Make the price bigger')).not.toBeInTheDocument();
 
     const feedback = screen.getByRole('listitem', { name: 'Feedback from Olga' });
     expect(within(feedback).getByText('Ship it')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'History' }));
     expect(screen.getByRole('link', { name: /Version 1,/ })).toHaveAttribute('href', '/company/projects/7/reviews/70');
 
     await userEvent.click(screen.getByRole('button', { name: 'Open again' }));
     expect(router.post).toHaveBeenCalledWith('/company/projects/7/reviews/71/reopen');
   });
 
-  it('shows how far each feedback got to the session that asked', () => {
+  it('shows how far each feedback got to the session that asked', async () => {
     renderReview({
       review: buildPageReview({ mode: 'interactive', gated: false }),
       submissions: [
@@ -305,6 +405,7 @@ describe('Projects/Reviews/ReviewScreen', () => {
       ],
     });
 
+    await userEvent.click(screen.getByRole('tab', { name: /Submitted/ }));
     const line = (name: string) => screen.getByRole('listitem', { name: `Feedback from ${name}` });
     expect(within(line('Olga')).getByText(/^Reached the session/)).toBeInTheDocument();
     expect(within(line('Pat')).getByText('Waiting to reach the session')).toBeInTheDocument();
@@ -312,12 +413,13 @@ describe('Projects/Reviews/ReviewScreen', () => {
     expect(within(line('Lee')).queryByText(/session/)).not.toBeInTheDocument();
   });
 
-  it('says a review was closed because the session that asked ended', () => {
+  it('says a review was closed because the session that asked ended', async () => {
     renderReview({
       review: buildPageReview({ mode: 'interactive', gated: false, state: 'completed', closedReason: 'session_ended' }),
       canClose: false,
     });
 
+    await userEvent.click(screen.getByRole('button', { name: 'Review details' }));
     expect(screen.getByText('Closed when the session that asked ended')).toBeInTheDocument();
   });
 });

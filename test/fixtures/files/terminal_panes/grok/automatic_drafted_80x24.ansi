@@ -1,0 +1,24 @@
+
+[1m[36m❯ [39mThis is a probe of the platform. Do exactly this:[0m
+[1m[36m  [39m1. Run the shell command `echo probe-ok` once.[0m
+[1m[36m  [39m2. Reply with the single word DONE-ONE and end your turn. Do NOT call any[0m
+[1m[36m  [39maixle-tools tool in this turn,[0m
+[1m[36m  [39m   not even finish_session: the platform will send you one more message.[0m
+[1m[36m  [39m3. When that next message arrives, follow it.[0m
+
+◆ [1;2mThought[0;2m for 0.0s[0m
+[2m[38;2;88;88;88m┃ [3m[39mThe user wants me to follow a specific probe protocol:[0m
+I'll run the probe command now, then stop after a one-word reply.
+[32m◆ [1m[39mRan [0mthe probe echo command
+[2m$ [0m[36mecho[34m probe-ok[39m
+
+  probe-ok
+◆ [1;2mThought[0;2m for 0.0s[0m
+[2m[38;2;88;88;88m┃ [3m[39mThe user asked me to reply with the single word DONE-ONE and end my turn. Do[0m
+[2m[38;2;88;88;88m┃ [3m[39mNOT call any aixle-tools tool. The echo command succeeded. I should just reply
+[0;2m[38;2;88;88;88m┃ [3m[39mDONE-ONE.[0m
+DONE-ONE
+[2mWorked for 3.6s[0m
+[2mminimal · /help
+[0m❯ half typed note
+Grok 4.7 (high)[2m · [0malways-approve[2m · [0m15k / 256k (6%)[2m · [0mctrl+o transcript

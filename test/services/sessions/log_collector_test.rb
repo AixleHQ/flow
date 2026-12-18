@@ -48,6 +48,16 @@ module Sessions
       assert_equal %({"type":"assistant"}\n), result.contents["logs/9d000c89.jsonl"]
     end
 
+    test "keeps a chat-interface session's conversation under the bridge's own name" do
+      @session.update!(interface: "chat")
+      @runtime.fs["/home/claude/.aixle/chat/events.jsonl"] = %({"update":{"sessionUpdate":"turn_end"}}\n)
+
+      collect
+
+      assert_equal %({"update":{"sessionUpdate":"turn_end"}}\n), @session.session_logs.find_by!(name: Chat::Bridge::LOG_NAME).file.read
+      assert @session.session_logs.exists?(name: "9d000c89.jsonl")
+    end
+
     test "reads a bounded tail instead of copying the whole file" do
       @runtime.fs["/var/log/mitm/http.log"] = "old bytes" + ("x" * 100) + "the tail"
 

@@ -7,14 +7,14 @@ import { companyProjectRepositoriesPath } from 'shared/routes';
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 
-interface Props {
+type Props = {
   project: Project;
   repositories: Repository[];
   editBranches?: string[];
-}
+};
 
 const RepositoriesPage = () => {
-  const { project, repositories, editBranches } = usePage<{ props: Props }>().props as unknown as Props;
+  const { project, repositories, editBranches } = usePage<Props>().props;
 
   return (
     <>

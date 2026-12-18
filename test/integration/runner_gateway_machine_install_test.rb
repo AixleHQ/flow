@@ -8,8 +8,6 @@ require "tmpdir"
 # the script of the "Linux service" tab, rendered from the platform's pins, and
 # the script itself run under a fake PATH.
 class RunnerGatewayMachineInstallTest < ActionDispatch::IntegrationTest
-  include ProcessModeHelper::RunnerGateway
-
   ARM64 = "b" * 64
   # What the fake `curl` writes as the binary; each test pins the digest it wants for it.
   BINARY = "#!/bin/sh\necho \"aixle-runner $*\" >> \"$FAKE_LOG\"\n"

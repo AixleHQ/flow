@@ -52,6 +52,8 @@ const maxBody = 16 << 20
 type Version struct {
 	Number    int    `json:"number"`
 	CreatedAt string `json:"created_at"`
+	// Documents are the version's files under documents/ that the viewer shows.
+	Documents []string `json:"documents,omitempty"`
 }
 
 // Review is a page's open review. Mode "interactive" means the first verdict, anyone's,
@@ -94,6 +96,18 @@ func (p Page) HasVersion(n int) bool {
 	return false
 }
 
+// HasDocument says whether file is one of the documents of any of the page's versions.
+func (p Page) HasDocument(file string) bool {
+	for _, v := range p.Versions {
+		for _, d := range v.Documents {
+			if d == file {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Message is one entry of a page's transcript.
 type Message struct {
 	N             int64  `json:"n"`
@@ -123,6 +137,8 @@ type Anchor struct {
 	Prefix   string  `json:"prefix"`
 	Suffix   string  `json:"suffix"`
 	Node     *string `json:"node"`
+	// File is the document under documents/ the note is on; empty on the page itself.
+	File string `json:"file,omitempty"`
 }
 
 // ReviewNote is one note of a review, or one comment sent with a chat message: an anchor

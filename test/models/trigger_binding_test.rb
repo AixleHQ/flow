@@ -88,6 +88,21 @@ class TriggerBindingTest < ActiveSupport::TestCase
     assert_includes binding.errors[:schedule_config], "must include a cron expression"
   end
 
+  test "a schedule skips while running only when its config says so, read as a boolean" do
+    binding = create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user,
+      event_type: "schedule.fired", schedule_config: { "cron" => "*/10 * * * *", "skip_while_running" => "true" })
+
+    assert_equal true, binding.reload.schedule_config["skip_while_running"] # rubocop:disable Minitest/AssertTruthy
+    assert binding.skip_while_running?
+
+    binding.update!(schedule_config: { cron: "*/10 * * * *", skip_while_running: "0" })
+    assert_equal({ "cron" => "*/10 * * * *", "skip_while_running" => false }, binding.reload.schedule_config)
+    assert_not binding.skip_while_running?
+
+    binding.update!(schedule_config: { "cron" => "*/10 * * * *" })
+    assert_not binding.skip_while_running?
+  end
+
   test "invalid when a workflow step requires user interaction (no auto-run)" do
     wf = create(:workflow, scope: @project)
     wf.steps.create!(name: "Manual step", position: 1, allow_non_interactive: false)

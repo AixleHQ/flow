@@ -12,7 +12,9 @@ module Sessions
     # has been quiet for QUIET_BEFORE_PAUSE. A paused one is unpaused once the banner has
     # left the screen, failed once the pause limit has passed, and healed again when due.
     # Only what the pane shows can end a pause, never the log's mtime: opening the session's
-    # terminal in a browser redraws the CLI and moves it.
+    # terminal in a browser redraws the CLI and moves it. A chat session's banner is the error
+    # its bridge's last turn ended on (Sessions::Chat::Bridge::Status); the resume prompt
+    # starts a new turn, which clears it.
     #
     # Kept state: none here. The pause itself (`auth_paused_at`, `auth_pause_reason`,
     # `auth_renewed_at`) and the heal counters (`auth_heal_attempts`,
@@ -25,10 +27,10 @@ module Sessions
 
       def self.applies_to?(session) = settled_step?(session)
 
-      def self.parts = %i[scrollback log_mtime].freeze
+      def self.parts = %i[scrollback log_mtime bridge].freeze
 
       def call(snapshot)
-        return continue if snapshot.scrollback.blank? # the pane could not be read: nothing to decide on
+        return continue if unread?(snapshot) # nothing to decide on
         return still_paused(snapshot) if Sessions::AuthPause.paused?(session)
 
         banner = banner_on(snapshot)
@@ -58,8 +60,14 @@ module Sessions
         stop(Sessions::AuthPause.paused?(session.reload) ? :paused : :resumed)
       end
 
+      def unread?(snapshot)
+        session.chat_interface? ? snapshot.bridge.nil? : snapshot.scrollback.blank?
+      end
+
       # The banner line, unless a resume prompt was typed below it since.
       def banner_on(snapshot)
+        return chat_banner(snapshot) if session.chat_interface?
+
         pattern = adapter.auth_banner_pattern
         return nil if pattern.nil?
 
@@ -72,6 +80,12 @@ module Sessions
         return nil if nudged_at && nudged_at > banner_at
 
         lines[banner_at].strip.truncate(500)
+      end
+
+      def chat_banner(snapshot)
+        pattern = adapter.chat_auth_error_pattern
+        error = snapshot.bridge&.stopped_on
+        error.squish.truncate(500) if pattern && error&.match?(pattern)
       end
 
       def pause

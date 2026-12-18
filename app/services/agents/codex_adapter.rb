@@ -165,6 +165,13 @@ module Agents
     end
     def resume_arguments(id) = "resume #{id}"
 
+    # `codex app-server`, the protocol OpenAI's own clients of Codex use; it has no ACP
+    # server. The bridge asks for the model when it starts the thread and for the effort
+    # with every turn, and runs it with no approvals and no sandbox, as --yolo does.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      ChatCommand.new(dialect: "codex", command: "codex app-server", model: model, effort: effort)
+    end
+
     def session_command(mode:, model: nil, effort: nil, workspace: DEFAULT_WORKSPACE)
       model_flag = model ? " --model #{Shellwords.shellescape(model)}" : ""
       effort_flag = effort.present? ? " -c model_reasoning_effort=#{Shellwords.shellescape(effort)}" : ""
@@ -285,6 +292,19 @@ module Agents
     rescue StandardError => e
       Rails.logger.warn("[CodexAdapter] fetch_available_models failed: #{e.message}")
       []
+    end
+
+    # A ChatGPT login runs on the account's plan, which its id_token names (the claim the
+    # CLI reads it from); an API key alone is pay-as-you-go.
+    def billing_profile(credentials)
+      tokens = credentials["tokens"]
+      if tokens.is_a?(Hash) && (tokens["access_token"].present? || tokens["refresh_token"].present?)
+        plan = jwt_claims(tokens["id_token"]).dig("https://api.openai.com/auth", "chatgpt_plan_type")
+        { "billing_mode" => "subscription", "subscription_type" => (plan if plan.is_a?(String) && plan.present?),
+          "inference_provider" => "openai" }.compact
+      elsif credentials["OPENAI_API_KEY"].present?
+        { "billing_mode" => "api_usage", "inference_provider" => "openai" }
+      end
     end
 
     # ChatGPT-backed Codex logins expose percentage-based primary and secondary

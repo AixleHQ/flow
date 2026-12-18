@@ -1,0 +1,614 @@
+.root {
+  --chat-width: 720px;
+  --chat-gutter: 24px;
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--app-bg-default);
+  color: var(--app-text-primary);
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.fixed {
+  height: min(72vh, 780px);
+}
+
+.scroller {
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.column {
+  max-width: var(--chat-width);
+  margin: 0 auto;
+  padding: 28px var(--chat-gutter) 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.6;
+}
+
+.user {
+  align-self: flex-end;
+  max-width: min(80%, 560px);
+  padding: 10px 14px;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--app-bg-elevated);
+  border: 1px solid var(--app-border-subtle);
+}
+
+.sending {
+  opacity: 0.6;
+}
+
+.userText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  font-size: var(--mantine-font-size-xs);
+  margin-top: 4px;
+}
+
+.agentTurn {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.agentHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agentName {
+  font-weight: 600;
+}
+
+.time {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-tertiary);
+}
+
+.agentBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reply {
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  margin: 0;
+  align-self: center;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-tertiary);
+}
+
+.work {
+  margin-left: 9px;
+  padding-left: 17px;
+  border-left: 1px solid var(--app-border-default);
+}
+
+.workHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 0;
+  color: var(--app-text-secondary);
+}
+
+.workHead:hover .workTitle {
+  color: var(--app-text-primary);
+}
+
+.workTitle {
+  flex-shrink: 0;
+  font-weight: 500;
+}
+
+.workSummary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--app-text-tertiary);
+}
+
+.workFailed {
+  color: var(--app-danger-fg);
+}
+
+.fold,
+.foldOpen {
+  flex-shrink: 0;
+  align-self: center;
+  color: var(--app-text-tertiary);
+  transition: transform 140ms ease;
+}
+
+.foldOpen {
+  transform: rotate(180deg);
+}
+
+.steps,
+.substeps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.foldedSteps {
+  margin-top: 4px;
+}
+
+.substeps {
+  margin: 2px 0 4px 22px;
+}
+
+.step + .step {
+  margin-top: 1px;
+}
+
+.stepHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 6px;
+  margin-left: -6px;
+  border-radius: 6px;
+  color: var(--app-text-secondary);
+}
+
+.stepHead:not(:disabled):hover {
+  background: var(--app-bg-hover);
+  color: var(--app-text-primary);
+}
+
+.stepHead:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 1px;
+}
+
+.stepIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--app-text-tertiary);
+}
+
+.stepLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fileHint {
+  margin-left: 8px;
+  color: var(--app-text-tertiary);
+}
+
+.inlineCode {
+  font-family: var(--app-font-mono);
+  font-size: 12px;
+}
+
+.caret,
+.caretOpen {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--app-text-tertiary);
+  opacity: 0;
+  transition:
+    transform 140ms ease,
+    opacity 100ms ease;
+}
+
+.stepHead:hover .caret,
+.stepHead:focus-visible .caret,
+.caretOpen {
+  opacity: 1;
+}
+
+.caretOpen {
+  transform: rotate(90deg);
+}
+
+.stat {
+  display: inline-flex;
+  gap: 5px;
+  flex-shrink: 0;
+  font-family: var(--app-font-mono);
+  font-size: 11.5px;
+}
+
+.statAdded {
+  color: var(--app-success-fg);
+}
+
+.statRemoved {
+  color: var(--app-danger-fg);
+}
+
+.earlier {
+  padding: 3px 0 5px;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-tertiary);
+}
+
+.earlier:hover {
+  color: var(--app-text-primary);
+}
+
+.stepBody {
+  margin: 4px 0 8px 22px;
+}
+
+.thought {
+  font-style: normal;
+}
+
+.thoughtText {
+  white-space: pre-wrap;
+  border-left: 2px solid var(--app-border-subtle);
+  padding-left: 10px;
+}
+
+.diff,
+.terminal,
+.plain {
+  border-radius: 8px;
+  border: 1px solid var(--app-border-subtle);
+  background: var(--app-bg-deep);
+  font-family: var(--app-font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.diffPath {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--app-border-subtle);
+  color: var(--app-text-tertiary);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.diffBody,
+.terminal,
+.plain {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diffBody {
+  padding: 4px 0;
+}
+
+.diffBody > span {
+  display: block;
+  padding: 0 10px;
+}
+
+.added {
+  background: var(--app-success-bg);
+  color: var(--app-success-fg);
+}
+
+.removed {
+  background: var(--app-danger-bg);
+  color: var(--app-danger-fg);
+}
+
+.sign {
+  display: inline-block;
+  width: 1.4ch;
+  user-select: none;
+  opacity: 0.7;
+}
+
+.terminal,
+.plain {
+  padding: 8px 10px;
+}
+
+.plain + .plain {
+  margin-top: 6px;
+}
+
+.command {
+  color: var(--app-text-primary);
+}
+
+.prompt {
+  color: var(--app-primary);
+  user-select: none;
+}
+
+.output {
+  color: var(--app-text-secondary);
+}
+
+.working {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 0;
+}
+
+.pulse {
+  width: 7px;
+  height: 7px;
+  margin: 0 3.5px;
+  border-radius: 50%;
+  background: var(--app-primary);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--app-text-tertiary) 0%,
+    var(--app-text-primary) 50%,
+    var(--app-text-tertiary) 100%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2.2s linear infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse,
+  .shimmer {
+    animation: none;
+  }
+
+  .shimmer {
+    color: var(--app-text-secondary);
+    background: none;
+  }
+}
+
+.plan {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--app-border-subtle);
+  background: var(--app-bg-card);
+}
+
+.planHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.planBar {
+  height: 3px;
+  margin: 8px 0 10px;
+  border-radius: 2px;
+  background: var(--app-border-subtle);
+  overflow: hidden;
+}
+
+.planBar > div {
+  height: 100%;
+  background: var(--app-success-fg);
+  transition: width 300ms ease;
+}
+
+.planItems {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.planItems li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.planItems li[data-status='completed'] span {
+  color: var(--app-text-tertiary);
+  text-decoration: line-through;
+  text-decoration-color: var(--app-border-strong);
+}
+
+.planItems svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.planDoneIcon {
+  color: var(--app-success-fg);
+}
+
+.planNowIcon {
+  color: var(--app-primary);
+}
+
+.planTodoIcon {
+  color: var(--app-text-tertiary);
+}
+
+.jump {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border-default);
+  background: var(--app-bg-elevated);
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-primary);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+}
+
+.jump:hover {
+  border-color: var(--app-border-strong);
+}
+
+.stale {
+  margin: 0 0 6px;
+  text-align: center;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-tertiary);
+}
+
+.composer {
+  width: 100%;
+  max-width: var(--chat-width);
+  margin: 0 auto;
+  padding: 0 var(--chat-gutter) 10px;
+}
+
+.composerBox {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 20px;
+  background: var(--app-bg-elevated);
+  transition: border-color 120ms ease;
+}
+
+.composerBox:focus-within {
+  border-color: var(--app-border-active);
+}
+
+/* The box around the field shows its focus; the theme's border and ring on the field would draw a box in the box. */
+.composerInput textarea,
+.composerInput textarea:focus {
+  border-color: transparent;
+  outline: none;
+}
+
+.composerInput {
+  flex: 1;
+  min-width: 0;
+}
+
+.composerInput textarea {
+  padding: 5px 0;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.5;
+}
+
+.composerActions {
+  display: flex;
+  gap: 6px;
+}
+
+.composerHint,
+.composerError {
+  margin: 6px 0 0;
+  padding: 0 16px;
+  font-size: var(--mantine-font-size-xs);
+}
+
+.composerHint {
+  color: var(--app-text-tertiary);
+}
+
+.composerError {
+  color: var(--app-danger-fg);
+}
+
+.commandMenu {
+  padding: 4px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 12px;
+  background: var(--app-bg-elevated);
+}
+
+.commandOption {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.commandOption:hover,
+.commandOption[data-combobox-selected] {
+  background: var(--app-bg-hover);
+  color: inherit;
+}
+
+.commandName {
+  overflow: hidden;
+  font-family: var(--app-font-mono);
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commandHint {
+  color: var(--app-text-tertiary);
+}
+
+.commandDescription {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commandPill {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--app-accent-muted);
+  background: var(--app-action-selected);
+  color: var(--app-primary-strong);
+  font-family: var(--app-font-mono);
+  font-size: 0.92em;
+  line-height: 1.5;
+}

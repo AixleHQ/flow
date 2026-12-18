@@ -39,6 +39,7 @@ module PersonalTools
               skip_policy: step.skip_policy.to_s, preferred_model: step.preferred_model,
               required_agent_runtime: step.required_agent_runtime,
               reasoning_effort: step.reasoning_effort, runner_id: step.runner_id,
+              interface: step.interface&.to_s,
               repository_ids: step.repository_ids,
               input_asset_specs: step.input_asset_specs, output_asset_specs: step.output_asset_specs,
               asset_ids: step.asset_ids,

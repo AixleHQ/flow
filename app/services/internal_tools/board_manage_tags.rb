@@ -45,14 +45,8 @@ module InternalTools
       entity = find_entity
       return entity if entity.is_a?(Hash)
 
-      current_tags = entity.tags || []
-      new_tags = if params[:action] == "add"
-                   (current_tags + [ params[:tag] ]).uniq
-      else
-                   current_tags - [ params[:tag] ]
-      end
-
-      entity.update!(tags: new_tags)
+      TaskService.change_tag(entity: entity, tag: params[:tag], action: params[:action],
+                             actor: session_user, actor_type: :agent)
 
       success({ entity_type: params[:entity_type], entity_id: entity.id, tags: entity.tags }.to_json)
     end

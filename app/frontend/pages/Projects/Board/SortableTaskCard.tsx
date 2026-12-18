@@ -2,6 +2,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Box } from '@mantine/core';
 
+import { CardErrorBoundary } from './CardErrorBoundary';
 import { TaskCardUI } from './TaskCardUI';
 import type { Task } from './types';
 
@@ -51,18 +52,22 @@ export function SortableTaskCard({
       {...attributes}
       {...listeners}
       data-tour={isDragging ? 'board-card-dragging' : 'board-card'}
+      data-task-id={task.id}
+      data-task-number={task.number}
     >
-      <TaskCardUI
-        task={task}
-        href={href}
-        onClick={onClick}
-        onRetry={onRetry}
-        onTagClick={onTagClick}
-        activeTags={activeTags}
-        isSelected={isSelected}
-        onToggleSelect={onToggleSelect}
-        selectionMode={selectionMode}
-      />
+      <CardErrorBoundary task={task} href={href}>
+        <TaskCardUI
+          task={task}
+          href={href}
+          onClick={onClick}
+          onRetry={onRetry}
+          onTagClick={onTagClick}
+          activeTags={activeTags}
+          isSelected={isSelected}
+          onToggleSelect={onToggleSelect}
+          selectionMode={selectionMode}
+        />
+      </CardErrorBoundary>
     </Box>
   );
 }

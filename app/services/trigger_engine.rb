@@ -29,6 +29,9 @@ class TriggerEngine
   # event_type → how dispatch_pending routes it.
   COLUMN_EVENT_TYPE = "board.column.auto_triggered"
   MANUAL_EVENT_TYPE = "workflow.manual_requested"
+  # A schedule tick skipped because the trigger's last run had not ended
+  # (TriggerBinding#skip_while_running?).
+  SKIP_PREVIOUS_RUN_ACTIVE = "previous_run_active"
 
   class << self
     # Persist a normalized event WITHOUT dispatching.
@@ -230,6 +233,9 @@ class TriggerEngine
         elsif cooling_down?(trigger_binding, dispatch)
           dispatch.update!(status: "skipped", detail: { "reason" => "cooldown" })
           decided = "skipped"
+        elsif previous_run_active?(trigger_binding)
+          dispatch.update!(status: "skipped", detail: { "reason" => SKIP_PREVIOUS_RUN_ACTIVE })
+          decided = "skipped"
         elsif PullRequests::TriggerSupport.run_in_progress?(trigger_binding, event)
           dispatch.update!(status: "skipped", detail: { "reason" => PullRequests::TriggerSupport::SKIP_IN_PROGRESS })
           decided = "skipped"
@@ -320,6 +326,14 @@ class TriggerEngine
 
     # cooldown_seconds: at most one run per window per binding. The binding's row
     # lock makes two events arriving together agree on which one was first.
+    def previous_run_active?(binding)
+      return false unless binding&.skip_while_running?
+
+      binding.lock!
+      TriggerDispatch.joins(:workflow_run).where(trigger_binding_id: binding.id, status: "started")
+                     .merge(WorkflowRun.active).exists?
+    end
+
     def cooling_down?(binding, dispatch)
       return false unless binding&.cooldown_seconds.to_i.positive?
 

@@ -6,6 +6,7 @@ import {
   buildAgencyTenant,
   buildCompanyBreakdown,
   buildDashboardPaths,
+  buildSegmentCounts,
   buildTenant,
   buildUsageDay,
 } from 'test/factories/adminDashboard';
@@ -43,7 +44,12 @@ const data: DashboardData = {
     }),
   ],
   measuredThrough: '2026-10-16T11:00:00Z',
-  snapshot: { companies: 2, members: 14, projects: 5 },
+  snapshot: {
+    companies: 2,
+    members: 14,
+    projects: 5,
+    segments: buildSegmentCounts({ customer: { companies: 2, agencyClients: 0 } }),
+  },
 };
 
 const rowOf = (name: string) => screen.getByRole('row', { name: new RegExp(`^${name}`) });
@@ -65,7 +71,7 @@ describe('Dashboard', () => {
 
     expect(screen.getByRole('button', { name: 'Week' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('combobox', { name: 'Period' })).toHaveDisplayValue('Week of Oct 12, 2026 (current)');
-    expect(screen.getByText('Oct 14 – Oct 15, 2026 · to date · 2 companies')).toBeInTheDocument();
+    expect(screen.getByText('Oct 14 – Oct 15, 2026 · to date · 2 of 2 companies')).toBeInTheDocument();
     const [, , , acmeCreated, acmeStatus, acmeType, acmeMethod] = within(rowOf('Acme')).getAllByRole('cell');
     expect(acmeCreated).toHaveTextContent('Mar 9, 2026');
     expect(acmeStatus).toHaveTextContent('Active Customer');
@@ -108,12 +114,12 @@ describe('Dashboard', () => {
     expect(under('Acme', 'Utilization')).toHaveTextContent(/^50%/);
     expect(under('Acme', 'Account created')).toHaveTextContent('Mar 9, 2026');
     expect(under('Acme', 'Successful sessions')).toHaveTextContent(/^20/);
-    expect(under('Total, all companies', 'Utilization')).toBeEmptyDOMElement();
-    expect(under('Total, all companies', 'Worker hours')).toHaveTextContent(/^144/);
-    expect(under('Total, all companies', 'Busy hours')).toHaveTextContent(/^96/);
-    expect(under('Total, all companies', 'Peak workers')).toBeEmptyDOMElement();
-    expect(under('Total, all companies', 'Successful sessions')).toHaveTextContent(/^58/);
-    expect(under('Total, all companies', 'Failed sessions')).toHaveTextContent(/^4/);
+    expect(under('Total, companies shown', 'Utilization')).toBeEmptyDOMElement();
+    expect(under('Total, companies shown', 'Worker hours')).toHaveTextContent(/^144/);
+    expect(under('Total, companies shown', 'Busy hours')).toHaveTextContent(/^96/);
+    expect(under('Total, companies shown', 'Peak workers')).toBeEmptyDOMElement();
+    expect(under('Total, companies shown', 'Successful sessions')).toHaveTextContent(/^58/);
+    expect(under('Total, companies shown', 'Failed sessions')).toHaveTextContent(/^4/);
   });
 
   it('sorts by account status', async () => {
@@ -127,7 +133,7 @@ describe('Dashboard', () => {
     await userEvent.click(sortBy('Account status'));
     await userEvent.click(sortBy('Account status'));
 
-    expect(companiesInOrder()).toEqual(['Globex', 'Acme', 'Total, all companies']);
+    expect(companiesInOrder()).toEqual(['Globex', 'Acme', 'Total, companies shown']);
     expect(within(rowOf('Globex')).getByText('Account Locked – nonpayment')).toBeInTheDocument();
   });
 
@@ -150,12 +156,80 @@ describe('Dashboard', () => {
         buildTenant({ id: 5, name: 'Umbrella', accountStatus: 'canceled', billingMethod: 'saas_aws_marketplace' }),
       ],
       days: [...data.days, buildUsageDay({ companyId: 3, day: '2026-10-15' })],
-      snapshot: { ...data.snapshot, companies: 5 },
+      snapshot: {
+        ...data.snapshot,
+        companies: 5,
+        segments: buildSegmentCounts({ customer: { companies: 5, agencyClients: 0 } }),
+      },
     };
     render(<Dashboard paths={paths} data={accounts} now={now} />);
 
     expect(tile('Companies').getByText('5')).toBeInTheDocument();
     expect(tile('Companies').getByText('2 paying · 1 trial · 1 canceled · 1 managed')).toBeInTheDocument();
+  });
+
+  it('shows customers only until the segment filter is cleared, counting ours and partners apart', async () => {
+    const segmented = {
+      ...data,
+      tenants: [
+        ...data.tenants,
+        buildTenant({ id: 3, name: 'Initech', accountStatus: 'active_internal', accountSegment: 'internal' }),
+        buildTenant({ id: 4, name: 'Hooli', accountStatus: 'active_partner', accountSegment: 'partner' }),
+      ],
+      days: [
+        ...data.days,
+        buildUsageDay({ companyId: 3, day: '2026-10-15', sessionsSucceeded: 5 }),
+        buildUsageDay({ companyId: 4, day: '2026-10-15', sessionsSucceeded: 7 }),
+      ],
+      snapshot: {
+        ...data.snapshot,
+        companies: 6,
+        segments: buildSegmentCounts({
+          customer: { companies: 3, agencyClients: 0 },
+          internal: { companies: 2, agencyClients: 0 },
+          partner: { companies: 1, agencyClients: 0 },
+        }),
+      },
+    };
+    render(<Dashboard paths={paths} data={segmented} now={now} />);
+
+    expect(filter('Segment')).toHaveAccessibleName('Segment: Customer');
+    expect(screen.queryByRole('rowheader', { name: 'Initech' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('rowheader', { name: 'Hooli' })).not.toBeInTheDocument();
+    expect(tile('Companies').getByText('3')).toBeInTheDocument();
+    expect(tile('Companies').getByText('1 paying · 1 managed')).toBeInTheDocument();
+    expect(tile('Successful sessions').getByText('58')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    expect(filter('Segment')).toHaveAccessibleName('Segment');
+    expect(within(rowOf('Initech')).getByText('Active Internal')).toBeInTheDocument();
+    expect(within(rowOf('Hooli')).getByText('Active Partner')).toBeInTheDocument();
+    expect(tile('Companies').getByText('6')).toBeInTheDocument();
+    expect(tile('Companies').getByText('1 paying · 1 managed · 1 internal · 1 partner')).toBeInTheDocument();
+    expect(tile('Successful sessions').getByText('70')).toBeInTheDocument();
+    await waitFor(() => expect(window.location.search).toBe('?segment=all'));
+  });
+
+  it('opens on every segment, or on those its URL names', () => {
+    const segmented = {
+      ...data,
+      tenants: [...data.tenants, buildTenant({ id: 3, name: 'Initech', accountSegment: 'internal' })],
+      days: [...data.days, buildUsageDay({ companyId: 3, day: '2026-10-15' })],
+    };
+    window.history.replaceState(null, '', '/admin/dashboard?segment=internal');
+    const { unmount } = render(<Dashboard paths={paths} data={segmented} now={now} />);
+
+    expect(filter('Segment')).toHaveAccessibleName('Segment: Internal');
+    expect(screen.getByRole('rowheader', { name: 'Initech' })).toBeInTheDocument();
+    expect(screen.queryByRole('rowheader', { name: 'Acme' })).not.toBeInTheDocument();
+    unmount();
+
+    window.history.replaceState(null, '', '/admin/dashboard?segment=all');
+    render(<Dashboard paths={paths} data={segmented} now={now} />);
+
+    expect(screen.getByRole('rowheader', { name: 'Initech' })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'Acme' })).toBeInTheDocument();
   });
 
   it('shows what the period used in tiles, and how much of it nobody pays for', async () => {
@@ -280,7 +354,7 @@ describe('Dashboard', () => {
 
     expect(screen.getByLabelText('From')).toHaveValue('2026-10-01');
     expect(screen.getByLabelText('To')).toHaveValue('2026-10-16');
-    expect(screen.getByText('Oct 1 – Oct 16, 2026 · custom range · 2 companies')).toBeInTheDocument();
+    expect(screen.getByText('Oct 1 – Oct 16, 2026 · custom range · 2 of 2 companies')).toBeInTheDocument();
   });
 
   it('filters companies by name, and the tiles with them', async () => {
@@ -298,10 +372,10 @@ describe('Dashboard', () => {
     const companiesInOrder = () => screen.getAllByRole('rowheader').map((cell) => cell.textContent);
 
     await userEvent.click(sortBy('Account created'));
-    expect(companiesInOrder()).toEqual(['Globex', 'Acme', 'Total, all companies']);
+    expect(companiesInOrder()).toEqual(['Globex', 'Acme', 'Total, companies shown']);
 
     await userEvent.click(sortBy('Account created'));
-    expect(companiesInOrder()).toEqual(['Acme', 'Globex', 'Total, all companies']);
+    expect(companiesInOrder()).toEqual(['Acme', 'Globex', 'Total, companies shown']);
   });
 
   it('keeps every filter folded until it is opened, one at a time, and folds it on Escape', async () => {
@@ -311,7 +385,7 @@ describe('Dashboard', () => {
 
     await userEvent.click(filter('Account status'));
     expect(filter('Account status')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getAllByRole('checkbox')).toHaveLength(7);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(10);
 
     await userEvent.click(filter('Billing method'));
     expect(filter('Account status')).toHaveAttribute('aria-expanded', 'false');
@@ -443,7 +517,7 @@ describe('Dashboard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Week' }));
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
 
-    await waitFor(() => expect(window.location.search).toBe('?q=glo&sort=createdAt.desc'));
+    await waitFor(() => expect(window.location.search).toBe('?q=glo&segment=all&sort=createdAt.desc'));
   });
 
   it('sorts by a column, and reverses on a second click', async () => {
@@ -451,17 +525,17 @@ describe('Dashboard', () => {
     const companiesInOrder = () => screen.getAllByRole('rowheader').map((cell) => cell.textContent);
 
     await userEvent.click(screen.getByRole('button', { name: 'Successful sessions' }));
-    expect(companiesInOrder()).toEqual(['Globex', 'Acme', 'Total, all companies']);
+    expect(companiesInOrder()).toEqual(['Globex', 'Acme', 'Total, companies shown']);
 
     await userEvent.click(screen.getByRole('button', { name: 'Successful sessions' }));
-    expect(companiesInOrder()).toEqual(['Acme', 'Globex', 'Total, all companies']);
+    expect(companiesInOrder()).toEqual(['Acme', 'Globex', 'Total, companies shown']);
     expect(screen.getByRole('columnheader', { name: /Successful sessions/ })).toHaveAttribute('aria-sort', 'ascending');
   });
 
   it('totals the period across companies', () => {
     render(<Dashboard paths={paths} data={data} now={now} />);
 
-    expect(within(rowOf('Total, all companies')).getByText('58')).toBeInTheDocument();
+    expect(within(rowOf('Total, companies shown')).getByText('58')).toBeInTheDocument();
   });
 
   it('explains the dashboard in headed sections under the table, and says how fresh the data is', () => {
@@ -524,7 +598,12 @@ describe('Dashboard', () => {
     const channelled = {
       ...data,
       tenants: [data.tenants[0], { ...data.tenants[1], channel: 'Northwind Partners' }],
-      snapshot: { ...data.snapshot, companies: 3, agencyClients: 2 },
+      snapshot: {
+        ...data.snapshot,
+        companies: 3,
+        agencyClients: 2,
+        segments: buildSegmentCounts({ customer: { companies: 3, agencyClients: 2 } }),
+      },
     };
     render(<Dashboard paths={paths} data={channelled} now={now} />);
 

@@ -44,6 +44,19 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
     assert_not_includes response.body, @page.password
   end
 
+  test "show lists the reviewed version's documents, each with its viewer's address on the canvas origin" do
+    @page.latest.update!(manifest: [ { "path" => "index.html" }, { "path" => "documents/report.docx" } ])
+
+    get company_project_review_path(@project, @review)
+
+    assert_inertia_props do |props|
+      document = props[:documents].sole
+      assert_equal [ "documents/report.docx", "report.docx", "docx" ], document.values_at(:path, :name, :kind)
+      assert document[:url].start_with?("https://#{@page.public_id}-c.pages.test/v/1/")
+      assert document[:url].end_with?("/documents/report.docx?view=document")
+    end
+  end
+
   test "opening a review reads what the Inbox said about it" do
     item = create(:notification, user: @user, company: @company, project: @project, kind: "review.requested",
                                  subject: @review, params: { "review_id" => @review.id, "page_title" => "Launch plan" })

@@ -139,7 +139,9 @@ The new step run's session gets its runtime from the same resolution as any step
 `SessionService` and `SessionConfigResolver` pass `runtimes_stopped_on` to
 `RuntimeOrder.pick` as `except`, so it lands on the runtime the activity named. Later
 steps of the run that pin none leave those runtimes out too. A step pinned to a runtime
-the run stopped on still starts on it.
+the run stopped on still starts on it, unless that login is on a quota hold: then it
+fails as a quota stop once it gets a worker, before its container starts
+([project-teams.md](project-teams.md), "Quota exhaustion").
 
 A model is named for one runtime. A step whose runtime the stops changed runs on the
 new runtime's default model: its `preferred_model` and the run's requested model are

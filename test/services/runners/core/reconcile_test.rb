@@ -206,4 +206,60 @@ class Runners::Core::ReconcileTest < ActiveSupport::TestCase
     assert_equal "tearing_down", row.reload.state
     assert_nil row.current_session_id
   end
+
+  def held_environment(deadline: 10.minutes.from_now, **attributes)
+    name = "pool-#{SecureRandom.hex(3)}"
+    @coder.add(name, deadline: deadline)
+    row = create(:runner_environment, :allocated, runner: @runner, state: "idle", external_id: name,
+                                                  last_heartbeat_at: Time.current, **attributes)
+    row.update!(current_session: create(:runner_session, environment: row, runner_environment: nil))
+    row
+  end
+
+  test "a held idle environment whose deadline is near is pushed to a lease from now" do
+    row = held_environment
+    now = Time.current
+
+    counts = reconcile(now: now)
+
+    assert_equal [ [ row.external_id, now.change(usec: 0) + 60.minutes ] ], @coder.extended
+    assert_equal 1, counts[:extended]
+  end
+
+  test "a held environment with time left, and an unheld, a booting and a manual one, are not pushed" do
+    held_environment(deadline: 3.hours.from_now)
+    unheld = environment(state: "idle", last_heartbeat_at: Time.current)
+    @coder.workspaces[unheld.external_id]["latest_build"]["deadline"] = 5.minutes.from_now.utc.iso8601
+    booting = environment(state: "booting", last_heartbeat_at: Time.current)
+    @coder.workspaces[booting.external_id]["latest_build"]["deadline"] = 5.minutes.from_now.utc.iso8601
+    held_environment(deadline: nil)
+
+    counts = reconcile
+
+    assert_empty @coder.extended
+    assert_equal 0, counts[:extended]
+  end
+
+  test "a refused push is counted and the pass goes on" do
+    held_environment
+    @coder.refuse(:extend, 409, "no")
+    other = held_environment
+
+    counts = reconcile
+
+    assert_equal 2, counts[:deadline_refused]
+    assert_equal 0, counts[:errors]
+    assert_equal "idle", other.reload.state
+  end
+
+  test "an integration that does not answer is asked once for the pass" do
+    held_environment
+    held_environment
+    @coder.refuse(:extend, 500, "down")
+
+    counts = reconcile
+
+    assert_equal 1, counts[:deadline_unreachable]
+    assert_equal 0, counts[:errors]
+  end
 end

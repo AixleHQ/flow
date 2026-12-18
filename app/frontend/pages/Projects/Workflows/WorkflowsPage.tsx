@@ -44,7 +44,7 @@ interface AgentModelsEntry {
   models: { modelId: string; displayName: string }[];
 }
 
-interface Props {
+type Props = {
   project: Project;
   workflows: WorkflowWithSteps[];
   archivedWorkflows?: { id: number; name: string; archivedAt: string | null }[];
@@ -54,7 +54,7 @@ interface Props {
   defaultAgentRuntime?: string | null;
   agentModels?: AgentModelsEntry[];
   runners?: RunnerSummary[];
-}
+};
 
 const workflowSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -74,7 +74,7 @@ const WorkflowsPage = () => {
     defaultAgentRuntime,
     agentModels,
     runners,
-  } = usePage<{ props: Props }>().props as unknown as Props;
+  } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
   const assets = rawAssets ?? [];
   const repositories = rawRepositories ?? [];

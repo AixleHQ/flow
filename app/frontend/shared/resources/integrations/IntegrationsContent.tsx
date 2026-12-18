@@ -84,6 +84,7 @@ import {
 } from './cloudAccessActions';
 import { CloudAccessDialog } from './CloudAccessDialog';
 import { GithubConnectModal, type GithubProps } from './GithubConnectModal';
+import { GithubInstallationPickModal } from './GithubInstallationPickModal';
 import { GithubProjectsModal } from './GithubProjectsModal';
 import { GitlabGroupModal } from './GitlabGroupModal';
 import { GitlabTrackersModal } from './GitlabTrackersModal';
@@ -230,7 +231,6 @@ export const IntegrationsContent = ({
   cloudAccess,
 }: IntegrationsContentProps) => {
   const { canExecute, canManageCompany } = useProjectPermissions();
-  const isProjectContext = basePath.includes('projects');
   const [search, setSearch] = useState('');
   const [scopeFilter, setScopeFilter] = useState('all');
   const [connectMenuOpened, setConnectMenuOpened] = useState(false);
@@ -267,12 +267,12 @@ export const IntegrationsContent = ({
   const [jiraOpen, setJiraOpen] = useState(false);
   const [jiraProjectsTarget, setJiraProjectsTarget] = useState<Integration | null>(null);
   const [jiraWebhookTarget, setJiraWebhookTarget] = useState<Integration | null>(null);
-  const jiraAvailable = isProjectContext && !!jira;
-  const slackAvailable = isProjectContext && !!slack?.enabled;
-  const teamsAvailable = isProjectContext && !!teams?.enabled;
+  const jiraAvailable = !!jira;
+  const slackAvailable = !!slack?.enabled;
+  const teamsAvailable = !!teams?.enabled;
 
   const [bitbucketOpen, setBitbucketOpen] = useState(false);
-  const bitbucketAvailable = isProjectContext && !!bitbucket;
+  const bitbucketAvailable = !!bitbucket;
 
   // Jira and Bitbucket share one Connect entry. A product's flow replaces the
   // chooser and hands back to it when it closes, so both fit in one sitting.
@@ -300,21 +300,21 @@ export const IntegrationsContent = ({
   // Kept after closing, so the dialog keeps its content while it animates out.
   const [channelsTarget, setChannelsTarget] = useState<Integration | null>(null);
   const [channelsOpen, setChannelsOpen] = useState(false);
-  const linearAvailable = isProjectContext && !!linear;
+  const linearAvailable = !!linear;
 
   const [youtrackOpen, setYoutrackOpen] = useState(false);
-  const youtrackAvailable = isProjectContext && !!youtrack?.enabled;
+  const youtrackAvailable = !!youtrack?.enabled;
 
   // One Insights connection per company: offered until there is one, managed from its row after.
   const [insightsConnectOpen, setInsightsConnectOpen] = useState(false);
   const [insightsProjectOpen, setInsightsProjectOpen] = useState(false);
-  const insightsAvailable = isProjectContext && !!insights?.enabled && !!insights.canConnect && !insights.connection;
+  const insightsAvailable = !!insights?.enabled && !!insights.canConnect && !insights.connection;
 
   // A Connect entry per cloud only opens that cloud's tab. The project's one Cloud access
   // connection is created by the dialog's Create issuer, so a dialog closed unused leaves nothing.
   const [cloudOpen, setCloudOpen] = useState(false);
   const [cloudTab, setCloudTab] = useState<CloudTab>('aws');
-  const cloudAvailable = isProjectContext && projectId !== undefined && !!cloudAccess?.canManage;
+  const cloudAvailable = projectId !== undefined && !!cloudAccess?.canManage;
   const handleOpenCloud = useCallback((tab: CloudTab) => {
     setCloudTab(tab);
     setCloudOpen(true);
@@ -703,9 +703,7 @@ export const IntegrationsContent = ({
       <PageHeader
         title={title}
         subtitle={
-          isProjectContext
-            ? 'Connect GitHub, GitLab, Bitbucket, Coder, Slack or Microsoft Teams for this project, or use company-wide integrations'
-            : 'Connect external services to your company'
+          'Connect GitHub, GitLab, Bitbucket, Coder, Slack or Microsoft Teams for this project, or use company-wide integrations'
         }
         actions={
           canExecute && (
@@ -736,7 +734,7 @@ export const IntegrationsContent = ({
                 <Menu.Item leftSection={<IntegrationLogo provider="coder" />} onClick={() => setCoderOpen(true)}>
                   Coder
                 </Menu.Item>
-                {isProjectContext && azureAvailable && (
+                {azureAvailable && (
                   <Menu.Item
                     leftSection={<IntegrationLogo provider="azure_devops" />}
                     onClick={() => setAzureOpen(true)}
@@ -815,18 +813,16 @@ export const IntegrationsContent = ({
           onChange={(e) => setSearch(e.currentTarget.value)}
           maw={300}
         />
-        {isProjectContext && (
-          <SegmentedControl
-            value={scopeFilter}
-            onChange={setScopeFilter}
-            data={[
-              { label: 'All', value: 'all' },
-              { label: 'Project', value: 'project' },
-              { label: 'Company', value: 'company' },
-            ]}
-            size="sm"
-          />
-        )}
+        <SegmentedControl
+          value={scopeFilter}
+          onChange={setScopeFilter}
+          data={[
+            { label: 'All', value: 'all' },
+            { label: 'Project', value: 'project' },
+            { label: 'Company', value: 'company' },
+          ]}
+          size="sm"
+        />
         <ResourceCount>
           {filtered.length} {filtered.length === 1 ? 'integration' : 'integrations'}
         </ResourceCount>
@@ -878,7 +874,7 @@ export const IntegrationsContent = ({
                     >
                       Coder
                     </Button>
-                    {isProjectContext && azureAvailable && (
+                    {azureAvailable && (
                       <Button
                         variant="outline"
                         leftSection={<IntegrationLogo provider="azure_devops" />}
@@ -981,7 +977,7 @@ export const IntegrationsContent = ({
               <Table.Tr>
                 <ResourceTh>Name</ResourceTh>
                 <ResourceTh>Provider</ResourceTh>
-                {isProjectContext && <ResourceTh>Scope</ResourceTh>}
+                <ResourceTh>Scope</ResourceTh>
                 <ResourceTh>Status</ResourceTh>
                 <ResourceTh>Connected by</ResourceTh>
                 <ResourceTh align="right" w={150}>
@@ -991,7 +987,7 @@ export const IntegrationsContent = ({
             </Table.Thead>
             <Table.Tbody>
               {filtered.map((integration) => {
-                const readOnly = isProjectContext && integration.scopeIndicator === 'company';
+                const readOnly = integration.scopeIndicator === 'company';
 
                 const row = (
                   <Table.Tr key={integration.id}>
@@ -1251,13 +1247,11 @@ export const IntegrationsContent = ({
                         {PROVIDER_LABELS[integration.provider] ?? integration.provider}
                       </Text>
                     </Table.Td>
-                    {isProjectContext && (
-                      <Table.Td>
-                        <Badge color={SCOPE_COLORS[integration.scopeIndicator] ?? 'gray'} size="sm" variant="light">
-                          {integration.scopeIndicator}
-                        </Badge>
-                      </Table.Td>
-                    )}
+                    <Table.Td>
+                      <Badge color={SCOPE_COLORS[integration.scopeIndicator] ?? 'gray'} size="sm" variant="light">
+                        {integration.scopeIndicator}
+                      </Badge>
+                    </Table.Td>
                     <Table.Td>
                       <StatusBadge state={integration.status} size="sm" />
                     </Table.Td>
@@ -1268,22 +1262,20 @@ export const IntegrationsContent = ({
                     </Table.Td>
                     <Table.Td>
                       <Group gap={4} justify="flex-end">
-                        {isProjectContext &&
-                          CHAT_PROVIDERS.includes(integration.provider) &&
-                          integration.status === 'active' && (
-                            <Button
-                              aria-label={`Channels for ${integration.name}`}
-                              size="compact-xs"
-                              variant="light"
-                              leftSection={<IconHash size={12} />}
-                              onClick={() => {
-                                setChannelsTarget(integration);
-                                setChannelsOpen(true);
-                              }}
-                            >
-                              Channels
-                            </Button>
-                          )}
+                        {CHAT_PROVIDERS.includes(integration.provider) && integration.status === 'active' && (
+                          <Button
+                            aria-label={`Channels for ${integration.name}`}
+                            size="compact-xs"
+                            variant="light"
+                            leftSection={<IconHash size={12} />}
+                            onClick={() => {
+                              setChannelsTarget(integration);
+                              setChannelsOpen(true);
+                            }}
+                          >
+                            Channels
+                          </Button>
+                        )}
                         {integration.provider === 'insights' && insights && projectId != null && (
                           <>
                             <Button
@@ -1914,6 +1906,7 @@ export const IntegrationsContent = ({
         basePath={basePath}
         github={github}
       />
+      <GithubInstallationPickModal choices={github?.linkChoices ?? []} basePath={basePath} />
 
       <Modal opened={gitlabOpen} onClose={requestCloseGitlab} title="Connect GitLab" centered size="sm">
         <Stack gap="md">

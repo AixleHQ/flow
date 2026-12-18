@@ -50,6 +50,7 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
       assert props[:canvasUrl].start_with?("https://#{@page.public_id}-c.pages.test/v/1/")
       assert_equal "https://#{@page.public_id}-c.pages.test", props[:canvasOrigin]
       assert_equal [ 1 ], props[:versions].pluck(:number)
+      assert_equal [], props[:documents]
     end
     assert_not_includes response.body, @page.password
   end

@@ -50,7 +50,7 @@ export function PendingNotes({
                     aria-label={`Show ${noun} ${index + 1} on the page`}
                     maw="100%"
                   >
-                    <Text size="xs" c="var(--app-primary)" truncate>
+                    <Text size="xs" c="var(--app-primary)" lineClamp={2} ta="left">
                       {anchorLabel(note.anchor)}
                     </Text>
                   </UnstyledButton>

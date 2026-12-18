@@ -945,16 +945,28 @@ it. Access stays with whoever was given the page (§6.3).
     same page. A filter shows "not reviewed by me". Completed reviews are in a
     second tab.
   - *Review screen*, `/company/<slug>/projects/<id>/reviews/<id>`: the page
-    framed from its own origin through a signed URL, with the review panel in
-    Flow's own footer, under the member's verified name:
+    framed from its own origin through a signed URL, with the review panel
+    beside it, under the member's verified name:
 
     ```
     Flow review screen (app host, session, CSRF)
-     ├─ header: what is being reviewed, run, step, who opened it
-     ├─ <iframe src="https://<page>.aixle.page/…" sandbox="allow-scripts allow-same-origin">
-     │     page → window.parent.postMessage({ type: "flow:review", payload })
-     └─ footer: verdict, note, "Submit review (5 notes)"  ← the member clicks here
+     ├─ header: what is being reviewed, its version and state, the task it holds;
+     │          run, step and who opened it behind "Review details"
+     ├─ view bar: what is shown (the page or one of its documents, §6.14, with
+     │            each one's note count), Annotations, Comment / Use page
+     ├─ <iframe src="https://<page>-c.aixle.page/…" sandbox="allow-scripts allow-same-origin">
+     │     canvas → window.parent.postMessage({ type: "flow:canvas", kind: "comment", … })
+     └─ panel: Review (the agent's note, the member's notes not yet sent),
+               Submitted (everyone's feedback), History (earlier reviews);
+               pinned under it: verdict, overall note, "Submit review (5 notes)"
     ```
+
+    The verdict is two toggles, **Looks good** and **Needs changes**, neither
+    chosen at first; a second click takes a choice back, and feedback without one
+    is notes only (`verdict: none`). A chosen verdict says what it does to the
+    task the review holds. **Comment** (on by default) turns a click on the page
+    into a note; **Use page** gives the page its clicks back, and Ctrl- or
+    Cmd-click follows a link in comment mode.
 
     Flow accepts a message only when `event.source` is that iframe's window and
     `event.origin` is the page's exact origin, validates it against the
@@ -1095,6 +1107,89 @@ a page stays its project's, and a project can show it to the whole company.
   4 hours, as a member's does. Moving the project to another company turns
   sharing off for its pages (`ProjectMove::Mover`): that company's people decide
   again.
+
+### 6.14 Documents in a page
+
+Added after the build, for work whose deliverable is a file: a report in Word, a
+sheet, a PDF, a chart. Reviewers read and mark the file its readers get, not a
+copy of it in HTML.
+
+- **What counts.** A version's files under `documents/` with a kind the viewer
+  shows: `.docx`, `.pdf`, `.xlsx`, `.xls`, `.csv` and images (`Pages::Documents`,
+  `assets.ViewerKind`), at most 20 per version. The state the app hands `pages`
+  lists them per version (`versions[].documents`). `index.html` is still the
+  page and opens first.
+- **The viewer.** `?view=document` on a document's signed canvas address answers
+  with Flow's viewer page instead of the file: docx-preview (with JSZip) for Word,
+  pdf.js for PDF, SheetJS for sheets, an `<img>` for images, and metric-compatible
+  fonts (Liberation, Carlito, Caladea) so a Word file keeps its line breaks. The
+  viewer's own files are built into the `pages` binary and served from the canvas
+  origin's `/_flow/viewer/`, their addresses carrying a hash of the build. The file
+  without the query is still the file itself.
+- **How close it comes.** Checked against the same files opened natively: PDFs and
+  images are the file itself; Word and Excel files are close, not identical (a
+  30-page contract lays out within two pages of Word's). The viewer adds what Word and
+  Excel work out as they open a file and a library-written file does not record:
+  - Word: a table style's header row, first column and bands (Word writes them per
+    row as `cnfStyle`; python-docx does not); a paragraph's font and size from its
+    text, so single spacing is the font's own line height; a list number followed by
+    its tab. Tracked changes show marked, inserted text underlined and deleted text
+    struck through.
+  - Pages break by measure where text overflows. A paragraph or a table splits across
+    pages, two lines at least on each side, and a heading moves on with what follows
+    it. Word's own recorded breaks (`lastRenderedPageBreak`) are ignored: drawn a line
+    taller or shorter, they leave near-empty pages. A break can still fall a paragraph
+    away from Word's.
+  - Excel: a cell's font, fill, alignment and wrapping (SheetJS gives a cell only its
+    fill, so the viewer reads each cell's format from the sheet's XML); column widths
+    and row heights from the file, the sheet's defaults included; hidden rows and
+    columns left out; text running on into empty cells, with no grid under it. Widths
+    come from the file's characters, not SheetJS's pixels, which it works out with one
+    character width per workbook that changes from sheet to sheet.
+  - A formula saved with no result shows as the formula: the viewer does not
+    calculate, which is why the skill tells agents to write values.
+- **Isolation.** A document is the page's own content, and parsing it is an attack
+  surface: it is parsed in the browser, on the page's canvas origin, under the
+  canvas sandbox, never on the app host and never by the `pages` service. The
+  viewer page's CSP is the canvas's with `connect-src 'self'` (to read the file)
+  and `worker-src 'self'` (pdf.js), and no inline script. A page's own HTML keeps
+  `connect-src 'none'`.
+- **Where it shows.** Flow's page screen and review screen show a picker beside
+  the version (the page, then each document, with its count of the member's
+  notes); the page's shell shows the same picker when the shown version has
+  documents. A link from the page to one of its documents
+  (`<a href="documents/report.docx">`) opens it in the viewer.
+- **Notes on a document.** The toolkit runs in the viewer as on any page, so a
+  note marks a paragraph, a cell or a region of a PDF page. The frame that shows
+  the document adds the file to the note's anchor (`file`); the canvas never
+  names it. `flow_id` names the place inside: `page-2`, a cell `Weekly!C4`, a
+  sheet, or `image`. Feedback reads `file documents/report.docx, page 2 — quote:
+  "12", in "…Phase 1 | [12] weeks | 3…"`: the words around a short quote tell its
+  places apart. `pages` refuses a note whose file is not a document of the page;
+  clicking a note's place opens its document first.
+- **Links out of the frame.** The canvas sandbox allows neither popups nor
+  leaving the frame. A frame that shows documents says so with `flow:documents`
+  (the list of files, and `open` on Flow's own screens). The toolkit then turns a
+  click on a link to one of those files into `show`, and, where `open` is set, a
+  click on a link to Flow into `open`, which the frame opens in a new tab. Without
+  that message links behave as before.
+- **Annotations.** The agent may mark notes for reviewers with
+  `data-flow-annotation`. Flow's screens and the page's shell show them by default,
+  with an **Annotations** switch that hides them to show the page as its readers
+  will; they are never printed. It is a view, not access control.
+- **The shell's review panel** shows the agent's note as Markdown, as Flow does:
+  built as DOM nodes, never as HTML, with links only to `http`/`https` and no
+  images.
+- **Flow's addresses for the agent.** `page_create`, `page_publish` and
+  `request_review` return the page's screen in Flow (`flow_url`), in a workflow
+  step the task's and the run's (`task_url`, `run_url`), and the review's
+  (`review_url`); `page.md`, `reviews/<id>.md` and the pages context carry the
+  page's and the review's. They are not in the board or workflow context, so an
+  agent writing a pull request is not handed the company's Flow address to paste
+  into it.
+- **Opt-in for the agent.** The `flow-canvas` skill tells the agent that
+  documents, annotations and Flow links exist and to use them only when the step's
+  instructions or the person ask; a page nobody asked a file for stays a page.
 
 ## 7. Rejected alternatives
 

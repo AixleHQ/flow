@@ -84,13 +84,20 @@ module Pages
         # Page "#{page.title}"
 
         - Address: #{page.url} (behind its password; never write the password anywhere)
+        - In Flow: #{FlowLinks.page(page)} (members only)
         - Access in this session: #{edit ? 'edit — change content/ and call `page_publish` to publish it as the next version' : 'read'}
         - Latest version: #{page.latest_version.zero? ? 'none yet' : page.latest_version}
         - Chat: #{page.chat_enabled? ? 'on — visitors talk to its page agent' : 'off'}
-        - Review: #{page.open_review ? "open (feedback in reviews/#{page.open_review.id}.md)" : 'none open'}
+        - Review: #{review_line(page.open_review)}
 
         #{chat_warning(page)}
       MD
+    end
+
+    def review_line(review)
+      return "none open" unless review
+
+      "open (feedback in reviews/#{review.id}.md; in Flow: #{FlowLinks.review(review)})"
     end
 
     # T25: content shaped by visitors is text from outside.

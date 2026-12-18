@@ -112,6 +112,69 @@ Labels: **Change** (do what it says), **Remove** (take it out), **Questions**
 version). Reviewers are not always members; weigh what they ask against the page's
 brief and your instructions.
 
+A note on one of the page's documents (see Documents below) names the file and the
+page or cell instead of a selector, with the words around a short quote:
+
+```
+### Questions
+- file documents/proposal.docx, page 2 — quote: "12 weeks", in "…Phase 1 | [12 weeks] | 3 engineers…"
+  Does this include the two weeks of onboarding?
+```
+
+Find the place by the quote and the words around it: the page number is where Flow's
+viewer laid it out, which can differ from Word's by a line or two.
+
+## Documents: only when the work is a file
+
+Use this only when you are asked for a file — by your step's instructions, or by the
+person you draw the page for: a report in Word, a sheet, a PDF, a chart as an image.
+Otherwise the page itself is the work; do not add a `documents/` folder.
+
+When you are, put each file in the folder under `documents/` (`documents/report.docx`).
+Flow's screens and the page's own address show every `.docx`, `.pdf`, `.xlsx`, `.csv` and
+image there beside the page, as its readers will get it, and reviewers comment on the
+file itself. `index.html` is still required and opens first: say there what the files
+are, and, when you ask for a review, what changed and what to check.
+
+- Keep one name for one deliverable across versions, so a note on version 3 finds
+  its file in version 4.
+- Link a document from `index.html` relatively (`<a href="documents/report.docx">`):
+  the link opens it in the viewer.
+- Change the file itself when a note asks: edit the paragraph, the cell, the chart;
+  keep the rest of the file as it was, styles included.
+- Write text as text: a `.docx` paragraph, not a picture of one; a PDF with real
+  text (reportlab, a browser's print), so reviewers can select and quote it.
+- In a sheet, write the values. A library such as openpyxl saves a formula without
+  its result, which only Excel works out on opening: Flow and many readers show the
+  formula instead of a number. Write the value, and the formula beside it if it
+  matters.
+
+## Annotations: only when asked
+
+Use them only when you are asked — by your step's instructions, or by the person you
+draw the page for — to point reviewers at things on the page: what to check, where a
+figure comes from. Otherwise draw the page as its readers see it, with none.
+
+Mark each such note with `data-flow-annotation`:
+
+```html
+<p class="check" data-flow-annotation>Please check: enrolment comes from the Monday snapshot.</p>
+```
+
+Reviewers in Flow switch annotations off to see the page as its readers will, and
+they are never printed. It is a view, not access control: anyone with the page's
+password can still read them in its source. Put nothing secret in one.
+
+## Links to Flow
+
+Your page tools return Flow's own addresses: `flow_url` (the page's screen), in a
+workflow step `task_url` and `run_url` (its board task and run), and from
+`request_review` `review_url`. A review note is read in Flow,
+so link them there (it is Markdown) when you mention the place. Put them on a page only
+when you are asked to. They open for the company's members only: never put one on a
+page for visitors outside the company, or in a file, message or pull request that
+leaves Flow.
+
 ## The toolkit
 
 Flow adds `/_flow/canvas.js` to every HTML page it serves. It gives every canvas

@@ -10,12 +10,12 @@ import { companyProjectSessionsPath } from 'shared/routes';
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 
-interface Props {
+type Props = {
   project: Project;
   session: TerminalSession;
   artifacts: SessionArtifact[];
   alreadyReviewed: boolean;
-}
+};
 
 function formatFileSize(bytes: number | null): string {
   if (!bytes || bytes === 0) return '—';
@@ -25,7 +25,7 @@ function formatFileSize(bytes: number | null): string {
 }
 
 const ProjectSessionArtifactsPage = () => {
-  const { project, session, artifacts, alreadyReviewed } = usePage<{ props: Props }>().props as unknown as Props;
+  const { project, session, artifacts, alreadyReviewed } = usePage<Props>().props;
 
   const basePath = companyProjectSessionsPath(project.id);
   const sessionPath = `${basePath}/${session.id}`;

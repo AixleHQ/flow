@@ -59,7 +59,7 @@ session authenticate their caller themselves:
 | `POST /cloud/aws/credentials`, `/agents/credentials`, `/agents/credentials/refresh`, `/agents/git/credentials`, `/azure/git/credentials` | Helpers inside an agent container | `X-Session-Id` plus a key the app derives for that session; a session that is no longer active is refused. |
 | `PUT`, `GET /agents/storage` | An agent container saving or fetching a suspended session's archive, where the storage cannot sign URLs (development) | A `token` query parameter the app minted for one object and one method, valid for the script's run. Where the storage signs URLs (S3), the endpoint answers 404. |
 | `GET /api/v1/internal/runner_relay/holders/:route_token`, `POST /api/v1/internal/runner_relay/checks` | The `runner-relay` service | `RUNNERS_RELAY_INTERNAL_TOKEN` in `Authorization: Bearer`. With no token set, every call is refused. |
-| `/runner/v1/*`, on the runner gateway's own port | `aixle-runner` on a runner machine | `Authorization: Bearer`: a registration token for `register`, a refresh token for `token`, an access token for the rest. `releases/*` is public. |
+| `/runner/v1/*`, on the platform's own host | `aixle-runner` on a runner machine | `Authorization: Bearer`: a registration token for `register`, a refresh token for `token`, an access token for the rest. `releases/*` is public. |
 | `GET /share/:token`, `/share/:token/raw` | Anyone with an asset's share link | The share token in the path. |
 | `/marketplace/aws/*` | A buyer arriving from AWS Marketplace | None: the `POST` exchanges the token AWS sends, and the pages after it read a signed ticket or an emailed link. |
 | `POST /csp-violation-report-endpoint` | Browsers reporting a Content Security Policy violation | None. |

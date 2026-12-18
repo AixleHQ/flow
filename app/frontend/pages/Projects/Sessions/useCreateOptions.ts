@@ -66,7 +66,7 @@ export interface CreateOptions {
  * on the way in. The first drawer open fetches them; later opens reuse them.
  */
 export function useCreateOptions(opened: boolean): CreateOptions | null {
-  const { createOptions } = usePage().props as unknown as { createOptions?: CreateOptions };
+  const { createOptions } = usePage<{ createOptions?: CreateOptions }>().props;
 
   useEffect(() => {
     if (!opened || createOptions) return;

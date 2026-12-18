@@ -14,10 +14,10 @@
   if (location.hash.startsWith("#key=")) history.replaceState(null, "", location.pathname + location.search);
 
   const el = {
-    title: $("title"), status: $("status"), version: $("version"),
+    title: $("title"), status: $("status"), version: $("version"), doc: $("doc"),
     tabCanvas: $("tab-canvas"), tabApp: $("tab-app"), panelCanvas: $("panel-canvas"), panelApp: $("panel-app"),
     tabs: $("tabs"), canvas: $("canvas"), canvasEmpty: $("canvas-empty"), canvasEmptyText: $("canvas-empty-text"), start: $("start"),
-    commentToggle: $("comment-toggle"), commentHint: $("comment-hint"),
+    commentToggle: $("comment-toggle"), commentHint: $("comment-hint"), annotationsToggle: $("annotations-toggle"),
     appFrame: $("app-frame"), appAsleep: $("app-asleep"), appAsleepText: $("app-asleep-text"), wake: $("wake"),
     appReload: $("app-reload"),
     side: $("side"), sideTabs: $("side-tabs"), sideTabReview: $("side-tab-review"), sideTabChat: $("side-tab-chat"),
@@ -94,94 +94,143 @@
 
   // ---- helpers ----------------------------------------------------------------------
 
-  const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-  function esc(s) {
-    return String(s).replace(/[&<>"']/g, (c) => ESC[c]);
-  }
-
-  // Inline Markdown. Code spans and links are taken out first and held as placeholders;
-  // the rest is escaped, and only then are emphasis tags added around escaped text.
-  function inline(raw) {
-    const slots = [];
-    const hold = (html) => "\u0000" + (slots.push(html) - 1) + "\u0000";
-    let s = String(raw).replace(/\u0000/g, "");
-    s = s.replace(/`([^`\n]+)`/g, (_, code) => hold("<code>" + esc(code) + "</code>"));
-    s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s()<>]+)\)/g, (_, text, url) =>
-      hold('<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(text) + "</a>"));
-    s = esc(s);
-    s = s.replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>");
-    s = s.replace(/(^|[^*\w])\*([^*\s][^*\n]*?)\*(?![*\w])/g, "$1<em>$2</em>");
-    return s.replace(/\u0000(\d+)\u0000/g, (_, i) => slots[Number(i)]);
-  }
-
-  // Block Markdown: paragraphs with line breaks, fenced code, `-` and `1.` lists, and
-  // headings shown as bold lines. Everything else is text.
-  function markdown(src) {
-    const lines = String(src).replace(/\r\n?/g, "\n").split("\n");
-    const out = [];
-    let para = [];
-    let list = null;
-    const flushPara = () => {
-      if (para.length) out.push("<p>" + para.map(inline).join("<br>") + "</p>");
-      para = [];
-    };
-    const flushList = () => {
-      if (list) out.push("<" + list.type + ">" + list.items.map((i) => "<li>" + inline(i) + "</li>").join("") + "</" + list.type + ">");
-      list = null;
-    };
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
+  // Markdown from an agent (its chat replies, the note it opened a review with): paragraphs
+  // with line breaks, fenced code, nested `-` and `1.` lists, headings, code spans, bold,
+  // italics and links. Built as DOM nodes, never as HTML: links only to http(s), no images.
+  function renderMarkdown(root, source) {
+    root.replaceChildren();
+    const lines = String(source).replace(/\r\n?/g, "\n").split("\n");
+    let para = null;
+    let lists = [];
+    let fence = null;
+    const endPara = () => { para = null; };
+    const endLists = () => { lists = []; };
+    for (const line of lines) {
+      if (fence) {
+        if (/^\s*```/.test(line)) fence = null;
+        else fence.textContent += (fence.textContent ? "\n" : "") + line;
+        continue;
+      }
       if (/^\s*```/.test(line)) {
-        flushPara();
-        flushList();
-        const code = [];
-        for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
-        out.push("<pre><code>" + esc(code.join("\n")) + "</code></pre>");
+        endPara();
+        endLists();
+        const pre = document.createElement("pre");
+        fence = document.createElement("code");
+        pre.append(fence);
+        root.append(pre);
         continue;
       }
-      let m = line.match(/^\s*[-*+]\s+(.*)$/);
-      if (m) {
-        flushPara();
-        if (!list || list.type !== "ul") {
-          flushList();
-          list = { type: "ul", items: [] };
+      if (!line.trim()) {
+        endPara();
+        continue;
+      }
+      const heading = /^\s{0,3}#{1,6}\s+(.*)$/.exec(line);
+      if (heading) {
+        endPara();
+        endLists();
+        const h = document.createElement("h4");
+        inline(h, heading[1].replace(/\s+#+\s*$/, ""));
+        root.append(h);
+        continue;
+      }
+      const item = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/.exec(line);
+      if (item) {
+        endPara();
+        const indent = item[1].replace(/\t/g, "    ").length;
+        const ordered = /\d/.test(item[2]);
+        while (lists.length && indent < lists[lists.length - 1].indent) lists.pop();
+        let top = lists[lists.length - 1];
+        if (!top || indent > top.indent || top.ordered !== ordered) {
+          if (top && indent === top.indent) lists.pop();
+          const list = document.createElement(ordered ? "ol" : "ul");
+          if (ordered && item[2] !== "1." && item[2] !== "1)") list.start = parseInt(item[2], 10);
+          const parent = lists.length ? lists[lists.length - 1].last : root;
+          parent.append(list);
+          top = { indent, ordered, list, last: null };
+          lists.push(top);
         }
-        list.items.push(m[1]);
+        const li = document.createElement("li");
+        inline(li, item[3]);
+        top.list.append(li);
+        top.last = li;
         continue;
       }
-      m = line.match(/^\s*\d{1,9}[.)]\s+(.*)$/);
-      if (m) {
-        flushPara();
-        if (!list || list.type !== "ol") {
-          flushList();
-          list = { type: "ol", items: [] };
-        }
-        list.items.push(m[1]);
+      if (lists.length && /^\s/.test(line)) {
+        const indent = /^\s*/.exec(line)[0].replace(/\t/g, "    ").length;
+        while (lists.length > 1 && lists[lists.length - 1].indent >= indent) lists.pop();
+        const li = lists[lists.length - 1].last;
+        if (!para || para.parentNode !== li) {
+          para = document.createElement("p");
+          li.append(para);
+        } else para.append(" ");
+        inline(para, line.trim());
         continue;
       }
-      m = line.match(/^\s{0,3}#{1,6}\s+(.*)$/);
-      if (m) {
-        flushPara();
-        flushList();
-        out.push("<p><strong>" + inline(m[1]) + "</strong></p>");
-        continue;
-      }
-      if (/^\s*$/.test(line)) {
-        flushPara();
-        flushList();
-        continue;
-      }
-      if (list && /^\s{2,}\S/.test(line)) {
-        list.items[list.items.length - 1] += " " + line.trim();
-        continue;
-      }
-      flushList();
-      para.push(line);
+      endLists();
+      if (!para || para.parentNode !== root) {
+        para = document.createElement("p");
+        root.append(para);
+      } else para.append(document.createElement("br"));
+      inline(para, line.trim());
     }
-    flushPara();
-    flushList();
-    return out.join("");
   }
+
+  const INLINE = /(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)|\[([^\]]+)\]\(\s*<?([^\s)>]+)>?(?:\s+"[^"]*")?\s*\)|\*\*(?=\S)([\s\S]+?)\*\*|__(?=\S)([\s\S]+?)__|\*(?=[^\s*])([^*]+?)\*|\b(https?:\/\/[^\s<]+[^\s<.,:;"')\]])/;
+
+  function inline(parent, text) {
+    let rest = text;
+    while (rest) {
+      const m = INLINE.exec(rest);
+      if (!m) {
+        parent.append(rest);
+        return;
+      }
+      if (m.index) parent.append(rest.slice(0, m.index));
+      if (m[1]) {
+        const code = document.createElement("code");
+        code.textContent = m[2];
+        parent.append(code);
+      } else if (m[3] !== undefined) {
+        const a = link(m[4]);
+        if (a) {
+          inline(a, m[3]);
+          parent.append(a);
+        } else inline(parent, m[3]);
+      } else if (m[5] !== undefined || m[6] !== undefined) {
+        const b = document.createElement("strong");
+        inline(b, m[5] !== undefined ? m[5] : m[6]);
+        parent.append(b);
+      } else if (m[7] !== undefined) {
+        const i = document.createElement("em");
+        inline(i, m[7]);
+        parent.append(i);
+      } else {
+        const a = link(m[8]);
+        if (a) {
+          a.textContent = m[8];
+          parent.append(a);
+        } else parent.append(m[8]);
+      }
+      rest = rest.slice(m.index + m[0].length);
+    }
+  }
+
+  function link(href) {
+    if (!/^https?:\/\//i.test(href)) return null;
+    let url;
+    try {
+      url = new URL(href);
+    } catch (_) {
+      return null;
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    const a = document.createElement("a");
+    a.href = url.href;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    return a;
+  }
+
 
   function str(v, max) {
     return typeof v === "string" ? v.slice(0, max) : "";
@@ -313,24 +362,90 @@
     if (target === latest) pinned = false;
     el.version.value = String(target);
     if (target !== shownVersion) loadCanvas(target);
+    else renderDocuments();
   }
 
   // ---- canvas -----------------------------------------------------------------------
+
+  // The version's files under documents/ (a report in Word, a sheet), which the canvas
+  // origin's viewer shows as their readers get them. `shownFile` is null on the page.
+  let shownFile = null;
+  let pendingHighlight = null;
+
+  function documentsOf(n) {
+    const v = Array.isArray(state && state.versions) ? state.versions.find((x) => x.number === n) : null;
+    return v && Array.isArray(v.documents) ? v.documents.filter((f) => typeof f === "string" && f.startsWith("documents/")) : [];
+  }
+
+  function renderDocuments() {
+    const files = documentsOf(shownVersion);
+    if (shownFile && !files.includes(shownFile)) shownFile = null;
+    const option = (value, text) => {
+      const o = document.createElement("option");
+      o.value = value;
+      o.textContent = text;
+      return o;
+    };
+    el.doc.replaceChildren(option("", "Page"), ...files.map((f) => option(f, f.slice("documents/".length))));
+    el.doc.value = shownFile || "";
+    el.doc.hidden = files.length === 0;
+  }
 
   let canvasRequest = 0;
   async function loadCanvas(n) {
     const request = ++canvasRequest;
     shownVersion = n;
+    renderDocuments();
     try {
       const data = await api("GET", "/_flow/canvas/" + n);
       if (request !== canvasRequest) return;
       if (typeof data.url !== "string" || new URL(data.url).origin !== canvasOrigin) throw new Error("unexpected canvas URL");
+      if (shownFile) {
+        const base = data.url.slice(0, data.url.lastIndexOf("/") + 1);
+        el.canvas.src = base + shownFile.split("/").map(encodeURIComponent).join("/") + "?view=document";
+        return;
+      }
       // The signed URL expires, so a link to a view of the canvas (`?from=…&to=…`) is a
       // link to the page: its query and fragment go on to the canvas.
       el.canvas.src = data.url + location.search + location.hash;
     } catch (e) {
       if (e.status !== 401) toast("Version " + n + " could not be loaded.");
     }
+  }
+
+  function highlight(anchor) {
+    showTab("canvas");
+    const file = anchor.file && documentsOf(shownVersion).includes(anchor.file) ? anchor.file : null;
+    if (file !== shownFile) {
+      pendingHighlight = anchor;
+      showDocument(file);
+      return;
+    }
+    postToCanvas({ type: "flow:highlight", anchor });
+  }
+
+  // Notes the agent left for reviewers (`data-flow-annotation`): shown until the reader
+  // hides them to see the page as its readers will. A highlight on one shows them again.
+  let cleanView = false;
+
+  function showAnnotationsToggle(present, revealed) {
+    if (revealed) cleanView = false;
+    el.annotationsToggle.hidden = !present;
+    el.annotationsToggle.setAttribute("aria-pressed", String(!cleanView));
+  }
+
+  function setCleanView(on) {
+    cleanView = on;
+    el.annotationsToggle.setAttribute("aria-pressed", String(!on));
+    postToCanvas({ type: "flow:view", view: on ? "clean" : "annotated" });
+  }
+
+  function showDocument(file) {
+    const next = file && documentsOf(shownVersion).includes(file) ? file : null;
+    if (next === shownFile) return;
+    shownFile = next;
+    showTab("canvas");
+    loadCanvas(shownVersion);
   }
 
   function selectVersion(n) {
@@ -383,6 +498,8 @@
       case "comment": {
         const anchor = cleanAnchor(d.anchor);
         if (!anchor) return;
+        // Which document the note is on is the shell's to say, never the frame's.
+        if (shownFile) anchor.file = shownFile;
         const label = Object.prototype.hasOwnProperty.call(LABELS, d.label) ? d.label : "change";
         const text = str(d.text, 4000).trim();
         if (!text && (label === "change" || label === "question")) return;
@@ -429,11 +546,21 @@
     if (event.source !== el.canvas.contentWindow || event.origin !== canvasOrigin) return;
     const d = event.data;
     if (!d || typeof d !== "object" || d.type !== "flow:canvas") return;
+    if (d.kind === "show") return showDocument(typeof d.file === "string" ? d.file : null);
+    if (d.kind === "info") return showAnnotationsToggle(d.annotations === true, d.revealed === true);
     fromCanvas(d);
   });
 
   el.canvas.addEventListener("load", () => {
+    el.annotationsToggle.hidden = true;
     if (commentMode) postToCanvas({ type: "flow:comment-mode", on: true });
+    if (cleanView) postToCanvas({ type: "flow:view", view: "clean" });
+    const files = documentsOf(shownVersion);
+    if (files.length) postToCanvas({ type: "flow:documents", files });
+    if (pendingHighlight) {
+      postToCanvas({ type: "flow:highlight", anchor: pendingHighlight });
+      pendingHighlight = null;
+    }
   });
 
   // ---- tabs and the app -------------------------------------------------------------
@@ -563,7 +690,7 @@
     if (!sidePane) sidePane = hasReview ? "review" : hasChat ? "chat" : null;
     showPane(sidePane);
     if (hasReview) {
-      el.reviewRequest.textContent = state.review.note || "";
+      renderMarkdown(el.reviewRequest, state.review.note || "");
       el.reviewVerdictHint.textContent = closesOnVerdict(state.review)
         ? "Your verdict closes this review; the team that asked gets your notes with it."
         : "Your verdict goes to the team that asked for this review. One of them accepts it and closes the review.";
@@ -644,7 +771,7 @@
       body.classList.add("plain");
       body.textContent = str(m.body, 100000);
     } else {
-      body.innerHTML = markdown(str(m.body, 100000));
+      renderMarkdown(body, str(m.body, 100000));
     }
     item.append(meta, body);
 
@@ -808,11 +935,9 @@
       anchor.type = "button";
       anchor.className = "note-anchor";
       anchor.title = "Show it on the page";
-      anchor.textContent = note.anchor.quote ? quoted(note.anchor.quote) : note.anchor.flow_id || note.anchor.selector;
-      anchor.addEventListener("click", () => {
-        showTab("canvas");
-        postToCanvas({ type: "flow:highlight", anchor: note.anchor });
-      });
+      const place = note.anchor.quote ? quoted(note.anchor.quote) : note.anchor.flow_id || note.anchor.selector;
+      anchor.textContent = note.anchor.file ? note.anchor.file.slice("documents/".length) + ": " + place : place;
+      anchor.addEventListener("click", () => highlight(note.anchor));
       li.append(anchor);
     }
     if (note.text) {
@@ -1040,6 +1165,8 @@
   el.sideTabReview.addEventListener("click", () => showPane("review"));
   el.sideTabChat.addEventListener("click", () => showPane("chat"));
   el.version.addEventListener("change", () => selectVersion(Number(el.version.value)));
+  el.doc.addEventListener("change", () => showDocument(el.doc.value || null));
+  el.annotationsToggle.addEventListener("click", () => setCleanView(!cleanView));
   el.commentToggle.addEventListener("click", () => setCommentMode(!commentMode));
   el.wake.addEventListener("click", wake);
   el.chatSend.addEventListener("click", sendFromComposer);

@@ -374,6 +374,11 @@ module Agents
       {}
     end
 
+    # Every Kiro login spends its plan's credits.
+    def billing_profile(credentials)
+      { "billing_mode" => "subscription" } if credentials["state_b64"].present?
+    end
+
     # Not meaningful for this runtime: the credential is a binary blob, not a document
     # the CLI merges. #config_files is what actually writes the container's state.
     def generate_config(credentials, _workflow_config = {})
@@ -484,6 +489,14 @@ module Agents
     def conversation_paths = %w[.kiro/sessions .kiro/session-index]
     def conversation_id_command = "ls -td .kiro/sessions/*/sess_*/ 2>/dev/null | head -1 | xargs -r basename"
     def resume_arguments(id) = "--resume-id #{id}"
+
+    # `kiro-cli acp` refuses --model, --effort and the --trust flags on V3: the bridge sets
+    # model and effort among the session's config options and grants what Kiro asks. Left to
+    # itself Kiro picks V2, which speaks another protocol, for ACP clients it knows to need it
+    # and where V3 cannot run, so the engine is named.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      ChatCommand.new(dialect: "acp", command: "kiro-cli acp --agent-engine v3", model: model, effort: effort)
+    end
 
     def session_command(mode:, model: nil, effort: nil)
       flags = [ "--trust-all-tools", "--trust-workspace" ]

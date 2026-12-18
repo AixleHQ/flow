@@ -95,6 +95,12 @@ class Runners::AdapterContractTest < ActiveSupport::TestCase
     end
   end
 
+  test "manual: keep_alive! does nothing" do
+    adapter, _, environment = manual
+
+    assert_nil adapter.keep_alive!(environment)
+  end
+
   private
 
   def refuse_io!

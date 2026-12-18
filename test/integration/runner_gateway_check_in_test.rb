@@ -8,8 +8,6 @@ require "test_helper"
 # fixtures in runner/protocol/fixtures/v1/check_in/; these tests check what the
 # fixtures cannot see, the machine's record.
 class RunnerGatewayCheckInTest < ActionDispatch::IntegrationTest
-  include ProcessModeHelper::RunnerGateway
-
   REGISTRATION = { name: "build-01", os: "linux", arch: "amd64", facts: { "docker" => "26.0.0" } }.freeze
   AMD64 = "a" * 64
 

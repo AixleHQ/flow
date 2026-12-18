@@ -19,7 +19,7 @@ module Templates
     Result = Struct.new(:install, :project, :plan, :created, :server_ids, keyword_init: true)
 
     STEP_SETTINGS = %w[on_failure skip_policy max_retries preferred_model reasoning_effort required_agent_runtime
-                       allow_non_interactive bmad_enabled input_asset_specs output_asset_specs].freeze
+                       allow_non_interactive bmad_enabled input_asset_specs output_asset_specs interface].freeze
 
     # @param secrets [Hash{String => String}] secret values typed on the install page
     # @param idempotency_key [String] one per install attempt: a double click or a
@@ -455,7 +455,10 @@ module Templates
         end
         attributes[:subject_title_template] = substitute(entry["subject_title_template"]) if entry["subject_title_template"]
         attributes[:subject_column_id] = @ids["columns"][entry["subject_column"]] if entry["subject_column"]
-        attributes[:schedule_config] = { "cron" => substitute(entry["cron"]), "timezone" => entry["timezone"].presence || "UTC" } if entry["cron"]
+        if entry["cron"]
+          attributes[:schedule_config] = { "cron" => substitute(entry["cron"]), "timezone" => entry["timezone"].presence || "UTC",
+                                           "skip_while_running" => entry["skip_while_running"] == true }
+        end
         if entry["kind"] == "email"
           return nil unless EmailTriggers::Config.configured?
 

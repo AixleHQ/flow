@@ -368,7 +368,7 @@ class Web::OauthController < Web::ApplicationController
       # Deliberately NOT the session's current company: the signed state may
       # name any company the user belongs to. An invited/suspended/revoked
       # membership must never bind a credential to that tenant.
-      current_user.company_memberships.active.find_by(company_id: owner_id)&.company
+      current_user.company_memberships.usable.find_by(company_id: owner_id)&.company
     when "Project"
       Project.for_user(current_user).find_by(id: owner_id)
     end

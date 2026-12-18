@@ -224,6 +224,17 @@ module Agents
     # model instead of failing (SessionService#preflight_model! checks such a model first).
     def runs_default_model_for_unknown? = false
 
+    # What the credential's stored metadata adds to a session's workflow_config
+    # (SessionContextService#credential_workflow_config) for #generate_config to read.
+    def session_settings_from(_credential) = {}
+
+    # How Sessions::Chat::Bridge starts the CLI for a session's chat interface: over its
+    # ACP server, or the protocol it has instead. nil for a CLI that has none.
+    # @param resume [String, nil] the CLI's id of a conversation to go on with, for a CLI
+    #   that takes it on its command line rather than over the protocol
+    # @return [Agents::ChatCommand, nil]
+    def chat_command(mode:, model: nil, effort: nil, resume: nil) = nil
+
     # =================================================================
     # Conversation resume (Sessions::Checkpoint, Sessions::Restore)
     # =================================================================
@@ -752,6 +763,10 @@ module Agents
       nil
     end
 
+    # The same, for a chat session: the error the CLI's protocol ended a turn on
+    # (Sessions::Chat::Bridge::Status), which can be worded otherwise than its TUI's banner.
+    def chat_auth_error_pattern = auth_banner_pattern
+
     # Whether a write-back from the container is the CLI giving up on its login: the blank
     # block it leaves after its refresh was refused.
     def refused_login?(_captured)
@@ -954,6 +969,13 @@ module Agents
     # count its calls twice.
     # @return [Boolean]
     def transcript_for_insights?(_name) = false
+
+    # How the tokens a session spends on these credentials are paid for, as Insights is told
+    # (docs/design/insights-otlp-relay.md §4): "billing_mode" (`subscription` or
+    # `api_usage`), and when known "subscription_type" (the plan) and "inference_provider"
+    # (who bills the tokens). nil when the login does not say.
+    # @return [Hash, nil]
+    def billing_profile(_credentials) = nil
 
     # The subset of #session_log_paths written through the container's own redaction
     # filters (docker/base/logger/aixle_redact.py), and so masked already: the proxy's

@@ -48,7 +48,7 @@ they name a flow users would recognize.
 | **Tasks** | The board: columns, cards, subtasks, comments, attachments, gates, activity. Column → workflow binding (auto or manual). Board templates (Simple Kanban, Dev Team, Full SDLC) offered on an empty board |
 | **Workflows** | Named processes made of steps: instructions, which agent runs, dependencies, on-failure behavior (fail / retry / skip), human approval, inputs/outputs. Publishing and duplicating |
 | **Triggers & gates** | When a workflow starts (task enters column, manual run, schedule, Slack or Teams message, Slack button click, email to a trigger's address, incoming webhook, task tracker event, pull request review or comment) and what can pause a run: a gate waiting on CI (waiting / passed / failed / stale) or a step waiting on a person |
-| **Sessions & Runs** | One list for both: workflow runs (step timeline, parallel waves, approve / retry / skip, cost) and the agent sessions inside them (status, live terminal, log, tokens, artifacts, cost) |
+| **Sessions & Runs** | One list for both: workflow runs (step timeline, parallel waves, approve / retry / skip, cost) and the agent sessions inside them (status, live terminal and chat, log, tokens, artifacts, cost) |
 | **Assets** | Files the team uploads and files agents produce; versioning and review |
 | **Pages** | Pages agents publish on the pages domain: the page's screen, its password, versions, the chat answered by a page agent, live apps |
 | **Reviews** | Pages open for feedback: notes on places of a page, verdicts, the review gate on a task |
@@ -103,7 +103,7 @@ they name a flow users would recognize.
 
 | Area | What it covers |
 | --- | --- |
-| **Admin** | The superadmin area: the dashboard (the platform at a glance, and worker hours, busy hours, peak workers, queue wait and session outcomes per company and period, with each company's creation date, account status, account type and billing method, filters on them, and a breakdown of one company's queue) and the administration of companies, users and the rest |
+| **Admin** | The superadmin area: the dashboard (the platform at a glance, and worker hours, busy hours, peak workers, queue wait and session outcomes per company and period, with each company's creation date, account status, account type and billing method, filters on them and on the segment, and a breakdown of one company's queue) and the administration of companies (their segment, and marking one for deletion), users and the rest |
 
 ### Help
 

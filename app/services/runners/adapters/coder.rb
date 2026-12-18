@@ -23,6 +23,13 @@ module Runners
 
       # `check_health` asks Coder to verify the integration's token at most this often.
       HEALTH_TEST_INTERVAL = 5.minutes
+      # A held workspace's autostop deadline is moved to now + LEASE when less than
+      # RENEW_BELOW remains. Coder refuses a deadline under 29 minutes ahead, so MIN_AHEAD
+      # is that plus a minute, and RENEW_BELOW leaves room for a pass that fails
+      # (runner-coder.md §19.3).
+      LEASE = 60.minutes
+      RENEW_BELOW = 40.minutes
+      MIN_AHEAD = 30.minutes
       REASON_LIMIT = 255
       # The install's output kept in a failure message.
       OUTPUT_LIMIT = 400
@@ -201,6 +208,18 @@ module Runners
       rescue ::Coder::Errors::OperationError, ::Coder::Errors::AuthenticationError, ::Coder::Errors::ConfigurationError => e
         Rails.logger.warn("[Runners::Adapters::Coder] environment #{environment.id}: delete not done: #{e.class}: #{e.message}")
         :pending
+      end
+
+      # Answers what the push came to: `Workspaces#extend_deadline`'s answer, or
+      # `:unreachable` when Coder could not be asked or refused the call.
+      def keep_alive!(environment, now: Time.current)
+        outcome = workspaces_for(environment).extend_deadline(environment, lease: LEASE, renew_below: RENEW_BELOW,
+                                                              min_ahead: MIN_AHEAD, now: now)
+        Rails.logger.info("[Runners::Adapters::Coder] #{environment.key}: autostop deadline #{outcome}") unless %i[extended current].include?(outcome)
+        outcome
+      rescue ::Coder::Errors::OperationError, ::Coder::Errors::ConfigurationError, ::Coder::Errors::AuthenticationError => e
+        Rails.logger.warn("[Runners::Adapters::Coder] #{environment.key}: autostop deadline not moved: #{e.class}: #{e.message.truncate(OUTPUT_LIMIT)}")
+        :unreachable
       end
 
       private

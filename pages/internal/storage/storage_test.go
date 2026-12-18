@@ -50,6 +50,7 @@ func TestContentType(t *testing.T) {
 	for p, want := range map[string]string{
 		"index.html": "text/html; charset=utf-8", "A.JS": "text/javascript; charset=utf-8", "x.svg": "image/svg+xml",
 		"f.woff2": "font/woff2", "data.bin": "application/octet-stream", "noext": "application/octet-stream",
+		"r.docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "s.xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 	} {
 		if got := ContentType(p); got != want {
 			t.Errorf("%s: %s", p, got)

@@ -54,14 +54,14 @@ interface ActivityItem {
   occurredAt: string;
 }
 
-interface Props {
+type Props = {
   project: Project;
   summary: Summary;
   workflowRunStats: WorkflowRunStats;
   boardTaskDistribution: BoardTaskDistribution;
   allBoardTaskDistribution: BoardTaskDistribution;
   recentActivity: ActivityItem[];
-}
+};
 
 function formatSessionTime(seconds: number): string {
   if (!seconds) return '—';
@@ -158,7 +158,7 @@ function groupActivity<T extends { eventType: string; description: string; actor
 
 const OverviewPage = () => {
   const { project, summary, workflowRunStats, boardTaskDistribution, allBoardTaskDistribution, recentActivity } =
-    usePage<{ props: Props }>().props as unknown as Props;
+    usePage<Props>().props;
   const [includeArchivedTasks, setIncludeArchivedTasks] = useState(false);
 
   useEffect(() => {

@@ -63,6 +63,31 @@ module Sessions
       assert_match %r{--url https://bucket\.test/cache/}, arguments
     end
 
+    test "a chat-interface session also keeps its bridge's record and the conversation id the bridge was given" do
+      @session.update!(interface: "chat")
+      script_prints("ARCHIVE\t1\t1\n")
+
+      take
+
+      arguments = @runtime.execs.last.drop(4)
+      assert_includes arguments.join(" "), "--conversation .claude/projects --conversation #{Chat::Bridge::DIR}"
+      assert_equal "{ #{Agents::ClaudeCodeAdapter.new.conversation_id_command}; } >/dev/null 2>&1; cat #{Chat::Bridge::SESSION_ID_FILE} 2>/dev/null",
+                   arguments[arguments.index("--conversation-id-command") + 1]
+    end
+
+    # OpenCode's command exports the conversation into its conversation path.
+    test "a chat-interface session still runs the CLI's own conversation command" do
+      @session.update!(interface: "chat")
+      script_prints("ARCHIVE\t1\t1\n")
+
+      take(adapter: Agents::OpencodeAdapter.new)
+
+      arguments = @runtime.execs.last.drop(4)
+      assert_includes arguments.join(" "), "--conversation .aixle/opencode-conversation --conversation #{Chat::Bridge::DIR}"
+      assert_equal "{ /opt/aixle/opencode-conversation save; } >/dev/null 2>&1; cat #{Chat::Bridge::SESSION_ID_FILE} 2>/dev/null",
+                   arguments[arguments.index("--conversation-id-command") + 1]
+    end
+
     # Cursor reads its context from /workspace/AGENTS.md, which the new session writes again.
     test "a context file kept in /workspace is not carried over" do
       script_prints("ARCHIVE\t1\t1\n")

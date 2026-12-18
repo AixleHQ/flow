@@ -81,6 +81,7 @@ import { phName } from 'shared/lib/analytics';
 import { ApiError, apiMutate, apiRequest } from 'shared/lib/apiFetch';
 import { formatDateTime, formatDateTimeShort } from 'shared/lib/formatDate';
 import { useLocalStorage } from 'shared/lib/hooks/useLocalStorage';
+import { TOUR_EVENTS } from 'shared/lib/productTour';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { AssetPreviewModal } from 'shared/resources/assets/AssetPreviewModal';
 import { taskAssetToPreviewItem } from 'shared/resources/assets/previewItem';
@@ -429,6 +430,10 @@ export function TaskDetailSidebar({
     [previewItems],
   );
   const closePreview = useCallback(() => setPreviewKey(null), []);
+  useEffect(() => {
+    window.addEventListener(TOUR_EVENTS.closeAssetPreview, closePreview);
+    return () => window.removeEventListener(TOUR_EVENTS.closeAssetPreview, closePreview);
+  }, [closePreview]);
   const [pendingTitle, setPendingTitle] = useState<string | null>(null);
   const [pendingDesc, setPendingDesc] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
@@ -1579,7 +1584,9 @@ export function TaskDetailSidebar({
           <Tabs.Tab value="comments">
             Comments ({(comments ?? []).length > 0 ? (comments ?? []).length : task.commentsCount})
           </Tabs.Tab>
-          <Tabs.Tab value="assets">Assets ({assetsCount})</Tabs.Tab>
+          <Tabs.Tab value="assets" data-tour="task-assets-tab">
+            Assets ({assetsCount})
+          </Tabs.Tab>
           <Tabs.Tab value="activity">Activity</Tabs.Tab>
           <Tabs.Tab value="statistics">Analytics</Tabs.Tab>
         </Tabs.List>
@@ -2132,6 +2139,7 @@ export function TaskDetailSidebar({
                       {previewable ? (
                         <UnstyledButton
                           aria-label={`Preview ${a.name}`}
+                          data-tour={isImg ? 'task-asset-image' : undefined}
                           onClick={() => setPreviewKey(`task-${a.id}`)}
                           style={{ display: 'block', maxWidth: '100%' }}
                         >

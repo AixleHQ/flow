@@ -146,12 +146,12 @@ interface Concurrency {
   effectiveLimit?: number | null;
 }
 
-interface Props {
+type Props = {
   project: ProjectSettings;
   concurrency: Concurrency;
   taskBudgetDefaults?: TaskBudgetDefault[];
   ownership?: Ownership;
-}
+};
 
 function avatarInitials(name: string): string {
   return name
@@ -163,13 +163,8 @@ function avatarInitials(name: string): string {
 }
 
 const SettingsPage = () => {
-  const {
-    project,
-    concurrency,
-    taskBudgetDefaults = [],
-    ownership = NO_OWNERSHIP_TRANSFER,
-  } = usePage<{ props: Props }>().props as unknown as Props;
-  const pageErrors = (usePage().props as unknown as { errors?: Record<string, string> }).errors;
+  const { project, concurrency, taskBudgetDefaults = [], ownership = NO_OWNERSHIP_TRANSFER } = usePage<Props>().props;
+  const pageErrors = usePage().props.errors;
 
   const form = useForm({
     initialValues: {

@@ -101,6 +101,14 @@ workflows:
       - name: asset_cleanup_dismissed_activity
         task_queue: aixle_ruby
 
+  - name: company_deletion_sweep_workflow
+    owner: aixle_ruby
+    activities:
+      - name: tenants_mark_abandoned_trials_activity
+        task_queue: aixle_ruby
+      - name: tenants_purge_pending_deletion_activity
+        task_queue: aixle_ruby
+
   - name: notification_prune_workflow
     owner: aixle_ruby
     activities:

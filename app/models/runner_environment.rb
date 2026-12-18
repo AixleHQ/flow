@@ -73,6 +73,10 @@ class RunnerEnvironment < ApplicationRecord
   # idle with nothing to take it (runner-coder.md §18.2). A `manual` machine is `registered`, never this.
   scope :idle_unheld, -> { where(state: "idle", current_session_id: nil) }
   scope :holding_session, -> { where.not(current_session_id: nil) }
+  # In service and held by a session: the environments whose workspace deadline the platform keeps moving.
+  scope :idle_held, -> { where(state: "idle").holding_session }
+  # Of a runner that still has an integration; one whose integration was removed has no Coder to ask.
+  scope :with_integration, -> { where(runner_id: Runner.where.not(integration_id: nil).select(:id)) }
   # Held by a session whose cleanup will never run (TerminalSession.cleanup_abandoned).
   scope :held_by_abandoned_session, -> { where(current_session_id: TerminalSession.cleanup_abandoned.select(:id)) }
   scope :heard, ->(now = Time.current) { where(last_heartbeat_at: (now - ONLINE_WINDOW)..) }

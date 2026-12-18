@@ -21,8 +21,44 @@ module Sessions
     test "types the text and submits it in one tmux call" do
       assert PaneInput.type(@session, "Continue; then finish.", runtime: @runtime)
 
-      assert_equal [ [ "tmux", "send-keys", "-t", "agent", "-l", "Continue; then finish.", ";",
+      assert_equal [ [ "tmux", "send-keys", "-t", "agent", "-l", "--", "Continue; then finish.", ";",
                        "run-shell", "sleep 0.2", ";", "send-keys", "-t", "agent", "Enter" ] ], @runtime.execs
+    end
+
+    # Typed, each newline would be an Enter that sends the lines before it on their own.
+    test "pastes text with a line break or a tab, then submits it" do
+      assert PaneInput.type(@session, "First\n\tsecond", runtime: @runtime)
+
+      assert_equal [ [ "tmux", "set-buffer", "-b", "aixle-input", "--", "First\n\tsecond", ";",
+                       "paste-buffer", "-p", "-d", "-b", "aixle-input", "-t", "agent", ";",
+                       "run-shell", "sleep 1", ";", "send-keys", "-t", "agent", "Enter" ] ], @runtime.execs
+    end
+
+    # tmux ends a command at an argument that ends in ";" and drops the ";".
+    test "escapes a semicolon that ends the text, so tmux keeps it" do
+      PaneInput.type(@session, "Run it;", runtime: @runtime)
+
+      assert_equal "Run it\\;", @runtime.execs.first[6]
+    end
+
+    test "types a message that starts with a dash as text, not as a flag" do
+      PaneInput.type(@session, "-n is the dry run", runtime: @runtime)
+
+      assert_equal [ "-l", "--", "-n is the dry run" ], @runtime.execs.first[4, 3]
+    end
+
+    test "presses keys by their tmux names" do
+      assert PaneInput.press(@session, [ "C-c" ], runtime: @runtime)
+
+      assert_equal [ [ "tmux", "send-keys", "-t", "agent", "C-c" ] ], @runtime.execs
+    end
+
+    # Sent together, two Escapes arrive as one Alt+Escape.
+    test "presses several keys one at a time" do
+      PaneInput.press(@session, [ "Escape", "Escape" ], runtime: @runtime)
+
+      assert_equal [ [ "tmux", "send-keys", "-t", "agent", "Escape", ";", "run-shell", "sleep 0.3", ";",
+                       "send-keys", "-t", "agent", "Escape" ] ], @runtime.execs
     end
 
     test "answers false when tmux refuses the keys" do

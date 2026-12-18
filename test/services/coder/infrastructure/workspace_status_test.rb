@@ -60,6 +60,26 @@ module Coder
       assert_equal "no capacity", status.error
     end
 
+    test "it carries the build's deadline and max deadline as times" do
+      data = workspace(transition: "start", job: "succeeded")
+      data["latest_build"].merge!("deadline" => "2030-01-01T10:00:00Z", "max_deadline" => "2030-01-01T12:00:00Z")
+      status = Coder::Infrastructure::WorkspaceStatus.from(data)
+
+      assert_equal Time.utc(2030, 1, 1, 10), status.deadline
+      assert_equal Time.utc(2030, 1, 1, 12), status.max_deadline
+    end
+
+    test "a zero, a missing or an unreadable deadline is none" do
+      data = workspace(transition: "start", job: "succeeded")
+      data["latest_build"].merge!("deadline" => "0001-01-01T00:00:00Z", "max_deadline" => "soon")
+      status = Coder::Infrastructure::WorkspaceStatus.from(data)
+
+      assert_nil status.deadline
+      assert_nil status.max_deadline
+      assert_nil Coder::Infrastructure::WorkspaceStatus.from(workspace(transition: "start", job: "succeeded")).deadline
+      assert_nil Coder::Infrastructure::WorkspaceStatus.from(nil).deadline
+    end
+
     test "agents that all disconnect or time out are disconnected" do
       [ "disconnected", "timeout" ].each do |agent_status|
         status = Coder::Infrastructure::WorkspaceStatus.from(

@@ -43,7 +43,9 @@ the request); nothing outside that method reads the column.
 The browser follows the company the person has open; a server event follows the
 company it belongs to, including events charged to `Company#analytics_owner` or to a
 trigger's author. The flag is read on every request, so a change applies by the next
-page load. Sentry error tracking stays on either way.
+page load. Sentry error tracking stays on either way. A call to the personal MCP
+server belongs to no company, so it is reported only while analytics is on for every
+company the person belongs to.
 
 ## Session recording gate
 
@@ -77,11 +79,13 @@ person who started them, else the trigger's author, else nowhere.
 | Server, explicit | `Analytics.capture(event, user:, company:, …)` — signup, onboarding, billing, Stripe webhooks, the trial |
 | Server, models | `AnalyticsTracked` / `AnalyticsResource` callbacks, charged to `Current.analytics_actor` — set by the web controllers (`via=ui`) and the Flow MCP server (`via=mcp`); a change with no actor reports nothing |
 | Server, runs | `Analytics::RunReport`, from `WorkflowRun` callbacks |
+| Server, MCP calls | `Analytics::MCPCalls` wraps the personal MCP server in PostHog's MCP analytics (`PostHog::MCP` from `posthog-ruby`): one `$mcp_*` event per call, handshake and listing. Its payload capture is off, and so are the `context`, `llm_model` and `conversation_id` arguments it would add to every tool's schema. The session-scoped server agents use reports nothing |
 | Client | `analytics.track` in `shared/lib/analytics.ts`, plus `$pageview` on Inertia's `navigate` and the router's `error` / `httpException` events |
 
 Server events leave through `Analytics::CaptureJob` → `Analytics::Client` (PostHog's
 batch API), retried a few times and then dropped: a PostHog outage never fails a
-request. `posthog-ruby` is not used: its in-process queue is lost on restart and
+request. MCP events take the same path: `posthog-ruby` supplies only the MCP
+instrumentation, never its client, whose in-process queue is lost on restart and
 duplicates Solid Queue.
 
 ## Session replay
@@ -156,5 +160,6 @@ spent on, and the scroll depth of, the page just left on that event (`$prev_page
 | `integration_connected`, `resource_created`, `skill_installed`, `connector_installed` | server | `provider` / `type` / `slug` |
 | `builder_session_started`, `session_opened`, `docs_opened`, `search_used`, `filter_applied`, `empty_state_viewed` | client | `agent_runtime`, `session_state`, `doc_slug`, `filter` |
 | `form_validation_failed`, `request_failed`, `permission_denied_shown` | client | `form`, `fields`, `status` |
+| `$mcp_tool_call`, `$mcp_initialize`, `$mcp_tools_list`, `$mcp_resources_read`, `$mcp_prompts_get` | server (MCP) | `$mcp_tool_name`, `$mcp_duration_ms`, `$mcp_is_error`, `$mcp_error_type`, `$mcp_client_name`, `$mcp_client_version`, `$mcp_server_name`, `$session_id`; of the common properties only `via`, `app_version` and `internal_company` |
 
 No property holds text a person typed: ids, enums and counts only.

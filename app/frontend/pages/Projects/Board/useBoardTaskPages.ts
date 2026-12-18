@@ -3,6 +3,8 @@ import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, us
 import { apiFetch } from 'shared/lib/apiFetch';
 import { apiV1ProjectTasksPath } from 'shared/routes';
 
+import { placeTask } from './placeTask';
+
 // Per-column pagination for the board. The board page props carry only the first page of every
 // column plus each column's total, so this hook owns everything after that first page: it pulls
 // the next page when a column is scrolled, and — once a filter is on — re-queries every column
@@ -104,9 +106,22 @@ export function boardFilterParams(filters: BoardTaskFilters): URLSearchParams {
   return params;
 }
 
+// Column queries run concurrently, so a card moved while they are in flight can come back in two
+// columns' pages. Two copies of one task give two cards one React key and one dnd-kit id (#480).
+// Returns its input when nothing was dropped, to keep the identity guards below working.
+export function uniqueById<T extends PagedTask>(tasks: T[]): T[] {
+  const seen = new Set<number>();
+  const unique = tasks.filter((t) => {
+    if (seen.has(t.id)) return false;
+    seen.add(t.id);
+    return true;
+  });
+  return unique.length === tasks.length ? tasks : unique;
+}
+
 function mergeById<T extends PagedTask>(primary: T[], extra: T[]): T[] {
   const ids = new Set(primary.map((t) => t.id));
-  return [...primary, ...extra.filter((t) => !ids.has(t.id))];
+  return uniqueById([...primary, ...extra.filter((t) => !ids.has(t.id))]);
 }
 
 /**
@@ -146,18 +161,23 @@ function serverShowsMove(task: PagedTask, pin: Pin): boolean {
   return pin.fromColumnId !== pin.boardColumnId || task.position === pin.position;
 }
 
+// A list that does not show the move yet shows the cards around it in their old places too, so the
+// move is replayed on it: setting the card's own position alone would tie it with the card it was
+// dropped on, and the tie can put it back above that card.
 function holdPinned<T extends PagedTask>(server: T[], pins: Map<number, Pin>, now: number): T[] {
-  if (pins.size === 0) return server;
-  return server.map((task) => {
-    const pin = pins.get(task.id);
-    if (!pin) return task;
+  let held = server;
+  for (const [taskId, pin] of pins) {
+    const task = server.find((t) => t.id === taskId);
+    if (!task) continue;
     const expired = pin.savedAt !== null && now - pin.savedAt > PIN_TTL_MS;
     if (expired || serverShowsMove(task, pin)) {
-      pins.delete(task.id);
-      return task;
+      pins.delete(taskId);
+      continue;
     }
-    return { ...task, boardColumnId: pin.boardColumnId, position: pin.position };
-  });
+    const from = held.find((t) => t.id === taskId) ?? task;
+    held = placeTask(held, taskId, from, pin);
+  }
+  return held;
 }
 
 function countByColumn(tasks: PagedTask[]): Record<number, number> {
@@ -315,7 +335,7 @@ export function useBoardTaskPages<T extends PagedTask>({
 
     Promise.all(targets.map((id, i) => fetchPage(id, limits[i], 0).catch(() => null))).then((pages) => {
       if (cancelled) return;
-      setQueryTasks(pages.flatMap((page) => page?.items ?? []));
+      setQueryTasks(uniqueById(pages.flatMap((page) => page?.items ?? [])));
       setQueryTotals(Object.fromEntries(targets.map((id, i) => [id, pages[i]?.total ?? 0])));
     });
 
@@ -341,7 +361,7 @@ export function useBoardTaskPages<T extends PagedTask>({
 
     Promise.all(targets.map((id) => fetchPage(id, perColumn[id], pageSize).catch(() => null))).then((pages) => {
       if (cancelled) return;
-      setExtraTasks(pages.flatMap((page) => page?.items ?? []));
+      setExtraTasks(uniqueById(pages.flatMap((page) => page?.items ?? [])));
     });
 
     return () => {

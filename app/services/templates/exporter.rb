@@ -170,6 +170,7 @@ module Templates
         STEP_SETTINGS.each { |field| entry[field] = step.public_send(field) }
         entry["on_failure"] = entry["on_failure"].to_s
         entry["skip_policy"] = entry["skip_policy"].to_s
+        entry["interface"] = entry["interface"]&.to_s
         entry["sub_steps"] = step.sub_steps.active.order(:position).map do |sub|
           { "name" => sub.name, "instructions" => sub.instructions, "required" => sub.required }.compact
         end
@@ -487,6 +488,7 @@ module Templates
       end
       entry["cron"] = binding.schedule_config["cron"] if kind == "schedule"
       entry["timezone"] = binding.schedule_config["timezone"].presence if kind == "schedule"
+      entry["skip_while_running"] = true if kind == "schedule" && binding.skip_while_running?
       entry["subject_column"] = @keys["columns"][binding.subject_column_id] if binding.subject_column_id && @include_board
       if kind == "email"
         # A sender list names this team's people, so an installer starts from its own members.

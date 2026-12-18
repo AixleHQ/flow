@@ -26,6 +26,8 @@ module Web
         def teams_package? = manage_integrations?
         def teams_link? = manage_integrations?
         def github_app_install? = manage_integrations?
+        def github_app_link? = manage_integrations?
+        def github_app_link_pick? = manage_integrations?
         def jira_oauth_start? = manage_integrations?
         def jira_inspect? = manage_integrations?
         def coder_templates? = manage_integrations?

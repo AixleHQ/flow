@@ -285,6 +285,18 @@ describe('Projects/Workflows/TriggersTab', () => {
     expect(screen.getByText('SCHEDULE.CRON')).toBeInTheDocument();
   });
 
+  it('says on a schedule trigger that it skips while its last run is still going', async () => {
+    installFetch({
+      triggers: [
+        scheduleTrigger({ schedule_config: { cron: '*/10 * * * *', timezone: 'UTC', skip_while_running: true } }),
+      ],
+    });
+
+    renderPage(<TriggersTab {...baseProps()} />);
+
+    expect(await screen.findByText('*/10 * * * * · UTC · skips while running')).toBeInTheDocument();
+  });
+
   it('renders a schedule trigger with an invalid cron using the raw fallback', async () => {
     installFetch({ triggers: [scheduleTrigger({ schedule_config: { cron: 'zzz', timezone: 'UTC' } })] });
 

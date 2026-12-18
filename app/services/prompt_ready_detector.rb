@@ -109,10 +109,14 @@ class PromptReadyDetector
     "opencode" => {
       prompt: TurnEndDetector::OPENCODE_STATUS_AT_REST, lines_below: 0,
       above: { match: /\A\s*┃(?: .*context…)?\s*\z/, at: 1 }
-    }
+    },
+    # Sessions::Chat::Bridge (TerminalSession#screen_kind): its input line at rest is `›`
+    # with nothing typed after it; during a turn it reads `⋯ working`.
+    Sessions::Chat::Bridge::SCREEN => { prompt: /\A›\z/, lines_below: 0 }
   }.freeze
 
   def self.measured?(agent_type) = SIGNATURES.key?(agent_type.to_s)
+
 
   # @param styled [String, nil] the visible pane with its SGR escapes (tmux capture-pane -e)
   # @param agent_type [String, nil] the session's runtime

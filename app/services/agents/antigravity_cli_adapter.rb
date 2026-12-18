@@ -181,6 +181,11 @@ module Agents
            .compact
     end
 
+    # A Google sign-in runs on the account's plan quota.
+    def billing_profile(credentials)
+      { "billing_mode" => "subscription" } if credentials["access_token"].present?
+    end
+
     # Rebuilds the exact shape `agy` itself writes, so a container seeded from a
     # stored credential looks identical to one that just logged in live.
     def generate_config(credentials, _workflow_config = {})
@@ -316,6 +321,11 @@ module Agents
       parts += [ "--model", Shellwords.shellescape(model) ] if model.present?
       parts << "--dangerously-skip-permissions"
       parts.join(" ")
+    end
+
+    # `agy acp` takes no --model: the bridge picks the model among the session's config options.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      ChatCommand.new(dialect: "acp", command: "agy acp --dangerously-skip-permissions", model: model)
     end
 
     def prompt_argument(prompt) = "-i #{prompt}"

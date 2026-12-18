@@ -7,8 +7,6 @@ require "test_helper"
 # runner/protocol/fixtures/v1/tunnel_ticket/; these tests check the claims of the ticket
 # and what the fixtures cannot see.
 class RunnerGatewayTunnelTicketTest < ActionDispatch::IntegrationTest
-  include ProcessModeHelper::RunnerGateway
-
   KEY = "a-ticket-key-of-32-characters-xx"
 
   setup do

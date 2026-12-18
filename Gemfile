@@ -130,6 +130,10 @@ gem "json_schemer"
 # (McpController + Tools::McpRequestHandler).
 gem "mcp"
 
+# Only for PostHog::MCP, the MCP analytics of the personal MCP server
+# (Analytics::MCPCalls). Events still leave through Analytics::CaptureJob, not its client.
+gem "posthog-ruby", "~> 3.48", require: false
+
 # SSE frame parser for the mcp gem's HTTP CLIENT. The gem leaves it out of its
 # gemspec so server-only users don't carry it, and `require`s it lazily the
 # first time a Streamable HTTP server answers `content-type: text/event-stream`
