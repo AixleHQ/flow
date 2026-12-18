@@ -113,7 +113,7 @@ module Api
 
       def board_refused(error)
         status = error.is_a?(Boards::BoardConflict) ? :conflict : :unprocessable_entity
-        render json: { error: error.message, code: error.code }, status: status
+        render_api_error(status, error.code, error.message)
       end
 
       def record_not_found

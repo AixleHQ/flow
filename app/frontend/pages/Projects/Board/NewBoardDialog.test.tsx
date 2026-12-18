@@ -73,7 +73,7 @@ describe('NewBoardDialog', () => {
   it('shows a refusal from the server under the field it names', async () => {
     answerFetch({
       'POST /api/v1/projects/7/boards': jsonResponse(
-        { error: 'Ops already exists. Pick another name.', code: 'name_taken' },
+        { code: 'name_taken', message: 'Ops already exists. Pick another name.' },
         422,
       ),
     });

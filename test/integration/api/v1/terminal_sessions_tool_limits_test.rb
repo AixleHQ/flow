@@ -27,7 +27,7 @@ module Api
         start(mcpServerIds: [ @tracker.id ], mcpToolLimits: { @tracker.id.to_s => { "name" => "x" } })
 
         assert_response :unprocessable_entity
-        assert_match(/tool limit/, response.parsed_body["errors"].join)
+        assert_match(/tool limit/, response.parsed_body["message"])
       end
 
       private

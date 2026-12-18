@@ -238,7 +238,7 @@ describe('BoardSettingsDialog with several boards', () => {
   it('keeps what was typed when someone else changed the board first', async () => {
     answerFetch({
       'PATCH /api/v1/projects/7/boards/DEV': jsonResponse(
-        { error: 'Dev changed since you loaded it. Reload and try again.', code: 'board_conflict' },
+        { code: 'board_conflict', message: 'Dev changed since you loaded it. Reload and try again.' },
         409,
       ),
     });
@@ -279,7 +279,7 @@ describe('BoardSettingsDialog with several boards', () => {
   it('saves none of the renamed columns when the board was changed elsewhere first', async () => {
     const fetchSpy = answerFetch({
       'PATCH /api/v1/projects/7/boards/DEV': jsonResponse(
-        { error: 'Dev changed since you loaded it. Reload and try again.', code: 'board_conflict' },
+        { code: 'board_conflict', message: 'Dev changed since you loaded it. Reload and try again.' },
         409,
       ),
       'PATCH /api/v1/projects/7/columns/:id': {},

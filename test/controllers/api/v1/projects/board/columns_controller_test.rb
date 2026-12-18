@@ -77,7 +77,7 @@ module Api
 
             assert_response :unprocessable_entity
             assert_equal "board_required", response.parsed_body["code"]
-            assert_equal Boards::BoardRequired.new(@project.boards.to_a).message, response.parsed_body["error"]
+            assert_equal Boards::BoardRequired.new(@project.boards.to_a).message, response.parsed_body["message"]
           end
 
           test "create with a board places the column on that board" do
@@ -97,7 +97,7 @@ module Api
 
             assert_response :unprocessable_entity
             assert_equal "name_taken", response.parsed_body["code"]
-            assert_equal Boards::ColumnNameTaken.new(@col1).message, response.parsed_body["error"]
+            assert_equal Boards::ColumnNameTaken.new(@col1).message, response.parsed_body["message"]
           end
 
           test "update returns column json" do
@@ -149,7 +149,7 @@ module Api
             delete :destroy, params: { project_id: @project.id, id: @col1.id }
 
             assert_response :unprocessable_entity
-            assert_equal({ "error" => "A has 1 task. Move it to another column, then delete the column.", "code" => "column_has_tasks" },
+            assert_equal({ "code" => "column_has_tasks", "message" => "A has 1 task. Move it to another column, then delete the column." },
                          response.parsed_body)
             assert ColumnTransition.exists?(transition.id)
             assert BoardColumn.exists?(@col1.id)
@@ -161,7 +161,7 @@ module Api
             delete :destroy, params: { project_id: @project.id, id: @col1.id }
 
             assert_response :unprocessable_entity
-            assert_equal "A has 1 archived task. Move it to another column, then delete the column.", response.parsed_body["error"]
+            assert_equal "A has 1 archived task. Move it to another column, then delete the column.", response.parsed_body["message"]
             assert BoardColumn.exists?(@col1.id)
           end
 

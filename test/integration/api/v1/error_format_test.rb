@@ -41,7 +41,7 @@ class Api::V1::ErrorFormatTest < ActionDispatch::IntegrationTest
     sign_in_as(@owner)
 
     post api_v1_project_view_presets_path(@project),
-         params: { board_view_preset: { name: "", filters: { status: "open" } } }, as: :json
+         params: { board_view_preset: { name: "", filters: { priority: "high" } } }, as: :json
 
     assert_response :unprocessable_entity
     body = response.parsed_body

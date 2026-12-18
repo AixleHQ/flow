@@ -57,7 +57,7 @@ module Api
           delete :destroy, params: { project_id: @project.id }
 
           assert_response :unprocessable_entity
-          assert_equal({ "error" => Boards::LastBoard.new.message, "code" => "last_board" }, response.parsed_body)
+          assert_equal({ "code" => "last_board", "message" => Boards::LastBoard.new.message }, response.parsed_body)
           assert ::Board.exists?(board.id)
         end
 

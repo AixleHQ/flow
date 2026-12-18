@@ -3569,7 +3569,7 @@ describe('Projects/Board/BoardPage', () => {
 
     it('keeps a refused name in the field with the reason under it, then saves the next one', async () => {
       const refusal = 'Done already exists on QA. Pick another name.';
-      let answer: Response = jsonResponse({ error: refusal, code: 'name_taken' }, 422);
+      let answer: Response = jsonResponse({ code: 'name_taken', message: refusal }, 422);
       const fetchSpy = answerFetch({ 'PATCH /api/v1/projects/7/columns/200': () => answer });
       renderAuthedPage(<BoardPage />, { props: populatedProps });
 
@@ -3597,7 +3597,7 @@ describe('Projects/Board/BoardPage', () => {
     it('gives up a refused name left as it is', async () => {
       answerFetch({
         'PATCH /api/v1/projects/7/columns/200': jsonResponse(
-          { error: 'Done already exists on QA. Pick another name.', code: 'name_taken' },
+          { code: 'name_taken', message: 'Done already exists on QA. Pick another name.' },
           422,
         ),
       });
@@ -3667,7 +3667,7 @@ describe('Projects/Board/BoardPage', () => {
     it('shows why the server kept a column that holds archived tasks, and Show archived turns the filter on', async () => {
       const refusal = 'In Progress has 2 archived tasks. Move them to another column, then delete it.';
       answerFetch({
-        'DELETE /api/v1/projects/7/columns/200': jsonResponse({ error: refusal, code: 'column_has_tasks' }, 422),
+        'DELETE /api/v1/projects/7/columns/200': jsonResponse({ code: 'column_has_tasks', message: refusal }, 422),
         'GET /api/v1/projects/7/tasks': [],
       });
       renderAuthedPage(<BoardPage />, { props: populatedProps });

@@ -50,7 +50,7 @@ module Api
             post api_v1_project_mcp_server_tool_catalog_path(@project, server), as: :json
 
             assert_response :unprocessable_entity
-            assert_equal "needs_connection", response.parsed_body["status"]
+            assert_equal "needs_connection", response.parsed_body["code"]
             assert_not_requested :post, MCP_URL
           end
 
@@ -63,7 +63,7 @@ module Api
 
             post api_v1_project_mcp_server_tool_catalog_path(@project, server), as: :json
             assert_response :unprocessable_entity
-            assert_equal "unsupported", response.parsed_body["status"]
+            assert_equal "unsupported", response.parsed_body["code"]
           end
 
           private

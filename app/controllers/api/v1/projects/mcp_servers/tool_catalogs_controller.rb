@@ -17,7 +17,7 @@ module Api
             result = MCP::ToolCatalog.fetch!(server, user: current_user)
             return render json: catalog_json(server.reload) if result.ok?
 
-            render json: { error: result.error, status: result.status }, status: :unprocessable_entity
+            render_api_error(:unprocessable_entity, result.status, result.error)
           end
 
           private

@@ -137,12 +137,12 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
     assert_error(:unprocessable_entity, "validation_failed")
   end
 
-  test "deleting a column that still has cards answers not_destroyed" do
+  test "deleting a column that still has cards answers column_has_tasks" do
     create(:board_task, board: @board, board_column: @column)
 
     delete api_v1_project_column_path(@project, @column), as: :json
 
-    assert_error(:unprocessable_entity, "not_destroyed")
+    assert_error(:unprocessable_entity, "column_has_tasks")
   end
 
   test "a column budget with no workflow bound answers invalid_budget" do

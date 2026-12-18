@@ -6,7 +6,7 @@ module Api
       module Board
         class TasksController < Board::ApplicationController
           rescue_from BoardFields::Filter::Invalid do |e|
-            render json: { error: e.message }, status: :unprocessable_entity
+            render_api_error(:unprocessable_entity, "invalid_filter", e.message)
           end
 
           # @summary List board tasks, filtered and paginated
