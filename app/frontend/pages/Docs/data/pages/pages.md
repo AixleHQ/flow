@@ -141,9 +141,9 @@ Aixle Builder is not given these tools.
 ### Pages as inputs
 
 A workflow and a step can take existing pages as inputs, in the builder's
-**Pages to read** and **Pages to edit** lists (`page_ids` / `edit_page_ids`,
-`base_page_ids` / `base_edit_page_ids` over the API and MCP; `list_pages` lists a
-project's pages). A session gets, for each page:
+**Pages** list: add a page, then set it to **Read** or **Edit** (`page_ids` /
+`edit_page_ids`, `base_page_ids` / `base_edit_page_ids` over the API and MCP;
+`list_pages` lists a project's pages). A session gets, for each page:
 
 - `/workspace/pages/<id>/content/`: the latest version, read-only unless it may edit;
 - `/workspace/pages/<id>/page.md`: the page's address, its latest version, whether
@@ -153,7 +153,9 @@ project's pages). A session gets, for each page:
 
 Pages the run made, and pages its task made in earlier runs, are editable
 without being listed: the run that answers a review finds the page and the
-feedback without any setting. A new session picks pages in its form.
+feedback without any setting. A step's list shows them as **Pages this run
+makes**, below the pages the step gets from **Base Resources**. A new session
+picks pages, and their access, in its form.
 
 ## The Pages section
 
@@ -571,7 +573,7 @@ Then the project's owner or a company admin opens the page, presses **Copy link
 with password**, and sends the link.
 
 **The same page each time** (a dashboard). Make the page once, from a first run or
-with **New page**. Add it to the workflow's **Pages to edit**, start the workflow
+with **New page**. Add it to the workflow's **Pages** as **Edit**, start the workflow
 from a schedule, and attach the board tools; `page_publish` comes with the page to
 edit.
 

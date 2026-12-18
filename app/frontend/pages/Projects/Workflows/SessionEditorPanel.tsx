@@ -32,6 +32,8 @@ import { type ToolGroup } from 'shared/lib/toolPicker';
 import { attachableTrackers, trackerLabel } from 'shared/lib/trackerLabel';
 import { ToolLimitList } from 'shared/resources/mcp-servers/ToolLimitList';
 import { listedLimits, type LimitableServer, type ToolLimits } from 'shared/resources/mcp-servers/toolLimits';
+import type { PageAccessValue } from 'shared/resources/page-access/pageAccess';
+import { PageAccessList } from 'shared/resources/page-access/PageAccessList';
 import type { TrackerOption } from 'shared/resources/triggers/trackerTrigger';
 import { AGENT_SELECT_OPTIONS } from 'shared/ui/agentRuntimes';
 import { InfoHint } from 'shared/ui/InfoHint';
@@ -248,8 +250,10 @@ interface SessionEditorPanelProps {
   integrations?: IntegrationPicker[];
   /** The project's trackers; the picker shows only when it has an attached one. */
   trackers?: TrackerOption[];
-  /** The project's pages; the pickers show only when it has one. */
+  /** The project's pages; the Pages list shows only when it has one. */
   pages?: NamedItem[];
+  /** The pages the workflow's Base Resources give every session. */
+  workflowPages?: PageAccessValue;
   /** The id of `page_chat_enable`, to warn when a workflow started from outside gives it to a step. */
   pageChatEnableToolId?: number | null;
   /** The workflow has an enabled email or webhook trigger. */
@@ -291,6 +295,7 @@ export function SessionEditorPanel({
   integrations = [],
   trackers = [],
   pages = [],
+  workflowPages,
   pageChatEnableToolId = null,
   externalTrigger = false,
   agentModels = [],
@@ -732,30 +737,17 @@ export function SessionEditorPanel({
             <div className={classes.resType}>
               Pages <span className={classes.resTypeSub}>— in /workspace/pages/&lt;id&gt;/content/</span>
             </div>
-            <MultiSelect
-              data={toSelectData(pages)}
-              value={toStringArr(step.pageIds ?? [])}
-              onChange={(v) => onFieldChange('pageIds', toNumberArr(v))}
-              disabled={readOnly}
-              searchable
-              placeholder="None to read"
-              aria-label="Pages to read"
-              styles={{
-                input: { background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, fontSize: 13 },
+            <PageAccessList
+              pages={pages}
+              value={{ readIds: step.pageIds ?? [], editIds: step.editPageIds ?? [] }}
+              onChange={({ readIds, editIds }) => {
+                onFieldChange('pageIds', readIds);
+                onFieldChange('editPageIds', editIds);
               }}
-            />
-            <MultiSelect
-              mt={6}
-              data={toSelectData(pages)}
-              value={toStringArr(step.editPageIds ?? [])}
-              onChange={(v) => onFieldChange('editPageIds', toNumberArr(v))}
-              disabled={readOnly}
-              searchable
-              placeholder="None to edit"
-              aria-label="Pages to edit"
-              styles={{
-                input: { background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, fontSize: 13 },
-              }}
+              inherited={workflowPages}
+              showMadeByRun
+              readOnly={readOnly}
+              inputStyle={{ background: 'transparent', border: '1px solid var(--border)', borderRadius: 4 }}
             />
           </div>
         )}

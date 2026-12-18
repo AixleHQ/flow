@@ -1,5 +1,18 @@
 import { router, usePage } from '@inertiajs/react';
-import { Badge, Box, Button, Card, Group, MultiSelect, Select, Stack, Switch, Text, Textarea } from '@mantine/core';
+import {
+  Badge,
+  Box,
+  Button,
+  Card,
+  Group,
+  Input,
+  MultiSelect,
+  Select,
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+} from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconAdjustments, IconMessages, IconPlayerPlay, IconRobot, IconSparkles } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -19,6 +32,7 @@ import { trackerLabel } from 'shared/lib/trackerLabel';
 import { allowUnload } from 'shared/lib/unsaved-changes/guards';
 import { ToolLimitList } from 'shared/resources/mcp-servers/ToolLimitList';
 import { listedLimits, type LimitableServer, type ToolLimits } from 'shared/resources/mcp-servers/toolLimits';
+import { PageAccessList } from 'shared/resources/page-access/PageAccessList';
 import { RunnerCredentialNote, RunnerSelect } from 'shared/resources/runners/runnerChoice';
 import { runnerUnusableReason } from 'shared/resources/runners/runnerCopy';
 import { apiV1TerminalSessionsPath } from 'shared/routes';
@@ -677,30 +691,21 @@ export const SessionNewForm = ({
       )}
 
       {pages.length > 0 && (
-        <>
-          <MultiSelect
-            label="Pages to read"
-            description="Each page's latest content is copied into /workspace/pages/<id>/content/."
-            placeholder="Select pages..."
-            aria-label="Pages to read"
-            data={pages.map((p) => ({ value: String(p.id), label: p.name }))}
-            value={selectedPages}
-            onChange={setSelectedPages}
-            searchable
-            clearable
-          />
-          <MultiSelect
-            label="Pages to edit"
-            description="The agent may publish new versions of these pages."
-            placeholder="Select pages..."
-            aria-label="Pages to edit"
-            data={pages.map((p) => ({ value: String(p.id), label: p.name }))}
-            value={selectedEditPages}
-            onChange={setSelectedEditPages}
-            searchable
-            clearable
-          />
-        </>
+        <Input.Wrapper
+          label="Pages"
+          description="Each page's latest content is copied into /workspace/pages/<id>/content/. Pick Edit to let the agent publish new versions."
+        >
+          <Box mt={6}>
+            <PageAccessList
+              pages={pages}
+              value={{ readIds: selectedPages.map(Number), editIds: selectedEditPages.map(Number) }}
+              onChange={({ readIds, editIds }) => {
+                setSelectedPages(readIds.map(String));
+                setSelectedEditPages(editIds.map(String));
+              }}
+            />
+          </Box>
+        </Input.Wrapper>
       )}
 
       {/* ── Execution ───────────────────────────────── */}

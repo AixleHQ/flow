@@ -14,4 +14,18 @@ class WorkflowAggregateSaveTest < ActiveSupport::TestCase
     assert_equal [ linked.id ], workflow.reload.base_repository_ids
     assert_equal({ "inherit_all_project_resources" => true }, workflow.config)
   end
+
+  test "the builder's save moves a step's page from read to edit" do
+    project = create(:project, :standalone)
+    roadmap, notes = %w[Roadmap Notes].map { |title| create(:page, project: project, title: title) }
+    workflow = create(:workflow, scope: project)
+    step = create(:step, workflow: workflow, page_ids: [ roadmap.id, notes.id ])
+    spec = { "id" => step.id, "name" => step.name, "instructions" => step.instructions,
+             "page_ids" => [ notes.id ], "edit_page_ids" => [ roadmap.id ] }
+
+    WorkflowAggregateSave.new(workflow, { "steps" => [ spec ] }).apply!
+
+    assert_equal [ notes.id ], step.reload.page_ids
+    assert_equal [ roadmap.id ], step.edit_page_ids
+  end
 end

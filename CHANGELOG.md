@@ -33,6 +33,7 @@ governance, community health — carry none.
 
 ### Changed
 
+- **Workflows**: a step, a workflow's **Base Resources** and a new session give pages in one **Pages** list, where each page is set to **Read** or **Edit**, instead of two lists, **Pages to read** and **Pages to edit**. A page can no longer be picked for both. A step's list also shows the pages it gets from Base Resources and, as **Pages this run makes**, the pages it may edit without listing them.
 - **Tasks**: task fields are set in a Task fields card on the project's Settings page instead of from the board toolbar; members who may only view the project see them there read-only. The board page is titled Boards.
 - **Sign-in & onboarding**: the product tour tells one story: you set up a small assistant that researches a company and makes a one-page profile. It opens with a welcome, walks the project's sidebar while the agents work, opens the finished one-pager on the card, and ends with what to do next. Its 13 steps count as 13, buttons do the drag and the typing for you, and popovers no longer cover what they point at.
 - **Templates**: a click anywhere on a template's card in the catalog opens the template, not only its name.
@@ -41,6 +42,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Workflows**: the pages a step reads or edits are now saved from the builder, kept in a draft and brought back by a revert. The builder's **Save** used to drop them, so a step kept the pages it had before and only the personal MCP server could change them.
 - **Admin**: on the dashboard, the hours just before a trial converted, a subscription ended or a company was made managed now keep the billing class they had, instead of the one that followed. A migration corrects the hours already measured.
 - **Tasks**: dropping a card on the board no longer reloads the page and opens that card. It happened when the card was released quickly or the board was slow to draw.
 - **Tasks**: a card dragged down onto the card below it in the same column now stays where you dropped it. It used to jump back to its old place until the server answered, and only then moved.
