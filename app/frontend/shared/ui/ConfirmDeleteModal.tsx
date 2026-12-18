@@ -2,21 +2,32 @@ import { router } from '@inertiajs/react';
 import { Box, Button, Group, Modal, Text } from '@mantine/core';
 import { useState, type FC, type ReactNode } from 'react';
 
-interface ConfirmDeleteModalProps {
+type DeleteRequest =
+  | { basePath: string; onDeleteError?: () => void; onConfirm?: never }
+  | {
+      /** Deletes in place of the Inertia visit to `basePath/itemId`; the button spins until it settles. */
+      onConfirm: () => Promise<void>;
+      basePath?: never;
+      onDeleteError?: never;
+    };
+
+type ConfirmDeleteModalProps = DeleteRequest & {
   opened: boolean;
   onClose: () => void;
   title: string;
   /** id of the item being deleted; the modal renders nothing while this is null */
   itemId: number | null;
-  basePath: string;
   description: ReactNode;
   /** rendered inside the highlighted preview box, e.g. the item's name/icon */
   preview?: ReactNode;
   warning?: ReactNode;
-  onDeleteError?: () => void;
   /** The confirm button's label: "Archive" where the entity is archived rather than deleted. */
   confirmLabel?: string;
-}
+  /** The item cannot be deleted now: the description says why, and Close replaces Cancel and Delete. */
+  blocked?: boolean;
+  /** Offered beside Close while `blocked`, e.g. a way to the items that stand in the way. */
+  blockedAction?: ReactNode;
+};
 
 export const ConfirmDeleteModal: FC<ConfirmDeleteModalProps> = ({
   opened,
@@ -28,7 +39,10 @@ export const ConfirmDeleteModal: FC<ConfirmDeleteModalProps> = ({
   preview,
   warning,
   onDeleteError,
+  onConfirm,
   confirmLabel = 'Delete',
+  blocked = false,
+  blockedAction,
 }) => {
   const [loading, setLoading] = useState(false);
 
@@ -36,6 +50,10 @@ export const ConfirmDeleteModal: FC<ConfirmDeleteModalProps> = ({
 
   const handleDelete = () => {
     setLoading(true);
+    if (onConfirm) {
+      void onConfirm().finally(() => setLoading(false));
+      return;
+    }
     router.delete(`${basePath}/${itemId}`, {
       preserveScroll: true,
       onSuccess: () => onClose(),
@@ -73,12 +91,23 @@ export const ConfirmDeleteModal: FC<ConfirmDeleteModalProps> = ({
       )}
 
       <Group justify="flex-end">
-        <Button variant="default" onClick={onClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button color="red" onClick={handleDelete} loading={loading}>
-          {confirmLabel}
-        </Button>
+        {blocked ? (
+          <>
+            {blockedAction}
+            <Button variant="default" onClick={onClose}>
+              Close
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="default" onClick={onClose} disabled={loading}>
+              Cancel
+            </Button>
+            <Button color="red" onClick={handleDelete} loading={loading}>
+              {confirmLabel}
+            </Button>
+          </>
+        )}
       </Group>
     </Modal>
   );

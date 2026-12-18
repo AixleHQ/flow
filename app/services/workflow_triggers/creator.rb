@@ -53,10 +53,9 @@ module WorkflowTriggers
     private
 
     def create_column_trigger
-      board = @project.board
-      raise BoardMissingError unless board
+      raise BoardMissingError unless @project.boards.exists?
 
-      column = board.board_columns.find(@attributes[:board_column_id])
+      column = @project.board_columns.find(@attributes[:board_column_id])
       trigger = ColumnWorkflowBinding.create!(
         board_column: column,
         workflow: @workflow,

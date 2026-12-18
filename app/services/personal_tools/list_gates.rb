@@ -22,8 +22,8 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :show?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
-      task = find_task(project.board&.board_tasks)
+      authorize!(project, :show?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
+      task = find_task(project.board_tasks)
       return error(task_not_found) unless task
 
       rows = task.gates.includes(:creator, :on_pass_column, :on_fail_column).order(:created_at).map { |gate| Gates::ToolRow.call(gate) }

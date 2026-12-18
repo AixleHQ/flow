@@ -4,7 +4,7 @@ module InternalTools
   class BoardListActivity < Base
     tool do
       display_name "Board List Activity"
-      description "List the board's activity feed, the record of every column move, comment, archiving, " \
+      description "List the project's activity feed, the record of every column move, comment, archiving, " \
                   "attached file, Wait and workflow start or end, with who did it (human, agent or system). " \
                   "Each row has the event type, the task (number and title), the actor, the time and " \
                   "`details`: for task_moved the from_column and to_column, for a workflow event the " \
@@ -14,11 +14,12 @@ module InternalTools
                   "period, and a task (task_number or task_id) alone with order \"oldest\" lists one task's " \
                   "whole life. " \
                   "Newest first by default, paged with limit and offset; has_more says whether another " \
-                  "page follows. Scoped to this session's own board."
+                  "page follows. Scoped to this session's own project."
       tags :board_supervision
       read_only
       param :event_types, type: :array, items: { "type" => "string", "enum" => BoardActivity.event_type.values.map(&:to_s) },
                           description: "Only these event types (default: all)."
+      param :board, type: :string, description: BOARD_PARAM
       param :task_number, type: :integer, description: Tools::TaskLookup::TASK_NUMBER_PARAM
       param :task_id, type: :integer, description: Tools::TaskLookup::TASK_ID_PARAM
       param :from, type: :string, description: "Only events at or after this time (ISO 8601, e.g. 2026-11-23T00:00:00Z; a bare date means 00:00 UTC)."
@@ -36,11 +37,12 @@ module InternalTools
     ORDERS = %w[newest oldest].freeze
 
     def execute
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
+      project = BoardContextResolver.project(session)
+      return error("No project in the current context") unless project
 
-      scope = BoardActivity.for_board(board)
-      scope, refusal = apply_filters(scope, board)
+      board = named_board(project)
+      scope = board ? BoardActivity.for_board(board) : BoardActivity.for_project(project)
+      scope, refusal = apply_filters(scope, project)
       return error(refusal) if refusal
 
       limit = requested_limit
@@ -49,8 +51,8 @@ module InternalTools
       has_more = rows.size > limit
       rows = rows.first(limit)
 
-      field_labels = BoardField.labels_for(board.id)
-      success({ board_id: board.id, count: rows.size, offset: offset, limit: limit, has_more: has_more,
+      field_labels = BoardField.labels_for(project.id)
+      success({ project_id: project.id, count: rows.size, offset: offset, limit: limit, has_more: has_more,
                 next_offset: has_more ? offset + limit : nil, order: order,
                 activities: rows.map { |row| row_for(row, field_labels) } }.to_json)
     end
@@ -69,7 +71,7 @@ module InternalTools
     end
 
     # Returns [scope, nil], or [nil, refusal] for a value that cannot be read.
-    def apply_filters(scope, board)
+    def apply_filters(scope, project)
       return [ nil, "order must be one of: #{ORDERS.join(', ')}" ] unless ORDERS.include?(order)
 
       types = Array(params[:event_types]).map(&:to_s).compact_blank
@@ -85,7 +87,7 @@ module InternalTools
       end
 
       if params[:task_number].present? || params[:task_id].present?
-        task = find_task(board.board_tasks)
+        task = find_task(project.board_tasks)
         return [ nil, task_not_found ] unless task
 
         scope = scope.where(board_task_id: task.id)
@@ -93,7 +95,7 @@ module InternalTools
 
       if params[:to_column].present?
         scope = scope.where(event_type: "task_moved")
-                     .where("LOWER(board_activities.metadata->>'to_column') = ?", params[:to_column].to_s.downcase)
+                     .where("LOWER(BTRIM(board_activities.metadata->>'to_column')) = LOWER(BTRIM(?))", params[:to_column].to_s)
       end
 
       from, from_refusal = parse_time(:from)

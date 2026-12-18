@@ -7,11 +7,11 @@ class TaskService
     # `params[:fields]` (field key => value) sets the task's field values.
     # `start_column_workflow: false` creates the task without starting its column's auto workflow,
     # as in #move. An agent's change passes `actor_type: :agent` and the `agent_name` the Inbox shows.
-    def create(board:, params:, actor:, actor_type: :human, agent_name: nil, start_column_workflow: true)
+    def create(project:, params:, actor:, actor_type: :human, agent_name: nil, start_column_workflow: true)
       require_agent_name!(actor_type, agent_name)
       attrs = params.to_h.with_indifferent_access
       fields = attrs.delete(:fields)
-      task = board.board_tasks.build(attrs)
+      task = project.board_tasks.build(attrs)
       task.assign_fields(fields) unless fields.nil?
       task.created_by = actor if actor.is_a?(User)
 
@@ -28,7 +28,7 @@ class TaskService
       end
       return task unless saved
 
-      record_activity(board, :task_created, actor, task: task, actor_type: actor_type,
+      record_activity(project, :task_created, actor, task: task, actor_type: actor_type,
         metadata: { title: task.title, task_type: task.task_type })
       announce_assignment(task, before: [ nil, nil ], actor: notification_actor(actor, actor_type), agent_name: agent_name)
       TriggerEngine.dispatch_pending(pending_event) if pending_event
@@ -65,7 +65,7 @@ class TaskService
       return task unless saved
 
       if changes.any?
-        record_activity(task.board, :task_updated, actor, task: task, actor_type: actor_type,
+        record_activity(task.project, :task_updated, actor, task: task, actor_type: actor_type,
           metadata: { changes: changes })
       end
       announce_assignment(task, before: before, actor: notification_actor(actor, actor_type), agent_name: agent_name)
@@ -78,7 +78,7 @@ class TaskService
       return task if task.archived?
 
       if task.update(archived_at: Time.current)
-        record_activity(task.board, :task_archived, actor, task: task, metadata: { title: task.title }, actor_type: actor_type)
+        record_activity(task.project, :task_archived, actor, task: task, metadata: { title: task.title }, actor_type: actor_type)
       end
 
       task
@@ -88,7 +88,7 @@ class TaskService
       return task unless task.archived?
 
       if task.update(archived_at: nil)
-        record_activity(task.board, :task_unarchived, actor, task: task, metadata: { title: task.title }, actor_type: actor_type)
+        record_activity(task.project, :task_unarchived, actor, task: task, metadata: { title: task.title }, actor_type: actor_type)
       end
 
       task
@@ -96,10 +96,12 @@ class TaskService
 
     def destroy(task:, actor:)
       title = task.title
-      board = task.board
+      project = task.project
+      column_id = task.board_column_id
 
       if task.destroy
-        record_activity(board, :task_deleted, actor, metadata: { title: title })
+        record_activity(project, :task_deleted, actor, metadata: { title: title })
+        BoardRefresh.request_columns(column_id)
       end
 
       task
@@ -108,7 +110,7 @@ class TaskService
     # `start_column_workflow: false` moves the card without starting the auto
     # workflow of the column it enters: a draft's test run must not set live
     # workflows going (docs/design/workflow-drafts.md).
-    def move(task:, to_column:, position: nil, actor:, actor_type: :human, start_column_workflow: true)
+    def move(task:, to_column:, position: nil, actor:, actor_type: :human, start_column_workflow: true, workflow_run: nil)
       from_column = task.board_column
 
       pending_event = nil
@@ -116,7 +118,8 @@ class TaskService
         pending_event = place(task, from_column, to_column, position: position, actor: actor,
                                                             start_column_workflow: start_column_workflow)
       end
-      announce_move(task, from_column, to_column, pending_event, actor: actor, actor_type: actor_type)
+      announce_move(task, from_column, to_column, pending_event, actor: actor, actor_type: actor_type,
+                                                                  workflow_run: workflow_run)
 
       task.reload
     end
@@ -160,7 +163,7 @@ class TaskService
       comment.author_type = actor_type
 
       if comment.save
-        record_activity(task.board, :comment_added, actor, task: task, actor_type: actor_type,
+        record_activity(task.project, :comment_added, actor, task: task, actor_type: actor_type,
           metadata: { tag: comment.tags&.first, preview: comment_preview(comment) })
         TaskComments::Mentions.sync(comment, actor: notification_actor(actor, actor_type), agent_name: agent_name)
         TaskComments::Mentions.answer_by(comment)
@@ -177,20 +180,20 @@ class TaskService
       after = [ task.assignee_id, task.assignee_team_id ]
       return if after == before || after.none?
 
-      Notifications.publish("task.assigned", subject: task, project: task.board.project, actor: actor,
+      Notifications.publish("task.assigned", subject: task, project: task.project, actor: actor,
                                              assignee_id: task.assignee_id, assignee_team_id: task.assignee_team_id,
                                              agent_name: agent_name)
     end
 
     def announce_comment(comment, actor:, agent_name: nil)
       task = comment.board_task
-      Notifications.publish("task.commented", subject: task, project: task.board.project, actor: actor,
+      Notifications.publish("task.commented", subject: task, project: task.project, actor: actor,
                                               comment_id: comment.id, agent_name: agent_name)
     end
 
     def update_comment(task:, comment:, params:, actor:)
       if comment.update(params)
-        record_activity(task.board, :comment_updated, actor, task: task,
+        record_activity(task.project, :comment_updated, actor, task: task,
           metadata: { tag: comment.tags&.first, preview: comment_preview(comment) })
         TaskComments::Mentions.sync(comment, actor: actor)
       end
@@ -200,7 +203,7 @@ class TaskService
 
     def destroy_comment(task:, comment:, actor:)
       if comment.destroy
-        record_activity(task.board, :comment_deleted, actor, task: task,
+        record_activity(task.project, :comment_deleted, actor, task: task,
           metadata: { tag: comment.tags&.first, preview: comment_preview(comment) })
       end
 
@@ -214,7 +217,7 @@ class TaskService
       asset.source = :agent if actor_type.to_s == "agent" && !(params.key?(:source) || params.key?("source"))
 
       if asset.save
-        record_activity(task.board, :asset_attached, actor, task: task, actor_type: actor_type,
+        record_activity(task.project, :asset_attached, actor, task: task, actor_type: actor_type,
           metadata: { name: asset.name, content_type: asset.file&.metadata&.dig("mime_type") })
       end
 
@@ -237,10 +240,10 @@ class TaskService
 
       if entity.is_a?(TaskComment)
         task = entity.board_task
-        record_activity(task.board, :comment_updated, actor, task: task, actor_type: actor_type,
+        record_activity(task.project, :comment_updated, actor, task: task, actor_type: actor_type,
           metadata: { tag: entity.tags&.first, preview: comment_preview(entity) })
       else
-        record_activity(entity.board, :task_updated, actor, task: entity, actor_type: actor_type,
+        record_activity(entity.project, :task_updated, actor, task: entity, actor_type: actor_type,
           metadata: { changes: changes })
       end
       entity
@@ -270,7 +273,7 @@ class TaskService
         source: "manual",
         subject: task.id,
         data: data,
-        project: task.board.project,
+        project: task.project,
         board_task: task,
         actor: run_owner_for(task, requested_by: actor),
         relay_state: "pending"
@@ -312,7 +315,7 @@ class TaskService
       task = gate.board_task
       return false unless resolve_gate(gate: gate, resolution_data: resolution_data)
 
-      record_activity(task.board, :gate_reconciled, gate.creator, task: task, actor_type: :system,
+      record_activity(task.project, :gate_reconciled, gate.creator, task: task, actor_type: :system,
         metadata: { gate_id: gate.id, gate_type: gate.gate_type.to_s,
                     conclusion: gate.reload.conclusion, source: gate.source })
       true
@@ -351,7 +354,7 @@ class TaskService
 
       return false unless transitioned
 
-      record_activity(task.board, :gate_stale, gate.creator, task: task, actor_type: :system,
+      record_activity(task.project, :gate_stale, gate.creator, task: task, actor_type: :system,
         metadata: { gate_id: gate.id, gate_type: gate.gate_type.to_s,
                     reason: reason, detail: detail, source: gate.source })
 
@@ -484,16 +487,16 @@ class TaskService
     end
 
     # Pulls `board_column_id` out of an update's attributes when it names a
-    # DIFFERENT column on this task's board — that is a move, and #update hands
+    # DIFFERENT column of this task's project — that is a move, and #update hands
     # it to #move once the rest of the write has landed. Anything else (blank,
-    # the column the task is already in, or a column belonging to another board)
-    # is left in the attributes, so the model's own `column_belongs_to_board`
-    # validation still rejects a foreign column instead of it being dropped here.
+    # the column the task is already in, or a column of another project) is left
+    # in the attributes, so the model's own `column_in_project` validation still
+    # rejects a foreign column instead of it being dropped here.
     def extract_move_target(task, attrs)
       column_id = attrs[:board_column_id]
       return nil if column_id.blank? || column_id.to_i == task.board_column_id
 
-      column = task.board.board_columns.find_by(id: column_id)
+      column = task.project.board_columns.find_by(id: column_id)
       attrs.delete(:board_column_id) if column
       column
     end
@@ -561,7 +564,7 @@ class TaskService
     end
 
     def can_own_runs?(candidate, task)
-      company_id = task.board&.project&.company_id
+      company_id = task.project&.company_id
       company_id.present? && can_own_runs_in?(candidate, company_id)
     end
 
@@ -594,14 +597,15 @@ class TaskService
       record_pending_auto_trigger(task: task, column: to_column, actor: actor) if column_changed && start_column_workflow
     end
 
-    def announce_move(task, from_column, to_column, pending_event, actor:, actor_type:, activity: {})
+    def announce_move(task, from_column, to_column, pending_event, actor:, actor_type:, activity: {}, workflow_run: nil)
       return if from_column.id == to_column.id
 
       ColumnTransition.create!(
         board_task: task, from_column: from_column, to_column: to_column,
-        actor: actor, actor_type: actor_type
+        actor: actor, actor_type: actor_type, workflow_run: workflow_run
       )
-      record_activity(task.board, :task_moved, actor, task: task, actor_type: activity.fetch(:actor_type, actor_type),
+      BoardRefresh.request_columns(from_column, to_column)
+      record_activity(task.project, :task_moved, actor, task: task, actor_type: activity.fetch(:actor_type, actor_type),
         metadata: { from_column: from_column.name, to_column: to_column.name }.merge(activity.fetch(:metadata, {})))
       TriggerEngine.dispatch_pending(pending_event) if pending_event
     end
@@ -650,18 +654,18 @@ class TaskService
       end
 
       announce_move(move[:task], move[:from_column], move[:to_column], settlement[:event],
-        actor: move[:actor], actor_type: :gate,
+        actor: move[:actor], actor_type: :gate, workflow_run: WorkflowRun.find_by(id: move[:gate].metadata["run_id"]),
         activity: { actor_type: :system,
                     metadata: { gate_id: move[:gate].id, gate_type: move[:gate].gate_type.to_s,
                                 outcome: move[:outcome] } })
     end
 
-    def record_activity(board, event_type, actor, task: nil, metadata: {}, actor_type: :human)
+    def record_activity(project, event_type, actor, task: nil, metadata: {}, actor_type: :human)
       BoardActivity.create!(
-        board: board, board_task: task, event_type: event_type,
+        project: project, board_task: task, event_type: event_type,
         actor: actor, actor_type: actor_type, metadata: metadata
       )
-      BoardRefresh.request(board)
+      task ? BoardRefresh.request_columns(task.board_column_id) : BoardRefresh.request_project(project)
     rescue StandardError => e
       Rails.logger.warn("[TaskService] Failed to record activity #{event_type}: #{e.message}")
     end

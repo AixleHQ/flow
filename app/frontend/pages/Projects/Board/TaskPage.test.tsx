@@ -12,6 +12,8 @@ import { answerFetch } from 'test/fetchStub';
 import { renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 import type BoardTask from 'types/generated/BoardTask';
 
+import { companyProjectBoardByKeyPath } from 'shared/routes';
+
 import TaskPage from './TaskPage';
 
 const project = { id: 7, name: 'Falcon Initiative' };
@@ -37,13 +39,13 @@ const pageProps = (task: Partial<BoardTask> = {}) => ({
 describe('Projects/Board/TaskPage', () => {
   beforeEach(() => vi.mocked(router.visit).mockClear());
 
-  it('shows the whole task with a way back to the board, and no drawer controls', () => {
+  it('shows the whole task with a way back to the Tasks list, and no drawer controls', () => {
     renderAuthedPage(<TaskPage />, { props: pageProps() });
 
     expect(screen.getByText('Performance evaluations: add statuses')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Background' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Column' })).toHaveValue('Backlog');
-    expect(screen.getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/company/projects/7/board');
+    expect(screen.getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/company/projects/7/tasks');
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Expand' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open as page' })).not.toBeInTheDocument();
@@ -283,20 +285,85 @@ describe('Projects/Board/TaskPage', () => {
     });
   });
 
+  describe('in a project with several boards', () => {
+    const qa = { key: 'QA', name: 'QA' };
+    const severalBoards = {
+      ...pageProps({ boardColumnId: 400 }),
+      selectedTask: { ...pageProps({ boardColumnId: 400 }).selectedTask, columnBoards: [qa] },
+      columns: [buildBoardColumn({ id: 400, name: 'Testing', position: 0 })],
+      boards: [{ key: 'DEV', name: 'Dev' }, qa],
+      columnsByBoard: [
+        { board: qa, columns: [{ id: 400, name: 'Testing', triggerMode: null }] },
+        { board: { key: 'DEV', name: 'Dev' }, columns: [{ id: 100, name: 'Backlog', triggerMode: null }] },
+        { board: null, columns: [{ id: 500, name: 'Icebox', triggerMode: null }] },
+      ],
+      taskJourney: [
+        {
+          column: { id: 400, name: 'Testing', boards: [qa] },
+          at: '2026-12-12T09:00:00Z',
+          created: false,
+          actorType: 'human',
+          actorName: 'Dana Scout',
+          workflowRun: null,
+        },
+        {
+          column: { id: 100, name: 'Backlog', boards: [{ key: 'DEV', name: 'Dev' }] },
+          at: '2026-12-10T08:00:00Z',
+          created: true,
+          actorType: null,
+          actorName: null,
+          workflowRun: null,
+        },
+      ],
+    };
+
+    it('shows the boards the task is on and offers every project column grouped by board', async () => {
+      renderAuthedPage(<TaskPage />, { props: severalBoards });
+
+      expect(
+        screen.getByRole('link', { name: 'QA. From its column. Change the column to change the board.' }),
+      ).toHaveAttribute('href', companyProjectBoardByKeyPath(7, 'QA', { n: 27 }));
+
+      await userEvent.click(screen.getByRole('combobox', { name: 'Column' }));
+      const listbox = await screen.findByRole('listbox');
+      expect(
+        within(within(listbox).getByRole('group', { name: 'Dev' })).getByRole('option', { name: 'Backlog' }),
+      ).toBeInTheDocument();
+      expect(
+        within(within(listbox).getByRole('group', { name: 'Not on any board' })).getByRole('option', {
+          name: 'Icebox',
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it('shows the columns the task went through on the Journey tab', async () => {
+      renderAuthedPage(<TaskPage />, { props: severalBoards });
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Journey' }));
+
+      const steps = within(await screen.findByRole('list', { name: 'Journey' })).getAllByRole('listitem');
+      expect(steps.map((step) => step.textContent)).toEqual([
+        expect.stringContaining('Testing'),
+        expect.stringContaining('Backlog'),
+      ]);
+      expect(steps[0]).toHaveTextContent('Moved by Dana Scout');
+    });
+  });
+
   it('says when the task is archived', () => {
     renderAuthedPage(<TaskPage />, { props: pageProps({ archived: true }) });
 
     expect(screen.getByText('Archived')).toBeInTheDocument();
   });
 
-  it('returns to the board once the task is deleted', async () => {
+  it('returns to the Tasks list once the task is deleted', async () => {
     const fetchSpy = answerFetch({ 'DELETE /api/v1/projects/7/tasks/3': {} });
     renderAuthedPage(<TaskPage />, { props: pageProps() });
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
 
-    await waitFor(() => expect(router.visit).toHaveBeenCalledWith('/company/projects/7/board'));
+    await waitFor(() => expect(router.visit).toHaveBeenCalledWith('/company/projects/7/tasks'));
     fetchSpy.mockRestore();
   });
 

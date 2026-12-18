@@ -558,8 +558,9 @@ The links in status cards are built from `PROTOCOL` and `DOMAIN`.
 | An agent sees *"No channel given. Only a run started from Slack has one to fall back on — pass `conversation` explicitly."* | The session did not start from Slack | Pass a connected channel's name or ID |
 | An agent sees *"… is not a Slack channel connected to …"* | The channel is not connected to the company | Connect it: **Integrations → Slack → Connect a channel** |
 | An agent sees *"Slack rejected the request: …"* | Slack's own error code, such as `not_in_channel` | Invite the app to the channel |
+| An agent sees *"Slack did not answer, so the request may or may not have gone through"* | Slack took longer than 15 seconds, or could not be reached | Look in the channel before sending again: the message may be there |
 | A run failed but Slack heard nothing | **Report back in the thread** is **Nothing**, the run was started again by hand, or the install is inactive | Choose **A status card that follows the run** or **Only when a run fails**, or check the row |
-| Files from the message are missing in the run | Over 50 MB, after the tenth file, or not hosted by Slack | Share them another way, for example as project assets |
+| Files from the message are missing in the run | Over 50 MB, after the tenth file, not hosted by Slack, or Slack stopped answering while they were read | Share them another way, for example as project assets |
 
 See [Triggers & gates](/docs/triggers-and-gates) for how triggers and subjects
 work in general, and [Tools](/docs/tools) for attaching tools to steps.

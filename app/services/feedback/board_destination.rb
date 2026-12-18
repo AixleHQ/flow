@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Feedback
-  # Makes each submission a card in one column of one project's board.
+  # Makes each submission a card in one column of one project.
   class BoardDestination
     def self.configured? = settings.board_project_id.present? && settings.board_column_id.present?
 
@@ -15,7 +15,7 @@ module Feedback
       @submission.with_lock do
         next if @submission.board_delivered_at
 
-        card = column.board.board_tasks.create!(
+        card = column.project.board_tasks.create!(
           board_column: column,
           title: report.title,
           description: description,
@@ -47,8 +47,8 @@ module Feedback
       @column ||= begin
         settings = self.class.settings
         project = Project.find_by(id: settings.board_project_id)
-        project&.board&.board_columns&.find_by(id: settings.board_column_id) ||
-          raise(DeliveryRejected, "FEEDBACK_BOARD_COLUMN_ID is not a column on the board of FEEDBACK_BOARD_PROJECT_ID")
+        project&.board_columns&.find_by(id: settings.board_column_id) ||
+          raise(DeliveryRejected, "FEEDBACK_BOARD_COLUMN_ID is not a column of FEEDBACK_BOARD_PROJECT_ID")
       end
     end
 

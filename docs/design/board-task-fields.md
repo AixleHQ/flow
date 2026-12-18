@@ -2,8 +2,10 @@
 
 Built.
 
-A board defines fields of its own — text, number, date, or one of a list of
-choices — and every task of the board can hold a value for each. Workflow
+A project defines task fields — text, number, date, or one of a list of
+choices — and every task of the project, on whichever board, can hold a value
+for each. (Fields were per board until projects could have several boards;
+they moved to the project with the columns and tasks.) Workflow
 steps, the personal MCP server, the REST API and the board UI read and write
 them by key, and the two list tools find tasks by them. The user-facing rules
 are in [Board → Task fields](../user-guide/board.md#task-fields); this page
@@ -19,8 +21,8 @@ each value one place, one type and one name a step can rely on.
 
 | Table | Column | Notes |
 | --- | --- | --- |
-| `board_fields` | `board_id` | Cascade on board delete. |
-| | `key` | `^[a-z][a-z0-9_]{0,39}$`, unique per board, made from the label, never changed after create. A model validation and a database check constraint both hold it. |
+| `board_fields` | `project_id` | Cascade on project delete. |
+| | `key` | `^[a-z][a-z0-9_]{0,39}$`, unique per project, made from the label, never changed after create. A model validation and a database check constraint both hold it. |
 | | `label`, `description`, `position` | What people see, and the order. |
 | | `field_type` | `text`, `number`, `date`, `enum` (check constraint). |
 | | `options` | jsonb array; the choices of an `enum`, empty otherwise. |
@@ -30,15 +32,15 @@ Values are stored as JSON: text and enum choices and dates as strings (dates
 as ISO `YYYY-MM-DD`), numbers as JSON numbers. A task holds no entry for a field
 it has no value for; clearing a value removes the key.
 
-There is no GIN index on `field_values`. Every query is scoped to one board
-first, which is small; an index waits for a board where that stops being true.
+There is no GIN index on `field_values`. Every query is scoped to one project
+first, which is small; an index waits for a project where that stops being true.
 
 ## Writing a value
 
 `BoardTask#assign_fields(changes)` merges: keys the call names are set, keys it
 leaves out keep their value, and `nil` or `""` clears one. Each value goes
 through `BoardField#cast` for its field, which returns the canonical value or
-raises; validation then reports a key the board does not define, or a value
+raises; validation then reports a key the project does not define, or a value
 its field refuses, and nothing of that save is kept. `TaskService.update` and
 the agent's `board_update_task` lock the task row for the merge, so two writers
 changing different fields of one task both land.
@@ -56,15 +58,15 @@ Schema changes and their effect on values:
   label is renamed.
 - The type changes only while no task holds a value.
 - Removing an option of an enum, or the field, clears that value from every
-  task of the board in one `UPDATE … SET field_values = field_values - key`.
-- A board holds up to 50 fields, and an enum up to 50 options.
+  task of the project in one `UPDATE … SET field_values = field_values - key`.
+- A project holds up to 50 fields, and an enum up to 50 options.
 
 Activity: a change to `field_values` is recorded per field, as `field:<key>`,
 and the feed names it by the field's label.
 
 ## Filtering
 
-`BoardFields::Filter.apply(scope, board:, conditions:)` turns a hash of
+`BoardFields::Filter.apply(scope, project:, conditions:)` turns a hash of
 `key => condition` into SQL. A bare value means `eq`, an array means `in`, and
 an object combines operators, all of which must hold:
 
@@ -79,7 +81,7 @@ an object combines operators, all of which must hold:
 
 Nothing a caller sends reaches the SQL text:
 
-1. **Keys.** A key must be a field of the board, looked up in `board_fields`;
+1. **Keys.** A key must be a field of the project, looked up in `board_fields`;
    any other key is refused before SQL is built. Keys are also bound as
    parameters, and the format check (application and database) means even a
    stored key could not hold a quote.
@@ -108,7 +110,7 @@ matched as literal text.
   `create_board_field`, `update_board_field`, `delete_board_field`.
 - **REST API.** `/api/v1/projects/:project_id/fields` (index, create, update,
   destroy, `PATCH reorder`); a task's `fields` in the task API.
-- **UI.** **Task fields** in the board header defines them; the task drawer,
+- **UI.** The **Task fields** card of the project's Settings defines them; the task drawer,
   the task page and the Create task drawer show and edit the values.
 
 ## Not built

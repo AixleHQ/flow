@@ -35,7 +35,7 @@ class BoardActivityResourceTest < ActiveSupport::TestCase
 
   test "a nullified actor (permanently-deleted user) renders as Deleted user" do
     activity = BoardActivity.create!(
-      board: @board, board_task: @task, event_type: :task_created,
+      project: @project, board_task: @task, event_type: :task_created,
       actor: nil, actor_type: :human
     )
     resource = BoardActivityResource.new(activity).to_h
@@ -45,8 +45,8 @@ class BoardActivityResourceTest < ActiveSupport::TestCase
   end
 
   test "a system event with no user reads System, and one with a user keeps the user's name" do
-    nobody = BoardActivity.create!(board: @board, board_task: @task, event_type: :task_archived, actor: nil, actor_type: :system)
-    with_user = BoardActivity.create!(board: @board, board_task: @task, event_type: :task_archived, actor: @user, actor_type: :system)
+    nobody = BoardActivity.create!(project: @project, board_task: @task, event_type: :task_archived, actor: nil, actor_type: :system)
+    with_user = BoardActivity.create!(project: @project, board_task: @task, event_type: :task_archived, actor: @user, actor_type: :system)
 
     assert_equal "System", BoardActivityResource.new(nobody).to_h["actorName"]
     assert_equal "System performed task archived", BoardActivityResource.new(nobody).to_h["description"]
@@ -55,7 +55,7 @@ class BoardActivityResourceTest < ActiveSupport::TestCase
 
   test "an edit names its changed fields, and the values are left out when asked" do
     activity = BoardActivity.create!(
-      board: @board, board_task: @task, event_type: :task_updated, actor: @user, actor_type: :human,
+      project: @project, board_task: @task, event_type: :task_updated, actor: @user, actor_type: :human,
       metadata: { "changes" => { "description" => [ "Old secret", "New secret" ] }, "source" => "api" }
     )
 
@@ -71,7 +71,7 @@ class BoardActivityResourceTest < ActiveSupport::TestCase
 
   def describe_activity(event_type, actor_type: :system, metadata: {})
     activity = BoardActivity.create!(
-      board: @board, board_task: @task, event_type:,
+      project: @project, board_task: @task, event_type:,
       actor: @user, actor_type:, metadata:
     )
     BoardActivityResource.new(activity).to_h["description"]

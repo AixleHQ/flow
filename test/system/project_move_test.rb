@@ -55,8 +55,9 @@ class ProjectMoveTest < ApplicationSystemTestCase
   def snapshot_ids
     project = @s.project
     {
-      board: project.board.id,
-      tasks: BoardTask.where(board: project.board).order(:id).pluck(:id, :number, :parent_task_id),
+      boards: project.boards.pluck(:id, :key),
+      placements: project.board_column_placements.order(:id).pluck(:id, :board_id, :board_column_id, :position),
+      tasks: project.board_tasks.order(:id).pluck(:id, :number, :parent_task_id),
       comments: TaskComment.where(board_task: @s.parent_task).pluck(:id),
       workflows: Workflow.where(scope: project).pluck(:id),
       runs: project.workflow_runs.order(:id).pluck(:id),

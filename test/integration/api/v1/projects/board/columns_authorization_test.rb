@@ -33,10 +33,11 @@ class Api::V1::Projects::Board::ColumnsAuthorizationTest < ActionDispatch::Integ
     assert_project_read(transport: :api) { get api_v1_project_column_path(@project, @column) }
   end
 
+  # Column names are unique in a project, so each role creates its own.
   test "create is a project write" do
-    assert_project_write(transport: :api) do
+    assert_project_write(transport: :api) do |role|
       post api_v1_project_columns_path(@project),
-           params: { board_column: { name: "Authz Column", purpose: "Doing" } }, as: :json
+           params: { board_column: { name: "Authz Column #{role}", purpose: "Doing" } }, as: :json
     end
   end
 

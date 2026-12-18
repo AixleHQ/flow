@@ -300,8 +300,9 @@ to the column its gates name, or its column's workflow runs again
 ### Where the task goes next
 
 Whoever creates a gate can say where its task goes once the gate ends:
-`on_pass` and `on_fail` each name a column of the board, on `board_create_gate`
-and on `request_review` alike.
+`on_pass` and `on_fail` each name a column of the task's project, on
+`board_create_gate` and on `request_review` alike. The column may sit on any
+board, or on none.
 
 | The gates ended as | The task |
 | --- | --- |
@@ -322,9 +323,9 @@ start the agent just to move the card. The rules behind the table:
   page's chat without a verdict. Its gate then counts on the failed side but names
   no column: beside a passing CI gate with `on_pass`, the task does not move, and
   its column's workflow runs again (unless another failed gate names `on_fail`).
-- **Column names.** A name must match a column of the task's board exactly, case
-  included: `Code Review`, not `code review`. Spaces around it are ignored. An
-  unknown name is an error listing the board's columns, and no gate is made.
+- **Column names.** A name must match a column of the task's project exactly,
+  case included: `Code Review`, not `code review`. Spaces around it are ignored.
+  An unknown name is an error listing the project's columns, and no gate is made.
 - **Renaming and deleting.** A route points at the column, not at its name:
   renaming the column keeps it. Deleting the column drops that route, and that
   outcome then runs the task's column again.
@@ -351,7 +352,7 @@ moves a task on or runs its workflow again. The board activity records a move ma
 by a gate as the system's.
 
 A step's instructions say which columns to name, for example: "Open a review of
-the spec with `on_pass: Design`." The agent gets an error listing the board's
+the spec with `on_pass: Design`." The agent gets an error listing the project's
 columns when it names one that does not exist.
 
 #### Example: a board that routes itself

@@ -43,7 +43,8 @@ module Templates
         readme: template.readme, setup: template.setup_markdown,
         inputs: package.inputs.map { |i| i.slice("key", "label", "description", "type", "options", "default", "required") },
         contents: contents(package),
-        board_columns: Array(package.board&.dig("columns")).pluck("name"),
+        board_columns: package.columns.pluck("name"),
+        boards: boards(package),
         revoked: template.revoked?, revocation_reason: template.revocation_reason,
         runs_third_party_images: package.section("tools").any? { |t| t["docker_image"] }
       )
@@ -60,7 +61,7 @@ module Templates
     # Counts per section, for list rows.
     def includes(package)
       counts = SECTION_LABELS.keys.to_h { |section| [ section, package.section(section).size ] }
-      counts["columns"] = Array(package.board&.dig("columns")).size
+      counts["columns"] = package.columns.size
       counts["steps"] = package.section("workflows").sum { |w| w["steps"].size }
       counts.reject { |_, n| n.zero? }
     end
@@ -79,6 +80,14 @@ module Templates
       }
     end
 
+    # The template's boards with their column names, in board order.
+    def boards(package)
+      names = package.columns.to_h { |column| [ column["key"], column["name"] ] }
+      package.boards.map { |board| { name: board["name"], key: board["key"], columns: board["columns"].map { |key| names[key] } } }
+    end
+
+    # Keyed data (column keys, board keys) travels as values in lists, never as hash
+    # keys: Inertia camelizes every hash key it ships.
     def plan(plan)
       {
         template: { identifier: plan.catalog_template.identifier, version: plan.catalog_template.version,
@@ -86,9 +95,25 @@ module Templates
         target: plan.target_kind, project_id: plan.project&.id, project_name: plan.project&.name || plan.project_name,
         company_id: plan.company.id, digest: plan.digest, resolved: plan.resolved?,
         items: plan.items.map(&:to_h), conflicts: plan.conflicts.map(&:to_h),
-        board_action: plan.board_action, pages: plan.pages, warnings: plan.warnings,
+        board_action: plan.board_action, boards: plan.boards.map(&:to_h),
+        project_boards: plan.project_boards.map { |board| { key: board.key, name: board.name } },
+        columns: plan_columns(plan), workflow_conflicts: plan.workflow_conflicts.map(&:to_h),
+        choices_open: plan.choices_open?,
+        pages: plan.pages, warnings: plan.warnings,
         checklist: plan.checklist.map { |item| item.slice(:kind, :ref, :detail) }
       }
+    end
+
+    # Each template column, and whether the install creates it or shares the project's
+    # column of the same name.
+    def plan_columns(plan)
+      plan.package.columns.filter_map do |column|
+        target = plan.column_map[column["key"]]
+        next if target.nil?
+
+        { key: column["key"], name: column["name"], action: target == "create" ? "create" : "reuse",
+          existing_id: (target unless target == "create") }.compact
+      end
     end
 
     def setup_item(item)

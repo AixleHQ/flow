@@ -13,7 +13,7 @@ class Web::Company::Projects::TrackersController < Web::Company::Projects::Appli
       # workflow and a board column for its tasks.
       workflows: Workflow.visible_for_project(current_project).where(deleted_at: nil).order(:name)
                          .map { |w| { id: w.id, name: w.name } },
-      board_columns: current_project.board&.board_columns&.order(:position)&.map { |c| { id: c.id, name: c.name } } || []
+      board_columns: current_project.board_columns.in_project_order.map { |c| { id: c.id, name: c.name } }
     }
   end
 

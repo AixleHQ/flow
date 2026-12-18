@@ -11,6 +11,8 @@ interface Options {
   debounceMs?: number;
   /** Reload no later than this after the first refresh of a burst, however long it keeps coming. */
   maxWaitMs?: number;
+  /** Runs with each reload, for data the page holds outside its props. */
+  onRefresh?: () => void;
 }
 
 /**
@@ -24,11 +26,11 @@ interface Options {
  * to avoid visual flickering from multiple near-simultaneous refreshes.
  */
 export function useInertiaCableStream(signedStreamName: string | undefined, options: Options = {}) {
-  const { only, except, enabled = true, debounceMs = 150, maxWaitMs } = options;
+  const { only, except, enabled = true, debounceMs = 150, maxWaitMs, onRefresh } = options;
 
   const subRef = useRef<Subscription | null>(null);
-  const optionsRef = useRef({ only, except });
-  optionsRef.current = { only, except };
+  const optionsRef = useRef({ only, except, onRefresh });
+  optionsRef.current = { only, except, onRefresh };
   const reloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const burstStartedAtRef = useRef<number | null>(null);
 
@@ -54,6 +56,7 @@ export function useInertiaCableStream(signedStreamName: string | undefined, opti
           ...(opts.only ? { only: opts.only } : {}),
           ...(opts.except ? { except: opts.except } : {}),
         });
+        opts.onRefresh?.();
       }, delay);
     };
 

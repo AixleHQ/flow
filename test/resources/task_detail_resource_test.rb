@@ -35,7 +35,7 @@ class TaskDetailResourceTest < ActiveSupport::TestCase
   end
 
   test "a task's field values keep their keys as written, through the Inertia prop transform too" do
-    @board.board_fields.create!(label: "Start date", field_type: "date")
+    @project.board_fields.create!(label: "Start date", field_type: "date")
     @epic.update!(field_values: { "start_date" => "2026-12-20" })
 
     assert_equal({ "start_date" => "2026-12-20" },

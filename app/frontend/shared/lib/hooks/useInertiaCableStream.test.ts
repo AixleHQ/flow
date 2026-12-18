@@ -87,6 +87,23 @@ describe('useInertiaCableStream', () => {
     expect(router.reload).toHaveBeenCalledWith({ only: ['board'], except: ['flash'] });
   });
 
+  it('runs onRefresh with each reload', () => {
+    const onRefresh = vi.fn();
+    renderHook(() => useInertiaCableStream('signed-stream-xyz', { only: ['boards'], onRefresh }));
+    act(() => vi.advanceTimersByTime(50));
+
+    act(() => {
+      lastHandlers?.received({ type: 'refresh' });
+      lastHandlers?.received({ type: 'refresh' });
+    });
+    expect(onRefresh).not.toHaveBeenCalled();
+
+    act(() => vi.advanceTimersByTime(150));
+
+    expect(router.reload).toHaveBeenCalledWith({ only: ['boards'] });
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
   it('coalesces rapid refresh broadcasts into a single reload', () => {
     renderHook(() => useInertiaCableStream('signed-stream-xyz'));
     act(() => vi.advanceTimersByTime(50));

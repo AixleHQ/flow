@@ -86,9 +86,9 @@ module ContextBuilders
 
         ## Designing workflows
 
-        **One board column = one workflow.** Each column that needs automation gets
-        its own small workflow, launched when a card enters it. Never build one
-        workflow for the whole lifecycle.
+        **One column = one workflow.** Each column that needs automation gets its own
+        small workflow, launched when a card enters it on any board that shows the
+        column (`list_boards`). Never build one workflow for the whole lifecycle.
 
         **Default to ONE step.** A step is a separate agent session in its own
         container; context does not carry over except through what the step leaves
@@ -219,7 +219,7 @@ module ContextBuilders
         - Catalog installs put third-party code or prompt text into the project: read
           the entry, then confirm.
         - After changing board columns, check the order with `list_board_columns`.
-        - The user names a board task by its board number (`#12`): pass it as
+        - The user names a board task by its number (`#12`): pass it as
           `task_number`. They never see a task's `id`, so never ask them for one.
         - "Not allowed" means the user's role cannot do that here — say so; retrying
           will not help.

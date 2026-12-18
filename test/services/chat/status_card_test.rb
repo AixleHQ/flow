@@ -120,6 +120,27 @@ class Chat::StatusCardTest < ActiveSupport::TestCase
     assert_match(/Completed\*.*\nTook 5 minutes/, updated[:blocks].first.dig(:text, :text))
   end
 
+  test "a Slack card is tried again when Slack cannot be reached, and dropped when it refuses" do
+    stub_slack_client!
+    slack = Integration.create!(provider: :slack, company: @company, connected_by: @user, name: "Acme", status: :active)
+    slack.update!(credentials_data: { "bot_token" => "xoxb-1" })
+    binding = create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user,
+                                       event_type: "chat.message", status_reporting: "lifecycle")
+    event = create(:trigger_event, event_type: "chat.message", source: "slack:slack-team-T1", company: @company, data: {
+      "provider" => "slack", "integration_id" => slack.id, "channel" => "C1", "ts" => "1.2", "thread_ts" => "1.1"
+    })
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user)
+    dispatch = TriggerDispatch.create!(trigger_event: event, trigger_binding: binding, workflow_run: run,
+                                       status: "started", dedup_key: SecureRandom.hex)
+
+    fake_slack.send_error = Slack::Client::Unreachable.new
+    assert_raises(Triggers::ReportToOriginJob::Retryable) { Chat::RunStatusReporter.report(dispatch, "dispatched") }
+
+    fake_slack.send_error = Slack::Client::Error.new("not_in_channel")
+    Chat::RunStatusReporter.report(dispatch, "dispatched")
+    assert_nil dispatch.reload.detail.dig("chat_status", "message_id")
+  end
+
   test "lifecycle triggers hear every transition; failure-only ones just the failure" do
     dispatch = teams_dispatch
     assert Chat::RunStatusReporter.applies?(dispatch, "running")

@@ -222,7 +222,7 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     assert_predicate step_run.reload.error_message.to_s, :empty?
   end
 
-  test "cancel records a workflow_cancelled activity on the task's board" do
+  test "cancel records a workflow_cancelled activity in the task's project" do
     TemporalWorkflowRegistry.stubs(:start_workflow_execution).returns(ok: true)
     TemporalService.stubs(:send_signal)
     board = create(:board, project: @project)
@@ -235,7 +235,7 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     end
 
     activity = BoardActivity.by_event_type(:workflow_cancelled).sole
-    assert_equal task.id, activity.board_task_id
+    assert_equal [ task.id, @project.id ], [ activity.board_task_id, activity.project_id ]
     assert_equal run.id, activity.metadata["workflow_run_id"]
   end
 

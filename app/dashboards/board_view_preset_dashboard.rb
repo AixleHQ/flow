@@ -5,7 +5,7 @@ require "administrate/base_dashboard"
 class BoardViewPresetDashboard < Administrate::BaseDashboard
   ATTRIBUTE_TYPES = {
     id: Field::Number.with_options(searchable: true),
-    board: Field::BelongsTo,
+    project: Field::BelongsTo,
     user: Field::BelongsTo,
     name: Field::String,
     filters: Field::JSONB,
@@ -16,7 +16,7 @@ class BoardViewPresetDashboard < Administrate::BaseDashboard
 
   COLLECTION_ATTRIBUTES = %i[
     id
-    board
+    project
     user
     name
     shared
@@ -25,7 +25,7 @@ class BoardViewPresetDashboard < Administrate::BaseDashboard
 
   SHOW_PAGE_ATTRIBUTES = %i[
     id
-    board
+    project
     user
     name
     filters

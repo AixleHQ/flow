@@ -8,7 +8,7 @@ module InternalTools
                   "(gates) with how long each lasted, the breakdown by workflow (cost, tokens, duration), " \
                   "and the platform tools its agents called, in total and for each workflow and step, " \
                   "with calls, failures and duration. Takes a task number; without one it reads the " \
-                  "task this run is attached to. Scoped to this session's own board."
+                  "task this run is attached to. Scoped to this session's own project."
       tags :board_supervision
       read_only
       param :task_number, type: :integer, description: Tools::TaskLookup::TASK_NUMBER_PARAM
@@ -16,10 +16,10 @@ module InternalTools
     end
 
     def execute
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
+      project = BoardContextResolver.project(session)
+      return error("No project in the current context") unless project
 
-      task = find_task(board.board_tasks, default_id: workflow_run&.board_task_id)
+      task = find_task(project.board_tasks, default_id: workflow_run&.board_task_id)
       return error(task_not_found) unless task
 
       analytics = TaskStatisticsResource.new(TaskStatisticsService.new(task: task).call).to_h

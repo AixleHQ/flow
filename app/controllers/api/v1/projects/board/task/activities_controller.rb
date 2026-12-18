@@ -14,7 +14,7 @@ module Api
               activities = activities.by_actor_type(params[:actor_type]) if params[:actor_type].present?
               activities = activities.since(Time.parse(params[:since])) if params[:since].present?
               pagy, records = paginate(activities)
-              resource_params = { field_labels: BoardField.labels_for(current_task.board_id) }
+              resource_params = { field_labels: BoardField.labels_for(current_task.project_id) }
               render json: PaginatedResource.build(pagy, records) { |a|
                 BoardActivityResource.new(a, params: resource_params).to_h
               }

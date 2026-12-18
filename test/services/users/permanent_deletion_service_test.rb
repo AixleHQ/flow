@@ -43,7 +43,7 @@ module Users
       favorite = create(:project_favorite, project: other_project, user: @user)
       collaborator = create(:project_collaborator, project: other_project, user: @user)
       board = create(:board, project: other_project)
-      preset = BoardViewPreset.create!(board: board, user: @user, name: "Mine", filters: { "state" => "active" })
+      preset = BoardViewPreset.create!(project: board.project, user: @user, name: "Mine", filters: { "state" => "active" })
       oauth = OauthCredential.create!(owner: @user, provider: "sentry", status: :active, access_token: "at-1",
                                       oauth_client: OauthClient.create!(issuer: "https://sentry.io", client_id: "c",
                                                                         authorization_endpoint: "https://sentry.io/a",
@@ -203,8 +203,8 @@ module Users
       other_project = create(:project, company: @company, owner: @heir)
       board = create(:board, project: other_project)
       column = create(:board_column, board: board)
-      task = create(:board_task, board: board, board_column: column)
-      activity = BoardActivity.create!(board: board, event_type: :task_created,
+      task = create(:board_task, board_column: column)
+      activity = BoardActivity.create!(project: board.project, event_type: :task_created,
                                        actor: @user, actor_type: :human)
       transition = ColumnTransition.create!(board_task: task, to_column: column,
                                             actor: @user, actor_type: :human)

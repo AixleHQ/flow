@@ -30,7 +30,7 @@ module Feedback
       else
         Slack::Client.post_message(token: token, channel: channel, text: text)
       end
-    rescue Slack::Client::RateLimited, Faraday::Error => e
+    rescue Slack::Client::RateLimited, Slack::Client::Unreachable => e
       raise DeliveryFailed, "Slack: #{e.message}"
     rescue Slack::Client::Error => e
       raise DeliveryRejected, "Slack refused the post: #{e.message}" if PERMANENT_ERRORS.include?(e.message)

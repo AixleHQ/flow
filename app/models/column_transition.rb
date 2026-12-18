@@ -5,7 +5,8 @@ class ColumnTransition < ApplicationRecord
 
   belongs_to :board_task
   belongs_to :from_column, class_name: "BoardColumn", optional: true
-  belongs_to :to_column, class_name: "BoardColumn"
+  # Optional: the transition outlives a deleted column, which reads as "Deleted column".
+  belongs_to :to_column, class_name: "BoardColumn", optional: true
   belongs_to :actor, class_name: "User", optional: true
   belongs_to :workflow_run, optional: true
 

@@ -9,7 +9,7 @@ module Teams
     MAX_BYTES = 50 * 1024 * 1024
     MAX_UPLOAD_BYTES = 250 * 1024 * 1024
     HOSTS = %w[.sharepoint.com .sharepoint-df.com .1drv.com .onedrive.com].freeze
-    NETWORK_ERRORS = [ SocketError, Timeout::Error, SystemCallError, OpenSSL::SSL::SSLError, Net::HTTPBadResponse ].freeze
+    NETWORK_ERRORS = [ SocketError, Timeout::Error, SystemCallError, EOFError, OpenSSL::SSL::SSLError, Net::HTTPBadResponse ].freeze
 
     module_function
 
@@ -20,7 +20,10 @@ module Teams
     def download_link(url, max_bytes: MAX_BYTES)
       uri = microsoft_365_uri(url)
       buffer = +"".b
-      SafeHttp.http_for(uri, open_timeout: 5, read_timeout: 60).start do |http|
+      connection = SafeHttp.http_for(uri, open_timeout: 5, read_timeout: 60)
+      # By default Net::HTTP hands over a body the connection cut short as a whole one.
+      connection.ignore_eof = false
+      connection.start do |http|
         http.request(Net::HTTP::Get.new(uri.request_uri)) do |response|
           raise Error.new("download failed: HTTP #{response.code}", status: response.code.to_i) unless response.is_a?(Net::HTTPSuccess)
 
@@ -133,6 +136,7 @@ module Teams
       Faraday.new do |f|
         f.options.open_timeout = 5
         f.options.timeout = 60
+        f.adapter(:net_http) { |http| http.ignore_eof = false }
       end
     end
   end

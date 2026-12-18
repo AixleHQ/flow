@@ -7,8 +7,17 @@ module Api
         class ApplicationController < Api::V1::Projects::ApplicationController
           private
 
-          def current_board
-            @current_board ||= current_project.board || raise(ActiveRecord::RecordNotFound)
+          def board_resolver
+            @board_resolver ||= Boards::Resolver.new(current_project)
+          end
+
+          def board_key
+            key = params[:board]
+            key if key.is_a?(String)
+          end
+
+          def required_board
+            board_resolver.require!(board_key)
           end
         end
       end

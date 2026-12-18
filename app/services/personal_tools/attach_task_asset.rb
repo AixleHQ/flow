@@ -28,8 +28,8 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :create?, policy: Web::Company::Projects::Board::Task::AssetsPolicy, project: project)
-      task = find_task(project.board&.board_tasks)
+      authorize!(project, :create?, policy: Web::Company::Projects::Board::Task::AssetsPolicy, project: project)
+      task = find_task(project.board_tasks)
       return error(task_not_found) unless task
       return error("Pass either upload_id or content, not both") if params[:upload_id].present? && text?
 

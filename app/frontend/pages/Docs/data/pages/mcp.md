@@ -20,8 +20,8 @@ is reached over `streamable-http` at `Settings.mcp.server_url` (the
 `MCP_SERVER_URL` env variable) and authenticated with a per-session
 `X-Session-Key` header. It exposes:
 
-- **Board tools** (`board_*`) — read and mutate the board: get/list/create/
-  update/move tasks, comments, assets, tags, and gates.
+- **Board tools** (`board_*`) — read and mutate the project's boards and
+  tasks: get/list/create/update/move tasks, comments, assets, tags, and gates.
 - **Progress tools** (`list_sub_steps`, `mark_sub_step`) — always served;
   outside a workflow step they answer that they are only available during
   workflow execution. Board tools are not automatic: attach them to the step.
@@ -173,7 +173,9 @@ registry's `audience :user` definitions (`app/services/personal_tools/`).
 Starting from an empty project works end to end: a new project has no
 board until `setup_board` creates one from a preset (`simple_kanban`,
 `dev_team`, `full_sdlc`), and everything else on the board follows from
-there.
+there. `list_boards`, `create_board`, `update_board` and `delete_board` then
+add and shape more boards over the project's columns; a tool that changes one
+board's layout takes `board` (its key) once there is more than one.
 
 `update_board_comment` edits a comment on the same terms as the board: only
 your own, and only within 3 hours of posting it. A comment an agent wrote in a
@@ -230,7 +232,7 @@ ANSI sequences, as a `download_url` valid for 15 minutes (fetch it with
 is still running has no stored log yet and is refused: `get_session_log` reads
 its live tail, up to 2000 lines.
 
-A board's own task fields are covered too: `list_board_fields`,
+The project's task fields are covered too: `list_board_fields`,
 `create_board_field`, `update_board_field` and `delete_board_field` define them,
 `get_board_task` and `list_board_tasks` return each task's `fields`, and
 `create_board_task` and `update_board_task` set them (`null` clears one).

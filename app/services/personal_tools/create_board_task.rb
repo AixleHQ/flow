@@ -4,10 +4,12 @@ module PersonalTools
   class CreateBoardTask < Base
     tool do
       display_name "Create Board Task"
-      description "Create a task on a project's board in the given column."
+      description "Create a task in a project's column. Column ids come from list_board_columns; with " \
+                  "`board`, the column must be on that board."
       audience :user
       tags :board
       param :project_id, type: :integer, description: "Project id.", required: true
+      param :board, type: :string, description: BOARD_PARAM
       param :column_id, type: :integer, description: "Target column id (from list_board_columns).", required: true
       param :title, type: :string, description: "Task title.", required: true
       param :description, type: :string, description: "Task description (markdown)."
@@ -24,15 +26,15 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :create?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
-      board = project.board
-      return error("This project has no board — create one with setup_board") unless board
-
-      column = board.board_columns.find_by(id: params[:column_id])
-      return error("Column #{params[:column_id]} not found on this board") unless column
+      authorize!(project, :create?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
+      require_a_board!(project)
+      resolver = board_resolver(project)
+      board = resolver.find(params[:board])
+      column = target_column(resolver, board)
+      return error("Column #{params[:column_id]} not found in this project") unless column
 
       task = TaskService.create(
-        board: board,
+        project: project,
         params: { board_column: column, title: params[:title], description: params[:description],
                   task_type: params[:task_type].presence || :not_specified,
                   priority: params[:priority].presence, assignee_id: params[:assignee_id].presence,
@@ -43,8 +45,17 @@ module PersonalTools
       return error("Failed to create task: #{task.errors.full_messages.to_sentence}") unless task.persisted?
 
       success(id: task.id, number: task.number, title: task.title, column: column.name, column_id: column.id,
-              assignee_id: task.assignee_id, assignee_team_id: task.assignee_team_id, position: task.position,
-              fields: task.field_values)
+              boards: column.boards.map(&:key), assignee_id: task.assignee_id,
+              assignee_team_id: task.assignee_team_id, position: task.position, fields: task.field_values)
+    rescue Boards::Error => e
+      error(e.message)
+    end
+
+    private
+
+    def target_column(resolver, board)
+      column = resolver.column_by_id(params[:column_id])
+      column && resolver.check_column!(board, column)
     end
   end
 end

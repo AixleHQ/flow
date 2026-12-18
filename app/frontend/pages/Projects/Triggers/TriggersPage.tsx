@@ -24,6 +24,11 @@ interface Props {
   [key: string]: unknown;
 }
 
+function triggerToOpen(search: string): { kind: string; id: number } | null {
+  const match = /^([a-z_]+):(\d+)$/.exec(new URLSearchParams(search).get('edit') ?? '');
+  return match ? { kind: match[1], id: Number(match[2]) } : null;
+}
+
 const TriggersPage = () => {
   const { project, workflows, boardColumns, trackers, triggerRepositories, chatProviders, emailTriggersAvailable } =
     usePage<Props>().props;
@@ -40,6 +45,7 @@ const TriggersPage = () => {
         chatProviders={chatProviders ?? []}
         emailTriggersAvailable={emailTriggersAvailable ?? false}
         projectName={project.name}
+        openTrigger={triggerToOpen(window.location.search)}
       />
     </>
   );

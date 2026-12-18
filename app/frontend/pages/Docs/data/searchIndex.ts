@@ -28,7 +28,7 @@ export const SEARCH_INDEX: SearchResult[] = [
     slug: 'tasks',
     title: 'Tasks & the board',
     section: 'Using Flow',
-    desc: 'Columns and their purpose, board templates, cards and their tabs, custom task fields (text, number, date, choice), filters and view presets, and binding a column to a workflow.',
+    desc: 'Columns and their purpose, board templates, cards and their tabs, custom task fields (text, number, date, choice), filters and saved views, the Tasks list across boards, and binding a column to a workflow.',
   },
   {
     slug: 'running-workflows',

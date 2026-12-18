@@ -106,18 +106,16 @@ class Notifications::SeamsTest < ActiveSupport::TestCase
   # == Tasks ==
 
   def board_task(**attributes)
-    board = @project.board || create(:board, project: @project)
-    column = board.board_columns.first || create(:board_column, board: board)
-    create(:board_task, board: board, board_column: column, title: "Fix login", **attributes)
+    column = @project.board_columns.first || create(:board_column, board: create(:board, project: @project))
+    create(:board_task, board_column: column, title: "Fix login", **attributes)
   end
 
   test "a task created through TaskService records who created it and tells the person it is assigned to" do
-    board = create(:board, project: @project)
-    column = create(:board_column, board: board)
+    column = create(:board_column, board: create(:board, project: @project))
 
     task = fan_out do
-      TaskService.create(board: board, params: { title: "Fix login", board_column_id: column.id,
-                                                 assignee_id: @teammate.id }, actor: @owner)
+      TaskService.create(project: @project, params: { title: "Fix login", board_column_id: column.id,
+                                                      assignee_id: @teammate.id }, actor: @owner)
     end
 
     assert_equal @owner, task.created_by
@@ -191,7 +189,7 @@ class Notifications::SeamsTest < ActiveSupport::TestCase
 
   test "deleting a task takes what the Inbox said about it out of every Inbox" do
     task = board_task(assignee: @teammate, created_by: @owner)
-    kept = create(:board_task, board: task.board, board_column: task.board_column, title: "Ship it")
+    kept = create(:board_task, board_column: task.board_column, title: "Ship it")
     fan_out do
       TaskService.add_comment(task: task, params: { body: "Done?" }, actor: @teammate)
       TaskService.add_comment(task: task, params: { body: "Not yet" }, actor: @owner)

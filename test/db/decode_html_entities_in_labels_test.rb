@@ -16,8 +16,8 @@ class DecodeHtmlEntitiesInLabelsTest < ActiveSupport::TestCase
     sub_step.update_columns(name: "Update &amp; promote sprint-status.yaml")
     plain = create(:step, workflow: step.workflow, name: "Review diff & route")
     board = Board.create!(name: "Board", project: step.workflow.scope)
-    column = BoardColumn.create!(name: "Backlog", board: board, position: 1)
-    task = BoardTask.create!(title: "placeholder", board: board, board_column: column)
+    column = create(:board_column, board: board, name: "Backlog", position: 1)
+    task = BoardTask.create!(title: "placeholder", board_column: column)
     task.update_columns(title: "Correction history &amp; staff-review flag")
 
     migrate

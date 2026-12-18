@@ -23,6 +23,17 @@ class BoardTaskDistributionServiceTest < ActiveSupport::TestCase
     assert_equal 1, result.total
   end
 
+  test "counts each of the project's columns once, in the project's column order" do
+    release = create(:board, project: @project)
+    create(:board_column, board: release, name: "Shipped")
+    release.place!(@done)
+
+    result = BoardTaskDistributionService.new(@company, project: @project).call
+
+    assert_equal [ { name: "Backlog", count: 1 }, { name: "Done", count: 0 }, { name: "Shipped", count: 0 } ],
+                 result.to_h[:columns]
+  end
+
   test "includes archived tasks when requested" do
     result = BoardTaskDistributionService.new(@company, project: @project, include_archived: true).call
 

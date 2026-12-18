@@ -4,7 +4,7 @@ module PersonalTools
   class CreateBoardField < Base
     tool do
       display_name "Create Board Field"
-      description "Add a field to a project's board, which every task of the board can then hold a value for. " \
+      description "Add a field to a project, which every task of the project can then hold a value for. " \
                   "Types: text, number, date (YYYY-MM-DD) and enum (one of `options`). The key, which tasks " \
                   "and tools name the field by, is derived from the label unless given, and never changes."
       audience :user
@@ -21,14 +21,15 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :create?, policy: Web::Company::Projects::Board::FieldsPolicy, project: project)
-      board = project.board
-      return error("This project has no board — create one with setup_board") unless board
+      authorize!(project, :create?, policy: Web::Company::Projects::Board::FieldsPolicy, project: project)
+      require_a_board!(project)
 
-      field = board.board_fields.build(params.slice(:label, :field_type, :key, :options, :description).compact)
+      field = project.board_fields.build(params.slice(:label, :field_type, :key, :options, :description).compact)
       return error("Failed to create field: #{field.errors.full_messages.to_sentence}") unless field.save
 
       success(BoardFieldResource.new(field, params: { snake_keys: true }).to_h)
+    rescue Boards::Error => e
+      error(e.message)
     end
   end
 end

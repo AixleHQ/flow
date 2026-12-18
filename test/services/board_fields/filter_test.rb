@@ -6,19 +6,17 @@ class BoardFields::FilterTest < ActiveSupport::TestCase
   setup do
     company = create(:company)
     owner = create(:user, company: company)
-    project = create(:project, company: company, owner: owner)
-    @board = Board.create!(name: "Board", project: project)
-    column = BoardColumn.create!(name: "Intake", board: @board, position: 1)
-    @board.board_fields.create!(label: "Start", field_type: "date")
-    @board.board_fields.create!(label: "Hours", field_type: "number")
-    @board.board_fields.create!(label: "Stage", field_type: "enum", options: [ "pilot", "live", "it's done" ])
-    @board.board_fields.create!(label: "Notes", field_type: "text")
+    @project = create(:project, company: company, owner: owner)
+    column = create(:board_column, board: create(:board, project: @project), name: "Intake")
+    @project.board_fields.create!(label: "Start", field_type: "date")
+    @project.board_fields.create!(label: "Hours", field_type: "number")
+    @project.board_fields.create!(label: "Stage", field_type: "enum", options: [ "pilot", "live", "it's done" ])
+    @project.board_fields.create!(label: "Notes", field_type: "text")
 
     @early = task(column, "Early", "start" => "2026-12-20", "hours" => 12, "stage" => "pilot", "notes" => "x' OR 1=1 --")
     @late = task(column, "Late", "start" => "2027-01-05", "hours" => 4.5, "stage" => "it's done", "notes" => "50% done")
     @blank = task(column, "Blank", {})
-    other_board = Board.create!(name: "Other", project: create(:project, company: company, owner: owner))
-    other_board.board_fields.create!(label: "Hours", field_type: "number")
+    create(:project, company: company, owner: owner).board_fields.create!(label: "Hours", field_type: "number")
   end
 
   test "compares dates and numbers, matches text and choices, and finds empty fields" do
@@ -41,10 +39,10 @@ class BoardFields::FilterTest < ActiveSupport::TestCase
     assert_equal %w[Early], titles("notes" => "x' OR 1=1 --")
     assert_empty titles("notes" => "' OR '1'='1")
     assert_empty titles("notes" => { "contains" => "'; DROP TABLE board_tasks; --" })
-    assert_equal 3, BoardTask.where(board: @board).count
+    assert_equal 3, @project.board_tasks.count
   end
 
-  test "a key that is not a field of the board, or an operator that is not known, is refused before any SQL" do
+  test "a key that is not a field of the project, or an operator that is not known, is refused before any SQL" do
     [
       { "start' OR '1'='1" => "2026-12-20" },
       { "field_values" => "x" },
@@ -88,14 +86,14 @@ class BoardFields::FilterTest < ActiveSupport::TestCase
   private
 
   def task(column, title, values)
-    BoardTask.create!(title: title, board: @board, board_column: column).tap do |t|
+    BoardTask.create!(title: title, board_column: column).tap do |t|
       t.assign_fields(values)
       t.save!
     end
   end
 
   def apply(conditions)
-    BoardFields::Filter.apply(@board.board_tasks, board: @board, conditions: conditions)
+    BoardFields::Filter.apply(@project.board_tasks, project: @project, conditions: conditions)
   end
 
   def titles(conditions)

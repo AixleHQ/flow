@@ -63,7 +63,7 @@ class EmailTriggers::ReceiverTest < ActiveSupport::TestCase
     assert_equal first.thread_key, second.thread_key
     assert_equal card, started[:task]
     assert started[:shared_context].dig("email", "is_reply")
-    assert_equal 1, BoardTask.where(board: @column.board).count
+    assert_equal 1, BoardTask.where(project: @column.project).count
     assert_equal [ [ "system", "Email from Ada Lovelace <ada@example.com>\n\nDone, see my notes." ] ],
                  card.task_comments.map { |comment| [ comment.author_type.to_s, comment.body ] }
   end

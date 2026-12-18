@@ -24,10 +24,10 @@ module Slack
       token, channel, thread_ts = target
       Slack::Client.post_message(token: token, channel: channel, thread_ts: thread_ts,
                                  text: headline(status), blocks: blocks(status))["ts"]
+    rescue Slack::Client::Unreachable => e
+      raise Triggers::ReportToOriginJob::Retryable, e.message
     rescue Slack::Client::Error => e
       dropped(e)
-    rescue Faraday::Error => e
-      raise Triggers::ReportToOriginJob::Retryable, e.message
     end
 
     def update(event, message_id, status)
@@ -38,10 +38,10 @@ module Slack
       Slack::Client.update_message(token: token, channel: channel, ts: message_id, text: headline(status),
                                    blocks: blocks(status))
       message_id
+    rescue Slack::Client::Unreachable => e
+      raise Triggers::ReportToOriginJob::Retryable, e.message
     rescue Slack::Client::Error => e
       dropped(e)
-    rescue Faraday::Error => e
-      raise Triggers::ReportToOriginJob::Retryable, e.message
     end
 
     def blocks(status)

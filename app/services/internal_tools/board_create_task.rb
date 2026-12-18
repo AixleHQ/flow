@@ -2,14 +2,21 @@
 
 module InternalTools
   class BoardCreateTask < Base
+    self.answers_missing = %w[column_name].freeze
+
     tool do
       display_name "Board Create Task"
-      description "Create a new board task in the current board, optionally targeting a specific column."
+      description "Create a task in the current project, in the column you name (column names are unique in the " \
+                  "project)."
       tags :board
       input_schema({
         type: "object",
-        required: %w[title],
+        required: %w[title column_name],
         properties: {
+          board: {
+            type: "string",
+            description: BOARD_PARAM
+          },
           tags: {
             type: "array",
             items: {
@@ -27,7 +34,7 @@ module InternalTools
           },
           column_name: {
             type: "string",
-            description: "Target column name. Defaults to the first column."
+            description: "The column to create the task in, by name"
           },
           assignee_id: {
             type: "integer",
@@ -52,19 +59,19 @@ module InternalTools
 
     def execute
       require_workflow_context!
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
+      project = BoardContextResolver.project(session)
+      return error("No project in the current context") unless project
+      return column_required(project) if params[:column_name].blank?
 
-      column = if params[:column_name].present?
-                 board.board_columns.find_by(name: params[:column_name])
-      else
-                 board.board_columns.order(:position).first
+      column = project.board_columns.named(params[:column_name]).first
+      unless column
+        return error("Column '#{params[:column_name]}' not found in this project.\n#{Boards::Instructions.block(project)}")
       end
-      return error("Column '#{params[:column_name]}' not found") unless column
+      board_resolver(project).check_column!(named_board(project), column)
 
       draft_test = draft_test_run?
       task = TaskService.create(
-        board: board,
+        project: project,
         params: {
           board_column: column,
           title: params[:title],
@@ -100,6 +107,12 @@ module InternalTools
     end
 
     private
+
+    def column_required(project)
+      refusal = Boards::ColumnRequired.new(project)
+      Boards::Telemetry.refused(refusal, project: project, tool: self.class.default_tool_name, caller_id: session.id)
+      error(refusal.message)
+    end
 
     def column_workflow_status(task, column, draft_test)
       return unless column.column_workflow_binding&.trigger_mode&.to_sym == :auto

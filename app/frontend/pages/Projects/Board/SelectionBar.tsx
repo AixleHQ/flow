@@ -17,9 +17,8 @@ import {
   IconUsersGroup,
   IconX,
 } from '@tabler/icons-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 
-import type BoardColumn from 'types/generated/BoardColumn';
 import type BoardMember from 'types/generated/BoardMember';
 
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
@@ -28,7 +27,17 @@ import type { Assignee, BoardTeam } from './assignee';
 
 export type BulkAction = 'delete' | 'archive' | 'move_to_column' | 'set_priority' | 'set_assignee' | 'add_tag';
 
-type BulkColumn = Pick<BoardColumn, 'id' | 'name' | 'workflowBinding'>;
+export interface BulkColumn {
+  id: number;
+  name: string;
+  workflowBinding?: { triggerMode: 'auto' | 'manual' } | null;
+}
+
+/** Move targets under a heading, a board's name; a group without one lists its columns bare. */
+export interface BulkColumnGroup {
+  label: string | null;
+  columns: BulkColumn[];
+}
 
 export interface SelectionBarProps {
   /** Whether bulk-selection mode is armed. The bar shows while armed even with nothing selected yet. */
@@ -39,6 +48,8 @@ export interface SelectionBarProps {
   selectableCount?: number;
   onSelectAll?: () => void;
   columns: BulkColumn[];
+  /** The move targets grouped by board. Without it, Move to offers `columns`. */
+  columnGroups?: BulkColumnGroup[];
   members: Pick<BoardMember, 'id' | 'name'>[];
   teams?: BoardTeam[];
   canExecute: boolean;
@@ -175,6 +186,7 @@ export function SelectionBar({
   selectableCount = 0,
   onSelectAll,
   columns,
+  columnGroups,
   members,
   teams = [],
   canExecute,
@@ -281,24 +293,29 @@ export function SelectionBar({
           <Menu.Label>
             Move {selectedCount} task{selectedCount === 1 ? '' : 's'} to
           </Menu.Label>
-          {columns.map((col) => (
-            <Menu.Item
-              key={col.id}
-              leftSection={<IconColumns size={13} color="var(--mantine-color-dimmed)" />}
-              rightSection={
-                col.workflowBinding?.triggerMode === 'auto' ? (
-                  <Group gap={3} align="center" wrap="nowrap">
-                    <IconBolt size={11} color="var(--mantine-color-brand-6)" />
-                    <Text size="xs" fw={600} c="brand" style={{ letterSpacing: '0.03em' }}>
-                      Runs
-                    </Text>
-                  </Group>
-                ) : undefined
-              }
-              onClick={() => confirmMoveToColumn(col)}
-            >
-              {col.name}
-            </Menu.Item>
+          {(columnGroups ?? [{ label: null, columns }]).map((group) => (
+            <Fragment key={group.label ?? ''}>
+              {group.label !== null && <Menu.Label>{group.label}</Menu.Label>}
+              {group.columns.map((col) => (
+                <Menu.Item
+                  key={col.id}
+                  leftSection={<IconColumns size={13} color="var(--mantine-color-dimmed)" />}
+                  rightSection={
+                    col.workflowBinding?.triggerMode === 'auto' ? (
+                      <Group gap={3} align="center" wrap="nowrap">
+                        <IconBolt size={11} color="var(--mantine-color-brand-6)" />
+                        <Text size="xs" fw={600} c="brand" style={{ letterSpacing: '0.03em' }}>
+                          Runs
+                        </Text>
+                      </Group>
+                    ) : undefined
+                  }
+                  onClick={() => confirmMoveToColumn(col)}
+                >
+                  {col.name}
+                </Menu.Item>
+              ))}
+            </Fragment>
           ))}
         </Menu.Dropdown>
       </Menu>

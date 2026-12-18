@@ -6,7 +6,7 @@ module InternalTools
 
     tool do
       display_name "Board Add Comment"
-      description "Add an agent comment to a task on the current board. Markdown is supported in the body field " \
+      description "Add an agent comment to a task of the current project. Markdown is supported in the body field " \
                   "(bold, italic, code blocks, lists, links, tables, etc.). Returns the comment's url: a link that " \
                   "opens the task on this comment, to share it (in Slack, say)."
       tags :board
@@ -48,14 +48,12 @@ module InternalTools
       if session&.page_agent?
         task, refusal = page_agent_task
         return error(refusal) unless task
-
-        board = task.board
       else
         require_workflow_context!
-        board = BoardContextResolver.resolve(session)
-        return error("No board available in current context") unless board
+        project = BoardContextResolver.project(session)
+        return error("No project in the current context") unless project
 
-        task = find_task(board.board_tasks)
+        task = find_task(project.board_tasks)
         return error(task_not_found) unless task
       end
 
@@ -69,7 +67,7 @@ module InternalTools
       )
       return error("Failed to add comment: #{comment.errors.full_messages.to_sentence}") unless comment.persisted?
 
-      board.touch
+      BoardRefresh.request_columns(task.board_column_id)
 
       success({
         id: comment.id,

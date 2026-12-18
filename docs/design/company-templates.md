@@ -143,7 +143,7 @@ cannot carry faithfully, as it does today (fail closed).
 | Chosen | Brings along | Exporter argument |
 | --- | --- | --- |
 | Workflow | Its steps and sub-steps, agents, skills, tools, MCP servers, files, variables and secrets by name, its non-column triggers | `workflow_ids` |
-| Board | Its columns and the column triggers of the chosen workflows | `include_board` |
+| Boards | Every board with its name, key and columns, every column of the project, and the column triggers of the chosen workflows (§6.2) | `include_board` |
 | Agent | Its skills, tools and MCP servers | `agent_ids` |
 | Skill | Its files | `skill_ids` |
 | Tool | Its files and the variables it requires | `tool_ids` (new) |
@@ -288,6 +288,50 @@ The console installs an agency template into each chosen client as a new project
 its kind, as **Install** does today for whole projects. **Update** writes in place into the project the last install
 went into. Installing a workflow or agent template into an existing project of a client is done inside the client,
 like any template install, by a person who works there.
+
+### 6.2 Boards in a template
+
+Built with multiple boards per project ([multi-boards.md](./multi-boards.md)).
+
+**The package.** `columns: [{key, name, purpose}]` lists every column of the project once, in the project's column
+order, columns on no board included. `boards: [{name, key, columns: [<column key>]}]` lists the boards in creation
+order; a board that holds no column is left out, with a note. While the project exports one board, the exporter
+also writes the older one-board object `board: {name, columns}`. The schema (`config/templates/template.v1.json`)
+takes `columns` and `boards` only together; the validator checks unique column keys and names, unique board keys
+and names, `MAP`, that every board names columns of the package, that a repeated `board` says what `boards` says,
+and that no column gets two column triggers. `Templates::Package#columns` and `#boards` read both forms: a package
+with only `board` is one board, named as it was ("Default" when unnamed), keyed by `Boards::Key.derive` from that
+name, else `DEF`. An installation older than this one refuses a package with `columns` and `boards` (its schema
+takes no unknown key), so its catalog keeps the version it mirrored before.
+
+**The plan** (`Templates::BoardPlanner`). Each template column maps to the project column of the same name
+(`BoardColumn.named`), which becomes shared, or to `create`. Then, per template board:
+
+| Project | What happens |
+| --- | --- |
+| New, or no board yet | Every template board is created with its name and key; nothing is asked. The first board goes in as the project's first board, the others through `Boards::Compose`. |
+| Has boards | Each template board needs `action: new` (with `name` and `key`, defaulting to the template's) or `action: merge` with `target_board`, a project board key. Nothing is preselected. A taken name or key, `MAP` or a malformed key is refused with `Boards::Compose`'s words. |
+| Update of an earlier install (agency **Update**) | Chosen for the caller: merge into the board of the same key, else the same name, else the only board when both have one; otherwise new. |
+| Boards not writable | The board part is skipped, as before. |
+
+A merge appends the template board's columns the target board lacks, created or shared, to its end in template
+order, through `Boards::Compose#update!`. A new board goes through `Boards::Compose#create!` with source `template`,
+so it records `board_created` and reaches product analytics with that source.
+
+A column runs one workflow. When a template column trigger lands on a shared column that already runs another
+workflow, the plan holds a workflow conflict, answered per column key: `project` keeps the column's workflow and
+installs the template's on no column (its trigger and checklist item are left out); `template` replaces the
+column's trigger with the template's, installed switched off. An update answers `project`.
+
+The digest covers the column map and the workflow conflicts, not the answers, which are typed on the page and
+checked again at install. An install with an open or refused choice raises `Installer::OpenChoices`, listing each
+one. The install page asks per template board **New board** or **Merge into <board>**, with name and key fields
+that check what the server checks, lists the shared columns, and asks which workflow each conflicting column keeps;
+**Install** stays disabled until all is answered. `install_template` over MCP takes the same `boards` and
+`workflow_choice` and, while any is open in a project with boards, returns the open choices as its error.
+
+A whole-project template can go into an existing project too; before, it always made a new project. Adding a board
+and the workflows that run on it to a project that already has boards is what the choices above are for.
 
 ## 7. What changes for people
 

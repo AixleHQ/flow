@@ -15,7 +15,7 @@ class BoardColumnDetachmentTest < ActiveSupport::TestCase
   end
 
   test "creating a column detaches preset" do
-    @board.board_columns.create!(name: "New Column")
+    Boards::Columns.create!(board: @board, name: "New Column")
     @board.reload
     assert_nil @board.preset_origin
   end
@@ -29,7 +29,7 @@ class BoardColumnDetachmentTest < ActiveSupport::TestCase
 
   test "destroying a column detaches preset" do
     column = @board.board_columns.first
-    column.destroy!
+    Boards::Columns.destroy!(column)
     @board.reload
     assert_nil @board.preset_origin
   end
@@ -43,12 +43,38 @@ class BoardColumnDetachmentTest < ActiveSupport::TestCase
     assert_nil @board.preset_origin
   end
 
+  test "placing, removing or reordering columns detaches preset" do
+    other = create(:board_column, project: @project, name: "Elsewhere")
+
+    @board.place!(other)
+    assert_nil @board.reload.preset_origin
+
+    @board.update_column(:preset_origin, "simple_kanban")
+    @board.remove!(other)
+    assert_nil @board.reload.preset_origin
+
+    @board.update_column(:preset_origin, "simple_kanban")
+    @board.reorder_columns!(@board.ordered_column_ids.reverse)
+    assert_nil @board.reload.preset_origin
+  end
+
+  test "a change to a shared column detaches every board that holds it" do
+    other = create(:board, project: @project)
+    column = @board.board_columns.first
+    other.place!(column)
+    other.update_column(:preset_origin, "dev_team")
+
+    column.update!(purpose: "Changed.")
+
+    assert_nil other.reload.preset_origin
+  end
+
   test "detachment is one-way" do
-    @board.board_columns.create!(name: "Trigger")
+    Boards::Columns.create!(board: @board, name: "Trigger")
     @board.reload
     assert_nil @board.preset_origin
 
-    @board.board_columns.last.destroy!
+    Boards::Columns.destroy!(@board.board_columns.last)
     @board.reload
     assert_nil @board.preset_origin
   end

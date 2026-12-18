@@ -170,56 +170,67 @@ POST   /api/v1/projects/:project_id/board
 PATCH  /api/v1/projects/:project_id/board
 DELETE /api/v1/projects/:project_id/board
 
-GET    /api/v1/projects/:project_id/board/columns
-POST   /api/v1/projects/:project_id/board/columns
-PATCH  /api/v1/projects/:project_id/board/columns/reorder
-GET    /api/v1/projects/:project_id/board/columns/:id
-PATCH  /api/v1/projects/:project_id/board/columns/:id
-DELETE /api/v1/projects/:project_id/board/columns/:id
+GET    /api/v1/projects/:project_id/boards
+POST   /api/v1/projects/:project_id/boards
+GET    /api/v1/projects/:project_id/boards/:key
+PATCH  /api/v1/projects/:project_id/boards/:key
+DELETE /api/v1/projects/:project_id/boards/:key
 
-GET    /api/v1/projects/:project_id/board/columns/:column_id/workflow_binding
-POST   /api/v1/projects/:project_id/board/columns/:column_id/workflow_binding
-PATCH  /api/v1/projects/:project_id/board/columns/:column_id/workflow_binding
-DELETE /api/v1/projects/:project_id/board/columns/:column_id/workflow_binding
+GET    /api/v1/projects/:project_id/columns
+POST   /api/v1/projects/:project_id/columns
+PATCH  /api/v1/projects/:project_id/columns/reorder
+GET    /api/v1/projects/:project_id/columns/:id
+PATCH  /api/v1/projects/:project_id/columns/:id
+DELETE /api/v1/projects/:project_id/columns/:id
 
-GET    /api/v1/projects/:project_id/board/activities
+GET    /api/v1/projects/:project_id/columns/:column_id/workflow_binding
+POST   /api/v1/projects/:project_id/columns/:column_id/workflow_binding
+PATCH  /api/v1/projects/:project_id/columns/:column_id/workflow_binding
+DELETE /api/v1/projects/:project_id/columns/:column_id/workflow_binding
 
-GET    /api/v1/projects/:project_id/board/tasks
-POST   /api/v1/projects/:project_id/board/tasks
-GET    /api/v1/projects/:project_id/board/tasks/:id
-PATCH  /api/v1/projects/:project_id/board/tasks/:id
-DELETE /api/v1/projects/:project_id/board/tasks/:id
-PATCH  /api/v1/projects/:project_id/board/tasks/:id/move
-POST   /api/v1/projects/:project_id/board/tasks/:id/trigger_workflow
-GET    /api/v1/projects/:project_id/board/tasks/:id/workflow_runs
+GET    /api/v1/projects/:project_id/activities
+GET    /api/v1/projects/:project_id/moves
 
-GET    /api/v1/projects/:project_id/board/tasks/:task_id/comments
-POST   /api/v1/projects/:project_id/board/tasks/:task_id/comments
-GET    /api/v1/projects/:project_id/board/tasks/:task_id/assets
-POST   /api/v1/projects/:project_id/board/tasks/:task_id/assets
-DELETE /api/v1/projects/:project_id/board/tasks/:task_id/assets/:id
-DELETE /api/v1/projects/:project_id/board/tasks/:task_id/gates/:id
-GET    /api/v1/projects/:project_id/board/tasks/:task_id/transitions
-GET    /api/v1/projects/:project_id/board/tasks/:task_id/activities
-GET    /api/v1/projects/:project_id/board/tasks/:task_id/activities/:id
-GET    /api/v1/projects/:project_id/board/tasks/:task_id/statistics
+GET    /api/v1/projects/:project_id/tasks
+POST   /api/v1/projects/:project_id/tasks
+GET    /api/v1/projects/:project_id/tasks/:id
+PATCH  /api/v1/projects/:project_id/tasks/:id
+DELETE /api/v1/projects/:project_id/tasks/:id
+PATCH  /api/v1/projects/:project_id/tasks/:id/move
+POST   /api/v1/projects/:project_id/tasks/:id/trigger_workflow
+GET    /api/v1/projects/:project_id/tasks/:id/workflow_runs
+
+GET    /api/v1/projects/:project_id/tasks/:task_id/comments
+POST   /api/v1/projects/:project_id/tasks/:task_id/comments
+GET    /api/v1/projects/:project_id/tasks/:task_id/assets
+POST   /api/v1/projects/:project_id/tasks/:task_id/assets
+DELETE /api/v1/projects/:project_id/tasks/:task_id/assets/:id
+DELETE /api/v1/projects/:project_id/tasks/:task_id/gates/:id
+GET    /api/v1/projects/:project_id/tasks/:task_id/transitions
+GET    /api/v1/projects/:project_id/tasks/:task_id/activities
+GET    /api/v1/projects/:project_id/tasks/:task_id/activities/:id
+GET    /api/v1/projects/:project_id/tasks/:task_id/statistics
 ```
 
-`GET .../board/tasks` is the board's pagination endpoint — the board page
+`GET .../tasks` is the board's pagination endpoint — the board page
 props carry only the first page of each column, and the column pulls the
 rest from here as it is scrolled:
 
 | Query param                            | Meaning                                                             |
 | -------------------------------------- | ------------------------------------------------------------------- |
 | `board_column_id`                      | Restrict to one column.                                             |
-| `limit` / `offset`                     | Page window, ordered by `position` then `id`.                       |
+| `board` / `exclude_board`              | A board key: only the tasks its columns hold, or only the tasks they do not. |
+| `board_ids[]`, `no_board`, `column_ids[]`, `assignee_id`, `assignee_team_id`, `epic_id`, `task_type`, `priority`, `search`, `fields[<key>]` | The Tasks list's saved-view filters. `board_ids[]` and `no_board=true` combine with OR. |
+| `sort=updated`                         | Latest change first instead of board order.                         |
+| `limit` / `offset`                     | Page window, ordered by `position` then `id`. `limit` is at most 100 and is 100 when absent; an unreadable `limit` or `offset` counts as absent. |
 | `q[title_i_cont]`, `q[assignee_id_eq]`, `q[assignee_team_id_eq]`, … | Ransack predicates over `BoardTask.ransackable_attributes`. `_cont`, `_start` and `_end` match case; `_i_cont`, `_i_start` and `_i_end` ignore it. |
 | `tags[]` + `tags_match=all`            | Tag filter. Default matches any listed tag; `all` requires them all. |
 | `archived`                             | `archived` for archived only, `all` for both; default active only.   |
 
 The response carries the **unpaginated** match count in the
 `X-Total-Count` header, which is how a column header shows its real total
-while holding a single page.
+while holding a single page. A client that wants every match reads pages of
+100 (`offset` 0, 100, 200, …) until `offset` reaches `X-Total-Count`.
 
 A task's assignee is a person (`assignee_id`) or a project team
 (`assignee_team_id`), never both: `POST` and `PATCH` take either, and so does

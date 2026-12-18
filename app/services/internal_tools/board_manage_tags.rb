@@ -4,7 +4,7 @@ module InternalTools
   class BoardManageTags < Base
     tool do
       display_name "Board Manage Tags"
-      description "Add or remove a tag on a task or comment on the current board."
+      description "Add or remove a tag on a task or comment of the current project."
       tags :board
       input_schema({
         type: "object",
@@ -54,16 +54,16 @@ module InternalTools
     private
 
     def find_entity
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
+      project = BoardContextResolver.project(session)
+      return error("No project in the current context") unless project
 
       case params[:entity_type]
       when "task"
-        task = board.board_tasks.find_by(id: params[:entity_id])
-        task || error("Task not found on this board")
+        task = project.board_tasks.find_by(id: params[:entity_id])
+        task || error("Task not found in this project")
       when "comment"
-        comment = TaskComment.joins(board_task: :board).where(boards: { id: board.id }).find_by(id: params[:entity_id])
-        comment || error("Comment not found on this board")
+        comment = TaskComment.joins(:board_task).where(board_tasks: { project_id: project.id }).find_by(id: params[:entity_id])
+        comment || error("Comment not found in this project")
       end
     end
   end

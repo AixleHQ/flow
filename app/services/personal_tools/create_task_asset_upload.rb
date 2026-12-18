@@ -42,8 +42,8 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :create?, policy: Web::Company::Projects::Board::Task::AssetsPolicy, project: project)
-      task = find_task(project.board&.board_tasks)
+      authorize!(project, :create?, policy: Web::Company::Projects::Board::Task::AssetsPolicy, project: project)
+      task = find_task(project.board_tasks)
       return error(task_not_found) unless task
 
       filename = params[:filename].to_s.strip

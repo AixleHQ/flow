@@ -31,7 +31,7 @@ class InternalTools::BoardReadToolsTest < ActiveSupport::TestCase
     JSON.parse(result[:stdout])
   end
 
-  test "board_list_tasks returns a page of tasks with the board's total" do
+  test "board_list_tasks returns a page of tasks with the project's total" do
     data = list_tasks
     assert_equal 1, data["total"]
     assert_equal 0, data["offset"]
@@ -89,9 +89,27 @@ class InternalTools::BoardReadToolsTest < ActiveSupport::TestCase
   test "board_list_tasks filters by column_name" do
     create(:board_task, board: @board, board_column: @col2, title: "Dev task")
 
-    data = list_tasks(column_name: "In Dev")
+    data = list_tasks(column_name: " in dev ")
     assert_equal 1, data["total"]
     assert_equal [ "Dev task" ], data["tasks"].map { |t| t["title"] }
+  end
+
+  test "board_list_tasks lists every task of the project in the project's column order, whichever board shows it" do
+    review = create(:board, project: @project, name: "Review", key: "REV")
+    approved = create(:board_task, board_column: create(:board_column, board: review, name: "Approved"))
+    unplaced = create(:board_task, board_column: create(:board_column, project: @project, name: "Icebox"))
+    in_dev = create(:board_task, board: @board, board_column: @col2)
+
+    assert_equal [ @task.id, in_dev.id, approved.id, unplaced.id ], list_tasks["tasks"].pluck("id")
+  end
+
+  test "board_list_tasks with a board lists only the tasks in that board's columns" do
+    review = create(:board, project: @project, name: "Review", key: "REV")
+    review.place!(@col2)
+    in_dev = create(:board_task, board_column: @col2)
+
+    assert_equal [ in_dev.id ], list_tasks(board: "rev")["tasks"].pluck("id")
+    assert_equal [ @task.id, in_dev.id ], list_tasks["tasks"].pluck("id")
   end
 
   test "board_list_tasks filters by tag" do
@@ -386,14 +404,31 @@ class InternalTools::BoardReadToolsTest < ActiveSupport::TestCase
 
   # === board_get_board_info ===
 
-  test "board_get_board_info returns board with columns" do
+  test "board_get_board_info returns the board with its columns" do
     result = InternalTools::BoardGetBoardInfo.new(params: {}, session: @session).execute
     assert_equal 0, result[:exit_code]
     data = JSON.parse(result[:stdout])
-    assert_equal @board.id, data["id"]
-    assert_equal @board.name, data["name"]
-    assert_equal 2, data["board_columns"].size
-    assert_equal "Backlog", data["board_columns"].first["name"]
-    assert_equal "New tasks", data["board_columns"].first["purpose"]
+    assert_equal [ { "key" => @board.key, "name" => @board.name, "columns" => [ "Backlog", "In Dev" ] } ], data["boards"]
+    assert_equal [ { "id" => @col1.id, "name" => "Backlog", "purpose" => "New tasks", "boards" => [ @board.key ] },
+                   { "id" => @col2.id, "name" => "In Dev", "purpose" => "Active dev", "boards" => [ @board.key ] } ],
+                 data["columns"]
+    assert_empty data["not_on_any_board"]
+    assert_empty data["fields"]
+  end
+
+  test "board_get_board_info lists every board of the project and the columns on none" do
+    review = create(:board, project: @project, name: "Review", key: "REV")
+    approved = create(:board_column, board: review, name: "Approved")
+    review.place!(@col2, position: 1)
+    icebox = create(:board_column, project: @project, name: "Icebox")
+
+    data = JSON.parse(InternalTools::BoardGetBoardInfo.new(params: {}, session: @session).execute[:stdout])
+
+    assert_equal [ [ @board.key, [ "Backlog", "In Dev" ] ], [ "REV", [ "In Dev", "Approved" ] ] ],
+                 data["boards"].map { |board| [ board["key"], board["columns"] ] }
+    assert_equal [ [ @col1.id, [ @board.key ] ], [ @col2.id, [ @board.key, "REV" ] ], [ approved.id, [ "REV" ] ],
+                   [ icebox.id, [] ] ],
+                 data["columns"].map { |column| [ column["id"], column["boards"] ] }
+    assert_equal [ "Icebox" ], data["not_on_any_board"]
   end
 end

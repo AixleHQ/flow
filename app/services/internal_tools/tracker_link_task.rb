@@ -21,7 +21,7 @@ module InternalTools
 
     def execute
       tracker_guard do
-        task = find_task(project&.board&.board_tasks, default_id: workflow_run&.board_task_id)
+        task = find_task(project&.board_tasks, default_id: workflow_run&.board_task_id)
         return error(task_not_found) unless task
 
         tracker = resolve_tracker!

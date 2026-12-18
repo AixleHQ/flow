@@ -141,8 +141,8 @@ class Workflow < ApplicationRecord
     raise ActiveRecord::RecordNotDestroyed.new("Cannot delete — it has active runs", self) if has_active_runs?
 
     if column_workflow_bindings.any?
-      bound = column_workflow_bindings.includes(board_column: { board: :project })
-      descs = bound.map { |b| "'#{b.board_column.name}' in project '#{b.board_column.board.project.name}'" }
+      bound = column_workflow_bindings.includes(board_column: :project)
+      descs = bound.map { |b| "'#{b.board_column.name}' in project '#{b.board_column.project.name}'" }
       raise ActiveRecord::RecordNotDestroyed.new("Cannot delete — bound to column #{descs.join(', ')}", self)
     end
 
@@ -322,8 +322,8 @@ class Workflow < ApplicationRecord
   def check_column_bindings
     return if column_workflow_bindings.empty?
 
-    bound = column_workflow_bindings.includes(board_column: { board: :project })
-    descs = bound.map { |b| "'#{b.board_column.name}' in project '#{b.board_column.board.project.name}'" }
+    bound = column_workflow_bindings.includes(board_column: :project)
+    descs = bound.map { |b| "'#{b.board_column.name}' in project '#{b.board_column.project.name}'" }
     errors.add(:base, "Cannot delete — bound to column #{descs.join(', ')}")
     throw(:abort)
   end

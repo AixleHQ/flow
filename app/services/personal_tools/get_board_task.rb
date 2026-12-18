@@ -17,11 +17,12 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :show?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
-      task = find_task(project.board&.board_tasks&.includes(:workflow_runs, :gates))
+      authorize!(project, :show?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
+      task = find_task(project.board_tasks.includes(:workflow_runs, :gates))
       return error(task_not_found) unless task
 
-      success(BoardTaskResource.new(task, params: { snake_keys: true }).to_h.merge(assets: attached_files(task)))
+      success(BoardTaskResource.new(task, params: { snake_keys: true }).to_h
+                .merge(boards: task.boards.map(&:key), assets: attached_files(task)))
     end
 
     private

@@ -37,7 +37,7 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     assert_equal "manual", definition["triggers"].first["trigger_mode"], "exports what the project runs now"
 
     copy = install(result.package).project
-    assert_equal @source.board.board_columns.pluck(:name), copy.board.board_columns.pluck(:name)
+    assert_equal @source.boards.sole.board_columns.pluck(:name), copy.boards.sole.board_columns.pluck(:name)
     assert_equal @source.workflows.sole.steps.order(:position).pluck(:name, :instructions),
                  copy.workflows.sole.steps.order(:position).pluck(:name, :instructions)
     assert_equal @source.agents.pluck(:name, :persona), copy.agents.pluck(:name, :persona)
@@ -267,12 +267,57 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     assert_equal "workflow", result.package.kind
   end
 
-  test "a board with task fields exports without them and says so" do
-    @source.board.board_fields.create!(label: "Start date", field_type: "date")
+  test "a project with task fields exports without them and says so" do
+    @source.board_fields.create!(label: "Start date", field_type: "date")
 
     result = export
 
     assert_match(/task fields are not exported/, result.notes.join)
+  end
+
+  test "a one-board project exports its board, and repeats it in the one-board shape older installations read" do
+    board = @source.boards.sole
+    backlog, design, review, done = board.board_columns.to_a
+    board.reorder_columns!([ design.id, backlog.id, review.id, done.id ])
+
+    result = export
+
+    columns = [ { "key" => "tech_design", "name" => "Tech Design", "purpose" => "Write a design note." },
+                { "key" => "backlog", "name" => "Backlog", "purpose" => "Tasks ready for development." },
+                { "key" => "code_review", "name" => "Code Review", "purpose" => "Review the change." },
+                { "key" => "done", "name" => "Done" } ]
+    assert_equal columns, result.package.definition["columns"]
+    assert_equal [ { "name" => "Dev Team", "key" => "DEV", "columns" => %w[tech_design backlog code_review done] } ],
+                 result.package.definition["boards"]
+    assert_equal({ "name" => "Dev Team", "columns" => columns }, result.package.board)
+    assert_equal "tech_design", result.package.section("triggers").find { |t| t["kind"] == "column" }["column"]
+    assert_no_match(/left out/, result.notes.join)
+  end
+
+  test "a project of several boards exports every board and every column once, and installs the same way" do
+    review = @source.board_columns.named("Code Review").first
+    release = create(:board, project: @source, name: "Release", key: "REL")
+    release.place!(review)
+    staging = create(:board_column, board: release, name: "Staging")
+    icebox = create(:board_column, project: @source, name: "Icebox")
+    ColumnWorkflowBinding.create!(board_column: staging, workflow: @source.workflows.sole, trigger_mode: "manual")
+    create(:board, project: @source, name: "Empty", key: "EMP")
+
+    result = export
+
+    assert_equal [ "Backlog", "Tech Design", "Code Review", "Done", "Staging", "Icebox" ], result.package.columns.pluck("name")
+    assert_equal [ [ "Dev Team", "DEV", %w[backlog tech_design code_review done] ], [ "Release", "REL", %w[code_review staging] ] ],
+                 result.package.boards.map { |b| b.values_at("name", "key", "columns") }
+    assert_nil result.package.board, "a package of several boards leaves the one-board shape out"
+    assert_equal %w[tech_design staging], result.package.section("triggers").select { |t| t["kind"] == "column" }.pluck("column")
+    assert_includes result.notes, "The board Empty holds no column, so it is left out."
+
+    copy = install(result.package).project
+    assert_equal [ [ "Dev Team", "DEV", [ "Backlog", "Tech Design", "Code Review", "Done" ] ], [ "Release", "REL", [ "Code Review", "Staging" ] ] ],
+                 copy.boards.map { |board| [ board.name, board.key, board.board_columns.map(&:name) ] }
+    assert_empty copy.board_columns.find_by!(name: icebox.name).boards
+    assert_equal [ "Staging", "Tech Design" ],
+                 ColumnWorkflowBinding.joins(:board_column).where(board_columns: { project_id: copy.id }).map { |b| b.board_column.name }.sort
   end
 
   test "a tracker trigger exports for any tracker of the installing project" do

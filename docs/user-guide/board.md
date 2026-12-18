@@ -1,19 +1,58 @@
 # Board
 
-Each project has exactly one Board. A Board is a column-ordered Kanban
-where every card represents a unit of work — and where automation lives.
+A project's work sits in columns, and every card is a unit of work — and where
+automation lives. A **board** shows an ordered selection of the project's
+columns. A project starts with one board and can have several: one per team or
+per part of the process, over the same tasks, people and workflows.
 
 ## Anatomy
 
 | Concept             | What it is                                                       |
 | ------------------- | ---------------------------------------------------------------- |
 | **Column**          | A named, ordered stage (e.g. *In Progress*, *Code Review*).       |
-| **Task**            | A card with title, description (markdown), type, priority, tags, and the board's own fields. |
+| **Board**           | An ordered selection of the project's columns, with a name and a key (`DEV`). |
+| **Task**            | A card with title, description (markdown), type, priority, tags, and the project's task fields. |
 | **Subtask**         | One level of nesting (epic → story).                              |
 | **Comment**         | Threaded discussion; agents can tag comments (`code_review`, `qa_report`). |
 | **Asset**           | File attached to a task; the agent fetches it with `board_get_task_assets` (not mounted in the container). |
 | **Gate**            | External blocker — e.g. waiting for a GitHub PR check.            |
 | **Activity log**    | Immutable event stream — every move, comment, run.                |
+
+## Several boards
+
+Columns and tasks belong to the project; a board only shows some of its
+columns, in its own order. A column can sit on several boards — its tasks show
+on each, and a card moved on one board moves on all of them — or on none, and
+then its tasks are still in the project's **Tasks** list.
+
+- **Switching.** With two or more boards, the board's title is a menu of the
+  boards, with each board's key and task count. Each board has its own address,
+  `…/board/<KEY>`; `…/board` opens the board you opened last. A project with
+  one board keeps `…/board`, and its page is titled **Boards**.
+- **New board** (in the title menu, or on the Column map) takes a name, a key
+  of 2–5 capital letters or digits (made from the name until you edit it; `MAP`
+  is reserved) and its columns: columns the project already has, new ones, or both. Board names and
+  keys are unique in the project, and so are column names: a column the
+  project already has is added, not created twice.
+- **Board settings** (the gear) change a board's name, key and columns. A column
+  other boards also show is marked **Also on …**. **Remove from board** takes a
+  column off this board only; its tasks stay in the project. Deleting a column
+  takes it off every board, and is refused while it holds tasks.
+- **Delete board** removes the grouping only. Its columns, their tasks and
+  workflows stay in the project; a column no other board shows is then on no
+  board. The last board cannot be deleted. An old link to a deleted board opens
+  another board and says who deleted it.
+- **Column map** (the map icon in the toolbar) shows every column of the
+  project once, the boards that show it, and how tasks moved between columns.
+- A task's drawer shows the boards its column is on, and its **Journey** tab
+  lists the columns it went through, who moved it and the workflow run that did.
+- The **Column** select and **Move to** offer every column of the project,
+  grouped by board. A task moved to another board's column leaves this board,
+  and a message says where it went, with a link to that board.
+- A search that finds nothing on the open board lists the matches on the other
+  boards. Typing `#12` and pressing Enter opens task 12 wherever it is.
+
+A column starts at most one workflow, on whichever board a card enters it.
 
 ## Column → Workflow Bindings
 
@@ -49,7 +88,9 @@ not start.
 
 ## Presets
 
-The first time you open a new project's board, pick one of three column presets:
+The first time you open a new project's board, pick one of three column presets.
+The board they make is named **Default**, with the key `DEF`; later boards start
+from the project's columns instead:
 
 | Preset          | Columns                                                                                                |
 | --------------- | ------------------------------------------------------------------------------------------------------ |
@@ -93,10 +134,11 @@ for the full stack.
 
 ## Task fields
 
-A board can define fields of its own, which every task of the board can then
-hold a value for, besides the built-in ones: a start date, an hours estimate,
-the stage a piece of work is in. Open them with **Task fields** (the form icon
-next to Board settings).
+A project can define fields of its own, which every task of the project, on
+whichever board, can then hold a value for, besides the built-in ones: a start date, an hours estimate,
+the stage a piece of work is in. Define them in the **Task fields** card of the
+project's **Settings**; members who may only view the project see the fields
+there without a way to change them.
 
 | Type     | Holds                                     | Example        |
 | -------- | ----------------------------------------- | -------------- |
@@ -108,7 +150,7 @@ next to Board settings).
 Each field has a label people see and a **key** agents and tools name it by
 (`start_date`). The key is made from the label when the field is added and
 never changes afterwards, so a step's instructions that name it keep working
-when the label is renamed. A board holds up to 50 fields.
+when the label is renamed. A project holds up to 50 fields.
 
 The values show under the task's properties, in the drawer and on the task's
 page, and the Create task drawer asks for them. A text or number is saved when
@@ -122,7 +164,7 @@ in the task's activity, under the field's label, when it is made on the board.
 - Removing a field, or a choice of an enum, clears it from every task that held
   it.
 - A template exported from the project leaves the fields out, and its notes say
-  so: add them on the board the template is installed on.
+  so: add them in the project the template is installed in.
 
 **Agents.** A step's context lists the task's values by label and key, and names
 the fields it has no value for. `board_get_board_info` returns the fields with
@@ -148,7 +190,8 @@ Over the personal MCP server the same reads and writes are on
 
 ## Task IDs
 
-Every task has a numeric id that is stable for its lifetime. It appears next to
+Every task has a number, unique in its project and the same on every board,
+that is stable for its lifetime. It appears next to
 the task title on the card, in collapsed-column chips (hover to see), and in the
 detail drawer header. Clicking `#42` copies the number to the clipboard.
 
@@ -235,7 +278,7 @@ company. With the flag off there is no budget UI and no limit stops a run.
 - **Project default.** **Project settings → Default task budget** caps every
   task of the project over all its runs. A task inherits it, so a change applies
   at once to every task that does not override it.
-- **Column budget.** In **Board Settings**, a column with a workflow has an
+- **Column budget.** In **Board settings**, a column with a workflow has an
   **Edit budget** button. A budget belongs to the workflow, not to the column:
   it caps that workflow's runs on a task, wherever they were started. Two columns
   bound to the same workflow share one budget and one spend, and the field says so.
