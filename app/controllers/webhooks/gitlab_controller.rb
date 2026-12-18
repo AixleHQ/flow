@@ -56,18 +56,9 @@ class Webhooks::GitlabController < ActionController::API
     token_header = request.headers["X-Gitlab-Token"]
     return head :unauthorized if path_with_namespace.blank? || token_header.blank?
 
-    @repository = Repository.where(full_name: path_with_namespace).find { |repository| carries_secret_of?(repository, token_header) }
+    @repository = Repository.where(full_name: path_with_namespace).find do |repository|
+      repository.webhook_secret_matches?(token_header)
+    end
     head :unauthorized unless @repository
-  end
-
-  # A row whose secret no configured key can read matches nothing: the rows
-  # beside it belong to other projects and companies, and their deliveries must
-  # not fail with it.
-  def carries_secret_of?(repository, token)
-    secret = repository.webhook_secret
-    secret.present? && ActiveSupport::SecurityUtils.secure_compare(token, secret)
-  rescue Encryptable::DecryptionError => e
-    Rails.logger.error("[Webhooks::Gitlab] #{e.message}")
-    false
   end
 end
