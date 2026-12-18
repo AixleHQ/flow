@@ -59,8 +59,12 @@ reach a privately resolving host). `client_for` reconciles a `source:static` `Oa
 3. Register the client:
    - **Manual first** — a hand-registered client on the server outranks every automatic path; discovery
      fills in its endpoints and issuer. `source:manual`.
-   - **CIMD next** — if the AS advertises `client_id_metadata_document_supported`, use our hosted
-     `/oauth/client-metadata.json` as the client_id (no network registration). `source:cimd`.
+   - **Reuse** the issuer's discovered client, unless the deployment can no longer use it: a CIMD client
+     whose client_id is not the current metadata-doc URL, a DCR client whose registered callback is not
+     the current one. Such a client is dropped and made again below.
+   - **CIMD next** — if the AS advertises `client_id_metadata_document_supported` and the deployment is
+     https, use our hosted `/oauth/client-metadata.json` as the client_id (no network registration).
+     `source:cimd`. A plain-http deployment (local development) skips it: CIMD requires an https client_id.
    - **DCR otherwise** — POST `registration_endpoint` (`client_name: "Aixle Flow"`, single callback), persist
      `source:dcr`.
 4. Authorize with PKCE + `resource=<mcp url>` (RFC 8707). The `scope` asked for is the challenge's

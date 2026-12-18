@@ -846,6 +846,9 @@ scope module: :web, defaults: { format: :html } do
           end
         end
         resources :workflow_runs, only: %i[index show create] do
+          collection do
+            get :latest
+          end
           member do
             get :status
             post :cancel
@@ -897,6 +900,10 @@ scope module: :web, defaults: { format: :html } do
           collection do
             get :slack_oauth_start
             get :github_app_install
+            # A member who cannot install the App links an installation GitHub
+            # lists for them, and picks one when it lists several.
+            get :github_app_link
+            post :github_app_link_pick
             # Azure DevOps self-service onboarding. `inspect` proves the
             # caller administers the organization and lists its projects;
             # `connect` entitles the application and records the binding.

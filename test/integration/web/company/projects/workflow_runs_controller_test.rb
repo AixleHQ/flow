@@ -32,10 +32,48 @@ class Web::Company::Projects::WorkflowRunsControllerTest < ActionDispatch::Integ
 
     get status_company_project_workflow_run_path(@project, running)
     assert_response :success
-    assert_equal({ "id" => running.id, "state" => "running", "finished" => false }, response.parsed_body)
+    assert_equal({ "id" => running.id, "state" => "running", "finished" => false, "auth_pause" => nil }, response.parsed_body)
 
     get status_company_project_workflow_run_path(@project, completed)
-    assert_equal({ "id" => completed.id, "state" => "completed", "finished" => true }, response.parsed_body)
+    assert_equal({ "id" => completed.id, "state" => "completed", "finished" => true, "auth_pause" => nil }, response.parsed_body)
+  end
+
+  test "status names the agent whose login a paused run waits for" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
+    session = create(:terminal_session, :running, user: @user, project: @project, company: @company, state: "ready")
+    create(:step_run, :running, workflow_run: run, terminal_session: session)
+    session.merge_jsonb!(:metadata, "auth_paused_at" => Time.current.iso8601)
+    run.pause!
+
+    get status_company_project_workflow_run_path(@project, run)
+    assert_equal({ "agent_type" => session.agent_type }, response.parsed_body["auth_pause"])
+    assert_equal "paused", response.parsed_body["state"]
+  end
+
+  test "latest answers with the newest run of the card, or null before there is one" do
+    board = create(:board, project: @project)
+    task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+
+    get latest_company_project_workflow_runs_path(@project, task_id: task.id)
+    assert_response :success
+    assert_nil response.parsed_body
+
+    create(:workflow_run, :completed, workflow: @workflow, project: @project, user: @user, board_task: task)
+    newest = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user, board_task: task)
+    create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
+
+    get latest_company_project_workflow_runs_path(@project, task_id: task.id)
+    assert_equal({ "id" => newest.id, "state" => "running", "finished" => false, "auth_pause" => nil }, response.parsed_body)
+  end
+
+  test "latest does not answer with a run of another project" do
+    other_project = create(:project, company: @company, owner: @user)
+    board = create(:board, project: @project)
+    task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    create(:workflow_run, workflow: @workflow, project: @project, user: @user, board_task: task)
+
+    get latest_company_project_workflow_runs_path(other_project, task_id: task.id)
+    assert_nil response.parsed_body
   end
 
   test "status does not answer for a run of another project" do

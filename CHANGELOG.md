@@ -15,6 +15,29 @@ governance, community health — carry none.
 
 ### Changed
 
+- **Sign-in & onboarding**: the product tour tells one story: you set up a small assistant that researches a company and makes a one-page profile. It opens with a welcome, walks the project's sidebar while the agents work, opens the finished one-pager on the card, and ends with what to do next. Its 13 steps count as 13, buttons do the drag and the typing for you, and popovers no longer cover what they point at.
+- **Templates**: a click anywhere on a template's card in the catalog opens the template, not only its name.
+- **Sign-in & onboarding**: Getting started says how long the tour takes and what it builds, and marks a finished tour as **Completed** with **Replay tour**.
+- **Sessions & Runs**: a run's Mode and Sessions figures explain what they mean on hover. While the product tour is on, the run page shows each live session as one line, with the agent's terminal behind **Show details**.
+
+### Fixed
+
+- **Tasks**: dropping a card on the board no longer reloads the page and opens that card. It happened when the card was released quickly or the board was slow to draw.
+- **Tasks**: a card dragged down onto the card below it in the same column now stays where you dropped it. It used to jump back to its old place until the server answered, and only then moved.
+- **Tasks**: a card dragged into another column and back to its own, or dragged and then cancelled with Escape, now goes back to its place. It used to stay at the bottom of its column, or in the other column, until the board refreshed, though it had not moved.
+- **Tasks**: Enter on a card reached with Tab opens it, instead of picking it up to move. Space picks a card up.
+- **Workflows**: a step on an agent account already stopped at its usage limit now fails as soon as it gets a worker, before its agent starts, with a message that names the account, its owner and when the hold ends (*Kiro CLI account limit reached: …'s account is on hold until …*). Before, it started the agent, only for the provider to refuse it minutes later. A team still hands the run to its next member, and the owner gets the Inbox item a quota stop sends. A Claude Code account held after its 5-hour or weekly limit is no longer held until a full per-model weekly resets.
+
+- **Integrations**: a member who is not an owner of a GitHub organization can now connect the GitHub App an owner installed there: **Connect → GitHub → The app is already installed on my organization** asks GitHub which installations of the app they can see and connects the one they pick. Before, GitHub never sent them back to Flow, and the project stayed with no GitHub connection. Flow also says what to do when GitHub returns someone who only requested the app.
+
+- **Integrations**: connecting one Linear workspace through Aixle's Linear app in several projects, even in different companies, no longer disconnects the others. Linear keeps one installation of an app per workspace and replaces its authorization on every connect, so each connect used to leave every other connection to that workspace on *"Linear no longer accepts this connection's authorization"*. Now they all share the latest authorization, and the ones that broke this way come back by themselves.
+
+- **Connectors**: an installation served over plain http (local development, a self-hosted install without TLS) can now connect an MCP server whose OAuth server accepts client ID metadata documents. Flow registers with the server instead, since such a document must be served over https. Before, every authorization failed there. A client left from an earlier failed attempt is replaced on the next connect.
+
+### Changed
+
+- Runners: for operators, the separate runner gateway process is gone. The web app serves `/runner/v1/*` itself, on its own port, and `RUNNER_GATEWAY_PORT`, `RUNNER_GATEWAY_MAX_THREADS`, `RUNNER_GATEWAY_MIN_THREADS`, `RUNNER_GATEWAY_PIDFILE` and `AIXLE_PROCESS_MODE` no longer do anything. An installation that routed `/runner/v1` to the gateway's port routes it to the web port instead. The web app no longer caps request bodies on that path, so cap them at 2 MiB in your reverse proxy. Compose's `RUNNER_RELAY_GATEWAY_URL` points at the web port. The ops wait and the callback proxy's forward stay in the web app for setups with no relay in front.
+- **Workflows**: the **Suggest models** window shows again what the workflow needs: a line above the runtime tabs lists each kind of work its steps call for (coding, reading documents, writing…) with how many steps need it. Clicking one marks those steps and says how sure the rating is that each needs it; Why shows that probability too.
 - **Triggers & gates**: where we host Flow, the Slack slash command is `/flow` (`/flow run`, `/flow status`) instead of `/aixle`. In a workspace where another app also registers `/aixle`, Slack sent the command to that app and answered that the app did not respond; the 2.2.0 entry put this down to Slack's certificate check. A self-hosted Slack app keeps the name it registered, and *Connecting Slack* now asks for a name no other app in the workspace uses.
 - **Tasks**: `GET /api/v1/projects/:id/tasks` now answers at most 100 tasks per request, and 100 when `limit` is absent, where it used to return the whole board. Scripts and agents that read the full list page through it with `limit` and `offset` until `offset` reaches the `X-Total-Count` header. An unreadable `limit` or `offset` is treated as absent instead of failing with a server error.
 

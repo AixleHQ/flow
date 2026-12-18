@@ -1,6 +1,7 @@
 import {
   DndContext,
   DragOverlay,
+  KeyboardCode,
   KeyboardSensor,
   PointerSensor,
   closestCorners,
@@ -72,6 +73,7 @@ import { apiMutate, apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { useLocalStorageSet } from 'shared/lib/hooks/useLocalStorage';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
+import { TOUR_EVENTS } from 'shared/lib/productTour';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import {
   apiV1ProjectTasksPath,
@@ -186,6 +188,13 @@ const EMPTY_TASK_FORM: TaskFormValues = {
 // Mirrors BoardTask::PAGE_SIZE. Only used when the prop is missing (a partial reload of a page
 // rendered before the prop existed) — the server's value wins.
 const DEFAULT_TASKS_PAGE_SIZE = 25;
+
+// dnd-kit's default keys, less Enter among the start keys: see the keyboard sensor.
+const CARD_KEYBOARD_CODES = {
+  start: [KeyboardCode.Space],
+  cancel: [KeyboardCode.Esc],
+  end: [KeyboardCode.Space, KeyboardCode.Enter, KeyboardCode.Tab],
+};
 
 // Stable fallbacks: useBoardTaskPages keys its work off array identity, so a fresh `[]` per render
 // would have it re-derive its state on every render for nothing.
@@ -389,8 +398,12 @@ const BoardPage = () => {
   const pointerSensor = useSensor(PointerSensor, { activationConstraint: { distance: 8 } });
   // Dropping a card into an automated column is how a workflow gets started, so
   // a pointer-only board meant keyboard and screen-reader users could not run
-  // one at all. Space/Enter picks a card up, arrows move it, Space drops it.
-  const keyboardSensor = useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates });
+  // one at all. Space picks a card up, arrows move it, Space drops it. Enter is
+  // left to the card's link, which opens the card.
+  const keyboardSensor = useSensor(KeyboardSensor, {
+    coordinateGetter: sortableKeyboardCoordinates,
+    keyboardCodes: CARD_KEYBOARD_CODES,
+  });
   // Viewers cannot reorder/move tasks: register no sensors so drag never activates.
   const sensors = useSensors(...(canExecute ? [pointerSensor, keyboardSensor] : []));
 
@@ -512,16 +525,40 @@ const BoardPage = () => {
 
   // Drag-and-drop (task moves + column reorder) lives in useBoardDnd so its behaviour is
   // testable without element geometry, which jsdom cannot provide for dnd-kit's sensors.
-  const { activeTask, hoverColumnId, handleDragStart, handleDragOver, handleDragEnd } = useBoardDnd({
-    projectId: project.id,
-    enabled: !!board,
-    tasks: localTasks,
-    setTasks: setLocalTasks,
-    columns: localColumns,
-    setColumns: setLocalColumns,
-    pinMove,
-    settleMove,
-  });
+  const { activeTask, hoverColumnId, handleDragStart, handleDragOver, handleDragEnd, handleDragCancel, moveTask } =
+    useBoardDnd({
+      projectId: project.id,
+      enabled: !!board,
+      tasks: localTasks,
+      setTasks: setLocalTasks,
+      columns: localColumns,
+      setColumns: setLocalColumns,
+      pinMove,
+      settleMove,
+    });
+
+  // The product tour's buttons for the member's first card: fill in a company name, and move the card
+  // into the column with the trigger without a drag (keyboard and touch).
+  const triggerColumnId = localColumns.find((c) => c.workflowBinding)?.id ?? null;
+  useEffect(() => {
+    const fillTitle = (event: Event) => {
+      const title = (event as CustomEvent<{ title?: string }>).detail?.title;
+      if (title) form.setFieldValue('title', title);
+    };
+    const moveToTrigger = () => {
+      if (triggerColumnId === null) return;
+      const card = localTasks
+        .filter((t) => t.boardColumnId !== triggerColumnId)
+        .reduce<Task | null>((newest, t) => (!newest || t.id > newest.id ? t : newest), null);
+      if (card) void moveTask(card.id, triggerColumnId);
+    };
+    window.addEventListener(TOUR_EVENTS.fillTaskTitle, fillTitle);
+    window.addEventListener(TOUR_EVENTS.moveCardToTrigger, moveToTrigger);
+    return () => {
+      window.removeEventListener(TOUR_EVENTS.fillTaskTitle, fillTitle);
+      window.removeEventListener(TOUR_EVENTS.moveCardToTrigger, moveToTrigger);
+    };
+  }, [form, localTasks, moveTask, triggerColumnId]);
 
   const openCreateForColumn = (columnId: number) => {
     resetCreateForm(String(columnId));
@@ -951,6 +988,7 @@ const BoardPage = () => {
           onDragStart={handleDragStart}
           onDragOver={handleDragOver}
           onDragEnd={handleDragEnd}
+          onDragCancel={handleDragCancel}
         >
           <Box className={styles.boardArea} data-tour="board">
             <SortableContext items={localColumns.map((c) => `col-${c.id}`)} strategy={horizontalListSortingStrategy}>
@@ -962,9 +1000,7 @@ const BoardPage = () => {
                 <BoardColumn
                   key={col.id}
                   column={col}
-                  dataTour={
-                    col.id === localColumns.find((c) => c.workflowBinding)?.id ? 'board-trigger-column' : undefined
-                  }
+                  dataTour={col.id === triggerColumnId ? 'board-trigger-column' : undefined}
                   addTaskDataTour={idx === 0 ? 'board-add-task' : undefined}
                   tasks={tasksByColumn[col.id] ?? []}
                   totalCount={columnCounts[col.id] ?? (tasksByColumn[col.id] ?? []).length}

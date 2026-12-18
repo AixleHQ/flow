@@ -14,13 +14,16 @@ export interface Highlight {
   element?: Element;
   title: string;
   description: string;
+  /** Where the popover sits next to `element`; Driver picks when absent. */
+  side?: 'top' | 'right' | 'bottom' | 'left';
+  align?: 'start' | 'center' | 'end';
   /** The highlighted element takes clicks; everything else under the mask does not. */
   interactive: boolean;
   /** The primary button (Next, Finish); none on a step the member advances by clicking. */
   primary?: HighlightAction;
   /** Shown left of the primary button. */
   actions: HighlightAction[];
-  /** "3 of 18", next to the title. */
+  /** "3 of 13", next to the title. */
   progress?: string;
   /** The close button in the corner. It pauses the tour; finishing it for good lives on Getting started. */
   onClose?: () => void;
@@ -47,7 +50,7 @@ export function createDriverHighlighter(): TourHighlighter {
   let instance: Driver | null = null;
 
   return {
-    show({ element, title, description, interactive, primary, actions, progress, onClose }) {
+    show({ element, title, description, side, align, interactive, primary, actions, progress, onClose }) {
       instance?.destroy();
       instance = driver({
         allowClose: false,
@@ -76,7 +79,7 @@ export function createDriverHighlighter(): TourHighlighter {
           );
         },
       });
-      instance.highlight({ element, popover: { title, description } });
+      instance.highlight({ element, popover: { title, description, side, align } });
     },
     clear() {
       instance?.destroy();

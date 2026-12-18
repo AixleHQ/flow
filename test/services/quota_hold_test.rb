@@ -30,6 +30,17 @@ class QuotaHoldTest < ActiveSupport::TestCase
     end
   end
 
+  test "a full Claude model weekly does not hold the account past the window it stopped on" do
+    travel_to Time.utc(2026, 11, 11, 12) do
+      windows = [ { key: "five_hour", utilization: 100.0, resets_at: "2026-11-11T15:00:00Z" },
+                  { key: "seven_day_opus", utilization: 100.0, resets_at: "2026-11-16T00:00:00Z" } ]
+
+      QuotaHold.apply!(@credential, "You've hit your 5-hour limit", usage: usage(windows))
+
+      assert_equal Time.utc(2026, 11, 11, 15), @credential.reload.quota_exhausted_until
+    end
+  end
+
   test "without a full window, holds until the date the CLI printed, else for an hour" do
     travel_to Time.utc(2026, 11, 11, 12) do
       QuotaHold.apply!(@credential, "You've hit your limit. You will regain access on Nov 14 at 9am (UTC).", usage: usage([]))

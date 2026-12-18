@@ -1070,7 +1070,8 @@ module Agents
     # Windows the endpoint reports, in the order they are worth reading. The
     # model-scoped weeklies are null for an account that hasn't touched that
     # model in the current window, and are simply omitted then.
-    USAGE_WINDOW_KEYS = %w[five_hour seven_day seven_day_opus seven_day_sonnet].freeze
+    MODEL_USAGE_WINDOW_KEYS = %w[seven_day_opus seven_day_sonnet].freeze
+    USAGE_WINDOW_KEYS = (%w[five_hour seven_day] + MODEL_USAGE_WINDOW_KEYS).freeze
 
     # Anthropic buckets this endpoint per client and answers 429 to anything that
     # polls hard or arrives without a User-Agent. The CLI identifies itself and

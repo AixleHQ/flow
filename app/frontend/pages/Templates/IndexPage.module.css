@@ -1,0 +1,15 @@
+.card {
+  position: relative;
+  transition: border-color 0.14s ease;
+}
+
+.card:hover {
+  border-color: var(--app-border-active);
+}
+
+/* The name link covers the whole card, so a click anywhere on it opens the template. */
+.nameLink::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}

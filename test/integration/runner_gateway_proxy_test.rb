@@ -12,8 +12,6 @@ require "socket"
 # cannot: the request as the internal endpoint receives it, every credential
 # route's key, and a streamed answer.
 class RunnerGatewayProxyTest < ActionDispatch::IntegrationTest
-  include ProcessModeHelper::RunnerGateway
-
   REGISTRATION = { os: "linux", arch: "amd64", facts: {} }.freeze
 
   setup do

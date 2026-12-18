@@ -6,8 +6,6 @@ require "test_helper"
 # (docs/design/agent-runtimes/runner-coder.md §8.4; runner/protocol/PROTOCOL.md
 # §5.1, §5.9), through the runner gateway, with a fake provisionable adapter.
 class RunnerGatewayProvisionedTest < ActionDispatch::IntegrationTest
-  include ProcessModeHelper::RunnerGateway
-
   setup do
     @company = create(:company)
     @runner = create(:runner, :coder, company: @company)

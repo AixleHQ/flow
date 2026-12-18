@@ -413,8 +413,8 @@ to start with the Docker daemon's own message.
 - A revoked runner offers no **Add machine**, and the platform refuses to
   create a token for it (`runner_revoked`). Revoking a runner revokes every
   token and credential it has issued.
-- On a self-hosted installation the machine must reach the runner gateway
-  (`/runner/v1`) on the platform's host. If the gateway is served on a private
+- On a self-hosted installation the machine must reach `/runner/v1`
+  on the platform's host. If the platform is served on a private
   address, the machine has to be inside that network or on its VPN.
 
 ## What the runner's status means

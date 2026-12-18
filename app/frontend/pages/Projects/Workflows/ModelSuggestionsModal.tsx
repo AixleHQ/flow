@@ -58,6 +58,7 @@ export function ModelSuggestionsModal(props: Props) {
   const [failed, setFailed] = useState<string | null>(null);
   const [tab, setTab] = useState<string | null>(null);
   const [why, setWhy] = useState<string | null>(null);
+  const [need, setNeed] = useState<string | null>(null);
   // What each Use replaced, by step key, so Undo can put it back.
   const [applied, setApplied] = useState<Record<string, { tab: string; previous: StepFields }>>({});
 
@@ -87,6 +88,7 @@ export function ModelSuggestionsModal(props: Props) {
     setData(null);
     setTab(null);
     setWhy(null);
+    setNeed(null);
     setApplied({});
     void load();
     // Only on opening: the editor's later edits are the window's own Use clicks.
@@ -97,22 +99,27 @@ export function ModelSuggestionsModal(props: Props) {
 
   let body: ReactNode;
   if (data) {
+    const needs = workflowNeeds(data, props.steps);
     body = (
-      <RuntimeTabs
-        {...props}
-        data={data}
-        tab={tab}
-        onTab={(value) => {
-          setTab(value);
-          setWhy(null);
-        }}
-        why={why}
-        onWhy={setWhy}
-        applied={applied}
-        setApplied={setApplied}
-        loading={loading}
-        onRetry={() => void load()}
-      />
+      <>
+        {needs && <WorkflowNeeds needs={needs} selected={need} onSelect={setNeed} />}
+        <RuntimeTabs
+          {...props}
+          data={data}
+          need={need}
+          tab={tab}
+          onTab={(value) => {
+            setTab(value);
+            setWhy(null);
+          }}
+          why={why}
+          onWhy={setWhy}
+          applied={applied}
+          setApplied={setApplied}
+          loading={loading}
+          onRetry={() => void load()}
+        />
+      </>
     );
   } else if (failed) {
     body = (
@@ -193,10 +200,98 @@ function Rating({ steps }: { steps: Step[] }) {
   );
 }
 
+interface Need {
+  group: string;
+  name: string;
+  deciding: boolean;
+  steps: { number: number; probability: number }[];
+}
+
+/** The kinds of work the rated steps need, by group; null while no step is rated. */
+function workflowNeeds(data: Suggestions, steps: Step[]): Need[] | null {
+  const needs = new Map<string, Need>();
+  let rated = 0;
+  steps.forEach((step, index) => {
+    const rating = data.steps.find((s) => s.key === stepKey(step.id));
+    if (!rating?.rated) return;
+    rated += 1;
+    for (const kind of rating.kinds) {
+      const need = needs.get(kind.group) ?? {
+        group: kind.group,
+        name: data.groups[kind.group] ?? kind.group,
+        deciding: false,
+        steps: [],
+      };
+      need.deciding ||= rating.decidingGroups.includes(kind.group);
+      const entry = need.steps.find((s) => s.number === index + 1);
+      if (entry) entry.probability = Math.max(entry.probability, kind.probability);
+      else need.steps.push({ number: index + 1, probability: kind.probability });
+      needs.set(kind.group, need);
+    }
+  });
+  if (rated === 0) return null;
+  return [...needs.values()].sort((a, b) => Number(b.deciding) - Number(a.deciding) || b.steps.length - a.steps.length);
+}
+
+const percent = (probability: number) => `${Math.round(probability * 100)}%`;
+
+function WorkflowNeeds({
+  needs,
+  selected,
+  onSelect,
+}: {
+  needs: Need[];
+  selected: string | null;
+  onSelect: (group: string | null) => void;
+}) {
+  const current = needs.find((need) => need.group === selected);
+  const steps = (n: number) => `${n} ${n === 1 ? 'step' : 'steps'}`;
+  return (
+    <div className={classes.needs}>
+      <Group justify="space-between" gap={12}>
+        <span className={classes.label}>What this workflow needs</span>
+        {needs.some((need) => need.deciding) && (
+          <span className={classes.faint}>
+            <span className={classes.dot} aria-hidden /> decides: a model weak at it is ruled out
+          </span>
+        )}
+      </Group>
+      {needs.length === 0 ? (
+        <span className={classes.muted13}>
+          Nothing specialist: each step&apos;s difficulty alone decides its model.
+        </span>
+      ) : (
+        <Group gap={8}>
+          {needs.map((need) => (
+            <UnstyledButton
+              key={need.group}
+              className={classes.chip}
+              aria-pressed={need.group === selected}
+              aria-label={`${need.name}, ${steps(need.steps.length)}${need.deciding ? ', decides' : ''}`}
+              onClick={() => onSelect(need.group === selected ? null : need.group)}
+            >
+              {need.deciding && <span className={classes.dot} aria-hidden />}
+              {need.name}
+              <span className={classes.chipCount}>{steps(need.steps.length)}</span>
+            </UnstyledButton>
+          ))}
+          {current && (
+            <span className={classes.faint}>
+              {current.name}: {current.steps.map((s) => `step ${s.number}, ${percent(s.probability)} sure`).join(' · ')}
+            </span>
+          )}
+        </Group>
+      )}
+    </div>
+  );
+}
+
 type Applied = Record<string, { tab: string; previous: StepFields }>;
 
 interface TabsProps extends Props {
   data: Suggestions;
+  /** The workflow need picked above the tabs: its steps are marked. */
+  need: string | null;
   tab: string | null;
   onTab: (tab: string) => void;
   why: string | null;
@@ -254,6 +349,7 @@ function RuntimeTabs(props: TabsProps) {
       row={row}
       data={data}
       runtime={runtime}
+      marked={!!props.need && !!row.rating?.rated && row.rating.kinds.some((k) => k.group === props.need)}
       whyOpen={props.why === row.key}
       onWhy={() => props.onWhy(props.why === row.key ? null : row.key)}
       applied={isApplied(row)}
@@ -448,6 +544,7 @@ function SuggestionRow({
   row,
   data,
   runtime,
+  marked,
   whyOpen,
   onWhy,
   applied,
@@ -459,6 +556,7 @@ function SuggestionRow({
   row: Row;
   data: Suggestions;
   runtime: SuggestionRuntime;
+  marked: boolean;
   whyOpen: boolean;
   onWhy: () => void;
   applied: boolean;
@@ -474,7 +572,11 @@ function SuggestionRow({
   const showPick = row.pick && (row.offer || applied);
 
   return (
-    <div className={`${classes.row} ${quiet ? classes.quiet : ''}`} role="group" aria-label={row.step.name}>
+    <div
+      className={`${classes.row} ${quiet ? classes.quiet : ''} ${marked ? classes.marked : ''}`}
+      role="group"
+      aria-label={row.step.name}
+    >
       <div className={classes.rowGrid}>
         <span className={classes.num}>{row.number}</span>
         <Stack gap={4} align="flex-start">
@@ -593,6 +695,8 @@ function WhyPanel({
   const model = scoredModel(data, pick.modelId);
   const name = modelName(data, pick.modelId, runtime);
   const groups = [...new Map(step.kinds.map((k) => [k.group, k])).values()];
+  const probability = (group: string) =>
+    Math.max(...step.kinds.filter((k) => k.group === group).map((k) => k.probability));
   const deciding = new Set(step.decidingGroups);
 
   return (
@@ -608,6 +712,7 @@ function WhyPanel({
             const category = model?.categories[kind.group];
             const decides = deciding.has(kind.group);
             const notes = [
+              `${percent(probability(kind.group))} sure`,
               decides ? 'decides' : null,
               category ? `${name} at ${category.level}` : `${name} not rated`,
               category && category.confidence !== 'high' ? `${category.confidence} confidence` : null,

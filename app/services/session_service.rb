@@ -9,7 +9,8 @@ class SessionService
   # What a launch preflight refuses with: something the session's user has to
   # renew or fix, and is told about on the session.
   PREFLIGHT_REFUSALS = [
-    Oauth::PreflightError, CloudAuth::PreflightError, AgentCredential::PreflightError, UnsafeMcpUrlError
+    Oauth::PreflightError, CloudAuth::PreflightError, AgentCredential::PreflightError, AgentCredential::QuotaHeld,
+    UnsafeMcpUrlError
   ].freeze
 
   class << self
@@ -137,8 +138,11 @@ class SessionService
       # session_type carries the auth_setup exemption — a login session exists to
       # replace the broken credential, so gating it on that credential would trap
       # the user behind the queue with no way out.
-      preflight_agent_credential!(session.user, SessionCompany.company_for(session), session.agent_type,
+      credential = preflight_agent_credential!(session.user, SessionCompany.company_for(session), session.agent_type,
         session_type: session.session_type, excluding_session_id: session.id)
+      # Once the step holds a worker, not before: a login a run already stopped on its
+      # quota would only start a container for the CLI to be refused.
+      raise AgentCredential::QuotaHeld, credential if session.workflow_step? && credential&.quota_exhausted?
       preflight_url_safety!(session.mcp_server_ids)
       refresh_oauth_tokens_for_session(session) if refresh_tokens
     end

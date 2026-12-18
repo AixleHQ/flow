@@ -37,7 +37,14 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
   # Polled by the product tour to tell the member when their first run is done.
   def status
     run = current_project.workflow_runs.find(params[:id])
-    render json: { id: run.id, state: run.state, finished: run.ended? }
+    render json: run_status(run)
+  end
+
+  # Polled by the product tour for the run a card's move into a trigger column started; null until
+  # the trigger has created it.
+  def latest
+    run = current_project.workflow_runs.where(board_task_id: params[:task_id]).order(id: :desc).first
+    render json: run && run_status(run)
   end
 
   def create
@@ -177,5 +184,11 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
       clean["auto_run"] = ActiveModel::Type::Boolean.new.cast(override["auto_run"]) if override.key?("auto_run")
       acc[step_id.to_s] = clean
     end
+  end
+
+  def run_status(run)
+    paused_session = run.ended? ? nil : run.auth_paused_session
+    { id: run.id, state: run.state, finished: run.ended?,
+      auth_pause: paused_session && { agent_type: paused_session.agent_type } }
   end
 end

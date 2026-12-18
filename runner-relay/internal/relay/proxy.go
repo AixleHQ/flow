@@ -24,8 +24,8 @@ const (
 	// ProxyPrefix is the path the callback proxy is served under.
 	ProxyPrefix = "/runner/v1/proxy/"
 
-	// MaxProxyBody is the request body cap of PROTOCOL.md §2. The gateway's Puma no longer
-	// sees these bodies, so the relay answers the `413`.
+	// MaxProxyBody is the request body cap of PROTOCOL.md §2. The ingress or the relay
+	// caps the body, so the relay answers the `413` for these requests.
 	MaxProxyBody = 2 * 1024 * 1024
 
 	// DefaultProxyReadIdle is how long the upstream may send no data before the request
@@ -132,8 +132,7 @@ func truncate(v string, n int) string {
 }
 
 func (s *Server) serveProxy(w http.ResponseWriter, r *http.Request, route, below string) proxyOutcome {
-	// A body that says it is over the cap is refused before anything else, as the gateway's
-	// Puma did.
+	// A body that says it is over the cap is refused before anything else, as the ingress does.
 	if r.ContentLength > MaxProxyBody {
 		return proxyTooLarge(w)
 	}

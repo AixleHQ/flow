@@ -123,6 +123,7 @@ module MCP
     # ============================ CIMD ============================
 
     test "uses CIMD (no DCR POST) when the AS advertises client_id_metadata_document support" do
+      Settings.stubs(:protocol).returns("https")
       stub_probe
       stub_prm
       stub_asm(body: default_asm_body.merge("client_id_metadata_document_supported" => true))
@@ -143,6 +144,7 @@ module MCP
     end
 
     test "reuses a persisted CIMD client on a subsequent connect instead of re-creating it" do
+      Settings.stubs(:protocol).returns("https")
       stub_probe
       stub_prm
       stub_asm(body: default_asm_body.merge("client_id_metadata_document_supported" => true))
@@ -152,6 +154,51 @@ module MCP
 
       assert_equal first.id, second.id
       assert_equal 1, OauthClient.where(source: "cimd", issuer: ISSUER).count
+    end
+
+    test "registers with DCR on a plain-http deployment even when the AS advertises CIMD" do
+      stub_probe
+      stub_prm
+      stub_asm(body: default_asm_body.merge("client_id_metadata_document_supported" => true))
+      stub_registration(body: { client_id: "dcr-client-id" })
+
+      client = MCP::OauthDiscoveryService.prepare(mcp_url: MCP_URL).oauth_client
+
+      assert_requested :post, REG_EP
+      assert_equal %w[dcr dcr-client-id], [ client.source, client.client_id ]
+    end
+
+    test "drops a CIMD client made on a plain-http deployment and registers with DCR" do
+      stale = OauthClient.create!(
+        source: "cimd", issuer: ISSUER, client_id: "http://#{Settings.domain}/oauth/client-metadata.json",
+        authorization_endpoint: AUTH_EP, token_endpoint: TOKEN_EP
+      )
+      stub_probe
+      stub_prm
+      stub_asm(body: default_asm_body.merge("client_id_metadata_document_supported" => true))
+      stub_registration(body: { client_id: "dcr-client-id" })
+
+      client = MCP::OauthDiscoveryService.prepare(mcp_url: MCP_URL).oauth_client
+
+      assert_equal "dcr", client.source
+      assert_not OauthClient.exists?(stale.id), "stale CIMD client should be dropped"
+    end
+
+    test "replaces a CIMD client whose metadata-doc URL is on a previous domain" do
+      Settings.stubs(:protocol).returns("https")
+      stale = OauthClient.create!(
+        source: "cimd", issuer: ISSUER, client_id: "https://old-tunnel.example.dev/oauth/client-metadata.json",
+        authorization_endpoint: AUTH_EP, token_endpoint: TOKEN_EP
+      )
+      stub_probe
+      stub_prm
+      stub_asm(body: default_asm_body.merge("client_id_metadata_document_supported" => true))
+
+      client = MCP::OauthDiscoveryService.prepare(mcp_url: MCP_URL).oauth_client
+
+      assert_equal "https://#{Settings.domain}/oauth/client-metadata.json", client.client_id
+      assert_not OauthClient.exists?(stale.id), "stale CIMD client should be dropped"
+      assert_not_requested :post, REG_EP
     end
 
     test "prefers DCR when the AS does not advertise CIMD support" do

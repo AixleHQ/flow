@@ -7,6 +7,9 @@ module QuotaHold
   FALLBACK = 1.hour
   # A window this full is the one the CLI stopped on.
   FULL_UTILIZATION = 99.0
+  # Claude's per-model weeklies: its CLI goes on with another model after one is
+  # full (QuotaErrorDetector), so they do not say when the account runs again.
+  MODEL_WINDOWS = Agents::ClaudeCodeAdapter::MODEL_USAGE_WINDOW_KEYS
   # Claude Code: "You will regain access on Nov 14 at 9am (UTC)."
   REGAIN_ACCESS = /regain access on\s+(.+?)(?:\.\s|\.?\s*\z|\n)/i
 
@@ -22,7 +25,8 @@ module QuotaHold
 
   def from_usage(credential, usage)
     windows = Array(usage.usage_for(credential)&.dig(:windows))
-    windows.select { |window| window[:utilization].to_f >= FULL_UTILIZATION }
+    windows.reject { |window| MODEL_WINDOWS.include?(window[:key].to_s) }
+           .select { |window| window[:utilization].to_f >= FULL_UTILIZATION }
            .filter_map { |window| parse(window[:resets_at]) }
            .select(&:future?).max
   end

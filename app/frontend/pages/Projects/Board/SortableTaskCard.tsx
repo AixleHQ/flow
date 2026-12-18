@@ -52,6 +52,8 @@ export function SortableTaskCard({
       {...attributes}
       {...listeners}
       data-tour={isDragging ? 'board-card-dragging' : 'board-card'}
+      data-task-id={task.id}
+      data-task-number={task.number}
     >
       <CardErrorBoundary task={task} href={href}>
         <TaskCardUI
