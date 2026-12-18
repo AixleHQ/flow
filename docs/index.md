@@ -219,10 +219,6 @@ running Flow — the product-level guide outlined above is a separate document s
 - **[quickstart.md](./quickstart.md)** — Get a local instance running and see one card move
 - **[reference/index.md](./reference/index.md)** — Reference set: [API](./reference/api.md), [CLI](./reference/cli.md), [configuration](./reference/configuration.md)
 
-## Strategy
-
-- **[strategy/](./strategy/)** — Business / open-source strategy documents
-
 ## Legal
 
 - **[legal/README.md](./legal/README.md)** — the Terms of Service, Terms of Use and Privacy Policy the hosted product publishes under `/legal`: where each text lives, who accepts it and when, and how to publish a new version
