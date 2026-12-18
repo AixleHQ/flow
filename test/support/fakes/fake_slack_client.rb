@@ -62,6 +62,8 @@ class FakeSlackClient
   # An exception chat.postMessage and the file upload raise instead of answering,
   # e.g. Slack::Client::Error.new("not_in_channel") or a RateLimited.
   attr_accessor :send_error
+  # An exception chat.delete raises instead of answering.
+  attr_accessor :delete_error
 
   def initialize
     @oauth_exchanges  = []
@@ -188,6 +190,8 @@ class FakeSlackClient
 
   # chat.delete — { ok, channel, ts }.
   def delete_message(token:, channel:, ts:)
+    raise delete_error if delete_error
+
     @deleted_messages << { token: token, channel: channel, ts: ts }
     { "ok" => true, "channel" => channel, "ts" => ts }
   end

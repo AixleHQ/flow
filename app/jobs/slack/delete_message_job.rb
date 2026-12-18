@@ -6,9 +6,13 @@ module Slack
   class DeleteMessageJob < ApplicationJob
     queue_as :default
 
-    retry_on Slack::Client::Unreachable, Slack::Client::RateLimited, wait: :polynomially_longer, attempts: 5
+    # Declared first because Active Job tries the handler declared last first: below
+    # retry_on, it would catch Unreachable and RateLimited, its subclasses, and drop them.
     discard_on(Slack::Client::Error) do |_job, error|
       Rails.logger.warn("[Slack::DeleteMessageJob] could not delete the message: #{error.message}")
+    end
+    retry_on Slack::Client::Unreachable, Slack::Client::RateLimited, wait: :polynomially_longer, attempts: 5 do |_job, error|
+      Rails.logger.warn("[Slack::DeleteMessageJob] gave up deleting the message: #{error.message}")
     end
 
     def perform(integration, channel, ts)
