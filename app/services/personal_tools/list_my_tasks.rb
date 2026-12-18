@@ -24,11 +24,11 @@ module PersonalTools
     MAX_LIMIT = 100
 
     def execute
-      tasks = assigned_to_user.active.joins(board: :project).where(projects: { id: projects_in_scope })
+      tasks = assigned_to_user.active.joins(:project).where(projects: { id: projects_in_scope })
       total = tasks.count
       offset = [ params[:offset].to_i, 0 ].max
-      page = tasks.preload(:board_column, :assignee_team, board: :project)
-                  .order("projects.name", "projects.id").in_flat_board_order
+      page = tasks.preload(:project, :assignee_team, board_column: :boards)
+                  .order("projects.name", "projects.id").in_flat_order
                   .limit(requested_limit).offset(offset).to_a
 
       success(total: total, has_more: offset + page.size < total, projects: grouped(page))
@@ -45,19 +45,20 @@ module PersonalTools
       return accessible_projects.where(company_id: resolve_company!.id) if params[:project_id].blank?
 
       project = find_project!
-      authorize!(project.board, :index?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
+      authorize!(project, :index?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
       accessible_projects.where(id: project.id)
     end
 
     def grouped(tasks)
-      tasks.group_by { |task| task.board.project }.map do |project, rows|
+      tasks.group_by(&:project).map do |project, rows|
         { project_id: project.id, project_name: project.name, tasks: rows.map { |task| row(task) } }
       end
     end
 
     def row(task)
       { number: task.number, title: task.title, task_type: task.task_type, priority: task.priority,
-        column: task.board_column&.name, tags: task.tags, team: task.assignee_team&.name }.compact
+        column: task.board_column&.name, boards: task.board_column.boards.map(&:key), tags: task.tags,
+        team: task.assignee_team&.name }.compact
     end
 
     def requested_limit

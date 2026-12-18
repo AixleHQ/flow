@@ -1,9 +1,10 @@
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { ActionIcon, Box, Button, Group, Menu, Text, TextInput, Tooltip } from '@mantine/core';
+import { ActionIcon, Box, Button, Group, InputBase, Menu, Text, Tooltip } from '@mantine/core';
 import {
   IconArrowLeft,
   IconArrowRight,
+  IconArrowsSplit2,
   IconBolt,
   IconCheck,
   IconChevronDown,
@@ -15,7 +16,7 @@ import {
   IconPlus,
   IconTrash,
 } from '@tabler/icons-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import styles from './BoardPage.module.css';
 import { CollapsedTaskChip } from './CollapsedTaskChip';
@@ -25,6 +26,20 @@ import type { Column, Task } from './types';
 
 // How close to the bottom of a column the scroll has to get before its next page is fetched.
 const LOAD_MORE_SCROLL_THRESHOLD_PX = 200;
+
+/** The other boards that hold the column, as its header chip names them. */
+function SharedChip({ boards }: { boards: Array<{ name: string }> }) {
+  if (boards.length === 0) return null;
+  const label = `Also on ${boards.map((b) => b.name).join(', ')}`;
+  return (
+    <Tooltip label={label} withArrow>
+      <span className={styles.sharedChip} role="img" aria-label={label}>
+        <IconArrowsSplit2 size={11} aria-hidden />
+        {boards.length}
+      </span>
+    </Tooltip>
+  );
+}
 
 export function BoardColumn({
   column,
@@ -44,6 +59,7 @@ export function BoardColumn({
   onMoveLeft,
   onMoveRight,
   onDeleteColumn,
+  onRemoveFromBoard,
   onRenameColumn,
   isFiltered,
   isDropTarget,
@@ -54,6 +70,8 @@ export function BoardColumn({
   selectionMode,
   dataTour,
   addTaskDataTour,
+  currentBoardKey,
+  highlighted = false,
 }: {
   column: Column;
   /** The pages of this column the client has loaded — not necessarily all of it. */
@@ -74,7 +92,10 @@ export function BoardColumn({
   onMoveLeft?: () => void;
   onMoveRight?: () => void;
   onDeleteColumn?: () => void;
-  onRenameColumn?: (columnId: number, name: string) => void;
+  /** Takes the column off the open board; only offered while the project has several. */
+  onRemoveFromBoard?: () => void;
+  /** Resolves with the server's refusal, or null once the column is renamed. */
+  onRenameColumn?: (columnId: number, name: string) => Promise<string | null>;
   isFiltered: boolean;
   isDropTarget: boolean;
   canExecute: boolean;
@@ -85,6 +106,10 @@ export function BoardColumn({
   /** Product-tour anchor, rendered as the column root's `data-tour` attribute. */
   dataTour?: string;
   addTaskDataTour?: string;
+  /** The open board: the header names the column's other boards. */
+  currentBoardKey?: string;
+  /** A link pointed at this column: it scrolls into view and stands out for a moment. */
+  highlighted?: boolean;
 }) {
   const {
     setNodeRef,
@@ -99,10 +124,21 @@ export function BoardColumn({
   // Keep the droppable registration for task drop targets
   const { setNodeRef: setDropRef } = useDroppable({ id: `column-${column.id}`, data: { columnId: column.id } });
 
+  const rootRef = useRef<HTMLElement | null>(null);
   const setRefs = (el: HTMLElement | null) => {
+    rootRef.current = el;
     setNodeRef(el);
     setDropRef(el);
   };
+
+  useEffect(() => {
+    if (highlighted) rootRef.current?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [highlighted]);
+
+  const otherBoards = currentBoardKey ? column.boards.filter((b) => b.key !== currentBoardKey) : [];
+  const highlightStyle = highlighted
+    ? { border: '1px solid var(--app-accent-muted)', backgroundColor: 'var(--app-action-selected)' }
+    : {};
 
   const colStyle = {
     transform: colTransform ? `translate3d(${colTransform.x}px, ${colTransform.y}px, 0)` : undefined,
@@ -114,7 +150,10 @@ export function BoardColumn({
   const taskIds = useMemo(() => tasks.map((t) => `task-${t.id}`), [tasks]);
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState('');
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const renameBusy = useRef(false);
   const renameInputRef = useRef<HTMLInputElement>(null);
+  const renameErrorId = useId();
 
   // Focus the input after Mantine's Menu close has finished restoring focus to the trigger.
   // Without the timeout, Menu focus-restoration fires after React's commit and immediately
@@ -133,14 +172,28 @@ export function BoardColumn({
 
   const startRename = () => {
     setRenameValue(column.name);
+    setRenameError(null);
     setRenaming(true);
   };
 
-  const commitRename = () => {
+  const stopRename = () => {
     setRenaming(false);
+    setRenameError(null);
+  };
+
+  // A refused name keeps the field open with the reason under it; the column keeps its old name.
+  const commitRename = async () => {
+    if (renameBusy.current) return;
     const val = renameValue.trim();
-    if (!val || val === column.name) return;
-    onRenameColumn?.(column.id, val);
+    if (!val || val === column.name || !onRenameColumn) {
+      stopRename();
+      return;
+    }
+    renameBusy.current = true;
+    const refusal = await onRenameColumn(column.id, val);
+    renameBusy.current = false;
+    if (refusal) setRenameError(refusal);
+    else stopRename();
   };
 
   // Infinite scroll: the next page is pulled as the column nears its end. The Load more button
@@ -155,6 +208,9 @@ export function BoardColumn({
     return (
       <Box
         ref={setRefs}
+        component="section"
+        aria-label={column.name}
+        aria-current={highlighted ? 'location' : undefined}
         data-tour={dataTour}
         onClick={() => onToggleCollapse(column.id)}
         style={{
@@ -172,6 +228,7 @@ export function BoardColumn({
           cursor: 'pointer',
           padding: '12px 0',
           gap: 12,
+          ...highlightStyle,
           ...overStyle,
           ...colStyle,
         }}
@@ -230,6 +287,8 @@ export function BoardColumn({
           {totalCount}
         </div>
 
+        <SharedChip boards={otherBoards} />
+
         {/* Workflow status indicator for automated columns */}
         {column.workflowBinding && tasks.length > 0 && (
           <div
@@ -277,6 +336,9 @@ export function BoardColumn({
   return (
     <Box
       ref={setRefs}
+      component="section"
+      aria-label={column.name}
+      aria-current={highlighted ? 'location' : undefined}
       data-tour={dataTour}
       style={{
         flex: '0 0 300px',
@@ -287,6 +349,7 @@ export function BoardColumn({
         border: '1px solid var(--app-border-default)',
         borderRadius: 10,
         overflow: 'hidden',
+        ...highlightStyle,
         ...overStyle,
         ...colStyle,
       }}
@@ -353,24 +416,35 @@ export function BoardColumn({
               );
             })()}
           {renaming ? (
-            <TextInput
+            <InputBase
               ref={renameInputRef}
               value={renameValue}
-              onChange={(e) => setRenameValue(e.currentTarget.value)}
+              onChange={(e) => {
+                setRenameValue(e.currentTarget.value);
+                setRenameError(null);
+              }}
               onBlur={() => {
-                // Only commit on blur if still in rename mode (Escape key sets renaming=false)
-                if (renaming) commitRename();
+                // Leaving a refused name as it is gives it up; Escape has already ended the rename.
+                if (!renaming) return;
+                if (renameError) stopRename();
+                else void commitRename();
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
-                  commitRename();
+                  void commitRename();
                   e.preventDefault();
                 }
                 if (e.key === 'Escape') {
-                  setRenaming(false);
+                  stopRename();
                   e.preventDefault();
                 }
               }}
+              aria-label={`Name of ${column.name}`}
+              error={!!renameError}
+              // Mantine's own aria-describedby would replace this one: the reason sits under the header, outside the field.
+              withAria={false}
+              aria-invalid={renameError ? true : undefined}
+              aria-describedby={renameError ? renameErrorId : undefined}
               size="xs"
               variant="unstyled"
               onClick={(e) => e.stopPropagation()}
@@ -417,98 +491,110 @@ export function BoardColumn({
               </ActionIcon>
             </Tooltip>
           )}
+          <SharedChip boards={otherBoards} />
         </Group>
 
-        {/* Right: ⋯ menu + add button */}
+        {/* Right: ⋯ menu + add button. Viewers keep the menu for Collapse only. */}
         <Group gap={2} style={{ flexShrink: 0 }}>
-          {canExecute && (
-            <Menu shadow="md" width={190} position="bottom-end" withinPortal>
-              <Menu.Target>
-                <ActionIcon
-                  size="sm"
-                  variant="subtle"
-                  aria-label={`Column actions for ${column.name}`}
-                  onClick={(e) => e.stopPropagation()}
-                  onMouseDown={(e) => e.stopPropagation()}
-                >
-                  <IconDots size={14} />
-                </ActionIcon>
-              </Menu.Target>
-              <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
-                {/* Automation info block — shown for automated columns */}
-                {column.workflowBinding && (
-                  <>
-                    <Box
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: 8,
-                        padding: '7px 10px 8px',
-                        fontSize: 12,
-                        color: 'var(--mantine-color-dimmed)',
-                        lineHeight: 1.45,
-                      }}
-                    >
-                      <IconBolt size={13} color="var(--app-primary-strong)" style={{ marginTop: 1, flexShrink: 0 }} />
-                      <span>
-                        Runs{' '}
-                        <strong style={{ color: 'var(--mantine-color-text)' }}>
-                          {column.workflowBinding.workflowName ?? 'workflow'}
-                        </strong>{' '}
-                        when a task enters this column.
-                      </span>
-                    </Box>
-                    <Menu.Divider />
-                  </>
-                )}
+          <Menu shadow="md" width={190} position="bottom-end" withinPortal>
+            <Menu.Target>
+              <ActionIcon
+                size="sm"
+                variant="subtle"
+                aria-label={`Column actions for ${column.name}`}
+                onClick={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+              >
+                <IconDots size={14} />
+              </ActionIcon>
+            </Menu.Target>
+            <Menu.Dropdown onClick={(e) => e.stopPropagation()}>
+              {/* Automation info block — shown for automated columns */}
+              {column.workflowBinding && (
+                <>
+                  <Box
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 8,
+                      padding: '7px 10px 8px',
+                      fontSize: 12,
+                      color: 'var(--mantine-color-dimmed)',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <IconBolt size={13} color="var(--app-primary-strong)" style={{ marginTop: 1, flexShrink: 0 }} />
+                    <span>
+                      Runs{' '}
+                      <strong style={{ color: 'var(--mantine-color-text)' }}>
+                        {column.workflowBinding.workflowName ?? 'workflow'}
+                      </strong>{' '}
+                      when a task enters this column.
+                    </span>
+                  </Box>
+                  <Menu.Divider />
+                </>
+              )}
 
+              {canExecute && (
                 <Menu.Item
                   leftSection={<IconPencil size={13} color="var(--mantine-color-dimmed)" />}
                   onClick={startRename}
                 >
                   Rename
                 </Menu.Item>
-                <Menu.Item
-                  leftSection={<IconFold size={13} color="var(--mantine-color-dimmed)" />}
-                  onClick={() => onToggleCollapse(column.id)}
-                >
-                  Collapse
-                </Menu.Item>
+              )}
+              <Menu.Item
+                leftSection={<IconFold size={13} color="var(--mantine-color-dimmed)" />}
+                onClick={() => onToggleCollapse(column.id)}
+              >
+                Collapse
+              </Menu.Item>
 
-                <Menu.Divider />
+              {canExecute && (
+                <>
+                  <Menu.Divider />
+                  <Menu.Item
+                    leftSection={
+                      <IconArrowLeft
+                        size={13}
+                        color={onMoveLeft ? 'var(--mantine-color-dimmed)' : 'var(--mantine-color-placeholder)'}
+                      />
+                    }
+                    onClick={onMoveLeft}
+                    disabled={!onMoveLeft}
+                  >
+                    Move left
+                  </Menu.Item>
+                  <Menu.Item
+                    leftSection={
+                      <IconArrowRight
+                        size={13}
+                        color={onMoveRight ? 'var(--mantine-color-dimmed)' : 'var(--mantine-color-placeholder)'}
+                      />
+                    }
+                    onClick={onMoveRight}
+                    disabled={!onMoveRight}
+                  >
+                    Move right
+                  </Menu.Item>
 
-                <Menu.Item
-                  leftSection={
-                    <IconArrowLeft
-                      size={13}
-                      color={onMoveLeft ? 'var(--mantine-color-dimmed)' : 'var(--mantine-color-placeholder)'}
-                    />
-                  }
-                  onClick={onMoveLeft}
-                  disabled={!onMoveLeft}
-                >
-                  Move left
-                </Menu.Item>
-                <Menu.Item
-                  leftSection={
-                    <IconArrowRight
-                      size={13}
-                      color={onMoveRight ? 'var(--mantine-color-dimmed)' : 'var(--mantine-color-placeholder)'}
-                    />
-                  }
-                  onClick={onMoveRight}
-                  disabled={!onMoveRight}
-                >
-                  Move right
-                </Menu.Item>
-
-                <Menu.Divider />
-                <Menu.Item color="red" leftSection={<IconTrash size={13} />} onClick={() => onDeleteColumn?.()}>
-                  Delete column
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
-          )}
+                  <Menu.Divider />
+                  {onRemoveFromBoard && (
+                    <Menu.Item
+                      leftSection={<IconMinus size={13} color="var(--mantine-color-dimmed)" />}
+                      onClick={onRemoveFromBoard}
+                    >
+                      Remove from board
+                    </Menu.Item>
+                  )}
+                  <Menu.Item color="red" leftSection={<IconTrash size={13} />} onClick={() => onDeleteColumn?.()}>
+                    Delete column
+                  </Menu.Item>
+                </>
+              )}
+            </Menu.Dropdown>
+          </Menu>
           {canExecute && (
             <ActionIcon
               size="sm"
@@ -526,6 +612,18 @@ export function BoardColumn({
           )}
         </Group>
       </Box>
+      {renaming && renameError && (
+        <Text
+          id={renameErrorId}
+          size="xs"
+          c="red"
+          px={12}
+          py={6}
+          style={{ borderBottom: '1px solid var(--app-border-default)', flexShrink: 0 }}
+        >
+          {renameError}
+        </Text>
+      )}
 
       {/* Task list — one page at a time, extended as it is scrolled */}
       <SortableContext items={taskIds} strategy={verticalListSortingStrategy}>

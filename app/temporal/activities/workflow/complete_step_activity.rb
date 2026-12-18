@@ -75,11 +75,11 @@ module Activities
         step = step_run.step
         return unless task && step && !step.allow_non_interactive && session&.mode.to_s == "interactive" && session.user
 
-        BoardActivity.create!(board: task.board, board_task: task, event_type: :step_completed_by_person,
+        BoardActivity.create!(project: task.project, board_task: task, event_type: :step_completed_by_person,
                               actor: session.user, actor_type: :human,
                               metadata: { "step_name" => step.name, "workflow_name" => run.workflow.name,
                                           "workflow_run_id" => run.id })
-        task.board.touch
+        BoardRefresh.request_columns(task.board_column_id)
       rescue StandardError => e
         Rails.logger.warn("[CompleteStepActivity] step_completed_by_person not recorded for step run ##{step_run.id}: #{e.message}")
       end

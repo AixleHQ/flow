@@ -3,6 +3,7 @@ import { router } from '@inertiajs/react';
 import { notifications } from '@mantine/notifications';
 import { describe, expect, it, vi } from 'vitest';
 
+import { buildBoardField } from 'test/factories/boardField';
 import { visitHeld } from 'test/inertiaVisit';
 import { act, renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
@@ -178,6 +179,24 @@ describe('Projects/Settings/SettingsPage', () => {
     expect(screen.getByText('General')).toBeInTheDocument();
     expect(screen.getByText('Details')).toBeInTheDocument();
     expect(screen.getByText('Danger Zone')).toBeInTheDocument();
+  });
+
+  it("shows the project's task fields, editable by a writer and read-only for a viewer", () => {
+    const boardFields = [buildBoardField({ id: 1, key: 'start_date', label: 'Start date', fieldType: 'date' })];
+    const { unmount } = renderAuthedPage(<SettingsPage />, { props: { project, concurrency, boardFields } });
+
+    expect(
+      within(screen.getByRole('region', { name: 'Task fields' })).getByRole('textbox', { name: 'Field label' }),
+    ).toHaveValue('Start date');
+    unmount();
+
+    renderAuthedPage(<SettingsPage />, {
+      props: { project, concurrency, boardFields, projectPermissions: { canExecute: false, canManage: false } },
+    });
+
+    const card = screen.getByRole('region', { name: 'Task fields' });
+    expect(within(card).getByText('Start date')).toBeInTheDocument();
+    expect(within(card).queryByRole('textbox')).not.toBeInTheDocument();
   });
 
   it('renders the Details card with status, slug, owner, and created date', () => {

@@ -14,9 +14,9 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :update?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
+      authorize!(project, :update?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
       gate = find_gate(project)
-      return error("Gate not found on this project's board") unless gate
+      return error("Gate not found in this project") unless gate
 
       attributes = { deleted_gate_id: gate.id, board_task_id: gate.board_task_id, gate_type: gate.gate_type }
       gate.destroy
@@ -25,10 +25,10 @@ module PersonalTools
 
     private
 
-    # Scoped through this project's own board tasks — never Gate.find, which
+    # Scoped through this project's own tasks — never Gate.find, which
     # would hand any company's gate over by id alone.
     def find_gate(project)
-      Gate.where(board_task_id: project.board&.board_tasks&.select(:id)).find_by(id: params[:gate_id])
+      Gate.where(board_task_id: project.board_tasks.select(:id)).find_by(id: params[:gate_id])
     end
   end
 end

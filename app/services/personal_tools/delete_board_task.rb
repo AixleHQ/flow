@@ -16,8 +16,8 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :destroy?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
-      task = find_task(project.board&.board_tasks)
+      authorize!(project, :destroy?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
+      task = find_task(project.board_tasks)
       return error(task_not_found) unless task
       # A run outlives its task (workflow_runs are nullified, not destroyed), so
       # deleting mid-run would leave a live run with nothing to report back to.

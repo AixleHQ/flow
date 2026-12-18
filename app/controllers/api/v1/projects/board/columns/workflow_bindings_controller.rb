@@ -42,7 +42,7 @@ module Api
             private
 
             def current_column
-              @current_column ||= current_board.board_columns.find(params[:column_id])
+              @current_column ||= current_project.board_columns.find(params[:column_id])
             end
 
             def binding_params

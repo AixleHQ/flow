@@ -20,7 +20,7 @@ class ProjectMove::MoverTest < ActiveSupport::TestCase
     assert_equal @s.owner, project.owner
     assert_equal task_numbers, [ @s.parent_task.reload.number, @s.child_task.reload.number ]
     assert_equal @s.parent_task, @s.child_task.parent_task
-    assert_equal @s.board, project.board
+    assert_equal [ @s.board, @s.release_board ], project.boards.to_a
     assert_equal @s.parent_task, @s.comment.reload.board_task
     assert_equal "launchpad-deploy", @s.webhook_endpoint.reload.slug
     assert_equal [ @s.schedule_binding.id, @s.chat_binding.id ].sort, TriggerBinding.where(project: project).ids.sort
@@ -42,6 +42,22 @@ class ProjectMove::MoverTest < ActiveSupport::TestCase
     assert_equal "Launchpad (2)", report.dig("name", "to")
     assert_equal [ "project_moved_in", "project_moved_out" ],
                  Audit.where(associated: project).order(:action).pluck(:action)
+  end
+
+  test "carries both boards with their keys and versions, the column they share and every column's place" do
+    @s.release_board.update!(name: "Releases")
+    placements = -> { BoardColumnPlacement.where(project: @s.project).order(:id).pluck(:id, :board_id, :board_column_id, :position) }
+    before = placements.call
+
+    move(member_policy: "add")
+
+    project = @s.project.reload
+    assert_equal [ [ "Default", "DEF", 0 ], [ "Releases", "REL", 1 ] ], project.boards.pluck(:name, :key, :lock_version)
+    assert_equal before, placements.call
+    assert_equal [ [ "To do", "Done" ], [ "Done", "Shipped" ] ], project.boards.map { |board| board.board_columns.map(&:name) }
+    assert_equal [ "To do", "Done", "Shipped" ], project.board_columns.in_project_order.map(&:name)
+    assert_equal [ @s.release_board, @s.board ],
+                 [ BoardVisit.latest_board(@s.owner, project.boards), BoardVisit.latest_board(@s.outsider, project.boards) ]
   end
 
   test "a page shared with the source company is not shared with the target" do
@@ -125,6 +141,8 @@ class ProjectMove::MoverTest < ActiveSupport::TestCase
     assert_nil @s.parent_task.reload.assignee
     assert_equal @s.shared_member, @s.child_task.reload.assignee
     assert_equal [ @s.parent_task.number ], report["cleared_assignments"].pluck("number")
+    assert_nil BoardVisit.latest_board(@s.outsider, @s.project.boards), "their board visits go with them"
+    assert_equal @s.release_board, BoardVisit.latest_board(@s.owner, @s.project.boards)
   end
 
   test "dropping everyone in a team reports the team as left with no one" do

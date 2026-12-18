@@ -9,23 +9,23 @@ module PersonalTools
   class SetupBoard < Base
     tool do
       display_name "Setup Board"
-      description "Create a project's board from a preset — required before any other board tool works, " \
-                  "since a project starts without one. Presets: simple_kanban (Backlog / In Progress / Done), " \
+      description "Create a project's first board from a preset. It is named " \
+                  "\"#{Board::FIRST_BOARD_NAME}\" (key #{Board::FIRST_BOARD_KEY}) and is required before any " \
+                  "other board tool works, since a project starts without one. Presets: simple_kanban (Backlog / In Progress / Done), " \
                   "dev_team (7 columns: backlog through tech design, implementation, code review, QA, release), " \
                   "full_sdlc (19 columns: design, tech design, dev, QA, UAT, release). Rejected if the " \
-                  "project already has a board — edit that one with the column tools."
+                  "project already has a board — edit it with the column tools."
       audience :user
       tags :board
       param :project_id, type: :integer, description: "Project id (from list_projects).", required: true
       param :preset, type: :string, description: "Which column set to create.",
                      enum: %w[simple_kanban dev_team full_sdlc], required: true
-      param :name, type: :string, description: "Board name; defaults to the preset's display name."
     end
 
     def execute
       project = find_project!
-      authorize!(project.board, :create?, policy: Web::Company::Projects::BoardsPolicy, project: project)
-      if project.board
+      authorize!(project, :create?, policy: Web::Company::Projects::BoardsPolicy, project: project)
+      if project.boards.exists?
         return error("This project already has a board — use create_board_column / update_board_column " \
                      "/ delete_board_column to change its columns.")
       end
@@ -33,8 +33,8 @@ module PersonalTools
         return error("Unknown preset: #{params[:preset]}. Use simple_kanban, dev_team or full_sdlc.")
       end
 
-      board = Board.create_from_preset(project: project, preset_key: params[:preset], name: params[:name])
-      success(board_id: board.id, name: board.name, preset: params[:preset], columns: columns_for(board))
+      board = Board.create_from_preset(project: project, preset_key: params[:preset])
+      success(name: board.name, key: board.key, preset: params[:preset], columns: columns_for(board))
     rescue ActiveRecord::RecordInvalid => e
       error("Failed to set up board: #{e.message}")
     end
@@ -42,8 +42,8 @@ module PersonalTools
     private
 
     def columns_for(board)
-      board.board_columns.order(:position).map do |c|
-        { id: c.id, name: c.name, position: c.position, purpose: c.purpose }
+      board.ordered_columns.map do |c|
+        { id: c.id, name: c.name, position: c.board_position, purpose: c.purpose }
       end
     end
   end

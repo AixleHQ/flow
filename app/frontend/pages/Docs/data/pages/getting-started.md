@@ -82,7 +82,8 @@ start with a runtime picked, are not affected: they run on that runtime only.
 
 Go to **Projects**, pick one, and you land on its **Overview**: recent
 activity, how tasks are spread across the board, runs, sessions, success rate,
-and spend. From there, **Tasks** is the board where work actually happens.
+and spend. From there, **Boards** opens the board where work actually happens,
+and **Tasks** lists every task of the project.
 
 ## What to read next
 

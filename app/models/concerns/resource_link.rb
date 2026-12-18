@@ -48,9 +48,29 @@ module ResourceLink
                 .each_with_index.map { |id, position| { owner_column => owner.id, column => id, position: position } }
 
       transaction do
+        keep_tool_limits!(owner, rows) if column == :mcp_server_id
         where(owner_column => owner.id).where.not(column => nil).delete_all
         insert_all!(rows) if rows.any?
       end
+    end
+
+    # Sets the tool limits of the owner's MCP server links; a server it does not
+    # name gets no limit.
+    def replace_tool_limits!(owner, limits)
+      transaction do
+        where(owner_column => owner.id).where.not(mcp_server_id: nil).update_all(mcp_allowed_tools: nil)
+        limits.each do |server_id, tools|
+          next if tools.nil?
+
+          where(owner_column => owner.id, mcp_server_id: server_id).update_all(mcp_allowed_tools: tools)
+        end
+      end
+    end
+
+    # The tool limits of the owner's MCP server links, by server id.
+    def tool_limits(owner)
+      where(owner_column => owner.id).where.not(mcp_server_id: nil).where.not(mcp_allowed_tools: nil)
+        .pluck(:mcp_server_id, :mcp_allowed_tools).to_h
     end
 
     # Both page lists at once: a page moved from one to the other would otherwise
@@ -68,6 +88,14 @@ module ResourceLink
         where(owner_column => owner.id).where.not(page_id: nil).delete_all
         insert_all!(rows) if rows.any?
       end
+    end
+
+    private
+
+    # A server that stays on the list keeps its limit: dropping it would open every tool.
+    def keep_tool_limits!(owner, rows)
+      limits = tool_limits(owner)
+      rows.each { |row| row[:mcp_allowed_tools] = limits[row[:mcp_server_id]] }
     end
   end
 end

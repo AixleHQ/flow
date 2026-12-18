@@ -23,11 +23,11 @@ module InternalTools
 
     def execute
       require_workflow_context!
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
+      project = BoardContextResolver.project(session)
+      return error("No project in the current context") unless project
 
-      mention = TaskCommentMention.of_board(board).find_by(id: params[:mention_id])
-      return error("Mention #{params[:mention_id]} not found on this board") unless mention
+      mention = TaskCommentMention.of_project(project).find_by(id: params[:mention_id])
+      return error("Mention #{params[:mention_id]} not found in this project") unless mention
       return error("Mention #{mention.id} was already answered by #{mention.answered_by_name}") if mention.answered?
 
       author = session_user
@@ -35,7 +35,7 @@ module InternalTools
 
       mention.answer!(by: author, resolution: "answered", agent_name: agent_label)
       mention.task_comment.board_task.touch
-      row = TaskComments::MentionList.new(board, state: "all", task: mention.task_comment.board_task).rows
+      row = TaskComments::MentionList.new(project, state: "all", task: mention.task_comment.board_task).rows
                                      .find { |r| r[:id] == mention.id }
       success({ mention: row }.to_json)
     end

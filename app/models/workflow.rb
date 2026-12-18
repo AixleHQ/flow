@@ -141,8 +141,8 @@ class Workflow < ApplicationRecord
     raise ActiveRecord::RecordNotDestroyed.new("Cannot delete — it has active runs", self) if has_active_runs?
 
     if column_workflow_bindings.any?
-      bound = column_workflow_bindings.includes(board_column: { board: :project })
-      descs = bound.map { |b| "'#{b.board_column.name}' in project '#{b.board_column.board.project.name}'" }
+      bound = column_workflow_bindings.includes(board_column: :project)
+      descs = bound.map { |b| "'#{b.board_column.name}' in project '#{b.board_column.project.name}'" }
       raise ActiveRecord::RecordNotDestroyed.new("Cannot delete — bound to column #{descs.join(', ')}", self)
     end
 
@@ -197,20 +197,27 @@ class Workflow < ApplicationRecord
     scope if scope_type == "Project"
   end
 
-  # The builder, the API and templates send the base lists inside `config`.
-  # They are links, so they are taken out here and never reach the column.
+  # The builder, the API and templates send the base lists, and the tool limits on
+  # the base list's MCP servers, inside `config`. They are links, so they are taken
+  # out here and never reach the column.
   def config=(value)
     value = value.to_h.stringify_keys unless value.nil?
-    resource_list_columns.each_key { |list| public_send("#{list}=", value.delete(list)) if value&.key?(list) }
+    linked_config_keys.each { |key| public_send("#{key}=", value.delete(key)) if value&.key?(key) }
     super(value)
   end
 
   # The config with the base lists in it, as the builder sends it and as
-  # snapshots, duplicates and the data-flow check read a whole config.
+  # snapshots, duplicates and the data-flow check read a whole config. The tool
+  # limits are in it only when there are some, so that a workflow without any
+  # snapshots as it did before limits existed.
   def linked_config
     lists = resource_list_columns.keys
-    config.to_h.except(*lists).merge(lists.index_with { |list| public_send(list) })
+    linked = config.to_h.except(*linked_config_keys).merge(lists.index_with { |list| public_send(list) })
+    limits = public_send(tool_limits_attribute)
+    limits.present? ? linked.merge(tool_limits_attribute => limits.transform_keys(&:to_s)) : linked
   end
+
+  def linked_config_keys = resource_list_columns.keys + [ tool_limits_attribute ]
 
   def inherit_all_project_resources
     config&.dig("inherit_all_project_resources") || false
@@ -219,7 +226,7 @@ class Workflow < ApplicationRecord
   # A base list left in the stored config by a pod of an older release is not
   # read back here as an update: the links are the list.
   def merge_config(updates)
-    self.config = config.to_h.except(*resource_list_columns.keys).merge(updates.to_h.stringify_keys)
+    self.config = config.to_h.except(*linked_config_keys).merge(updates.to_h.stringify_keys)
   end
 
   def merge_config!(updates)
@@ -315,8 +322,8 @@ class Workflow < ApplicationRecord
   def check_column_bindings
     return if column_workflow_bindings.empty?
 
-    bound = column_workflow_bindings.includes(board_column: { board: :project })
-    descs = bound.map { |b| "'#{b.board_column.name}' in project '#{b.board_column.board.project.name}'" }
+    bound = column_workflow_bindings.includes(board_column: :project)
+    descs = bound.map { |b| "'#{b.board_column.name}' in project '#{b.board_column.project.name}'" }
     errors.add(:base, "Cannot delete — bound to column #{descs.join(', ')}")
     throw(:abort)
   end

@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
 module BoardFields
-  # Narrows a board's tasks by their field values: `{ "start_date" => { "lte" => "2026-12-31" },
+  # Narrows a project's tasks by their field values: `{ "start_date" => { "lte" => "2026-12-31" },
   # "stage" => "pilot" }`. A bare value means `eq`; a hash may combine operators, all of which
   # must hold.
   #
   # Nothing a caller sends is ever written into the SQL text. A key is only accepted when it
-  # names a field of the board, every value is first cast by that field (so a date filter holds
+  # names a field of the project, every value is first cast by that field (so a date filter holds
   # a real date and an enum filter one of its choices) and then bound as a parameter, and the
   # comparison operator comes from OPERATORS, never from the input.
   class Filter
@@ -31,12 +31,12 @@ module BoardFields
     EMPTY = "(board_tasks.field_values -> ?) IS NULL"
     NOT_EMPTY = "(board_tasks.field_values -> ?) IS NOT NULL"
 
-    def self.apply(scope, board:, conditions:)
-      conditions.blank? ? scope : new(board).apply(scope, conditions)
+    def self.apply(scope, project:, conditions:)
+      conditions.blank? ? scope : new(project).apply(scope, conditions)
     end
 
-    def initialize(board)
-      @fields = board.board_fields.index_by(&:key)
+    def initialize(project)
+      @fields = project.board_fields.index_by(&:key)
     end
 
     def apply(scope, conditions)

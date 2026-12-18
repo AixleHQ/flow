@@ -59,15 +59,36 @@ module Templates
 
     def section(key) = Array(definition[key])
 
+    # The one-board object of packages published before templates carried
+    # several boards. The exporter still writes it while a project has one board.
     def board = definition["board"]
+
+    # Every column the template carries, once: [{key, name, purpose}].
+    def columns
+      definition.key?("columns") ? section("columns") : Array(board&.dig("columns"))
+    end
+
+    # The template's boards in order: [{name, key, columns: [column key]}]. A
+    # package with only `board` reads as that one board, named as it was, with
+    # a key derived from its name.
+    def boards
+      return section("boards") if definition.key?("boards")
+      return [] unless board
+
+      name = board["name"].presence || Board::FIRST_BOARD_NAME
+      [ { "name" => name, "key" => Boards::Key.derive(name) || Board::FIRST_BOARD_KEY,
+          "columns" => Array(board["columns"]).pluck("key") } ]
+    end
+
+    def boards? = boards.any?
 
     # Derived, not declared: the sections present decide what the template is,
     # most encompassing first. An agent template may bring skills and servers
     # along; a connector template holds servers, with any tools they need.
     def kind
-      if board && section("workflows").any? then "project"
+      if boards? && section("workflows").any? then "project"
       elsif section("workflows").any? then "workflow"
-      elsif board then "board"
+      elsif boards? then "board"
       elsif section("agents").any? then "agent"
       elsif section("skills").any? then "skill"
       elsif section("mcp_servers").any? then "connector"
@@ -78,7 +99,7 @@ module Templates
       end
     end
 
-    RESOURCE_SECTIONS = %w[board agents skills mcp_servers tools assets variables workflows].freeze
+    RESOURCE_SECTIONS = %w[board boards agents skills mcp_servers tools assets variables workflows].freeze
 
     def empty? = RESOURCE_SECTIONS.none? { |key| definition[key].present? }
 

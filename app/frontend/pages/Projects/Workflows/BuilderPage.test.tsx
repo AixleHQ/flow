@@ -39,6 +39,7 @@ const makeStep = (overrides: Record<string, unknown> = {}) => ({
   dependsOnStepIds: [] as number[],
   toolIds: [] as number[],
   mcpServerIds: [] as number[],
+  mcpToolLimits: {} as Record<string, string[]>,
   skillIds: [] as number[],
   assetIds: [] as number[],
   repositoryIds: [] as number[],
@@ -66,6 +67,7 @@ const makeWorkflow = (overrides: Record<string, unknown> = {}) => ({
   baseToolIds: [] as number[],
   baseSkillIds: [] as number[],
   baseMCPServerIds: [] as number[],
+  baseMCPToolLimits: {} as Record<string, string[]>,
   baseAssetIds: [] as number[],
   baseRepositoryIds: [] as number[],
   baseConfigItemIds: [] as number[],
@@ -116,6 +118,7 @@ const CONFIG_FIELDS: Record<string, string> = {
   base_azure_role_ids: 'baseAzureRoleIds',
   base_integration_ids: 'baseIntegrationIds',
   base_tracker_ids: 'baseTrackerIds',
+  base_mcp_tool_limits: 'baseMCPToolLimits',
 };
 
 function savedState({ aggregate }: SaveBody, workflow: ReturnType<typeof makeWorkflow>) {
@@ -1738,6 +1741,48 @@ describe('Projects/Workflows/BuilderPage @ references and data-flow issues', () 
     });
     const problems = await screen.findByRole('list', { name: 'Problems in the instructions' });
     expect(within(problems).getByText(warning.message)).toBeInTheDocument();
+  });
+
+  it("saves a step's tool limit, under the workflow's own limit on the server", async () => {
+    const bodies: SaveBody[] = [];
+    answerFetch({
+      [SAVE_ROUTE]: (init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as SaveBody;
+        bodies.push(body);
+        return savedState(body, makeWorkflow());
+      },
+      'GET /api/v1/projects/7/mcp_servers/7/tool_catalog': {
+        tools: [
+          { name: 'search_issues', description: null },
+          { name: 'update_issue', description: null },
+        ],
+        source: 'catalog',
+        fetchedAt: null,
+        limitable: true,
+        transport: 'http',
+        oauth: false,
+        credentialScope: 'shared',
+      },
+    });
+    renderAuthedPage(<BuilderPage />, {
+      props: projectProps({
+        workflow: makeWorkflow({ baseMCPServerIds: [7], baseMCPToolLimits: { '7': ['search_issues'] } }),
+        mcpServers: [{ id: 7, name: 'Tracker', transport: 'http', scope: 'project' }],
+        steps: [makeStep({ id: 1, name: 'Read', position: 1, mcpServerIds: [7] })],
+      }),
+    });
+    expect(screen.getByText('1 tool · workflow')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Limit the tools of Tracker' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Tracker tools for this step' });
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Only the tools I pick' }));
+    await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'update_issue' }));
+    expect(within(dialog).getByText("Outside the workflow's limit · stays refused")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save limit' }));
+
+    const aggregate = await save(bodies);
+    expect(aggregate.steps[0].mcpToolLimits).toEqual({ '7': ['update_issue'] });
+    expect(aggregate.config.base_mcp_tool_limits).toEqual({ '7': ['search_issues'] });
   });
 
   it("shows the saved workflow's issues with their fix, and counts errors in the tree", async () => {

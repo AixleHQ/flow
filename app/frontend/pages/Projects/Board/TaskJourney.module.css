@@ -1,0 +1,110 @@
+.journey {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 480px;
+}
+
+.step {
+  position: relative;
+  padding-left: 24px;
+}
+
+.step::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--app-border-strong);
+}
+
+.step:first-child::before {
+  top: 14px;
+}
+
+.step:last-child::before {
+  bottom: auto;
+  height: 14px;
+}
+
+.step:only-child::before {
+  display: none;
+}
+
+.dot {
+  position: absolute;
+  left: 3px;
+  top: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--app-bg-paper);
+  border: 2px solid var(--app-border-strong);
+}
+
+.box {
+  padding: 7px 10px;
+  border: 1px solid var(--app-border-default);
+  background: var(--app-bg-card);
+  border-radius: 6px;
+}
+
+.current .dot {
+  background: var(--app-primary);
+  border-color: var(--app-primary);
+  box-shadow: 0 0 0 3px var(--app-action-selected);
+}
+
+.current .box {
+  border-color: var(--app-accent-muted);
+  background: var(--app-action-selected);
+}
+
+.top {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.column {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.deleted {
+  color: var(--app-text-tertiary);
+  font-weight: 500;
+  font-style: italic;
+}
+
+.meta {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--app-text-tertiary);
+}
+
+.boards {
+  font-size: 11.5px;
+  color: var(--app-text-tertiary);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.by {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 6px 0 6px 10px;
+  font-size: 11.5px;
+  color: var(--app-text-tertiary);
+}
+
+.actor {
+  color: var(--app-text-secondary);
+}

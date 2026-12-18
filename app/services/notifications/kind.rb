@@ -125,7 +125,7 @@ module Notifications
     end
 
     def task_params(task)
-      { task_number: task.number, task_title: task.title, project_name: task.board&.project&.name }
+      { task_number: task.number, task_title: task.title, project_name: task.project&.name }
     end
 
     def task_label(notification)

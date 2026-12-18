@@ -48,7 +48,7 @@ class SessionService
         configured_agent: configured_agent,
         metadata: metadata.presence,
         **params.slice(:mode, :initial_prompt, :requested_model, :reasoning_effort, :session_config,
-                       :tool_ids, :skill_ids, :mcp_server_ids, :input_asset_ids, :repository_ids,
+                       :tool_ids, :skill_ids, :mcp_server_ids, :mcp_tool_limits, :input_asset_ids, :repository_ids,
                        :config_item_ids, :integration_ids, :tracker_ids, :runner_id, :restored_from_session_id)
       )
 
@@ -432,6 +432,7 @@ class SessionService
       session.tools = scoped_resources(Tool, config[:tool_ids], session) if config[:tool_ids].present?
       session.skills = scoped_resources(Skill, config[:skill_ids], session) if config[:skill_ids].present?
       session.mcp_servers = scoped_resources(MCPServer, config[:mcp_server_ids], session) if config[:mcp_server_ids].present?
+      session.update!(mcp_tool_limits: config[:mcp_tool_limits]) if config[:mcp_tool_limits].present?
       session.repositories = scoped_resources(Repository, config[:repository_ids], session) if config[:repository_ids].present?
       session.input_assets = scoped_resources(Asset, config[:input_asset_ids], session) if config[:input_asset_ids].present?
       session.integrations = scoped_integrations(config[:integration_ids], session) if config[:integration_ids].present?

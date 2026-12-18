@@ -95,7 +95,7 @@ class InternalTools::BoardListGatesTest < ActiveSupport::TestCase
     assert_match(/pending, resolved, stale, all/, result[:stderr])
   end
 
-  test "a task on another project's board is not found" do
+  test "a task of another project is not found" do
     other_project = create(:project, company: @company, owner: @user)
     other_board   = create(:board, project: other_project)
     other_column  = create(:board_column, board: other_board, name: "Todo", position: 1)
@@ -105,7 +105,7 @@ class InternalTools::BoardListGatesTest < ActiveSupport::TestCase
     result = execute(task_id: other_task.id)
 
     assert_equal 1, result[:exit_code]
-    assert_match(/not found on this board/, result[:stderr])
+    assert_match(/not found in this project/, result[:stderr])
   end
 
   test "a session without a workflow context cannot read gates" do

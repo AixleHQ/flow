@@ -39,3 +39,14 @@ export function answerFetch(routes: Record<string, Answer>) {
     return body instanceof Response ? body : jsonResponse(body);
   });
 }
+
+/** The JSON bodies a fetch spy sent to "METHOD /path" (query string ignored), oldest first. */
+export function sentBodies(
+  spy: { mock: { calls: Array<[RequestInfo | URL, RequestInit?]> } },
+  route: string,
+): unknown[] {
+  const matches = matcher(route);
+  return spy.mock.calls
+    .filter(([input, init]) => matches(init?.method ?? 'GET', String(input).split('?')[0]))
+    .map(([, init]) => (typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body));
+}

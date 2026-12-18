@@ -267,6 +267,12 @@ POST   /api/v1/projects/:project_id/board
 PATCH  /api/v1/projects/:project_id/board
 DELETE /api/v1/projects/:project_id/board
 
+GET    /api/v1/projects/:project_id/boards
+POST   /api/v1/projects/:project_id/boards
+GET    /api/v1/projects/:project_id/boards/:key
+PATCH  /api/v1/projects/:project_id/boards/:key
+DELETE /api/v1/projects/:project_id/boards/:key
+
 GET    /api/v1/projects/:project_id/columns
 POST   /api/v1/projects/:project_id/columns
 PATCH  /api/v1/projects/:project_id/columns/reorder
@@ -280,6 +286,7 @@ PATCH  /api/v1/projects/:project_id/columns/:column_id/workflow_binding
 DELETE /api/v1/projects/:project_id/columns/:column_id/workflow_binding
 
 GET    /api/v1/projects/:project_id/activities
+GET    /api/v1/projects/:project_id/moves
 
 GET    /api/v1/projects/:project_id/tasks
 POST   /api/v1/projects/:project_id/tasks
@@ -309,6 +316,9 @@ rest from here as it is scrolled:
 | Query param                            | Meaning                                                             |
 | -------------------------------------- | ------------------------------------------------------------------- |
 | `board_column_id`                      | Restrict to one column.                                             |
+| `board` / `exclude_board`              | A board key: only the tasks its columns hold, or only the tasks they do not. |
+| `board_ids[]`, `no_board`, `column_ids[]`, `assignee_id`, `assignee_team_id`, `epic_id`, `task_type`, `priority`, `search`, `fields[<key>]` | The Tasks list's saved-view filters. `board_ids[]` and `no_board=true` combine with OR. |
+| `sort=updated`                         | Latest change first instead of board order.                         |
 | `limit` / `offset`                     | Page window, ordered by `position` then `id`. `limit` is at most 100 and is 100 when absent; an unreadable `limit` or `offset` counts as absent. |
 | `q[title_i_cont]`, `q[assignee_id_eq]`, `q[assignee_team_id_eq]`, … | Ransack predicates over `BoardTask.ransackable_attributes`. `_cont`, `_start` and `_end` match case; `_i_cont`, `_i_start` and `_i_end` ignore it. |
 | `tags[]` + `tags_match=all`            | Tag filter. Default matches any listed tag; `all` requires them all. |

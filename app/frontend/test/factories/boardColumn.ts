@@ -10,6 +10,7 @@ export const buildBoardColumn = (overrides: Partial<BoardColumn> = {}): BoardCol
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   tasksCount: 0,
+  boards: [{ key: 'DEF', name: 'Default' }],
   workflowBinding: null,
   ...overrides,
 });

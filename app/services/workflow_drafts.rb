@@ -127,9 +127,11 @@ module WorkflowDrafts
     snapshot = Versions::Snapshot.dump(draft)
     {
       "name" => snapshot["name"], "description" => snapshot["description"], "runner_id" => draft.runner_id,
-      "config" => draft.linked_config, "steps" => to_original(draft, workflow).specs(snapshot["steps"]).map do |spec|
-        # A snapshot leaves out a step's null runner and interface; applied, each clears the original's.
-        { "runner_id" => nil, "interface" => nil }.merge(spec)
+      "config" => { "base_mcp_tool_limits" => {} }.merge(draft.linked_config),
+      "steps" => to_original(draft, workflow).specs(snapshot["steps"]).map do |spec|
+        # A snapshot leaves out a step's null runner and interface, and its tool limits when it
+        # has none; applied, each clears the original's.
+        { "runner_id" => nil, "interface" => nil, "mcp_tool_limits" => {} }.merge(spec)
       end
     }
   end

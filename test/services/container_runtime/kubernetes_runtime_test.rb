@@ -472,11 +472,12 @@ module ContainerRuntime
         runtime-allow-pages-app-ingress
         runtime-allow-dns-egress
         runtime-allow-aixle-service-egress
+        runtime-allow-mcp-proxy-egress
         runtime-allow-public-internet-egress
       ].each do |name|
         networking_mock.expects(:get_entity).with("networkpolicies", name, "aixle-project-77").raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil))
       end
-      8.times do
+      9.times do
         networking_mock.expects(:create_entity).with do |kind, resource_type, resource|
           kind == "NetworkPolicy" &&
             resource_type == "networkpolicies" &&
@@ -508,6 +509,16 @@ module ContainerRuntime
       assert_equal({ "app" => "pages" }, source.dig(:podSelector, :matchLabels).stringify_keys)
       assert_equal({ "kubernetes.io/metadata.name" => "aixle" }, source.dig(:namespaceSelector, :matchLabels).stringify_keys)
       assert_equal [ { protocol: "TCP", port: Pages::AppTarget::PORT } ], rule.fetch(:ports)
+    end
+
+    test "a project namespace lets its pods out to the MCP proxy, and only on its port" do
+      policy = @runtime.send(:build_mcp_proxy_egress_network_policy, "aixle-project-77")
+
+      rule = policy.spec.to_h.fetch(:egress).sole
+      target = rule.fetch(:to).sole
+      assert_equal({ "app" => "mcp-proxy" }, target.dig(:podSelector, :matchLabels).stringify_keys)
+      assert_equal({ "kubernetes.io/metadata.name" => "aixle" }, target.dig(:namespaceSelector, :matchLabels).stringify_keys)
+      assert_equal [ { protocol: "TCP", port: 8080 } ], rule.fetch(:ports)
     end
 
     # The agent node group is opt-in. With nothing configured the emitted pod

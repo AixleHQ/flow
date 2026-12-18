@@ -10,16 +10,19 @@ import { useBoardActivitiesLoadMore } from './useBoardActivitiesLoadMore';
 
 export function ActivityFeedPanel({
   projectId,
+  boardKey,
   initialActivities,
   opened,
   onClose,
 }: {
   projectId: number;
+  /** The board whose activity this is: its columns' tasks, and what concerns no task. */
+  boardKey?: string;
   initialActivities: BoardActivity[];
   opened: boolean;
   onClose: () => void;
 }) {
-  const { activities, loading, loadMore, hasMore } = useBoardActivitiesLoadMore(projectId, initialActivities);
+  const { activities, loading, loadMore, hasMore } = useBoardActivitiesLoadMore(projectId, initialActivities, boardKey);
 
   return (
     <Drawer

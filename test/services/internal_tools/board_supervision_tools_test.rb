@@ -25,7 +25,7 @@ class InternalTools::BoardSupervisionToolsTest < ActiveSupport::TestCase
   end
 
   def activity(task, type, at:, actor_type: :human, **metadata)
-    BoardActivity.create!(board: @board, board_task: task, event_type: type, actor_type: actor_type,
+    BoardActivity.create!(project: @project, board_task: task, event_type: type, actor_type: actor_type,
                           actor: @user, created_at: at, metadata: metadata)
   end
 
@@ -52,21 +52,37 @@ class InternalTools::BoardSupervisionToolsTest < ActiveSupport::TestCase
     board = create(:board, project: project)
     column = create(:board_column, board: board, name: "Done", position: 1)
     task = create(:board_task, board: board, board_column: column, title: "Foreign task")
-    BoardActivity.create!(board: board, board_task: task, event_type: :task_moved, actor_type: :human,
+    BoardActivity.create!(project: project, board_task: task, event_type: :task_moved, actor_type: :human,
                           metadata: { from_column: "To Do", to_column: "Done" })
     [ task, board ]
   end
 
   # == board_list_activity ==
 
+  test "board_list_activity with a board lists the activity of tasks in its columns and of no task" do
+    ops = create(:board, project: @project, name: "Ops", key: "OPS")
+    ops.place!(@done)
+    @other.update_columns(board_column_id: @done.id)
+    on_todo = activity(@task, :task_updated, at: 2.hours.ago)
+    on_done = activity(@other, :task_updated, at: 1.hour.ago)
+    general = BoardActivity.create!(project: @project, event_type: :board_created, actor_type: :human, actor: @user)
+
+    ids = JSON.parse(list_activity(board: "OPS")[:stdout])["activities"].pluck("id")
+
+    assert_includes ids, on_done.id
+    assert_includes ids, general.id
+    assert_not_includes ids, on_todo.id
+  end
+
   test "lists the tasks that entered a column in a window" do
     move(@task, "To Do", "Done", at: Time.utc(2026, 11, 24, 10))
     move(@other, "To Do", "In Progress", at: Time.utc(2026, 11, 24, 11))
     move(@other, "To Do", "Done", at: Time.utc(2026, 12, 3, 9))
 
-    body = payload(list_activity(event_types: [ "task_moved" ], to_column: "done",
+    body = payload(list_activity(event_types: [ "task_moved" ], to_column: " done ",
                                  from: "2026-11-23T00:00:00Z", until: "2026-11-30T00:00:00Z"))
 
+    assert_equal @project.id, body["project_id"]
     assert_equal [ @task.number ], body["activities"].map { |row| row["task_number"] }
     row = body["activities"].sole
     assert_equal "Reviewed task", row["task_title"]
@@ -97,11 +113,11 @@ class InternalTools::BoardSupervisionToolsTest < ActiveSupport::TestCase
   end
 
   test "a system event with no user reads System, a human event whose user is gone reads Deleted user" do
-    BoardActivity.create!(board: @board, board_task: @task, event_type: :workflow_started, actor_type: :system,
+    BoardActivity.create!(project: @project, board_task: @task, event_type: :workflow_started, actor_type: :system,
                           actor: nil, created_at: 3.hours.ago, metadata: { workflow_name: "Build" })
-    BoardActivity.create!(board: @board, board_task: @task, event_type: :workflow_completed, actor_type: :system,
+    BoardActivity.create!(project: @project, board_task: @task, event_type: :workflow_completed, actor_type: :system,
                           actor: @user, created_at: 2.hours.ago, metadata: { workflow_name: "Build" })
-    BoardActivity.create!(board: @board, board_task: @task, event_type: :task_archived, actor_type: :human,
+    BoardActivity.create!(project: @project, board_task: @task, event_type: :task_archived, actor_type: :human,
                           actor: nil, created_at: 1.hour.ago)
 
     rows = payload(list_activity(order: "oldest"))["activities"]
@@ -162,13 +178,13 @@ class InternalTools::BoardSupervisionToolsTest < ActiveSupport::TestCase
   test "an unknown task id is refused, and so is another project's task id" do
     foreign, = other_project_task
 
-    assert_match(/Task not found on this board/, list_activity(task_id: 0)[:stderr])
+    assert_match(/Task not found in this project/, list_activity(task_id: 0)[:stderr])
     result = list_activity(task_id: foreign.id)
     assert_equal 1, result[:exit_code]
-    assert_match(/Task not found on this board/, result[:stderr])
+    assert_match(/Task not found in this project/, result[:stderr])
   end
 
-  test "another project's board is never listed, and its task number is not found" do
+  test "another project's activity is never listed, and its task number is not found" do
     foreign, = other_project_task
     move(@task, "To Do", "Done", at: 1.hour.ago)
 
@@ -177,6 +193,18 @@ class InternalTools::BoardSupervisionToolsTest < ActiveSupport::TestCase
     assert_equal [ @task.number ], body["activities"].map { |row| row["task_number"] }
     assert_not_includes body["activities"].map { |row| row["task_title"] }, "Foreign task"
     assert_equal 1, list_activity(task_number: foreign.number + 1000)[:exit_code]
+  end
+
+  test "lists the activity of every task of the project, whichever board shows it" do
+    review = create(:board, project: @project, name: "Review", key: "REV")
+    reviewed = create(:board_task, board_column: create(:board_column, board: review, name: "Approved"))
+    unplaced = create(:board_task, board_column: create(:board_column, project: @project, name: "Icebox"))
+    move(reviewed, "To Do", "Approved", at: 2.hours.ago)
+    move(unplaced, "To Do", "Icebox", at: 1.hour.ago)
+
+    rows = payload(list_activity)["activities"]
+
+    assert_equal [ unplaced.number, reviewed.number ], rows.map { |row| row["task_number"] }
   end
 
   # == board_get_task_analytics ==
@@ -212,7 +240,7 @@ class InternalTools::BoardSupervisionToolsTest < ActiveSupport::TestCase
     result = analytics(task_id: foreign.id)
 
     assert_equal 1, result[:exit_code]
-    assert_match(/Task not found on this board/, result[:stderr])
+    assert_match(/Task not found in this project/, result[:stderr])
   end
 
   # == board_get_task_runs ==

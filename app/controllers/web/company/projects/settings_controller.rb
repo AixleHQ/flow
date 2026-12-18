@@ -6,6 +6,7 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
       project: settings_project_props,
       concurrency: concurrency_props,
       task_budget_defaults: -> { current_project.task_budget_defaults.map { |row| TaskBudgetDefaultResource.new(row).to_h } },
+      board_fields: -> { current_project.board_fields.map { |field| BoardFieldResource.new(field).to_h } },
       ownership: ownership_props
     }
   end

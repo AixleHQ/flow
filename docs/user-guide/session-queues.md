@@ -144,7 +144,7 @@ On flow.aixle.com the session a project starts next, when it gets a worker, is
 | Queue order | Next session |
 |---|---|
 | **Oldest work first** | the one whose board task was created first; a run with no task counts from when the run started |
-| **Furthest along first** | the one whose task sits furthest right on the board, then highest in its column; runs with no task go after every task, the oldest first |
+| **Furthest along first** | the one whose task sits furthest along the project's columns (its boards in the order they were made, each board's columns left to right), then highest in its column; runs with no task go after every task, the oldest first |
 | **Task priority first** | the one whose task has the highest priority (Critical, High, Medium, Low; a task with none counts as Medium), then the oldest work |
 | **Order of arrival** | the one that asked for a worker first |
 

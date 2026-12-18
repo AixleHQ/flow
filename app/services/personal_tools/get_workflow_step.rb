@@ -28,6 +28,7 @@ module PersonalTools
               instructions: step.instructions,
               agent: step.agent && { id: step.agent.id, title: step.agent.title },
               tool_ids: step.tool_ids, skill_ids: step.skill_ids, mcp_server_ids: step.mcp_server_ids,
+              mcp_tool_limits: step.mcp_tool_limits,
               config_item_ids: step.config_item_ids, aws_oidc_role_ids: step.aws_oidc_role_ids,
               google_role_ids: step.google_role_ids,
               azure_role_ids: step.azure_role_ids,

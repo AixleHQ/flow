@@ -87,7 +87,8 @@ so minutes are sent unrounded and nothing is lost at this edge. One worker-hour 
 | Billing period | Monthly |
 
 Keep the price and `PRICING_QUEUE_HOURLY_RATE` in step: the second is what
-`/how-it-works` quotes to visitors, the first is what they are actually charged.
+`/how-it-works` quotes to visitors and what the admin dashboard prices billable
+hours at, the first is what they are actually charged.
 They are two copies of one number and will drift if nobody is watching.
 
 ### Sixty at a time, so the page reads like the price we quote

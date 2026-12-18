@@ -97,3 +97,46 @@ describe('SelectionBar Assign menu', () => {
     expect(onBulkAssign).toHaveBeenCalledWith({ kind: 'user', id: 1 });
   });
 });
+
+describe('SelectionBar Move to', () => {
+  it('groups the columns by board and warns when the chosen one starts runs', async () => {
+    const onAction = vi.fn();
+    renderPage(
+      <SelectionBar
+        active
+        selectedCount={2}
+        selectedIds={new Set([1, 2])}
+        columns={[buildBoardColumn({ id: 10, name: 'Code review' })]}
+        columnGroups={[
+          { label: 'Dev', columns: [{ id: 10, name: 'Code review' }] },
+          { label: 'QA', columns: [{ id: 30, name: 'Testing', workflowBinding: { triggerMode: 'auto' } }] },
+          { label: 'Not on any board', columns: [{ id: 40, name: 'Icebox' }] },
+        ]}
+        members={[]}
+        teams={[]}
+        canExecute
+        onAction={onAction}
+        onBulkPriority={vi.fn()}
+        onBulkAssign={vi.fn()}
+        onBulkTag={vi.fn()}
+        onClear={vi.fn()}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Move to' }));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByText('QA')).toBeInTheDocument();
+    expect(within(menu).getByText('Not on any board')).toBeInTheDocument();
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Code review', 'TestingRuns', 'Icebox']);
+
+    await userEvent.click(within(menu).getByRole('menuitem', { name: /Testing/ }));
+    const confirm = await screen.findByRole('dialog', { name: 'Move to column' });
+    expect(within(confirm).getByText('This will start 2 agent runs.')).toBeInTheDocument();
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Move' }));
+    expect(onAction).toHaveBeenCalledWith('move_to_column', 30);
+  });
+});

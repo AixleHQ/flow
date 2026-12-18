@@ -75,7 +75,7 @@ module Templates
       @mcp_server_ids.each { |id| server_key(id, "MCP server #{id}") }
       @asset_ids.each { |id| chosen_asset_key(id) }
       @chosen_config_item_ids.each { |id| config_item_name(id, "config item #{id}") }
-      definition["board"] = export_board if @include_board && @project.board
+      export_boards(definition) if @include_board
       definition["agents"] = @agents.values if @agents.any?
       definition["skills"] = @skills.values if @skills.any?
       definition["mcp_servers"] = @servers.values if @servers.any?
@@ -117,6 +117,7 @@ module Templates
             "tools" => base[:tools].filter_map { |id| tool_key(id, "workflow #{workflow.name} base") },
             "skills" => base[:skills].filter_map { |id| skill_key(id, "workflow #{workflow.name} base") },
             "mcp_servers" => base[:mcp_servers].filter_map { |id| server_key(id, "workflow #{workflow.name} base") },
+            "mcp_tool_limits" => tool_limits(workflow.base_mcp_tool_limits, "workflow #{workflow.name} base"),
             "assets" => base[:assets].filter_map { |id| asset_key(id, "workflow #{workflow.name} base") },
             "config_items" => base[:config_items].filter_map { |id| config_item_name(id, "workflow #{workflow.name} base") },
             "repositories" => base[:repositories].filter_map { |id| repository_key(id) }
@@ -161,6 +162,8 @@ module Templates
         entry["tools"] = step.tool_ids.filter_map { |id| tool_key(id, where) }
         entry["skills"] = step.skill_ids.filter_map { |id| skill_key(id, where) }
         entry["mcp_servers"] = step.mcp_server_ids.filter_map { |id| server_key(id, where) }
+        limits = tool_limits(step.mcp_tool_limits, where)
+        entry["mcp_tool_limits"] = limits if limits.any?
         entry["assets"] = step.asset_ids.filter_map { |id| asset_key(id, where) }
         entry["config_items"] = step.config_item_ids.filter_map { |id| config_item_name(id, where) }
         entry["repositories"] = step.repository_ids.filter_map { |id| repository_key(id) }
@@ -288,6 +291,15 @@ module Templates
         extra.any? ? entry.merge("files" => extra) : entry
       end
       key
+    end
+
+    # Tool limits by server key. A server that is not exported takes its limit with it,
+    # and the export notes that.
+    def tool_limits(limits, where)
+      limits.each_with_object({}) do |(id, tools), by_key|
+        key = server_key(id, where)
+        key ? by_key[key] = tools : @notes << "#{where}: the tool limit of MCP server #{id} was not exported"
+      end
     end
 
     def server_key(id, where)
@@ -432,32 +444,44 @@ module Templates
 
     # ---- board, triggers, config, requirements ----------------------------
 
-    def export_board
-      board = @project.board
-      if board.board_fields.any?
-        @notes << "The board's task fields are not exported: add them on the installed board under Task fields."
+    # Every board with its name, key and columns, and every column of the project
+    # once, in the project's column order. While the project has one board the
+    # package also carries it as `board`, which older installations read.
+    def export_boards(definition)
+      if @project.board_fields.any?
+        @notes << "The project's task fields are not exported: add them to the installed project under Task fields."
       end
-      { "name" => board.name,
-        "columns" => board.board_columns.map do |column|
-          { "key" => key_for("columns", column.id, column.name), "name" => column.name, "purpose" => column.purpose.presence }.compact
-        end }
+      held = @project.boards.to_h { |board| [ board, board.ordered_column_ids ] }
+      held.select { |_, ids| ids.empty? }.each_key { |board| @notes << "The board #{board.name} holds no column, so it is left out." }
+      held.reject! { |_, ids| ids.empty? }
+      return if held.empty?
+
+      columns = @project.board_columns.in_project_order.map do |column|
+        { "key" => key_for("columns", column.id, column.name), "name" => column.name, "purpose" => column.purpose.presence }.compact
+      end
+      definition["columns"] = columns
+      definition["boards"] = held.map do |board, ids|
+        { "name" => board.name, "key" => board.key, "columns" => ids.map { |id| @keys["columns"].fetch(id) } }
+      end
+      return unless held.one?
+
+      by_key = columns.index_by { |column| column["key"] }
+      only = definition["boards"].first
+      definition["board"] = { "name" => only["name"], "columns" => only["columns"].map { |key| by_key.fetch(key) } }
     end
 
     def export_triggers
       workflow_ids = @keys["workflows"].keys
-      column_triggers = ColumnWorkflowBinding.joins(board_column: :board)
-                                             .where(boards: { project_id: @project.id }, workflow_id: workflow_ids)
+      column_triggers = ColumnWorkflowBinding.joins(:board_column)
+                                             .where(board_columns: { project_id: @project.id }, workflow_id: workflow_ids)
       bindings = TriggerBinding.where(project: @project, workflow_id: workflow_ids).order(:id)
-      triggers = []
-      if @include_board
-        triggers += column_triggers.map do |binding|
-          { "kind" => "column", "workflow" => @keys["workflows"][binding.workflow_id],
-            "column" => @keys["columns"][binding.board_column_id], "trigger_mode" => binding.trigger_mode.to_s,
-            "cooldown_seconds" => binding.cooldown_seconds }
-        end
-      elsif column_triggers.any?
-        @notes << "Column triggers are left out because the board is not exported."
+      exported, left_out = column_triggers.partition { |binding| @keys["columns"].key?(binding.board_column_id) }
+      triggers = exported.map do |binding|
+        { "kind" => "column", "workflow" => @keys["workflows"][binding.workflow_id],
+          "column" => @keys["columns"][binding.board_column_id], "trigger_mode" => binding.trigger_mode.to_s,
+          "cooldown_seconds" => binding.cooldown_seconds }
       end
+      @notes << "Column triggers are left out because the boards are not exported." if left_out.any?
       if bindings.any?(&:run_as_team_id)
         @notes << "Triggers that run as one of this project's teams are exported without it: installed, they run as the installer."
       end

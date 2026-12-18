@@ -185,6 +185,9 @@ module Agents
     # container forwards one to the platform's internal MCP service. The port is
     # arbitrary but fixed: it is written into mcp.json and opened by the watcher.
     MCP_FORWARD_PORT = 4002
+    # The same for the MCP proxy, through which the session's remote MCP servers are
+    # reached (docs/design/mcp-step-tool-allowlist.md §4.2).
+    MCP_PROXY_FORWARD_PORT = 4012
     LOOPBACK_HOST = "localhost"
     LOOPBACK_HOSTS = %w[localhost 127.0.0.1 ::1].freeze
 
@@ -859,6 +862,8 @@ module Agents
         # what makes the loopback URL in mcp.json resolve. See #loopback_url.
         "MCP_FORWARD_PORT" => MCP_FORWARD_PORT.to_s,
         "MCP_FORWARD_TARGET" => mcp_forward_target(callbacks[:mcp]),
+        "MCP_PROXY_FORWARD_PORT" => MCP_PROXY_FORWARD_PORT.to_s,
+        "MCP_PROXY_FORWARD_TARGET" => mcp_forward_target(callbacks[:mcp_proxy]),
         **telemetry_env(session, callbacks[:otel])
       }.compact_blank
     end
@@ -1226,8 +1231,9 @@ module Agents
       uri = URI.parse(url.to_s)
       return url unless forwardable_uri?(uri)
 
+      proxied = "#{uri.host}:#{uri.port}" == mcp_forward_target(ContainerRuntime::CallbackUrls.hosted(:mcp_proxy))
       uri.host = LOOPBACK_HOST
-      uri.port = MCP_FORWARD_PORT
+      uri.port = proxied ? MCP_PROXY_FORWARD_PORT : MCP_FORWARD_PORT
       uri.to_s
     rescue URI::InvalidURIError
       url

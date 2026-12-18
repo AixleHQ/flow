@@ -182,6 +182,20 @@ describe('AppSidebar', () => {
     expect(docs).toHaveAttribute('target', '_blank');
   });
 
+  it('marks Boards on any board page and Tasks on the Tasks list', () => {
+    const sidebar = <AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />;
+    const { unmount } = renderAuthedPage(sidebar, { url: '/company/projects/7/board/DEV?n=4' });
+
+    expect(screen.getByRole('link', { name: 'Boards' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Tasks' })).not.toHaveAttribute('aria-current');
+    unmount();
+
+    renderAuthedPage(sidebar, { url: '/company/projects/7/tasks?n=4' });
+
+    expect(screen.getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Boards' })).not.toHaveAttribute('aria-current');
+  });
+
   it('offers no Docs item in the project navigation', () => {
     renderAuthedPage(<AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />);
 
@@ -193,7 +207,8 @@ describe('AppSidebar', () => {
 
     // Project nav items appear and link under the project id.
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/company/projects/7/overview');
-    expect(screen.getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/company/projects/7/board');
+    expect(screen.getByRole('link', { name: 'Boards' })).toHaveAttribute('href', '/company/projects/7/board');
+    expect(screen.getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/company/projects/7/tasks');
     expect(screen.getByRole('link', { name: 'Triggers' })).toHaveAttribute('href', '/company/projects/7/triggers');
     expect(screen.getByRole('link', { name: 'Teams' })).toHaveAttribute('href', '/company/projects/7/teams');
     // Sessions and runs are one entry, pointing at the unified list.

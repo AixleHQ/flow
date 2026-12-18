@@ -52,6 +52,7 @@ module Pages
           tool_ids: config[:tool_ids] - excluded_tool_ids,
           skill_ids: config[:skill_ids],
           mcp_server_ids: config[:mcp_server_ids],
+          mcp_tool_limits: config[:mcp_tool_limits],
           repository_ids: config[:repository_ids],
           input_asset_ids: config[:input_asset_ids],
           config_item_ids: config[:config_item_ids],

@@ -24,6 +24,11 @@ runners:
     ticket_key: <%= ENV['RUNNERS_RELAY_TICKET_KEY'] || 'runner relay development ticket key' %>
     internal_token: <%= ENV['RUNNERS_RELAY_INTERNAL_TOKEN'] || 'runner relay development internal token' %>
 
+# The `mcp-proxy` compose service (docs/design/mcp-step-tool-allowlist.md §4.2).
+mcp:
+  proxy_url: <%= ENV.fetch('MCP_PROXY_URL', 'http://mcp-proxy:8080/mcp/proxy') %>
+  proxy_internal_token: <%= ENV['MCP_PROXY_INTERNAL_TOKEN'] || 'mcp-proxy-development-internal-token' %>
+
 # Pages served by the `pages` compose service on port 4006; subdomains of
 # localhost resolve to loopback without DNS (docs/design/interactive-pages.md §6.2).
 pages:

@@ -494,6 +494,19 @@ class SessionServiceTest < ActiveSupport::TestCase
     assert_equal "terminal", session_for.call(create(:step, workflow: workflow)).interface
   end
 
+  test "a step's session keeps the tool limits it starts with when the step's limit changes later" do
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+    tracker = create(:mcp_server, :custom, scope: @project, transport: :http, url: "https://tracker.example.com/mcp")
+    workflow = create(:workflow, scope: @project)
+    step = create(:step, workflow: workflow, mcp_server_ids: [ tracker.id ], mcp_tool_limits: { tracker.id => %w[search_issues] })
+    run = create(:workflow_run, workflow: workflow, project: @project, user: @user)
+
+    session = SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step))
+    step.update!(mcp_tool_limits: {})
+
+    assert_equal %w[search_issues], MCP::ToolLimit.for(session.reload, tracker)
+  end
+
   test "a step that pins no runtime starts on the next runtime in its owner's order when the first is on hold" do
     create(:agent_credential, user: @user, company: @company, agent_type: "claude_code",
                               quota_exhausted_until: 1.hour.from_now)

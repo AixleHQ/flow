@@ -180,6 +180,15 @@ describe('useBoardTaskPages', () => {
     for (const url of urls) expect(url).toContain('q%5Bg%5D%5B0%5D%5Btitle_i_cont%5D=auth');
   });
 
+  it('says when a filtered board has its answer, so an empty board means no match', async () => {
+    stubTasksResponse({});
+    const { result } = renderPages({ ...NO_FILTERS, search: 'nothing like it' });
+
+    expect(result.current.settled).toBe(false);
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.tasks).toEqual([]);
+  });
+
   it('falls back to the props payload when the filters are cleared', async () => {
     stubTasksResponse({ 100: [task(3, 100, 2)] });
     const { result, rerender } = renderHook(

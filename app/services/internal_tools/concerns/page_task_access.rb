@@ -14,7 +14,7 @@ module InternalTools
         task = page&.board_task
         return [ nil, "This page belongs to no task" ] unless task
 
-        named = find_task(task.board.board_tasks.where(id: task.id), default_id: task.id)
+        named = find_task(task.project.board_tasks.where(id: task.id), default_id: task.id)
         return [ nil, "A page's agent reaches only its page's task, ##{task.number}" ] unless named
 
         [ named, nil ]

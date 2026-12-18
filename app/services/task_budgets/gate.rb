@@ -21,7 +21,7 @@ module TaskBudgets
     def stop_for(task:, workflow:)
       scope_ids = [ nil, workflow.id ]
       task_rows = TaskBudget.where(board_task_id: task.id, workflow_id: scope_ids).index_by(&:workflow_id)
-      default_rows = TaskBudgetDefault.where(project_id: task.board.project_id, workflow_id: scope_ids).index_by(&:workflow_id)
+      default_rows = TaskBudgetDefault.where(project_id: task.project_id, workflow_id: scope_ids).index_by(&:workflow_id)
       limits = scope_ids.product(MEASURES).filter_map do |workflow_id, measure|
         limit = effective_limit(task_rows[workflow_id], default_rows[workflow_id], measure)
         [ workflow_id, measure, limit ] if limit

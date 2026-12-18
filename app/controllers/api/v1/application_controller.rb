@@ -41,6 +41,7 @@ module Api
       rescue_from ActionController::InvalidAuthenticityToken, with: :invalid_authenticity_token
       rescue_from Versions::StaleVersion, with: :stale_version
       rescue_from Versions::InUse, with: :entity_in_use
+      rescue_from Boards::Error, with: :board_refused
 
       private
 
@@ -108,6 +109,11 @@ module Api
       def entity_in_use(error)
         render_api_error(:unprocessable_entity, "entity_in_use", error.message,
                          details: { usages: error.usages })
+      end
+
+      def board_refused(error)
+        status = error.is_a?(Boards::BoardConflict) ? :conflict : :unprocessable_entity
+        render json: { error: error.message, code: error.code }, status: status
       end
 
       def record_not_found

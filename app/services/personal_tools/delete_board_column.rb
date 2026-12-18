@@ -4,7 +4,9 @@ module PersonalTools
   class DeleteBoardColumn < Base
     tool do
       display_name "Delete Board Column"
-      description "Delete a board column. Rejected if the column has tasks."
+      description "Delete a column from the project, and so from every board that shows it. Refused while the " \
+                  "column holds any task, archived ones included: move them to another column first. Tasks " \
+                  "are never moved for you."
       audience :user
       tags :board
       param :project_id, type: :integer, description: "Project id.", required: true
@@ -13,14 +15,14 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :destroy?, policy: Web::Company::Projects::Board::ColumnsPolicy, project: project)
-      column = project.board&.board_columns&.find_by(id: params[:column_id])
-      return error("Column not found on this board") unless column
-      return error("Column '#{column.name}' still has tasks — move them first") if column.board_tasks.exists?
+      authorize!(project, :destroy?, policy: Web::Company::Projects::Board::ColumnsPolicy, project: project)
+      column = board_resolver(project).column_by_id(params[:column_id])
+      return error("Column #{params[:column_id]} not found in this project") unless column
 
-      name = column.name
-      column.destroy
-      success(deleted_column_id: params[:column_id].to_i, name: name)
+      Boards::Columns.destroy!(column)
+      success(deleted_column_id: column.id, name: column.name)
+    rescue Boards::Error => e
+      error(e.message)
     end
   end
 end

@@ -55,7 +55,7 @@ module Tools
 
       The shape of the world:
 
-        Company -> Projects. A project owns a board (columns + tasks), its
+        Company -> Projects. A project owns its boards (columns + tasks), its
         workflows (steps -> sub-steps), and the resources steps draw on: agents,
         tools, skills, MCP servers, repositories, config items, assets. All of
         them belong to one project — only assets can also be company-wide — so
@@ -73,6 +73,7 @@ module Tools
         `?n=12` in a board link. Pass it as `task_number` — every task tool
         takes one. A task's `id` appears nowhere in the UI, so never ask a
         person for it.
+      - Columns and tasks belong to the project; its boards show them.
       - Read before you write: `get_workflow`, `get_workflow_step`, `get_agent`,
         `get_skill`, `get_mcp_server`. `get_workflow` carries step instructions
         in full; `get_workflow_step` adds one step's remaining wiring.
@@ -129,8 +130,8 @@ module Tools
         blurb: "What a workflow step can be given: agents, tools, skills, MCP servers, " \
                "repositories, config items, assets — plus the public catalogs to install from." },
       { tag: :board, title: "Board",
-        blurb: "Columns and tasks. A new project has no board at all until `setup_board` " \
-               "creates one, and moving a card is what fires a column trigger." },
+        blurb: "Boards, columns and tasks. A new project has no board until `setup_board` creates one, " \
+               "and moving a card is what fires a column trigger." },
       { tag: :templates, title: "Templates",
         blurb: "Ready-made connectors, boards, workflows and projects from the reviewed public catalog and " \
                "your companies' own, and turning a working setup into a template for one of them." },
@@ -231,8 +232,8 @@ module Tools
           can publish to. **Ask the user which one. Never choose for them** — a company
           template is seen by the whole company, a community one by everyone.
 
-          Then agree what goes in: the whole project (`whole_project: true`, installs as a
-          new project), some workflows (`workflow_ids`, with `include_board` for the board),
+          Then agree what goes in: the whole project (`whole_project: true`), some
+          workflows (`workflow_ids`, with `include_board` for every board and column),
           or single resources (`agent_ids`, `skill_ids`, `tool_ids`, `mcp_server_ids`,
           `asset_ids`, `config_item_ids`). Everything a chosen resource uses comes along;
           ids come from the list tools of this project. Agree on a name and a one-line
@@ -288,10 +289,10 @@ module Tools
             adds a checklist item in an existing one. `page_publish` and `page_reply`
             are never listed: sessions get them on their own.
           - A step that routes a gate (`on_pass` / `on_fail` of `request_review` or
-            `board_create_gate`) names board columns in quotes. In a whole-project
-            template each must be one of `board.columns` by its exact name, or the
-            validator refuses the template. A workflow-only template routes to columns
-            the installing project's board must have: say which in `SETUP.md`.
+            `board_create_gate`) names columns in quotes. In a template with boards
+            each must be one of its `columns` by its exact name, or the validator
+            refuses the template. A workflow-only template routes to columns the
+            installing project must have: say which in `SETUP.md`.
           - Write `README.md` (what it does, who it is for) and `SETUP.md` (what to do
             after installing: which integrations to connect, which secrets to add,
             which repository to attach). `SETUP.md` is required when `requires` is not empty.
@@ -382,18 +383,27 @@ module Tools
           - `create_agent` — the persona a step runs as. `get_agent` reads one
             in full before you reuse it.
 
-          ## 7. The board
+          ## 7. Boards
           - A new project has NO board, and every other board tool fails until
-            it exists. `setup_board` creates one from a preset:
-            `simple_kanban` (3 columns), `dev_team` (7), `full_sdlc` (19).
+            it exists. `setup_board` creates the first one, "Default" (key
+            DEF), from a preset: `simple_kanban` (3 columns), `dev_team` (7),
+            `full_sdlc` (19).
+          - Columns and tasks belong to the project; a board is an ordered
+            selection of its columns, and a column can sit on several boards.
+            Column names are unique in the project. `list_boards` shows each
+            board's key, version and columns; `create_board`, `update_board`
+            (its `column_ids` replaces the board's columns: send the whole
+            list, with the `version` you read) and `delete_board` (the
+            grouping only: columns and tasks stay) shape them.
           - `list_board_columns`, `create_board_column`, `update_board_column`,
-            `reorder_board_columns`, `delete_board_column` shape it. A column
-            with tasks cannot be deleted.
+            `reorder_board_columns`, `delete_board_column` work on columns.
+            Creating and reordering need `board` once the project has more
+            than one. A column with tasks cannot be deleted.
           - `create_board_task` puts work on it; `move_board_task` between
             columns is what a column trigger reacts to.
           - Data a step reads or writes per card (a date, a number, a stage)
             goes in a task field, not in tags or the description:
-            `create_board_field` defines it once per board, `create_board_task`
+            `create_board_field` defines it once per project, `create_board_task`
             and `update_board_task` set it under `fields` by its key, and
             `list_board_tasks` filters by it.
           - Files on a card: `create_task_asset_upload` returns an upload URL,
@@ -575,6 +585,13 @@ module Tools
             list_mcp_servers, and read a skill's content with `get_skill` before
             deciding). Check the workflow's `base_*` lists in `get_workflow` first:
             those already apply to every step, so don't re-attach them here.
+          - `mcp_tool_limits` holds a step to some tools of a remote MCP server:
+            `{ "<server id>": ["search_crm_objects", "get_crm_object"] }`, with the
+            names exactly as the server's own tools/list gives them. The agent sees
+            only those tools, and a call to any other is refused. Ask the person which
+            tools the step needs; when you have the server yourself, list its tools
+            and propose the names. Say in the instructions what the agent does when
+            a call is refused (for example, report it and stop).
           - `depends_on_step_ids` builds the DAG: a step runs after every step it
             depends on. A step can't be deleted while others depend on it.
           - `allow_non_interactive` lets the step run unattended. Every step needs it

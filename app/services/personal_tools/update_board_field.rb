@@ -4,7 +4,7 @@ module PersonalTools
   class UpdateBoardField < Base
     tool do
       display_name "Update Board Field"
-      description "Change a board field's label, description or enum choices. The key never changes, and the " \
+      description "Change a project field's label, description or enum choices. The key never changes, and the " \
                   "type only while no task holds a value. A choice taken out of an enum is cleared from the " \
                   "tasks that held it."
       audience :user
@@ -21,9 +21,9 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :update?, policy: Web::Company::Projects::Board::FieldsPolicy, project: project)
-      field = project.board&.board_fields&.find_by(id: params[:field_id])
-      return error("Field not found on this board") unless field
+      authorize!(project, :update?, policy: Web::Company::Projects::Board::FieldsPolicy, project: project)
+      field = project.board_fields.find_by(id: params[:field_id])
+      return error("Field #{params[:field_id]} not found in this project") unless field
 
       attrs = params.slice(*ATTRS).reject { |_, v| v.nil? }
       return error("No fields to update") if attrs.empty?

@@ -2,7 +2,7 @@
 
 module Gates
   # The columns an agent names in `on_pass` / `on_fail` when it creates a gate,
-  # looked up on the task's board.
+  # looked up among the columns of the task's project.
   module Route
     class UnknownColumn < StandardError; end
 
@@ -15,16 +15,16 @@ module Gates
 
     module_function
 
-    def columns(board, on_pass:, on_fail:)
-      { on_pass_column: find(board, on_pass, "on_pass"), on_fail_column: find(board, on_fail, "on_fail") }
+    def columns(project, on_pass:, on_fail:)
+      { on_pass_column: find(project, on_pass, "on_pass"), on_fail_column: find(project, on_fail, "on_fail") }
     end
 
-    def find(board, name, param)
+    def find(project, name, param)
       return nil if name.blank?
 
-      columns = board.board_columns.order(:position)
+      columns = project.board_columns.in_project_order
       columns.find_by(name: name.to_s.strip) ||
-        raise(UnknownColumn, "#{param}: no column '#{name}' on this board. Columns: #{columns.map(&:name).join(', ')}")
+        raise(UnknownColumn, "#{param}: no column '#{name}' in this project. Columns: #{columns.map(&:name).join(', ')}")
     end
   end
 end

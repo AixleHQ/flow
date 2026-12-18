@@ -41,10 +41,10 @@ class SessionAdmissionKey
                                 .where(session_admission_pools: { key: "project:#{project.id}" })
       return unless waiting.exists?
 
-      task = project.queue_order == "furthest_along" ? { board_task: :board_column } : :board_task
+      ranks = column_ranks(project) if project.queue_order == "furthest_along"
       SessionAdmissionService.transaction do
-        moved = waiting.includes(terminal_session: { step_run: { workflow_run: task } }).filter_map do |admission|
-          place = placement(admission.terminal_session, project.queue_order)
+        moved = waiting.includes(terminal_session: { step_run: { workflow_run: :board_task } }).filter_map do |admission|
+          place = placement(admission.terminal_session, project.queue_order, ranks)
           [ admission.id, place ] if place != { order_bucket: admission.order_bucket, order_key: admission.order_key }
         end
         write_placements(moved)
@@ -55,7 +55,7 @@ class SessionAdmissionKey
 
     private
 
-    def placement(session, order)
+    def placement(session, order, ranks = nil)
       run = session.step_run&.workflow_run
       task = run&.board_task
       work = milliseconds(task&.created_at || run&.created_at || session.created_at)
@@ -63,7 +63,10 @@ class SessionAdmissionKey
       case order.to_s
       when "oldest_work" then { order_bucket: 0, order_key: work }
       when "furthest_along"
-        task ? { order_bucket: -task.board_column.position, order_key: task.position } : { order_bucket: NO_TASK, order_key: work }
+        return { order_bucket: NO_TASK, order_key: work } unless task
+
+        ranks ||= column_ranks(session.project)
+        { order_bucket: -ranks.fetch(task.board_column_id, 0), order_key: task.position }
       when "task_priority" then { order_bucket: TASK_PRIORITY.fetch(task&.priority.to_s, 2), order_key: work }
       else ARRIVAL
       end
@@ -78,6 +81,10 @@ class SessionAdmissionKey
         end
       end
       SessionAdmission.where(id: moved.map(&:first)).update_all(columns)
+    end
+
+    def column_ranks(project)
+      project.board_columns.in_project_order.pluck(:id).each.with_index(1).to_h
     end
 
     def milliseconds(time) = (time.to_f * 1000).to_i

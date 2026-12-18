@@ -155,6 +155,33 @@ class InternalTools::GetConfigItemTest < ActiveSupport::TestCase
     assert_equal "step-value", JSON.parse(run_tool(name: "STEP_KEY")[:stdout])["value"]
   end
 
+  # docs/design/mcp-step-tool-allowlist.md §4.2: the proxy fills in a remote server's
+  # headers, so the agent never holds that credential and cannot call the server around
+  # its tool limit.
+  test "refuses the credential of a server the MCP proxy carries, and is then not served" do
+    Settings.mcp.stubs(:proxy_url).returns("http://mcp-proxy:8080/mcp/proxy")
+    create(:config_item, :secret, scope: @project, name: "TRACKER_TOKEN", value: "tracker-secret")
+    @session.mcp_servers << create(:mcp_server, :custom, transport: "http", url: "https://tracker.example.com/mcp",
+                                                         scope: @project, headers: { "Authorization" => "Bearer config_item:TRACKER_TOKEN" })
+    @session.reload
+
+    result = run_tool(name: "TRACKER_TOKEN")
+
+    assert_equal 1, result[:exit_code]
+    assert_not_includes result.values.join, "tracker-secret"
+    refute Tools::Registry.fetch("get_config_item").inject?(Tools::Context.for_session(@session))
+  end
+
+  test "still returns the credential of a server the MCP proxy carries when it is attached too" do
+    Settings.mcp.stubs(:proxy_url).returns("http://mcp-proxy:8080/mcp/proxy")
+    token = create(:config_item, :secret, scope: @project, name: "TRACKER_TOKEN", value: "tracker-secret")
+    @session.mcp_servers << create(:mcp_server, :custom, transport: "http", url: "https://tracker.example.com/mcp",
+                                                         scope: @project, headers: { "Authorization" => "Bearer config_item:TRACKER_TOKEN" })
+    attach(token)
+
+    assert_equal "tracker-secret", JSON.parse(run_tool(name: "TRACKER_TOKEN")[:stdout])["value"]
+  end
+
   # --- Serving rule ---
 
   test "is served only to a session with config items attached" do

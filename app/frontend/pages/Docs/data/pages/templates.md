@@ -1,8 +1,8 @@
 # Templates
 
 Ready-made setups you can install instead of building from scratch: a single
-agent, skill, tool, connector, file or variable, a board layout, a workflow, or a
-whole project with its board, agents and workflows. They come from two catalogs:
+agent, skill, tool, connector, file or variable, boards, a workflow, or a
+whole project with its boards, agents and workflows. They come from two catalogs:
 
 - **Community templates** — the public catalog. Every template is reviewed by
   the Flow maintainers before it appears in it.
@@ -31,9 +31,8 @@ repositories never travel in a template.
 Press **Install** on the template page (you are asked to sign in first if you
 are not). Then:
 
-- **Where it goes.** A whole-project template always installs as a new project
-  that you own. Any other kind — an agent, a skill, a connector, a board, a
-  workflow — can go into a project you already have, or into a new one.
+- **Where it goes.** Any template can go into a project you already have, or
+  into a new one that you own.
 - **Settings.** A template can ask for a few values, such as a branch name or a
   language. Secrets it needs can be pasted here or added later.
 - **What happens.** A table lists every resource and whether it is created, an
@@ -42,15 +41,35 @@ are not). Then:
   copy** (it gets a `(2)` or `_2` suffix) or **Use existing**. Warnings above
   the table name what will not work as the template expects: a platform tool
   turned off on this installation, a step that routes tasks to a column the
-  board does not have, or page tools on an installation with no pages domain.
+  project does not have, or page tools on an installation with no pages domain.
+- **Boards.** A template carries every board of the project it was made from,
+  each with its name, key and columns, and the columns no board holds; one made
+  before templates carried several boards holds one board, which gets a key made
+  from its name. A new project, or one with no board yet, gets every board as
+  the template has it.
+  In a project that already has boards, choose for each template board
+  **New board** or **Merge into** one of yours; nothing is chosen for you, and
+  **Install** waits until every board has a choice:
+  - **New board** takes the template's name and key; when the project already
+    uses either, type another (the key is 2–5 letters or digits).
+  - **Merge into** adds the template board's columns that board lacks to its
+    end, in the template's order.
+  - A template column whose name the project already uses is that column, now
+    shared; the page lists them. A shared column runs one workflow: when it
+    already runs another one than the template's, choose which to keep. The
+    other stays in the project, on no column.
+
+  An agent installing through the [personal MCP server](/docs/mcp)
+  (`install_template`) is asked the same: until it passes the answers in
+  `boards` and `workflow_choice`, the tool installs nothing and lists what is
+  still open.
 - **Pages.** A template whose steps publish [pages](/docs/pages) (they list
   a page tool, such as `page_create`, `request_review` or `page_chat_enable`) turns **Allow pages in
   this project** on in the new project it creates. Installed into a project
   where pages are off, it leaves a checklist item instead.
 
 Installing the same template twice with nothing changed reuses what is already
-there instead of duplicating it. A board template adds its missing columns to
-the project's existing board.
+there instead of duplicating it.
 
 ## After installing: the setup checklist
 
@@ -83,8 +102,9 @@ workflow's card opens Aixle Builder with the request written, or ask your own
 agent, connected to Flow's [personal MCP server](/docs/mcp). Both use the
 `publish_template` tool and follow the server's `publish-template` guide
 (`/flow:publish-template` in Claude Code). Choose what goes in — the whole project,
-workflows, the board, or single agents, skills, tools, MCP servers, files or
-variables; everything they use comes along.
+workflows, the boards, or single agents, skills, tools, MCP servers, files or
+variables; everything they use comes along. The boards go together: every board
+with its name, key and columns, and every column of the project once.
 
 The agent asks which catalog the template is for, and never chooses for you:
 
@@ -119,10 +139,10 @@ are left out.
 
 Steps that route a task through a gate (`on_pass` / `on_fail` of
 `request_review` or `board_create_gate`, see [Triggers and gates](/docs/triggers-and-gates))
-name board columns in quotes, as `on_pass: "Design"`. In a whole-project
-template each name must be one of its board's columns exactly, or the catalog
-refuses the template. A workflow template routes to columns of the board it is
-installed into; the install warns when the board lacks one.
+name columns in quotes, as `on_pass: "Design"`. In a template with boards
+each name must be one of its columns exactly, or the catalog refuses the
+template. A workflow template routes to columns of the project it is installed
+into; the install warns when the project lacks one.
 
 ## For operators
 

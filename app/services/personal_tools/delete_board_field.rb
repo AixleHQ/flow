@@ -4,7 +4,7 @@ module PersonalTools
   class DeleteBoardField < Base
     tool do
       display_name "Delete Board Field"
-      description "Delete a board field and clear its value from every task of the board. Cannot be undone."
+      description "Delete a project's field and clear its value from every task of the project. Cannot be undone."
       audience :user
       tags :board
       param :project_id, type: :integer, description: "Project id.", required: true
@@ -13,9 +13,9 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :destroy?, policy: Web::Company::Projects::Board::FieldsPolicy, project: project)
-      field = project.board&.board_fields&.find_by(id: params[:field_id])
-      return error("Field not found on this board") unless field
+      authorize!(project, :destroy?, policy: Web::Company::Projects::Board::FieldsPolicy, project: project)
+      field = project.board_fields.find_by(id: params[:field_id])
+      return error("Field #{params[:field_id]} not found in this project") unless field
 
       cleared = field.tasks_with_value.count
       field.destroy!

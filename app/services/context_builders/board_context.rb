@@ -5,6 +5,7 @@ module ContextBuilders
     # Past this a description is a spec, and a cut-down spec reads as the whole one,
     # so the agent gets a pointer to board_get_task instead of a truncated copy.
     DESCRIPTION_INLINE_LIMIT = 1500
+    BOARD_TOOL_TAGS = %i[board board_supervision].freeze
 
     def applicable?
       board_task.present?
@@ -25,9 +26,8 @@ module ContextBuilders
 
     def build_board_context
       task = board_task
-      board = task.board
+      boards = task.boards.to_a
       column = task.board_column
-      columns = board.board_columns.order(:position)
       epic = parent_epic(task)
 
       lines = []
@@ -35,7 +35,7 @@ module ContextBuilders
       lines << ""
       lines << "You are working on a specific task from the project board."
       lines << ""
-      lines << "- **Board:** #{board.name}"
+      lines << "- **#{'Board'.pluralize(boards.size)}:** #{boards.map(&:name).join(', ')}" if boards.any?
       lines << "- **Task:** ##{task.number} #{task.title} (id: #{task.id})"
       lines << "- **Epic:** ##{epic.number} #{epic.title} (id: #{epic.id})" if epic
       lines << "- **Column:** #{column.name}" if column
@@ -46,13 +46,7 @@ module ContextBuilders
       lines << "- **Assignee:** #{task.assignee.name} (id: #{task.assignee_id})" if task.assignee
       lines << ""
       lines << fetch_hint(task)
-
-      lines << ""
-      lines << "### Board Columns"
-      columns.each do |col|
-        marker = col.id == column&.id ? " ← current" : ""
-        lines << "- #{col.position}. **#{col.name}**#{marker}"
-      end
+      lines.push("", Boards::Instructions.block(task.project)) if board_tools?
 
       lines.join("\n")
     end
@@ -64,7 +58,11 @@ module ContextBuilders
     def parent_epic(task)
       return if task.parent_task_id.blank?
 
-      task.board.board_tasks.find_by(id: task.parent_task_id, task_type: :epic)
+      task.project.board_tasks.find_by(id: task.parent_task_id, task_type: :epic)
+    end
+
+    def board_tools?
+      BOARD_TOOL_TAGS.flat_map { |tag| ::Tools::Registry.tagged(tag) }.any? { |definition| available_tool?(definition.name) }
     end
 
     def fetch_hint(task)

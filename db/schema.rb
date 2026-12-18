@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -467,32 +467,43 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
   create_table "board_activities", force: :cascade do |t|
     t.bigint "actor_id"
     t.string "actor_type", null: false
-    t.bigint "board_id", null: false
     t.bigint "board_task_id"
     t.datetime "created_at", null: false
     t.string "event_type", null: false
     t.jsonb "metadata", default: {}, null: false
+    t.bigint "project_id", null: false
     t.index ["actor_id"], name: "index_board_activities_on_actor_id"
-    t.index ["board_id", "created_at"], name: "index_board_activities_on_board_id_and_created_at"
-    t.index ["board_id"], name: "index_board_activities_on_board_id"
     t.index ["board_task_id", "created_at"], name: "index_board_activities_on_board_task_id_and_created_at"
     t.index ["board_task_id"], name: "index_board_activities_on_board_task_id"
     t.index ["event_type"], name: "index_board_activities_on_event_type"
+    t.index ["project_id", "created_at"], name: "index_board_activities_on_project_id_and_created_at"
+  end
+
+  create_table "board_column_placements", force: :cascade do |t|
+    t.bigint "project_id", null: false
+    t.bigint "board_id", null: false
+    t.bigint "board_column_id", null: false
+    t.integer "position", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["board_column_id"], name: "index_board_column_placements_on_board_column_id"
+    t.index ["board_id", "board_column_id"], name: "index_board_column_placements_on_board_id_and_board_column_id", unique: true
+    t.index ["board_id", "position"], name: "index_board_column_placements_on_board_id_and_position", unique: true
+    t.index ["project_id"], name: "index_board_column_placements_on_project_id"
   end
 
   create_table "board_columns", force: :cascade do |t|
-    t.bigint "board_id", null: false
     t.datetime "created_at", null: false
     t.string "name", null: false
-    t.integer "position", null: false
     t.text "purpose"
     t.datetime "updated_at", null: false
-    t.index ["board_id", "position"], name: "index_board_columns_on_board_id_and_position", unique: true
-    t.index ["board_id"], name: "index_board_columns_on_board_id"
+    t.bigint "project_id", null: false
+    t.index "project_id, lower(btrim((name)::text))", name: "index_board_columns_on_project_id_and_name", unique: true
+    t.index ["id", "project_id"], name: "index_board_columns_on_id_and_project_id", unique: true
+    t.index ["project_id"], name: "index_board_columns_on_project_id"
   end
 
   create_table "board_fields", force: :cascade do |t|
-    t.bigint "board_id", null: false
     t.string "key", null: false
     t.string "label", null: false
     t.string "field_type", null: false
@@ -501,8 +512,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
     t.integer "position", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["board_id", "key"], name: "index_board_fields_on_board_id_and_key", unique: true
-    t.index ["board_id"], name: "index_board_fields_on_board_id"
+    t.bigint "project_id", null: false
+    t.index ["project_id", "key"], name: "index_board_fields_on_project_id_and_key", unique: true
     t.check_constraint "field_type::text = ANY (ARRAY['text'::character varying, 'number'::character varying, 'date'::character varying, 'enum'::character varying]::text[])", name: "board_fields_field_type"
     t.check_constraint "jsonb_typeof(options) = 'array'::text", name: "board_fields_options_array"
     t.check_constraint "key::text ~ '^[a-z][a-z0-9_]{0,39}$'::text", name: "board_fields_key_format"
@@ -512,7 +523,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
     t.datetime "archived_at"
     t.bigint "assignee_id"
     t.bigint "board_column_id", null: false
-    t.bigint "board_id", null: false
     t.datetime "created_at", null: false
     t.text "description"
     t.integer "number", null: false
@@ -526,41 +536,52 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
     t.bigint "assignee_team_id"
     t.bigint "created_by_id"
     t.jsonb "field_values", default: {}, null: false
+    t.bigint "project_id", null: false
     t.index ["assignee_id"], name: "index_board_tasks_on_assignee_id"
     t.index ["assignee_team_id"], name: "index_board_tasks_on_assignee_team_id"
     t.index ["board_column_id"], name: "index_board_tasks_on_board_column_id"
-    t.index ["board_id", "archived_at"], name: "index_board_tasks_on_board_id_and_archived_at"
-    t.index ["board_id", "number"], name: "index_board_tasks_on_board_id_and_number", unique: true
-    t.index ["board_id"], name: "index_board_tasks_on_board_id"
     t.index ["created_by_id"], name: "index_board_tasks_on_created_by_id"
     t.index ["parent_task_id"], name: "index_board_tasks_on_parent_task_id"
+    t.index ["project_id", "archived_at"], name: "index_board_tasks_on_project_id_and_archived_at"
+    t.index ["project_id", "number"], name: "index_board_tasks_on_project_id_and_number", unique: true
     t.check_constraint "jsonb_typeof(field_values) = 'object'::text", name: "board_tasks_field_values_object"
     t.check_constraint "num_nonnulls(assignee_id, assignee_team_id) <= 1", name: "board_tasks_one_assignee"
     t.check_constraint "number > 0", name: "board_tasks_number_positive"
   end
 
   create_table "board_view_presets", force: :cascade do |t|
-    t.bigint "board_id", null: false
     t.datetime "created_at", null: false
     t.jsonb "filters", default: {}, null: false
     t.string "name", null: false
     t.boolean "shared", default: false, null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
-    t.index ["board_id", "shared"], name: "index_board_view_presets_on_board_id_and_shared"
-    t.index ["board_id", "user_id", "name"], name: "index_board_view_presets_on_board_id_and_user_id_and_name", unique: true
-    t.index ["board_id"], name: "index_board_view_presets_on_board_id"
+    t.bigint "project_id", null: false
+    t.index ["project_id", "shared"], name: "index_board_view_presets_on_project_id_and_shared"
+    t.index ["project_id", "user_id", "name"], name: "index_board_view_presets_on_project_id_and_user_id_and_name", unique: true
     t.index ["user_id"], name: "index_board_view_presets_on_user_id"
+  end
+
+  create_table "board_visits", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "board_id", null: false
+    t.datetime "visited_at", null: false
+    t.index ["board_id"], name: "index_board_visits_on_board_id"
+    t.index ["user_id", "board_id"], name: "index_board_visits_on_user_id_and_board_id", unique: true
   end
 
   create_table "boards", force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.integer "last_task_number", default: 0, null: false
     t.string "name", null: false
     t.string "preset_origin"
     t.bigint "project_id", null: false
     t.datetime "updated_at", null: false
-    t.index ["project_id"], name: "index_boards_on_project_id", unique: true
+    t.string "key", null: false
+    t.integer "lock_version", default: 0, null: false
+    t.index "project_id, lower((name)::text)", name: "index_boards_on_project_id_and_lower_name", unique: true
+    t.index ["id", "project_id"], name: "index_boards_on_id_and_project_id", unique: true
+    t.index ["project_id", "key"], name: "index_boards_on_project_id_and_key", unique: true
+    t.check_constraint "key::text ~ '^[A-Z0-9]{2,5}$'::text AND key::text <> 'MAP'::text", name: "boards_key_format"
   end
 
   create_table "capacity_meter_reports", force: :cascade do |t|
@@ -777,12 +798,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
     t.bigint "board_task_id", null: false
     t.datetime "created_at", null: false
     t.bigint "from_column_id"
-    t.bigint "to_column_id", null: false
+    t.bigint "to_column_id"
     t.bigint "workflow_run_id"
     t.index ["actor_id"], name: "index_column_transitions_on_actor_id"
     t.index ["board_task_id"], name: "index_column_transitions_on_board_task_id"
     t.index ["from_column_id"], name: "index_column_transitions_on_from_column_id"
-    t.index ["to_column_id"], name: "index_column_transitions_on_to_column_id"
+    t.index ["to_column_id", "created_at"], name: "index_column_transitions_on_to_column_id_and_created_at"
     t.index ["workflow_run_id"], name: "index_column_transitions_on_workflow_run_id"
   end
 
@@ -1107,8 +1128,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
     t.bigint "created_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["feature_flag_id", "project_id"], name: "idx_ff_project_overrides_flag_project", unique: true
     t.index ["created_by_id"], name: "index_feature_flag_project_overrides_on_created_by_id"
+    t.index ["feature_flag_id", "project_id"], name: "idx_ff_project_overrides_flag_project", unique: true
     t.index ["project_id"], name: "index_feature_flag_project_overrides_on_project_id"
   end
 
@@ -1465,6 +1486,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
     t.string "transport", default: "sse"
     t.datetime "updated_at", null: false
     t.string "url"
+    t.jsonb "tool_catalog", default: [], null: false
+    t.datetime "tool_catalog_at"
     t.index ["company_id"], name: "index_mcp_servers_on_company_id"
     t.index ["connector_name"], name: "index_mcp_servers_on_connector_name"
     t.index ["id"], name: "index_mcp_servers_with_tool_drift", where: "(tool_drift <> '{}'::jsonb)"
@@ -1829,6 +1852,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
     t.string "queue_order", default: "arrival", null: false
     t.boolean "interactive_pages_enabled", default: false, null: false
     t.string "visibility", default: "company_admins", null: false
+    t.integer "last_task_number", default: 0, null: false
     t.index ["company_id", "name"], name: "index_projects_on_company_id_and_name", unique: true
     t.index ["company_id", "slug"], name: "index_projects_on_company_id_and_slug", unique: true
     t.index ["company_id"], name: "index_projects_on_company_id"
@@ -2380,6 +2404,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
     t.bigint "azure_role_id"
     t.bigint "page_id"
     t.string "page_access"
+    t.jsonb "mcp_allowed_tools"
     t.index ["asset_id"], name: "index_step_resource_links_on_asset_id", where: "(asset_id IS NOT NULL)"
     t.index ["aws_oidc_role_id"], name: "index_step_resource_links_on_aws_oidc_role_id", where: "(aws_oidc_role_id IS NOT NULL)"
     t.index ["azure_role_id"], name: "index_step_resource_links_on_azure_role_id", where: "(azure_role_id IS NOT NULL)"
@@ -2634,7 +2659,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
     t.bigint "cache_read_tokens", default: 0, null: false
     t.bigint "cache_write_tokens", default: 0, null: false
     t.datetime "collected_at"
-    t.bigint "company_id"
+    t.bigint "company_id", null: false
     t.bigint "configured_agent_id"
     t.string "container_id"
     t.jsonb "context_metadata"
@@ -2673,6 +2698,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
     t.datetime "restore_expires_at"
     t.datetime "purge_requested_at"
     t.string "interface", default: "terminal", null: false
+    t.jsonb "mcp_tool_limits", default: {}, null: false
     t.index ["company_id"], name: "index_terminal_sessions_on_company_id"
     t.index ["configured_agent_id"], name: "index_terminal_sessions_on_configured_agent_id"
     t.index ["finished_at"], name: "index_terminal_sessions_on_finished_at"
@@ -3092,6 +3118,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
     t.bigint "azure_role_id"
     t.bigint "page_id"
     t.string "page_access"
+    t.jsonb "mcp_allowed_tools"
     t.index ["asset_id"], name: "index_workflow_resource_links_on_asset_id", where: "(asset_id IS NOT NULL)"
     t.index ["aws_oidc_role_id"], name: "index_workflow_resource_links_on_aws_oidc_role_id", where: "(aws_oidc_role_id IS NOT NULL)"
     t.index ["azure_role_id"], name: "index_workflow_resource_links_on_azure_role_id", where: "(azure_role_id IS NOT NULL)"
@@ -3304,18 +3331,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
   add_foreign_key "bitbucket_installations", "users", column: "bound_by_id", on_delete: :nullify
   add_foreign_key "bitbucket_pairings", "bitbucket_installations", on_delete: :cascade
   add_foreign_key "board_activities", "board_tasks", on_delete: :cascade
-  add_foreign_key "board_activities", "boards", on_delete: :cascade
+  add_foreign_key "board_activities", "projects", on_delete: :cascade
   add_foreign_key "board_activities", "users", column: "actor_id", on_delete: :nullify
-  add_foreign_key "board_columns", "boards", on_delete: :cascade
-  add_foreign_key "board_fields", "boards", on_delete: :cascade
-  add_foreign_key "board_tasks", "board_columns"
+  add_foreign_key "board_column_placements", "board_columns", column: ["board_column_id", "project_id"], primary_key: ["id", "project_id"], name: "fk_board_column_placements_column", on_delete: :cascade
+  add_foreign_key "board_column_placements", "boards", column: ["board_id", "project_id"], primary_key: ["id", "project_id"], name: "fk_board_column_placements_board", on_delete: :cascade
+  add_foreign_key "board_column_placements", "projects", on_delete: :cascade
+  add_foreign_key "board_columns", "projects", on_delete: :cascade
+  add_foreign_key "board_fields", "projects", on_delete: :cascade
+  add_foreign_key "board_tasks", "board_columns", column: ["board_column_id", "project_id"], primary_key: ["id", "project_id"], name: "fk_board_tasks_column"
   add_foreign_key "board_tasks", "board_tasks", column: "parent_task_id", on_delete: :nullify
-  add_foreign_key "board_tasks", "boards", on_delete: :cascade
   add_foreign_key "board_tasks", "project_teams", column: "assignee_team_id", on_delete: :nullify
+  add_foreign_key "board_tasks", "projects", on_delete: :cascade
   add_foreign_key "board_tasks", "users", column: "assignee_id", on_delete: :nullify
   add_foreign_key "board_tasks", "users", column: "created_by_id", on_delete: :nullify
-  add_foreign_key "board_view_presets", "boards", on_delete: :cascade
+  add_foreign_key "board_view_presets", "projects", on_delete: :cascade
   add_foreign_key "board_view_presets", "users"
+  add_foreign_key "board_visits", "boards", on_delete: :cascade
+  add_foreign_key "board_visits", "users", on_delete: :cascade
   add_foreign_key "boards", "projects", on_delete: :cascade
   add_foreign_key "catalog_templates", "agencies", on_delete: :cascade
   add_foreign_key "catalog_templates", "companies", on_delete: :cascade
@@ -3338,8 +3370,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_131955) do
   add_foreign_key "chat_messages", "companies", on_delete: :cascade
   add_foreign_key "chat_messages", "projects", on_delete: :nullify
   add_foreign_key "chat_messages", "workflow_runs", on_delete: :nullify
-  add_foreign_key "column_transitions", "board_columns", column: "from_column_id", on_delete: :cascade
-  add_foreign_key "column_transitions", "board_columns", column: "to_column_id", on_delete: :cascade
+  add_foreign_key "column_transitions", "board_columns", column: "from_column_id", on_delete: :nullify
+  add_foreign_key "column_transitions", "board_columns", column: "to_column_id", on_delete: :nullify
   add_foreign_key "column_transitions", "board_tasks", on_delete: :cascade
   add_foreign_key "column_transitions", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "column_transitions", "workflow_runs", on_delete: :nullify

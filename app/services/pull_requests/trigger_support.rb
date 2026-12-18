@@ -109,7 +109,7 @@ module PullRequests
       identity = event.data["external_resource"].to_h
       ExternalResource.identifying(provider: identity["provider"], instance: identity["instance"],
                                    external_id: identity["external_id"], kind: ExternalResource::PULL_REQUEST)
-                      .joins(board_task: :board).where(boards: { project_id: binding.project_id })
+                      .joins(:board_task).where(board_tasks: { project_id: binding.project_id })
                       .merge(BoardTask.active).includes(:board_task).order(:created_at, :id)
     end
 
@@ -121,7 +121,7 @@ module PullRequests
       run_ids = PullRequestOperation.where(repository_id: repository_id, operation: "create", state: "succeeded",
                                            pull_request_number: number.to_s)
                                     .where.not(workflow_run_id: nil).order(created_at: :desc).pluck(:workflow_run_id)
-      BoardTask.active.joins(:board).where(boards: { project_id: binding.project_id })
+      BoardTask.active.where(project_id: binding.project_id)
                .where(id: WorkflowRun.where(id: run_ids).select(:board_task_id)).order(:created_at, :id).first
     end
 

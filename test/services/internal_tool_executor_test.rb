@@ -55,6 +55,24 @@ class InternalToolExecutorTest < ActiveSupport::TestCase
     assert_includes result[:stderr], "Missing required parameters: id"
   end
 
+  test "a board refusal reaches the agent as it is, and a task without a column lists the columns to pick from" do
+    user = create(:user, company: @company)
+    project = create(:project, company: @company, owner: user)
+    column = create(:board_column, board: create(:board, project: project, name: "Dev", key: "DEV"), name: "Ready")
+    workflow = create(:workflow, scope: project)
+    run = create(:workflow_run, workflow: workflow, project: project, user: user, board_task: create(:board_task, board_column: column))
+    session = create(:terminal_session, :running, :agent_session, user: user, project: project, mode: "non_interactive",
+                                                                  initial_prompt: "do work")
+    create(:step_run, workflow_run: run, step: create(:step, workflow: workflow), terminal_session: session)
+    tool = create(:tool, :internal, name: "board_create_task", display_name: "Board Create Task",
+                                    input_schema: InternalTools::BoardCreateTask.tool_definition.input_schema)
+
+    result = InternalToolExecutor.execute(tool, { "title" => "Where?" }, session.reload)
+
+    assert_equal 1, result[:exit_code]
+    assert_equal Boards::ColumnRequired.new(project).message, result[:stderr]
+  end
+
   test "skips validation when no input_schema" do
     tool = create(:tool, :internal, name: "no_schema_tool",
       display_name: "No Schema", input_schema: nil)

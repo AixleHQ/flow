@@ -68,7 +68,7 @@ The reader goes from an invite email to their first open project.
 A single guided walkthrough, before any reference material. Everything later in
 the guide hangs off this chapter.
 
-1. Open **Tasks** and create a card (or pick one up from the backlog).
+1. Open **Boards** and create a card (or pick one up from the backlog).
 2. Move the card into a column bound to a workflow — the workflow starts
    automatically, or from a button if the column is set to manual.
 3. Watch progress in **Sessions & Runs**: live status, the agent's terminal as
@@ -409,7 +409,8 @@ from each other. Verified against the product as of 2026-08.
 
 | Guide term | On screen |
 | --- | --- |
-| Tasks | Sidebar item **Tasks**; the page itself is titled **Board** |
+| Board | Sidebar item **Boards**; the page is titled **Boards** while the project has one board, and with the board's name once it has more |
+| Tasks list | Sidebar item **Tasks**: every task of the project across its boards |
 | Sessions & Runs | One sidebar item, **Sessions & Runs**: agent sessions and workflow runs share a single list. The standalone **Sessions** item in the company nav is the cross-project, admin-only view |
 | AI Builder | Sidebar card **AI Builder** with button **Build with AI**; the feature's own pages are titled **Aixle Builder** |
 | Board templates | Offered on an empty board (not at project creation); UI says "template" (**Use this template**), preset names **Simple Kanban**, **Dev Team**, **Full SDLC** |
