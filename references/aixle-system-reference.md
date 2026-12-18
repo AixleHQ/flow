@@ -328,7 +328,9 @@ they follow is attached. A connected integration, a repository, a tracker, a boa
 or the event that started the run grants no tool.
 
 **Secrets**: the step reads its config items with `get_config_item`; MCP
-credentials are resolved from config items at launch.
+credentials are resolved from config items at launch, or for a remote server reached
+through the MCP proxy, by the proxy on each request. The step cannot read an item only
+such a server's headers name.
 
 **AWS roles**: each role attached to the step or to the workflow's base list is a
 named profile in `~/.aws/config`, holding credentials of an hour at most that the

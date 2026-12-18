@@ -182,11 +182,24 @@ streams, so a slow tool no longer slows Flow's own MCP endpoint (§8, point 6).
        2025-06-18, and a batched `tools/list` would otherwise come back unfiltered.
      - Resources and prompts pass through unchanged. They may describe an action the limit forbids;
        the call that follows is refused.
+     - A request whose method the proxy does not know is refused (`-32601`). It knows the client
+       requests of protocol versions 2025-06-18 to 2026-07-28, any `notifications/` message, and
+       an answer to a request of the server's own. The limit is checked on `tools/call`, so a
+       method the proxy cannot judge, or one a server reads differently from the proxy, would
+       otherwise reach the server unchecked. A method a later protocol adds is refused until the
+       proxy lists it.
      - Everything else passes through unchanged.
   5. forwards to the server with the server's headers and only the protocol headers of the agent's
      own, refusing to dial a private or special address after the name is resolved, and streams
      the answer back event by event. `GET` streams pass, so server notifications, progress and
-     elicitation reach the agent.
+     elicitation reach the agent. A post goes out as `Content-Type: application/json` whatever
+     charset the agent named: a server that honours the charset, as Express's JSON parser does,
+     would otherwise decode other text than the proxy checked (under UTF-7, `tools+AC8-call` is
+     `tools/call`).
+- **A credential the agent cannot read.** A `config_item:NAME` reference in a proxied server's
+  headers does not make the item readable with `get_config_item`, and the context file does not
+  name it: Rails fills the header in for the proxy (`SessionConfigResolver#agent_readable_config_item_ids`
+  leaves such items out). An item the step or the workflow also attaches stays readable.
 - **The legacy SSE transport** passes too. The proxy rewrites the stream's `endpoint` event to its
   own `<server id>/messages` address and refuses an endpoint on another origin, which would get the
   agent's session key. A limit is not offered on this transport: a refused call could not be
@@ -285,8 +298,9 @@ options are on record, and neither is in the first release:
    (`SessionConfigResolver#resolve_config_item_ids`): the step's config item list, the workflow's
    list, `inherit_all_project_resources` (which brings every project config item), and a
    `config_item:NAME` reference in the headers of an MCP server the step has. Once an item is
-   attached, the agent can read it with `get_config_item`. The tool looks its items up by name in
-   the project, so it needs none of those attachments to work, but nothing prevents one either.
+   attached, the agent can read it with `get_config_item`, except one that only a server the MCP
+   proxy carries references (§4.2). The tool looks its items up by name in the project, so it needs
+   none of those attachments to work, but nothing prevents one either.
 
 ## 6. Experiments (not in the first release)
 
@@ -306,7 +320,7 @@ All three are one idea: observe first, then enforce.
 | Risk | What answers it |
 |---|---|
 | The agent reads its MCP config, finds the token, and calls the API from a script. | For a proxied server, there is no token in the container (§4.2). A stdio server keeps its credential in the container and cannot be limited at all (§3). |
-| The agent reaches the same account another way: another MCP server on the step, a config item holding a token, or a workflow with `inherit_all_project_resources`. | Not answered. A limit covers one server. The author has to keep everything else the step gets narrow (§9). |
+| The agent reaches the same account another way: another MCP server on the step, a config item holding a token, or a workflow with `inherit_all_project_resources`. | In part. The item a proxied server's own headers name is not readable by the agent (§4.2). Otherwise a limit covers one server, and the author has to keep everything else the step gets narrow (§9). |
 | The limit is too loose. On HubSpot, allowing `manage_crm_objects` allows every CRM write, and nothing can undo a bad write. | The picker shows names and the server's own descriptions, with no read-only promise. For HubSpot the narrow write path is a custom tool (§5). Flow offers no rollback. |
 | A Flow change breaks the limit and nobody notices. A list write or a copy path drops the limit, and the step becomes unlimited. | `replace!` and every copy path carry the limit, with a test that fails when one loses it (§4.1). The proxy is the only path to the server, and a limit it cannot read refuses. |
 | Flow starts enforcing limits on stdio servers, where the server is code inside the container, not HTTP, and its behaviour is unknown. | Out of scope (§3). The gear is not offered for stdio servers. |
@@ -317,7 +331,7 @@ All three are one idea: observe first, then enforce.
 | Every remote MCP call now depends on the proxy: when it is down, no session reaches any remote server. | Several replicas behind a Service, a readiness probe that fails while draining, and a drain that lets open requests finish. |
 | A session that ends, or a credential that is revoked, still passes for up to the authorization cache's 15 seconds. | Accepted for the load it saves Rails (§8, point 8). `MCP_PROXY_AUTH_CACHE_TTL=0` asks Rails on every call. |
 | Remote servers now see the cluster's egress address, not the runner's, for runner sessions. A server that admits only a customer's own addresses refuses them. | Accepted with the runner traffic above. |
-| A future protocol method could call a tool without `tools/call`. | Not answered. The proxy refuses only `tools/call`; a new method passes until the proxy learns it. |
+| A future protocol method could call a tool without `tools/call`. | A limited server is sent only the methods the proxy knows (§4.2); a new method is refused until it is listed. |
 | The agent CLI brings MCP servers from the user's own account: Claude Code syncs the account's claude.ai plugins, with their remote MCP servers, into the container. | Not answered. Flow does not control them; no token for them was found in the container. |
 | An agent that prints its MCP config puts the session key in its output. | The key lives as long as the session and reaches only what the limit allows, as the `aixle-tools` key does today. |
 

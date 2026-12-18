@@ -230,6 +230,10 @@ func (p *Proxy) handle(w http.ResponseWriter, r *http.Request, auth *Authorizati
 			return p.limited(w, legacy, idOf(body), -32600, "The request is not a JSON-RPC message this server accepts.", "", "")
 		}
 		out.rpc, out.tool = c.method, c.tool
+		if !c.known() {
+			return p.limited(w, legacy, rpcID(c.id), -32601,
+				fmt.Sprintf("Flow does not pass `%s` to a limited MCP server.", truncate(c.method, 64)), c.method, "")
+		}
 		if c.method == "tools/call" && !lim[c.tool] {
 			return p.refuseTool(w, legacy, c, auth.ServerName)
 		}
@@ -314,6 +318,13 @@ func (p *Proxy) forward(w http.ResponseWriter, r *http.Request, auth *Authorizat
 	}
 	if _, ok := outbound.Header["User-Agent"]; !ok {
 		outbound.Header["User-Agent"] = []string{""}
+	}
+	// MCP messages are UTF-8, and that is how the proxy read the body. A charset the
+	// agent names would have a server that honours it, as Express's JSON parser does,
+	// decode other text than the proxy checked: under UTF-7, `tools+AC8-call` is
+	// `tools/call`.
+	if r.Method == http.MethodPost {
+		outbound.Header.Set("Content-Type", "application/json")
 	}
 	outbound.Header.Set("Accept-Encoding", "identity")
 	for name, value := range auth.Headers {

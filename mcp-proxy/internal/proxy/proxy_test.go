@@ -278,6 +278,67 @@ func TestLimitedServerRefusesWhatItCannotReadExactly(t *testing.T) {
 	}
 }
 
+func TestServerIsSentJSONWhateverCharsetTheAgentNames(t *testing.T) {
+	for name, auth := range map[string]Authorization{"limited": limitedAuth("search_issues"), "unlimited": {}} {
+		t.Run(name, func(t *testing.T) {
+			var contentType string
+			h := newHarness(t, auth, func(w http.ResponseWriter, r *http.Request) {
+				contentType = r.Header.Get("Content-Type")
+				w.Header().Set("Content-Type", "application/json")
+				io.WriteString(w, toolsList)
+			})
+
+			resp := h.post(t, "/mcp/proxy/7", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`,
+				map[string]string{"Content-Type": "application/json; charset=utf-7"})
+
+			if resp.StatusCode != http.StatusOK || h.hits.Load() != 1 {
+				t.Fatalf("status %d, hits %d", resp.StatusCode, h.hits.Load())
+			}
+			if contentType != "application/json" {
+				t.Errorf("the server was sent Content-Type %q", contentType)
+			}
+		})
+	}
+}
+
+func TestLimitedServerIsSentOnlyMethodsTheProtocolDefines(t *testing.T) {
+	refused := map[string]string{
+		"utf-7 spelling":             `{"jsonrpc":"2.0","id":9,"method":"tools+AC8-call","params":{"name":"update_issue"}}`,
+		"other case":                 `{"jsonrpc":"2.0","id":9,"method":"Tools/Call","params":{"name":"update_issue"}}`,
+		"unknown":                    `{"jsonrpc":"2.0","id":9,"method":"tools/run","params":{"name":"update_issue"}}`,
+		"empty method":               `{"jsonrpc":"2.0","id":9,"method":"","result":{}}`,
+		"neither request nor answer": `{"jsonrpc":"2.0","id":9,"params":{"name":"update_issue"}}`,
+	}
+	for name, body := range refused {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, limitedAuth("search_issues"), func(http.ResponseWriter, *http.Request) {
+				t.Error("the server was asked")
+			})
+			text := readBody(t, h.post(t, "/mcp/proxy/7", body, nil))
+			if !strings.Contains(text, `"code":-32601`) {
+				t.Errorf("answer %s", text)
+			}
+		})
+	}
+
+	passed := map[string]string{
+		"request":       `{"jsonrpc":"2.0","id":1,"method":"resources/list"}`,
+		"notification":  `{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+		"answer":        `{"jsonrpc":"2.0","id":"s1","result":{"action":"decline"}}`,
+		"failed answer": `{"jsonrpc":"2.0","id":"s1","error":{"code":-1,"message":"no"}}`,
+	}
+	for name, body := range passed {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, limitedAuth("search_issues"), func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusAccepted)
+			})
+			if resp := h.post(t, "/mcp/proxy/7", body, nil); resp.StatusCode != http.StatusAccepted || h.hits.Load() != 1 {
+				t.Errorf("status %d, hits %d", resp.StatusCode, h.hits.Load())
+			}
+		})
+	}
+}
+
 func TestRailsRefusalReachesTheAgentAsJSONRPC(t *testing.T) {
 	h := newHarness(t, Authorization{}, func(http.ResponseWriter, *http.Request) { t.Error("the server was asked") })
 

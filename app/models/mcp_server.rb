@@ -169,6 +169,13 @@ class MCPServer < ApplicationRecord
     (headers.values + env.values).flat_map { |value| value.to_s.scan(CONFIG_ITEM_REFERENCE).flatten }.uniq.sort
   end
 
+  # A remote server goes through the MCP proxy wherever one is deployed
+  # (docs/design/mcp-step-tool-allowlist.md §4.2): its credential stays with Flow and
+  # never enters the container.
+  def proxied?
+    !transport_stdio? && url.present? && ContainerRuntime::CallbackUrls.hosted(:mcp_proxy).present?
+  end
+
   def self.purge_plaintext_secrets!
     purged = 0
     find_each do |server|

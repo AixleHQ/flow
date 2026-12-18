@@ -498,6 +498,34 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
     assert_includes Sessions::SecretRedactor.secret_values_for(session), referenced.decrypted_value
   end
 
+  test "an item only a proxied server references stays with Flow, out of the agent's reach" do
+    Settings.mcp.stubs(:proxy_url).returns("http://mcp-proxy:8080/mcp/proxy")
+    remote_token = create(:config_item, :secret, scope: @project, name: "REMOTE_TOKEN")
+    local_token = create(:config_item, :secret, scope: @project, name: "LOCAL_TOKEN")
+    remote = create(:mcp_server, :custom, transport: "http", url: "https://tracker.example.com/mcp", scope: @project,
+                                          headers: { "Authorization" => "Bearer config_item:REMOTE_TOKEN" })
+    local = create(:mcp_server, :custom, :stdio_transport, scope: @project, command: "npx",
+                                                           args: [ "-y", "local-mcp-server@1.4.0" ],
+                                                           env: { "TOKEN" => "config_item:LOCAL_TOKEN" })
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, mcp_servers: [ remote, local ])
+
+    resolver = SessionConfigResolver.new(session)
+
+    assert_equal [ local_token.id, remote_token.id ].sort, resolver.resolve_config_item_ids.sort
+    assert_equal [ local_token.id ], resolver.agent_readable_config_item_ids
+    assert_equal [ local_token.id ], SessionConfigResolver.resolve(session)[:config_item_ids]
+  end
+
+  test "without an MCP proxy the agent may read what a remote server references" do
+    Settings.mcp.stubs(:proxy_url).returns("")
+    token = create(:config_item, :secret, scope: @project, name: "REMOTE_TOKEN")
+    remote = create(:mcp_server, :custom, transport: "http", url: "https://tracker.example.com/mcp", scope: @project,
+                                          headers: { "Authorization" => "Bearer config_item:REMOTE_TOKEN" })
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, mcp_servers: [ remote ])
+
+    assert_equal [ token.id ], SessionConfigResolver.new(session).agent_readable_config_item_ids
+  end
+
   test "config item breakdown records which level supplied each item" do
     base = create(:config_item, scope: @project, name: "BASE_KEY")
     step_item = create(:config_item, scope: @project, name: "STEP_KEY")

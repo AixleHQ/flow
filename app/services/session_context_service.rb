@@ -845,7 +845,7 @@ class SessionContextService
   end
 
   def resolve_server_secrets(server, effective_items, delivered: nil)
-    return proxied_server(server) if proxied?(server)
+    return proxied_server(server) if server.proxied?
 
     if MCP::ToolLimit.limited?(session, server)
       Rails.logger.warn("[SessionContext] MCPServer #{server.id} has a tool limit and no MCP proxy is configured; left out")
@@ -880,13 +880,6 @@ class SessionContextService
     end
 
     OpenStruct.new(attrs)
-  end
-
-  # Every remote server goes through the MCP proxy where one is deployed
-  # (Settings.mcp.proxy_url; docs/design/mcp-step-tool-allowlist.md §4.2), so its
-  # credential never enters the container and its tool limit, if any, holds.
-  def proxied?(server)
-    !server.transport_stdio? && server.url.present? && ContainerRuntime::CallbackUrls.hosted(:mcp_proxy).present?
   end
 
   # The server keeps its name and transport, so the agent's tool names and

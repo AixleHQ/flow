@@ -293,10 +293,13 @@ one place, and rotating it needs no edit to the server.
 - Values are encrypted at rest. The UI, the admin panel and the MCP tools show
   which keys are set, never their values.
 - A referenced Config Item is attached to every session the server is attached
-  to. Its value reaches the container only inside that server's config, each
-  delivery is recorded in the item's access log (`config_item_accesses`,
-  channel `mcp_config`), and the value is redacted from the session's logs like
-  any other session secret.
+  to. For a remote server reached through Flow's MCP proxy, the proxy adds the
+  value to each request, and the value never reaches the container: the agent
+  cannot read the item with `get_config_item` unless it is attached to the step
+  or the workflow too. For any other server the value reaches the container only
+  inside that server's config, each delivery is recorded in the item's access
+  log (`config_item_accesses`, channel `mcp_config`), and the value is redacted
+  from the session's logs like any other session secret.
 - Values belong to the address they were entered for. Changing a server's
   origin (`http`/`sse`) or its command line (`stdio`) clears every stored
   header and env value and disconnects its OAuth connections — enter them
@@ -332,7 +335,10 @@ server to some of its tools, for example only the tools that read. Flow
 enforces the limit: each session reaches its remote servers through Flow's MCP
 proxy, which leaves the other tools out of the agent's tool list and refuses a
 call to one of them. The agent never holds the server's credential, so it has no
-other way to reach the server.
+other way to reach the server: a config item the server's headers name is filled
+in by the proxy, and the agent cannot read it with `get_config_item`. Attach that
+item to the step or the workflow as well only if the step needs it for something
+else: the agent can then read it, and use it to reach the server around the limit.
 
 - Each server under **MCP Servers** has a row that says what it may call: in
   the step editor, on the workflow's **Base Resources**, and in a new session.

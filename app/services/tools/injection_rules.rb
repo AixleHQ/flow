@@ -18,7 +18,7 @@ module Tools
       # Resolved through SessionConfigResolver so a workflow step sees the items
       # its workflow/step named, not just the (empty) session association.
       config_items_attached: lambda { |ctx|
-        ctx.session.present? && SessionConfigResolver.new(ctx.session).resolve_config_item_ids.any?
+        ctx.session.present? && SessionConfigResolver.new(ctx.session).agent_readable_config_item_ids.any?
       },
       # page_reply — how a page's agent answers (docs/design/interactive-pages.md §6.5).
       page_agent: ->(ctx) { ctx.session&.page_agent? || false },

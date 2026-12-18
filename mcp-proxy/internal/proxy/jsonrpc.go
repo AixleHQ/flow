@@ -27,6 +27,9 @@ type call struct {
 	id     json.RawMessage
 	method string
 	tool   string
+	// answer says the message has no method and carries a result or an error: the
+	// client's answer to a request the server sent it.
+	answer bool
 	// body is the message as the proxy forwards it: re-encoded from what it read, so the
 	// server parses exactly the keys the proxy checked.
 	body []byte
@@ -42,9 +45,37 @@ var (
 // server that decodes into Go structs. A message where one of them is spelled another
 // way would be read one way here and another way there, so it is refused.
 var (
-	messageKeys = []string{"jsonrpc", "id", "method", "params"}
+	messageKeys = []string{"jsonrpc", "id", "method", "params", "result", "error"}
 	paramKeys   = []string{"name", "arguments", "_meta", "task"}
 )
+
+// clientMethods are the requests a client sends a server in the protocol versions
+// 2025-06-18 to 2026-07-28. A limited server is sent no other request: the limit is
+// checked on `tools/call` alone, so a method the proxy does not know is one it cannot
+// judge, and a server that reads a method name differently from the proxy would
+// otherwise get a call the proxy never saw. A method a later protocol adds is refused
+// until it is listed here.
+var clientMethods = map[string]bool{
+	"initialize": true, "ping": true, "server/discover": true, "logging/setLevel": true,
+	"tools/list": true, "tools/call": true,
+	"resources/list": true, "resources/templates/list": true, "resources/read": true,
+	"resources/subscribe": true, "resources/unsubscribe": true, "subscriptions/listen": true,
+	"prompts/list": true, "prompts/get": true, "completion/complete": true,
+	"tasks/get": true, "tasks/result": true, "tasks/list": true, "tasks/cancel": true, "tasks/update": true,
+}
+
+// known says whether a limited server may be sent the message: a request the protocol
+// defines, a notification, or an answer to the server's own request.
+func (c call) known() bool {
+	switch {
+	case c.method == "":
+		return c.answer
+	case strings.HasPrefix(c.method, "notifications/"):
+		return true
+	default:
+		return clientMethods[c.method]
+	}
+}
 
 // readCall reads the body of a POST to a limited server. It refuses a batch (MCP dropped
 // batching in protocol 2025-06-18, and an answer to a batched tools/list would pass
@@ -67,6 +98,10 @@ func readCall(body []byte) (call, error) {
 		if err := json.Unmarshal(raw, &c.method); err != nil {
 			return call{}, errNotObject
 		}
+	} else {
+		_, result := msg["result"]
+		_, failure := msg["error"]
+		c.answer = result || failure
 	}
 	if c.method == "tools/call" {
 		var params map[string]json.RawMessage
