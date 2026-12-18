@@ -23,6 +23,14 @@ export interface UsageDay {
   sessionsSucceeded: number;
   sessionsFailed: number;
   billingClass: BillingClass;
+  /**
+   * Our copy where we host only. What the meter sent each provider, from its
+   * ledger, and the worker-seconds of the day's trial and managed hours.
+   */
+  billedStripeSeconds?: number;
+  billedAwsSeconds?: number;
+  trialSeconds?: number;
+  managedSeconds?: number;
 }
 
 // Billing::AccountClassification: how each company stands now, whatever period is shown.
@@ -85,6 +93,8 @@ export interface DashboardData {
   snapshot: Snapshot;
   /** An agency's copy only. */
   agencyCosts?: AgencyCost[];
+  /** Our copy where we host only: the list price, in US dollars, that billable and managed hours are priced at. */
+  pricing?: { workerHourRate: number };
 }
 
 // What Admin::DashboardCompaniesController returns for one company over the

@@ -13,7 +13,7 @@ import {
   type Workers,
 } from './aggregate';
 import classes from './Dashboard.module.css';
-import { formatAverageWorkers, formatCount, formatHours, formatPercent } from './format';
+import { formatAverageWorkers, formatCount, formatHours, formatMoney, formatPercent, showsHours } from './format';
 import type { AccountStatus, AccountType, BillingMethod, DashboardVariant, Snapshot } from './types';
 
 interface Account {
@@ -45,17 +45,21 @@ interface Props {
    * tile unsplit.
    */
   channelWorkers: ByChannel<Workers | null> | null;
+  /** Where the report prices what we bill: the Worker hours tile then names its billing split. */
+  billing: boolean;
 }
 
 interface TileProps {
   label: string;
   value: string;
   delta?: { field: ChangeField; current: number; previous: number | null | undefined };
+  /** The figure by who invoices it: Stripe and AWS Marketplace. */
+  providers?: string;
   channels?: ByChannel<string>;
   children?: ReactNode;
 }
 
-function Tile({ label, value, delta, channels, children }: TileProps) {
+function Tile({ label, value, delta, providers, channels, children }: TileProps) {
   const change = delta ? deltaOf(delta.field, delta.current, delta.previous ?? null) : null;
   const tone = change && change.tone !== 'neutral' ? classes[change.tone] : '';
   return (
@@ -64,6 +68,7 @@ function Tile({ label, value, delta, channels, children }: TileProps) {
       <p className={classes.tileValue}>{value}</p>
       {change && <p className={`${classes.delta} ${tone}`}>{change.text}</p>}
       {children && <p className={classes.tileNote}>{children}</p>}
+      {providers && <p className={classes.tileChannels}>{providers}</p>}
       {channels && (
         <p className={classes.tileChannels}>{`Direct ${channels.direct} · Agencies ${channels.agencies}`}</p>
       )}
@@ -142,6 +147,7 @@ export default function Tiles({
   workers,
   previousWorkers,
   channelWorkers,
+  billing,
 }: Props) {
   const ours = variant === 'platform';
   const everyCompany = ours ? 'all companies' : 'all clients';
@@ -225,7 +231,16 @@ export default function Tiles({
         }
         channels={splitOf((row) => row.workerHours, formatHours)}
       >
-        capacity offered by worker limits
+        {ours && billing && totals ? (
+          <>
+            {`${formatHours(totals.billableHours)} billable · ${formatHours(totals.trialHours)} trial · ${formatHours(totals.managedHours)} managed`}
+            {showsHours(totals.notBilledHours) && (
+              <span className={classes.bad}> · {formatHours(totals.notBilledHours)} not billed</span>
+            )}
+          </>
+        ) : (
+          'capacity offered by worker limits'
+        )}
       </Tile>
       <Tile
         label="Busy hours"
@@ -264,6 +279,57 @@ export default function Tiles({
           model cost of the sessions your people ran
         </Tile>
       )}
+    </div>
+  );
+}
+
+interface BillingProps {
+  rows: TenantSummary[];
+  totals: Totals;
+  previous: Totals | null;
+  /** The list price, in US dollars, of one worker-hour. */
+  workerHourRate: number;
+  /** Whether a company in the report came through an agency, which splits the tiles as the others are. */
+  splitByChannel: boolean;
+}
+
+/** Ours, where we host: what the period billed, what that is worth, and what we gave away. */
+export function BillingTiles({ rows, totals, previous, workerHourRate, splitByChannel }: BillingProps) {
+  const rowsByChannel = splitByChannel ? byChannel(rows) : null;
+  const splitOf = (pick: (row: TenantSummary) => number, format: (value: number) => string) =>
+    rowsByChannel
+      ? { direct: format(sumOf(rowsByChannel.direct, pick)), agencies: format(sumOf(rowsByChannel.agencies, pick)) }
+      : undefined;
+  const money = (hours: number) => formatMoney(hours * workerHourRate);
+
+  return (
+    <div className={`${classes.tiles} ${classes.summaryTiles}`} role="group" aria-label="Billing">
+      <Tile
+        label="Billable hours"
+        value={formatHours(totals.billableHours)}
+        delta={{ field: 'billableHours', current: totals.billableHours, previous: previous?.billableHours }}
+        providers={`Stripe ${formatHours(totals.stripeHours)} · AWS ${formatHours(totals.awsHours)}`}
+        channels={splitOf((row) => row.billableHours, formatHours)}
+      >
+        sent to Stripe and AWS Marketplace
+      </Tile>
+      <Tile
+        label="Expected revenue"
+        value={formatMoney(totals.expectedRevenue)}
+        delta={{ field: 'expectedRevenue', current: totals.expectedRevenue, previous: previous?.expectedRevenue }}
+        providers={`Stripe ${money(totals.stripeHours)} · AWS ${money(totals.awsHours)}`}
+        channels={splitOf((row) => row.expectedRevenue, formatMoney)}
+      >
+        {`gross, at ${formatMoney(workerHourRate)} a worker-hour`}
+      </Tile>
+      <Tile
+        label="Managed cost"
+        value={formatMoney(totals.managedCost)}
+        delta={{ field: 'managedCost', current: totals.managedCost, previous: previous?.managedCost }}
+        channels={splitOf((row) => row.managedCost, formatMoney)}
+      >
+        {`${formatHours(totals.managedHours)} managed hours at list price`}
+      </Tile>
     </div>
   );
 }

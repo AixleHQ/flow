@@ -526,6 +526,11 @@
   color: var(--app-danger-fg);
 }
 
+.root .unbilled {
+  color: var(--app-danger-fg);
+  font-weight: 500;
+}
+
 .root .utilization {
   display: inline-flex;
   align-items: center;

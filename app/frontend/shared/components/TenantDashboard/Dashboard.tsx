@@ -38,11 +38,13 @@ import {
   channelLabel,
   formatCount,
   formatHours,
+  formatMoney,
   formatPercent,
   formatWait,
+  showsHours,
   formatWorkers,
 } from './format';
-import Tiles from './Tiles';
+import Tiles, { BillingTiles } from './Tiles';
 import type { AccountSegment, BillingClass, DashboardData, DashboardPaths, DashboardVariant, Snapshot } from './types';
 import { DEFAULT_SORT, searchOfView, viewFromSearch, type Sort, type SortKey } from './urlState';
 import { useTenantP95 } from './useTenantP95';
@@ -117,7 +119,7 @@ interface Column {
   label: string;
   cell: (row: TenantSummary, context: CellContext) => ReactNode;
   numeric?: boolean;
-  total?: keyof Totals;
+  total?: Extract<keyof Totals, DeltaField>;
 }
 
 const deltaCell = (field: DeltaField, value: number | null, previous: number | null | undefined) => {
@@ -125,6 +127,18 @@ const deltaCell = (field: DeltaField, value: number | null, previous: number | n
   const tone = change && change.tone !== 'neutral' ? classes[change.tone] : '';
   return <span className={`${classes.delta} ${tone}`}>{change?.text ?? '—'}</span>;
 };
+
+const valueCell = (
+  field: 'billableHours' | 'trialHours' | 'managedHours' | 'expectedRevenue' | 'managedCost',
+  format: (value: number) => string,
+  row: TenantSummary,
+  previous: TenantSummary | undefined,
+) => (
+  <>
+    {format(row[field])}
+    {deltaCell(field, row[field], previous?.[field])}
+  </>
+);
 
 const COLUMNS: Column[] = [
   { key: 'name', label: 'Company', cell: (row) => row.name },
@@ -194,6 +208,55 @@ const COLUMNS: Column[] = [
         {deltaCell('workerHours', row.workerHours, previous?.workerHours)}
       </>
     ),
+  },
+  {
+    key: 'billableHours',
+    label: 'Billable hours',
+    numeric: true,
+    total: 'billableHours',
+    cell: (row, { previous }) => valueCell('billableHours', formatHours, row, previous),
+  },
+  {
+    key: 'trialHours',
+    label: 'Trial hours',
+    numeric: true,
+    total: 'trialHours',
+    cell: (row, { previous }) => valueCell('trialHours', formatHours, row, previous),
+  },
+  {
+    key: 'managedHours',
+    label: 'Managed hours',
+    numeric: true,
+    total: 'managedHours',
+    cell: (row, { previous }) => valueCell('managedHours', formatHours, row, previous),
+  },
+  {
+    key: 'notBilledHours',
+    label: 'Not billed hours',
+    numeric: true,
+    total: 'notBilledHours',
+    cell: (row, { previous }) => (
+      <>
+        <span className={showsHours(row.notBilledHours) ? classes.unbilled : undefined}>
+          {formatHours(row.notBilledHours)}
+        </span>
+        {deltaCell('notBilledHours', row.notBilledHours, previous?.notBilledHours)}
+      </>
+    ),
+  },
+  {
+    key: 'expectedRevenue',
+    label: 'Expected revenue',
+    numeric: true,
+    total: 'expectedRevenue',
+    cell: (row, { previous }) => valueCell('expectedRevenue', formatMoney, row, previous),
+  },
+  {
+    key: 'managedCost',
+    label: 'Managed cost',
+    numeric: true,
+    total: 'managedCost',
+    cell: (row, { previous }) => valueCell('managedCost', formatMoney, row, previous),
   },
   {
     key: 'busyHours',
@@ -282,12 +345,33 @@ const [COMPANY_COLUMN, ...VALUE_COLUMNS] = COLUMNS;
 
 const PLATFORM_ONLY: SortKey[] = ['accountType', 'billingMethod', 'channel'];
 const AGENCY_ONLY: SortKey[] = ['agencyCostCents'];
+/** Shown where the report prices them: our copy, where we host. */
+const BILLING_ONLY: SortKey[] = [
+  'billableHours',
+  'trialHours',
+  'managedHours',
+  'notBilledHours',
+  'expectedRevenue',
+  'managedCost',
+];
 
-const PLATFORM_VALUE_COLUMNS = VALUE_COLUMNS.filter((column) => !AGENCY_ONLY.includes(column.key));
-const AGENCY_VALUE_COLUMNS = VALUE_COLUMNS.filter((column) => !PLATFORM_ONLY.includes(column.key));
+const hiddenColumns = (variant: DashboardVariant, billing: boolean): SortKey[] => [
+  ...(variant === 'platform' ? AGENCY_ONLY : PLATFORM_ONLY),
+  ...(billing ? [] : BILLING_ONLY),
+];
+
+const HOUR_TOTALS: (keyof Totals)[] = [
+  'workerHours',
+  'billableHours',
+  'trialHours',
+  'managedHours',
+  'notBilledHours',
+  'busyHours',
+];
 
 function formatTotal(field: keyof Totals, value: number) {
-  if (field === 'workerHours' || field === 'busyHours') return formatHours(value);
+  if (HOUR_TOTALS.includes(field)) return formatHours(value);
+  if (field === 'expectedRevenue' || field === 'managedCost') return formatMoney(value);
   if (field === 'agencyCostCents') return formatCostCents(value);
   return formatCount(value);
 }
@@ -336,7 +420,10 @@ export default function Dashboard({
 }: Props) {
   const today = todayOf(now);
   const ours = variant === 'platform';
-  const valueColumns = ours ? PLATFORM_VALUE_COLUMNS : AGENCY_VALUE_COLUMNS;
+  const workerHourRate = ours ? (data.pricing?.workerHourRate ?? null) : null;
+  const billing = workerHourRate !== null;
+  const hidden = hiddenColumns(variant, billing);
+  const valueColumns = VALUE_COLUMNS.filter((column) => !hidden.includes(column.key));
   const channels = useMemo(() => channelChoices(data.tenants), [data.tenants]);
   const defaultSegments = ours ? DEFAULT_SEGMENTS : NO_SEGMENTS;
   const [initial] = useState(() => viewFromSearch(window.location.search, today, defaultSegments));
@@ -344,9 +431,7 @@ export default function Dashboard({
   const [chosenPeriod, setChosenPeriod] = useState<string | null>(initial.period);
   const [custom, setCustom] = useState<DayRange>(initial.custom);
   const [filters, setFilters] = useState<Filters>(() => offeredFilters(initial.filters, variant, channels));
-  const [sort, setSort] = useState<Sort>(() =>
-    (ours ? AGENCY_ONLY : PLATFORM_ONLY).includes(initial.sort.key) ? DEFAULT_SORT : initial.sort,
-  );
+  const [sort, setSort] = useState<Sort>(() => (hidden.includes(initial.sort.key) ? DEFAULT_SORT : initial.sort));
   const [opened, setOpened] = useState<TenantSummary | null>(null);
   const closeDetail = useCallback(() => setOpened(null), []);
 
@@ -381,12 +466,13 @@ export default function Dashboard({
       range = rangeOf(grain, period);
     }
 
-    const rows = summarize(data.days, data.tenants, range, data.agencyCosts);
+    const rate = workerHourRate ?? 0;
+    const rows = summarize(data.days, data.tenants, range, data.agencyCosts, rate);
     const dataStart = rows.reduce((first, row) => (!first || row.firstDay < first ? row.firstDay : first), '');
     const dataEnd =
       grain === 'custom' ? lastDataDay : rows.reduce((last, row) => (row.lastDay > last ? row.lastDay : last), '');
     const comparison = rows.length ? comparisonRange(grain, range, dataEnd) : null;
-    const previous = comparison ? summarize(data.days, data.tenants, comparison, data.agencyCosts) : [];
+    const previous = comparison ? summarize(data.days, data.tenants, comparison, data.agencyCosts, rate) : [];
 
     return {
       periods,
@@ -399,7 +485,7 @@ export default function Dashboard({
       previous,
       previousByTenant: new Map(previous.map((row) => [row.tenantId, row])),
     };
-  }, [data, grain, chosenPeriod, custom, today]);
+  }, [data, grain, chosenPeriod, custom, today, workerHourRate]);
 
   const hasData = data.days.length > 0;
   const currentP95 = useTenantP95(paths.base, hasData ? view.range : null);
@@ -485,18 +571,30 @@ export default function Dashboard({
       };
 
   const tiles = (
-    <Tiles
-      variant={variant}
-      snapshot={data.snapshot}
-      companies={companies}
-      filtered={filtering}
-      rows={filtered}
-      totals={totals}
-      previous={previousTotals}
-      workers={workers}
-      previousWorkers={previousWorkers}
-      channelWorkers={channelWorkers}
-    />
+    <>
+      <Tiles
+        variant={variant}
+        snapshot={data.snapshot}
+        companies={companies}
+        filtered={filtering}
+        rows={filtered}
+        totals={totals}
+        previous={previousTotals}
+        workers={workers}
+        previousWorkers={previousWorkers}
+        channelWorkers={channelWorkers}
+        billing={billing}
+      />
+      {workerHourRate !== null && totals && (
+        <BillingTiles
+          rows={filtered}
+          totals={totals}
+          previous={previousTotals}
+          workerHourRate={workerHourRate}
+          splitByChannel={splitByChannel}
+        />
+      )}
+    </>
   );
 
   if (!data.days.length) {
@@ -713,6 +811,33 @@ export default function Dashboard({
             The capacity a company was offered — its worker limit over time, which is what a paying company is billed
             for. For the time a company has no limit they are its busy hours, so that time shows as fully used.
           </dd>
+          {workerHourRate !== null && (
+            <>
+              <dt>Billable hours</dt>
+              <dd>
+                The hours the meter sent Stripe and AWS Marketplace, read from its ledger: only the time a payer was
+                billed for. AWS rounds each hour down to whole minutes and Stripe a bill down to whole hours, so a bill
+                can come out slightly lower.
+              </dd>
+              <dt>Trial, managed and not billed hours</dt>
+              <dd>
+                The rest of the worker hours, by the billing class of each hour: on a trial, managed by Aixle, or not
+                billed. Not billed is a company running free without being managed, which should never happen, or the
+                part of an hour before a company started paying. With billable hours they add up to the worker hours.
+              </dd>
+              <dt>Expected revenue</dt>
+              <dd>
+                Billable hours at the list price of {formatMoney(workerHourRate)} a worker-hour, gross: what customers
+                are charged, before the AWS Marketplace listing fee. It is what we expect to charge, to set against what
+                Stripe and AWS report; a gap is a reason to look, not an error.
+              </dd>
+              <dt>Managed cost</dt>
+              <dd>
+                Managed hours at the same list price: what the capacity we give away is worth. It is not part of
+                expected revenue.
+              </dd>
+            </>
+          )}
           <dt>Busy hours</dt>
           <dd>The time its workers actually held a session.</dd>
           <dt>Utilization</dt>

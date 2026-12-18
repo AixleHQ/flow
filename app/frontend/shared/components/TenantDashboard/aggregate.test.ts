@@ -196,6 +196,99 @@ describe('summarize', () => {
   });
 });
 
+describe('the billing split', () => {
+  const HOUR = 3600;
+  const companies = [
+    buildTenant({ id: 1, name: 'Acme' }),
+    buildTenant({ id: 2, name: 'Globex', billingMethod: 'saas_aws_marketplace' }),
+    buildTenant({ id: 3, name: 'Carried', accountType: 'managed', billingMethod: null }),
+  ];
+  const range = { start: '2026-10-13', end: '2026-10-14' };
+
+  // Acme ends its trial at noon on the 14th and pays by card; the meter bills it
+  // from 12:30, so the half hour before is offered and billed to nobody.
+  const days = [
+    buildUsageDay({ day: '2026-10-13', billingClass: 'trial', trialSeconds: 96 * HOUR }),
+    buildUsageDay({ day: '2026-10-14', trialSeconds: 48 * HOUR, billedStripeSeconds: 46 * HOUR }),
+    buildUsageDay({ companyId: 2, day: '2026-10-14', billedAwsSeconds: 96 * HOUR }),
+    buildUsageDay({
+      companyId: 3,
+      day: '2026-10-14',
+      billingClass: 'managed',
+      offeredSeconds: 0,
+      unlimitedSeconds: 24 * HOUR,
+      limitMin: null,
+      limitMax: null,
+      managedSeconds: 48 * HOUR,
+    }),
+  ];
+
+  it('splits each tenant by the hours of each class, the parts adding up to its worker hours', () => {
+    const rows = summarize(days, companies, range, [], 5);
+    const byName = new Map(rows.map((row) => [row.name, row]));
+
+    expect(byName.get('Acme')).toMatchObject({
+      workerHours: 192,
+      billableHours: 46,
+      stripeHours: 46,
+      awsHours: 0,
+      trialHours: 144,
+      managedHours: 0,
+      notBilledHours: 2,
+      expectedRevenue: 230,
+      managedCost: 0,
+    });
+    expect(byName.get('Globex')).toMatchObject({ billableHours: 96, awsHours: 96, expectedRevenue: 480 });
+    expect(byName.get('Carried')).toMatchObject({
+      workerHours: 48,
+      billableHours: 0,
+      managedHours: 48,
+      notBilledHours: 0,
+      expectedRevenue: 0,
+      managedCost: 240,
+    });
+    for (const row of rows) {
+      expect(row.billableHours + row.trialHours + row.managedHours + row.notBilledHours).toBeCloseTo(row.workerHours);
+    }
+  });
+
+  it('totals the split, the revenue and the managed cost over every tenant', () => {
+    expect(totalsOf(summarize(days, companies, range, [], 5))).toMatchObject({
+      workerHours: 336,
+      billableHours: 142,
+      stripeHours: 46,
+      awsHours: 96,
+      trialHours: 144,
+      managedHours: 48,
+      notBilledHours: 2,
+      expectedRevenue: 710,
+      managedCost: 240,
+    });
+  });
+
+  it('gives away no more than the ledger left unbilled', () => {
+    const [row] = summarize(
+      [buildUsageDay({ billedStripeSeconds: 90 * HOUR, trialSeconds: 10 * HOUR, managedSeconds: 10 * HOUR })],
+      tenants,
+      { start: '2026-10-14', end: '2026-10-14' },
+    );
+
+    expect(row).toMatchObject({
+      workerHours: 96,
+      billableHours: 90,
+      trialHours: 6,
+      managedHours: 0,
+      notBilledHours: 0,
+    });
+  });
+
+  it('counts every worker hour as not billed in a report that sends no billing', () => {
+    const [row] = summarize([buildUsageDay()], tenants, { start: '2026-10-14', end: '2026-10-14' });
+
+    expect(row).toMatchObject({ billableHours: 0, notBilledHours: 96, expectedRevenue: 0 });
+  });
+});
+
 describe('byChannel', () => {
   it('sets the companies every agency brought apart from those that came directly', () => {
     const rows = summarize(
@@ -272,6 +365,13 @@ describe('deltaOf', () => {
 
   it('gives hours no better direction', () => {
     expect(deltaOf('workerHours', 50, 100)).toEqual({ text: '▼ −50%', tone: 'neutral' });
+  });
+
+  it('marks more billed hours and revenue as better, and more hours billed to nobody as worse', () => {
+    expect(deltaOf('billableHours', 120, 100)).toEqual({ text: '▲ +20%', tone: 'good' });
+    expect(deltaOf('expectedRevenue', 400, 500)).toEqual({ text: '▼ −20%', tone: 'bad' });
+    expect(deltaOf('notBilledHours', 3, 2)).toEqual({ text: '▲ +50%', tone: 'bad' });
+    expect(deltaOf('trialHours', 3, 2)).toEqual({ text: '▲ +50%', tone: 'neutral' });
   });
 
   it('counts workers rather than taking a percentage', () => {

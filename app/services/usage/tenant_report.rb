@@ -30,6 +30,35 @@ module Usage
       billing_class: "(ARRAY_AGG(billing_class ORDER BY period_start DESC))[1]"
     }.freeze
 
+    # The page's worker-seconds of an hour (workerSecondsOf in aggregate.ts), over
+    # the hours of one class: by the hour, not by the day's last class, so a
+    # company that starts paying at noon keeps its morning as trial.
+    CLASS_SECONDS = "COALESCE(ROUND(SUM(offered_seconds + occupied_seconds * LEAST(1.0, unlimited_seconds / 3600.0)) " \
+                    "FILTER (WHERE billing_class = '%<billing_class>s')), 0)::bigint"
+
+    FREE_AGGREGATES = {
+      trial_seconds: format(CLASS_SECONDS, billing_class: "trial"),
+      managed_seconds: format(CLASS_SECONDS, billing_class: "managed")
+    }.freeze
+
+    BILLED_COLUMNS = %i[billed_stripe_seconds billed_aws_seconds].freeze
+
+    LEDGER_ENTRY = "CROSS JOIN LATERAL jsonb_each_text(capacity_meter_reports.breakdown) AS entry(company_id, seconds)"
+
+    # Meter::Stripe skips a company without a Stripe customer, which is the hour
+    # the rollup classes no_customer.
+    PAYING_HOUR = "JOIN company_usage_hours ON company_usage_hours.company_id = entry.company_id::bigint " \
+                  "AND company_usage_hours.period_start = capacity_meter_reports.period_start " \
+                  "AND company_usage_hours.billing_class = 'paying'"
+
+    # AWS's own receipt for the company's licence (Meter::AwsMarketplaceSaas#receipts),
+    # not the rollup's class: an hour delivered once a licence went live can be
+    # classed no_customer from before it did.
+    RECEIPTED = "EXISTS (SELECT 1 FROM marketplace_licenses " \
+                "WHERE marketplace_licenses.company_id = entry.company_id::bigint " \
+                "AND capacity_meter_reports.receipts ->> marketplace_licenses.license_arn " \
+                "NOT IN ('', '#{Billing::Meter::AwsMarketplaceSaas::DISPUTED}'))"
+
     # `agency`: the agency's own dashboard (docs/design/agency-partners.md §8.1) —
     # its clients only, for the days they were attached, without what is ours
     # alone (whether we carry a company, who invoices it, the platform's size).
@@ -48,20 +77,52 @@ module Usage
         measured_through: CompanyUsageHour.maximum(:period_start)&.then { |last| (last + 1.hour).utc.iso8601 },
         snapshot: snapshot
       }
+      report[:pricing] = { worker_hour_rate: Settings.pricing.queue_hourly_rate.to_f } if billing?
       @agency ? report.merge(agency_costs: agency_costs) : report
     end
 
     private
 
+    # What we bill and what we give away: ours alone, and only where we host,
+    # since nobody else's invoice is priced at our list price.
+    def billing? = @agency.nil? && Deployment.saas?
+
     def daily_rows
+      aggregates = billing? ? AGGREGATES.merge(FREE_AGGREGATES) : AGGREGATES
       scope = CompanyUsageHour.where(period_start: @since..)
       scope = scope.where(company_id: @spans.keys) if @spans
-      scope.group(:company_id, DAY)
-                      .order(DAY, :company_id)
-                      .pluck(:company_id, DAY, *AGGREGATES.values.map { |sql| Arel.sql(sql) })
-                      .map do |company_id, day, *values|
-                        { company_id: company_id, day: day.iso8601, **AGGREGATES.keys.zip(values).to_h }
-                      end
+      rows = scope.group(:company_id, DAY)
+                  .order(DAY, :company_id)
+                  .pluck(:company_id, DAY, *aggregates.values.map { |sql| Arel.sql(sql) })
+                  .map do |company_id, day, *values|
+                    { company_id: company_id, day: day.iso8601, **aggregates.keys.zip(values).to_h }
+                  end
+      billing? ? with_billed(rows) : rows
+    end
+
+    def with_billed(rows)
+      billed = billed_seconds
+      rows.map { |row| row.merge(BILLED_COLUMNS.index_with(0), billed.fetch([ row[:company_id], row[:day] ], {})) }
+    end
+
+    # What each provider accepted, from the ledger's share of it
+    # (CapacityMeter#claim) rather than offered seconds: the part of an hour
+    # before a company started paying is offered and never billed.
+    def billed_seconds
+      {
+        billed_stripe_seconds: ledger(Billing::Meter::Stripe).joins(PAYING_HOUR),
+        billed_aws_seconds: ledger(Billing::Meter::AwsMarketplaceSaas).where(RECEIPTED)
+      }.each_with_object({}) do |(column, scope), billed|
+        day = Arel.sql("(date_trunc('day', capacity_meter_reports.period_start))::date")
+        company = Arel.sql("entry.company_id::bigint")
+        scope.group(company, day)
+             .pluck(company, day, Arel.sql("ROUND(SUM(entry.seconds::numeric))::bigint"))
+             .each { |company_id, date, seconds| (billed[[ company_id, date.iso8601 ]] ||= {})[column] = seconds }
+      end
+    end
+
+    def ledger(meter)
+      CapacityMeterReport.where(period_start: @since.., state: "reported", provider: meter.provider).joins(LEDGER_ENTRY)
     end
 
     # The model cost of the sessions the agency's own people ran in each client,
