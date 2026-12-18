@@ -193,6 +193,33 @@ class Versions::WorkflowSnapshotTest < ActiveSupport::TestCase
     assert_equal [ role.id ], @build.reload.aws_oidc_role_ids
   end
 
+  test "pages are recorded, named and restored like the other resource lists" do
+    read, edit = %w[Roadmap Release\ notes].map { |title| create(:page, project: @project, title: title) }
+    Versions.save!(@workflow, actor: @actor) do
+      @workflow.merge_config!("base_page_ids" => [ read.id ], "base_edit_page_ids" => [ edit.id ])
+      @build.update!(page_ids: [ read.id ], edit_page_ids: [ edit.id ])
+    end
+    with_pages = @workflow.latest_version
+
+    assert_equal [ edit.id ], with_pages.snapshot.dig("config", "base_edit_page_ids")
+    assert_equal [ read.id ], with_pages.snapshot["steps"].first["page_ids"]
+    assert_equal [ edit.id ], with_pages.snapshot["steps"].first["edit_page_ids"]
+    assert_equal %w[Release\ notes Roadmap],
+                 Versions::ReferenceNames.for_snapshots([ with_pages.snapshot ], workflow: @workflow)
+                   .fetch("Page").values.pluck(:name).sort
+
+    Versions.save!(@workflow, actor: @actor) do
+      @workflow.merge_config!("base_page_ids" => [], "base_edit_page_ids" => [])
+      @build.update!(page_ids: [], edit_page_ids: [])
+    end
+    Versions.revert!(@workflow, to: with_pages, actor: @actor)
+
+    assert_equal [ read.id ], @workflow.reload.base_page_ids
+    assert_equal [ edit.id ], @workflow.base_edit_page_ids
+    assert_equal [ read.id ], @build.reload.page_ids
+    assert_equal [ edit.id ], @build.edit_page_ids
+  end
+
   test "Google roles are recorded, named and restored like the other resource lists" do
     role = create(:google_role, name: "reports",
                                 integration: create(:integration, :cloud_access, company: @company, project: @project))

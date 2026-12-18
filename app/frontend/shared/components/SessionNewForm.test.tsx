@@ -280,6 +280,43 @@ describe('SessionNewForm', () => {
     fetchSpy.mockRestore();
   });
 
+  it('sends each picked page with the access set on its row', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ data: { id: 'sess-9' } }),
+    } as Response);
+
+    renderAuthedPage(
+      <SessionNewForm
+        {...makeProps({
+          projectId: 3,
+          pages: [
+            { id: 4, name: 'Roadmap' },
+            { id: 5, name: 'Release notes' },
+          ],
+        })}
+      />,
+      { props: authProps(['claude_code']) },
+    );
+
+    await user.click(screen.getByText('Claude Code'));
+    await user.click(screen.getByRole('combobox', { name: 'Add a page' }));
+    await user.click(await screen.findByRole('option', { name: 'Roadmap' }));
+    await user.click(screen.getByRole('combobox', { name: 'Add a page' }));
+    await user.click(await screen.findByRole('option', { name: 'Release notes' }));
+    await user.click(within(screen.getByRole('listitem', { name: 'Release notes' })).getByText('Edit'));
+    await user.click(screen.getByRole('button', { name: /start session/i }));
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+    const [, init] = fetchSpy.mock.calls[0];
+    const sent = JSON.parse(init!.body as string).terminalSession;
+    expect(sent.pageIds).toEqual([4]);
+    expect(sent.editPageIds).toEqual([5]);
+
+    fetchSpy.mockRestore();
+  });
+
   it('preselects the default integrations and sends the ones left selected', async () => {
     const user = userEvent.setup();
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({

@@ -27,7 +27,8 @@ module Versions
         "asset_ids" => "Asset", "repository_ids" => "Repository", "config_item_ids" => "ConfigItem",
         "aws_oidc_role_ids" => "AwsOidcRole", "google_role_ids" => "GoogleRole", "azure_role_ids" => "AzureRole",
         "integration_ids" => "Integration",
-        "tracker_ids" => "ProjectTracker"
+        "tracker_ids" => "ProjectTracker",
+        "page_ids" => "Page", "edit_page_ids" => "Page"
       }.freeze
       # The tool limits on a step's MCP server links, by server id; in a snapshot only
       # when the step has some, and a snapshot without them restores none.
@@ -39,7 +40,8 @@ module Versions
         "base_aws_oidc_role_ids" => "AwsOidcRole", "base_google_role_ids" => "GoogleRole",
         "base_azure_role_ids" => "AzureRole",
         "base_integration_ids" => "Integration",
-        "base_tracker_ids" => "ProjectTracker"
+        "base_tracker_ids" => "ProjectTracker",
+        "base_page_ids" => "Page", "base_edit_page_ids" => "Page"
       }.freeze
 
       class << self
