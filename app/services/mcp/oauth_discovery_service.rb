@@ -315,23 +315,22 @@ module MCP
 
       existing = OauthClient.find_by(source: OauthClient::DISCOVERED_SOURCES, issuer: asm[:issuer])
       if existing
-        return reuse_client(existing, asm) unless redirect_drifted?(existing)
+        return reuse_client(existing, asm) unless stale_client?(existing)
 
-        # The deployment callback host changed since this DCR client was registered
-        # (typically a rotated dev tunnel domain). The redirect_uri is pinned at the
-        # AS per client_id, so every authorize would fail with "invalid redirect_uri"
-        # — and because the client is keyed by issuer (shared across MCP servers), even
-        # a brand-new server pointing at the same AS reuses the poisoned client. Drop
-        # the stale registration (dependent: :destroy clears its now-unusable creds) and
-        # re-register below. In prod Settings.domain is stable, so this never fires.
-        Rails.logger.info("[MCP OAuth] redirect_uri drift for issuer=#{existing.issuer}; re-registering DCR client")
+        # The deployment changed since this client was made (typically a rotated dev
+        # tunnel domain, or a CIMD client from a plain-http stack), so every authorize
+        # with it would fail — and because the client is keyed by issuer (shared across
+        # MCP servers), even a brand-new server pointing at the same AS reuses the
+        # poisoned client. Drop it (dependent: :destroy clears its now-unusable creds)
+        # and register again below. In prod Settings.domain is stable, so this never fires.
+        Rails.logger.info("[MCP OAuth] stale #{existing.source} client for issuer=#{existing.issuer}; registering again")
         existing.destroy!
       end
 
       # Prefer CIMD when the AS supports it: no network round-trip, no registration
       # secret to store, and no per-server DCR row churn — our hosted metadata-doc
       # URL IS the client_id (the AS dereferences it).
-      return persist_cimd_client(asm, prm) if asm[:cimd_supported]
+      return persist_cimd_client(asm, prm) if asm[:cimd_supported] && cimd_client_id
 
       registration_endpoint = asm[:registration_endpoint]
       if registration_endpoint.blank?
@@ -379,12 +378,12 @@ module MCP
       existing
     end
 
-    # True only for a DCR client whose registered redirect_uri no longer matches the
-    # current deployment callback. CIMD clients never drift (their client_id is our
-    # live metadata-doc URL, so the AS reads the current redirect_uris from it), and a
-    # client with no recorded redirect (rows from before drift-tracking) reads as current.
-    def redirect_drifted?(client)
-      return false unless client.source == SOURCE_DCR
+    # A CIMD client is stale when its client_id is not the metadata-doc URL this
+    # deployment would use now. A DCR client is stale when its registered redirect_uri
+    # no longer matches the current callback; one with no recorded redirect (rows from
+    # before drift-tracking) reads as current.
+    def stale_client?(client)
+      return client.client_id != cimd_client_id if client.source == SOURCE_CIMD
 
       registered = [
         client.metadata["redirect_uri"],
@@ -464,7 +463,7 @@ module MCP
     # learn our redirect_uris/grant_types. The client is public (PKCE-only), so no
     # client_secret is stored. (Served by Web::OauthController#client_metadata.)
     def persist_cimd_client(asm, prm)
-      client_id = client_id_metadata_document_url
+      client_id = cimd_client_id
       client = OauthClient.find_or_initialize_by(issuer: asm[:issuer], client_id: client_id)
       client.source = SOURCE_CIMD
       client.authorization_endpoint = asm[:authorization_endpoint]
@@ -478,8 +477,11 @@ module MCP
 
     # Our deployment-wide client-metadata document URL — a stable, public endpoint.
     # This IS the CIMD client_id, so it must match the URL the endpoint is served at.
-    def client_id_metadata_document_url
-      "#{Settings.protocol}://#{Settings.domain}/oauth/client-metadata.json"
+    # nil on a plain-http deployment (local development): the CIMD spec requires an
+    # https client_id, so an AS rejects an http one and only DCR can work there.
+    def cimd_client_id
+      url = "#{Settings.protocol}://#{Settings.domain}/oauth/client-metadata.json"
+      url if url.start_with?("https://")
     end
 
     def persist_dcr_client(asm, prm, registration)
@@ -511,7 +513,7 @@ module MCP
         # The callback we registered THIS client with. The AS pins it, so if the
         # deployment domain later changes (e.g. a rotated dev tunnel) we can detect
         # the drift and re-register instead of reusing a client whose authorize
-        # would fail with "invalid redirect_uri" (see #redirect_drifted?).
+        # would fail with "invalid redirect_uri" (see #stale_client?).
         "redirect_uri" => redirect_uri
       }
     end
