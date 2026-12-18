@@ -437,11 +437,7 @@ describe('Projects/Board/BoardPage', () => {
   it('opens the create-task modal from a column "+" button', async () => {
     renderAuthedPage(<BoardPage />, { props: populatedProps });
 
-    // The add buttons are unnamed ActionIcons (IconPlus); the first column header has one.
-    const addButtons = screen.getAllByRole('button');
-    const plus = addButtons.find((b) => b.querySelector('svg.tabler-icon-plus'));
-    expect(plus).toBeTruthy();
-    await userEvent.click(plus!);
+    await userEvent.click(screen.getByRole('button', { name: 'Add task to Backlog' }));
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('heading', { name: 'Create task' })).toBeInTheDocument();
@@ -2654,9 +2650,7 @@ describe('Projects/Board/BoardPage', () => {
 
     renderAuthedPage(<BoardPage />, { props: populatedProps });
 
-    // Open the modal from the first column's "+" so boardColumnId is pre-filled (Backlog = 100).
-    const plus = screen.getAllByRole('button').find((b) => b.querySelector('svg.tabler-icon-plus'));
-    await userEvent.click(plus!);
+    await userEvent.click(screen.getByRole('button', { name: 'Add task to Backlog' }));
 
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByPlaceholderText('Task title'), 'New task from modal');
@@ -2712,8 +2706,7 @@ describe('Projects/Board/BoardPage', () => {
 
     renderAuthedPage(<BoardPage />, { props: epicProps });
 
-    const plus = screen.getAllByRole('button').find((b) => b.querySelector('svg.tabler-icon-plus'));
-    await userEvent.click(plus!);
+    await userEvent.click(screen.getByRole('button', { name: 'Add task to Backlog' }));
 
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByPlaceholderText('Task title'), 'Child of epic');
@@ -3716,6 +3709,32 @@ describe('Projects/Board/BoardPage', () => {
     });
   });
 
+  describe('New board in the header', () => {
+    const oneBoard = {
+      ...populatedProps,
+      board: buildBoard({ key: 'DEF', name: 'Default' }),
+      boards: [{ key: 'DEF', name: 'Default', tasksCount: 2 }],
+    };
+
+    it('opens the New board dialog with only the new board to name while the project has one board', async () => {
+      renderAuthedPage(<BoardPage />, { props: oneBoard });
+
+      await userEvent.click(screen.getByRole('button', { name: 'New board' }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'New board' });
+      expect(within(dialog).getByRole('textbox', { name: 'Name' })).toHaveValue('');
+      expect(within(dialog).queryByDisplayValue('Default')).not.toBeInTheDocument();
+    });
+
+    it('is not offered to a viewer', () => {
+      renderAuthedPage(<BoardPage />, {
+        props: { ...oneBoard, projectPermissions: { canExecute: false, canManage: false } },
+      });
+
+      expect(screen.queryByRole('button', { name: 'New board' })).not.toBeInTheDocument();
+    });
+  });
+
   it('leaves task fields to the project settings: the toolbar has no Task fields button', () => {
     renderAuthedPage(<BoardPage />, { props: populatedProps });
 
@@ -3828,9 +3847,7 @@ describe('Projects/Board/BoardPage', () => {
       },
     });
 
-    // Open the create panel from the first (automated) column's "+" button.
-    const plus = screen.getAllByRole('button').find((b) => b.querySelector('svg.tabler-icon-plus'));
-    await userEvent.click(plus!);
+    await userEvent.click(screen.getByRole('button', { name: 'Add task to Auto Col' }));
 
     // The automation note appears inside the drawer.
     const drawer = await screen.findByRole('dialog');
@@ -4180,7 +4197,6 @@ describe('Projects/Board/BoardPage', () => {
       await userEvent.click(await screen.findByRole('menuitem', { name: 'New board' }));
 
       expect(await screen.findByRole('dialog', { name: 'New board' })).toBeInTheDocument();
-      expect(screen.queryByRole('textbox', { name: 'Name the current board' })).not.toBeInTheDocument();
     });
 
     it('finds a board by name once there are eight', async () => {
