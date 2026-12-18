@@ -1,7 +1,9 @@
 # Tasks & the Board
 
-**Tasks** in the sidebar opens the project's board. This is where work enters
+**Boards** in the sidebar opens the project's board. This is where work enters
 Flow and where results come back, so most people spend their day here.
+**Tasks**, beside it, lists every task of the project in one table: see
+[The Tasks list](#the-tasks-list).
 
 ## Columns
 
@@ -90,12 +92,47 @@ saved when you leave it, a date or a choice when you pick it, and the card's
 - **Archived** — hidden by default, revealed with the toggle.
 - **Presets** — saved views. Two are built in: **My Work** (only your cards)
   and **All Bugs**. Save your own filter combination as a preset and share it
-  with the team, or keep it to yourself.
+  with the team, or keep it to yourself. Saved views belong to the project:
+  the board and the [Tasks list](#the-tasks-list) offer the same ones.
+
+## The Tasks list
+
+**Tasks** in the sidebar lists every task of the project, whatever board its
+column sits on, the most recently changed first. A row shows the task's
+number, title, **Board › Column**, assignee (a person or a team), type,
+priority, epic, and when it last changed. The place reads *Dev › Code review*;
+a column on two boards reads *Dev, QA › Ready for QA*, and a column on no
+board *Not on any board › Icebox*. The list updates as tasks change, and
+**Load more** at the bottom brings the next page.
+
+Click a row to open the task in the same drawer as on the board, over the
+list. The address gets `?n=` and the task's number, so a copied link opens the
+task.
+
+The filters:
+
+- **Search** — a title, or a number such as `#12`. Press **/** to jump into it.
+- **Board** — one or several boards, and **Not on any board** for the columns
+  no board holds.
+- **Column**, **Type**, **Priority**, **Epic**, **Assignee** (a person or a
+  team) and **Tags**.
+- **Fields** — the [task fields](#task-fields): a text field matches what it
+  contains, any other field its value.
+- **Active**, **Archived** or **All** — archived tasks stay out until you ask
+  for them.
+
+**Presets** are the project's saved views, the same list as on the board.
+**Save current filters** saves the filters as a view, for you or shared with
+the team, and the board offers it too. On a board, a view applies every filter
+except **Board**.
+
+Viewers can read, filter and open every task; saving a view or changing a task
+needs a role that can change the project.
 
 ## Starting work from the board
 
 Binding a column to a workflow is what turns a board into an assembly line.
-Board settings (the toolbar's settings button, or a column's ⋯ menu) is where a
+Board settings (the toolbar's settings button) is where a
 column gets its workflow and whether it fires **automatically** on entry or
 waits for a person to press **Run workflow** on the card.
 

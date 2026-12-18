@@ -5,6 +5,8 @@ module Api
     module Projects
       module Board
         class ViewPresetsController < Board::ApplicationController
+          FILTER_KEYS = %i[assignee_id assignee_team_id epic_id task_type priority search no_board archived].freeze
+
           def index
             presets = current_project.board_view_presets.visible_to(current_user).order(:name)
             render json: presets.map { |p| BoardViewPresetResource.new(p).to_h }
@@ -33,9 +35,9 @@ module Api
             p = params.require(:board_view_preset)
             filters = p[:filters]
             filters = if filters.is_a?(ActionController::Parameters)
-              filters.permit(:assignee_id, :assignee_team_id, :task_type, :priority, :search, :status, tags: [], columns: []).to_h
+              filters.permit(*FILTER_KEYS, tags: [], board_ids: [], column_ids: [], fields: {}).to_h
             else
-              (filters || {}).slice("assignee_id", "assignee_team_id", "task_type", "priority", "search", "status", "tags", "columns")
+              (filters || {}).slice(*FILTER_KEYS.map(&:to_s), "tags", "board_ids", "column_ids", "fields")
             end
             p.permit(:name, :shared).merge(filters: filters)
           end

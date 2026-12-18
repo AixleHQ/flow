@@ -20,6 +20,7 @@ export function TaskFieldInput({
   onBlur,
   disabled = false,
   unstyled = false,
+  placeholder = 'Empty',
 }: {
   field: BoardField;
   value: TaskFieldValue;
@@ -27,9 +28,11 @@ export function TaskFieldInput({
   onBlur?: () => void;
   disabled?: boolean;
   unstyled?: boolean;
+  placeholder?: string;
 }) {
   const common = {
     'aria-label': field.label,
+    placeholder,
     disabled,
     size: 'xs' as const,
     variant: unstyled ? ('unstyled' as const) : undefined,
@@ -41,7 +44,6 @@ export function TaskFieldInput({
       return (
         <NumberInput
           {...common}
-          placeholder="Empty"
           value={value ?? ''}
           onChange={(next) => onChange(next === '' ? null : next)}
           onBlur={onBlur}
@@ -52,7 +54,6 @@ export function TaskFieldInput({
       return (
         <DatePickerInput
           {...common}
-          placeholder="Empty"
           value={typeof value === 'string' ? value : null}
           onChange={(next) => onChange(next || null)}
           valueFormat="MMM D, YYYY"
@@ -63,7 +64,6 @@ export function TaskFieldInput({
       return (
         <Select
           {...common}
-          placeholder="Empty"
           data={field.options}
           value={typeof value === 'string' ? value : null}
           onChange={(next) => onChange(next)}
@@ -74,7 +74,6 @@ export function TaskFieldInput({
       return (
         <Textarea
           {...common}
-          placeholder="Empty"
           value={value == null ? '' : String(value)}
           onChange={(event) => onChange(event.currentTarget.value === '' ? null : event.currentTarget.value)}
           onBlur={onBlur}

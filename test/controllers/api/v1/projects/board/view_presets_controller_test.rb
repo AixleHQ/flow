@@ -17,7 +17,7 @@ module Api
               project: @project,
               user: @user,
               name: "Mine",
-              filters: { "columns" => [ @column.id ] },
+              filters: { "column_ids" => [ @column.id ] },
               shared: false
             )
             sign_in @user
@@ -29,17 +29,21 @@ module Api
             assert_response :success
           end
 
-          test "create returns preset json" do
+          test "create keeps the saved-view filters and drops unknown keys" do
             post :create, params: {
               project_id: @project.id,
               board_view_preset: {
                 name: "New view",
                 shared: false,
-                filters: { "columns" => [ @column.id ] }
+                filters: { "column_ids" => [ @column.id.to_s ], "board_ids" => [ @board.id.to_s ], "no_board" => "true",
+                           "epic_id" => "5", "archived" => "all", "fields" => { "stage" => "beta" }, "status" => "x" }
               }
             }
 
             assert_response :created
+            assert_equal({ "column_ids" => [ @column.id.to_s ], "board_ids" => [ @board.id.to_s ], "no_board" => "true",
+                           "epic_id" => "5", "archived" => "all", "fields" => { "stage" => "beta" } },
+                         BoardViewPreset.find_by!(name: "New view").filters)
           end
 
           test "destroy removes own preset" do

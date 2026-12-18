@@ -93,7 +93,7 @@ Open **http://localhost:4000** and sign in with the seeded user —
 A new project has no board until you pick a layout for it, and no column
 starts a workflow until a trigger binds one to it.
 
-1. Create a project. Its **Tasks** page offers the layouts: pick **Simple Kanban**,
+1. Create a project. Its **Boards** page offers the layouts: pick **Simple Kanban**,
    **Dev Team** or **Full SDLC** with **Use this template**. The layout
    creates columns only.
 2. Create a workflow — **Workflows → New Workflow**, or install one from

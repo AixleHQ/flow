@@ -38,7 +38,7 @@ class Api::V1::Projects::Board::ViewPresetsAuthorizationTest < ActionDispatch::I
   test "create is a project write" do
     assert_project_write(transport: :api) do
       post api_v1_project_view_presets_path(@project),
-           params: { board_view_preset: { name: "Preset via API", filters: { status: "open" } } }, as: :json
+           params: { board_view_preset: { name: "Preset via API", filters: { task_type: "bug" } } }, as: :json
     end
   end
 
@@ -47,7 +47,7 @@ class Api::V1::Projects::Board::ViewPresetsAuthorizationTest < ActionDispatch::I
   test "destroy is a project write" do
     assert_project_write(transport: :api) do |role|
       preset = BoardViewPreset.create!(project: @project, user: user_for(role),
-                                       name: "Disposable #{role}", filters: { "status" => "done" })
+                                       name: "Disposable #{role}", filters: { "task_type" => "bug" })
       delete api_v1_project_view_preset_path(@project, preset)
     end
   end
