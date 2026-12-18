@@ -499,3 +499,63 @@
 .question[data-answered] {
   color: var(--mantine-color-dimmed);
 }
+
+/* Several boards: the switcher in the page title, the key and shared chips. */
+.switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+}
+
+.switcher:hover,
+.switcher[aria-expanded='true'] {
+  background: var(--app-bg-hover);
+}
+
+.keyChip {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 4px;
+  background: var(--app-bg-card);
+  color: var(--app-text-secondary);
+  font-family: var(--app-font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.sharedChip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--app-border-strong);
+  border-radius: 4px;
+  background: var(--app-bg-card);
+  color: var(--app-text-secondary);
+  font-family: var(--app-font-mono);
+  font-size: 10px;
+}
+
+/* A board with columns and no task yet: the columns keep their headers, the empty state sits below. */
+.boardAreaShort {
+  flex: none;
+}
+
+.dangerZone {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--app-danger-fg) 35%, transparent);
+  border-radius: 8px;
+}

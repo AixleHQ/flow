@@ -4,10 +4,11 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
   include BoardTaskDetail
 
   def show
-    board = BoardVisit.latest_board(current_user, current_project.boards) || current_project.boards.first
+    board = params[:board_key] ? keyed_board : last_opened_board
+    return if performed?
 
     if board && (legacy_task = legacy_linked_task)
-      redirect_to company_project_board_path(current_project, n: legacy_task.number)
+      redirect_to board_page_path(board, n: legacy_task.number)
     elsif board
       BoardVisit.record!(current_user, board)
       render_board_page(board)
@@ -17,6 +18,71 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
   end
 
   private
+
+  def last_opened_board
+    BoardVisit.latest_board(current_user, current_project.boards) || current_project.boards.first
+  end
+
+  def keyed_board
+    key = params[:board_key].to_s.upcase
+    board = current_project.boards.find_by(key: key)
+    return board if board
+
+    fallback = last_opened_board
+    if fallback
+      redirect_to board_page_path(fallback), flash: { info: missing_board_notice(key, fallback) }
+    else
+      redirect_to company_project_board_path(current_project)
+    end
+  end
+
+  # A task whose column this board does not hold opens on the board the person
+  # opened last that holds it, else the column's first board, else its own page.
+  def redirect_to_task_home(task)
+    boards = task.board_column.boards
+    home = BoardVisit.latest_board(current_user, boards) || boards.first
+    if home
+      redirect_to board_page_path(home, n: task.number)
+    else
+      redirect_to company_project_task_path(current_project, task.number)
+    end
+  end
+
+  # A one-board project keeps /board in the links it makes.
+  def board_page_path(board, **query)
+    if current_project.boards.one?
+      company_project_board_path(current_project, **query)
+    else
+      company_project_board_by_key_path(current_project, board.key, **query)
+    end
+  end
+
+  def missing_board_notice(key, fallback)
+    deleted = current_project.board_activities.where(event_type: "board_deleted")
+                             .where("metadata ->> 'key' = ?", key).order(created_at: :desc).first
+    if deleted
+      "#{deleted.actor_display_name} deleted #{deleted.metadata['name']}. Its columns and tasks are still in the project."
+    else
+      "There is no board #{key} in this project. Opened #{fallback.name}."
+    end
+  end
+
+  def switcher_boards
+    counts = current_project.board_tasks.active.joins(board_column: :board_column_placements)
+                            .group("board_column_placements.board_id").count
+    current_project.boards.in_order.map do |board|
+      { key: board.key, name: board.name, tasks_count: counts.fetch(board.id, 0) }
+    end
+  end
+
+  # Every column of the project with its boards: the Add column combobox
+  # offers them, and removing one from the board names where it still is.
+  def project_columns
+    current_project.board_columns.in_project_order.with_tasks_count.preload(:boards).map do |column|
+      { id: column.id, name: column.name, tasks_count: column[:tasks_count].to_i,
+        boards: column.boards.map { |board| { key: board.key, name: board.name } } }
+    end
+  end
 
   # Which runs are waiting on a slot is one query for the whole page; asking it
   # per card would put a join behind every ticket on the board.
@@ -34,10 +100,12 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
 
   def render_board_page(board)
     task = params[:n].present? ? find_project_task(params[:n]) : nil
+    return redirect_to_task_home(task) if task && !board.holds?(task.board_column)
 
     render inertia: "Projects/Board/BoardPage", props: {
       board: -> { BoardResource.new(board).to_h },
-      boards: -> { current_project.boards.map { |b| { key: b.key, name: b.name } } },
+      boards: -> { switcher_boards },
+      project_columns: -> { project_columns },
       **board_options_props(board),
       # Only the first page of each column. The column pulls its later pages from
       # Api::V1::Projects::Board::TasksController as it is scrolled, so this payload
@@ -73,6 +141,7 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
     render inertia: "Projects/Board/BoardPage", props: {
       board: nil,
       boards: [],
+      project_columns: [],
       board_presets: -> { BoardPresets.all.map { |p| BoardPresetResource.new(p).to_h } },
       columns: [],
       tasks: [],

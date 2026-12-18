@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
 import { rem } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildBoard } from 'test/factories/board';
@@ -12,7 +13,7 @@ import { buildTaskAsset } from 'test/factories/taskAsset';
 import { buildTaskComment } from 'test/factories/taskComment';
 import { buildTaskStatistics } from 'test/factories/taskStatistics';
 import { buildTaskWorkflowRun } from 'test/factories/taskWorkflowRun';
-import { answerFetch, jsonResponse } from 'test/fetchStub';
+import { answerFetch, jsonResponse, sentBodies } from 'test/fetchStub';
 import { inertiaState } from 'test/inertiaMock';
 import { act, cleanup, fireEvent, renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 import type BoardTask from 'types/generated/BoardTask';
@@ -517,7 +518,7 @@ describe('Projects/Board/BoardPage', () => {
     if (settingsButton) {
       await userEvent.click(settingsButton);
       const dialog = await screen.findByRole('dialog');
-      expect(within(dialog).getByText('Board Settings')).toBeInTheDocument();
+      expect(within(dialog).getByText('Board settings')).toBeInTheDocument();
     }
   });
 
@@ -1284,13 +1285,18 @@ describe('Projects/Board/BoardPage', () => {
       props: {
         ...populatedProps,
         columns: [
-          {
+          buildBoardColumn({
             id: 100,
             name: 'Backlog',
             position: 0,
-            purpose: null,
-            workflowBinding: { id: 1, workflowId: 5, workflowName: 'Implement Feature', triggerMode: 'auto' },
-          },
+            workflowBinding: {
+              id: 1,
+              workflowId: 5,
+              workflowName: 'Implement Feature',
+              triggerMode: 'auto',
+              cooldownSeconds: 0,
+            },
+          }),
           buildBoardColumn({ id: 200, name: 'In Progress', position: 1 }),
         ],
         selectedTask: makeTask({ id: 1, title: 'Wire up authentication', boardColumnId: 100 }),
@@ -1320,13 +1326,18 @@ describe('Projects/Board/BoardPage', () => {
   // Both surfaces only render for a task sitting in an automated column, so every test below
   // needs the same workflow-bound column set.
   const automatedColumns = [
-    {
+    buildBoardColumn({
       id: 100,
       name: 'Backlog',
       position: 0,
-      purpose: null,
-      workflowBinding: { id: 1, workflowId: 5, workflowName: 'Implement Feature', triggerMode: 'auto' },
-    },
+      workflowBinding: {
+        id: 1,
+        workflowId: 5,
+        workflowName: 'Implement Feature',
+        triggerMode: 'auto',
+        cooldownSeconds: 0,
+      },
+    }),
     buildBoardColumn({ id: 200, name: 'In Progress', position: 1 }),
   ];
 
@@ -1986,20 +1997,54 @@ describe('Projects/Board/BoardPage', () => {
     expect(screen.getByTestId('add-column-control')).toHaveAttribute('data-orientation', 'horizontal');
   });
 
-  it('POSTs a new column when the inline add-column control is clicked', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
+  it('creates a column on the open board from the Add column popover', async () => {
+    const calls = answerFetch({
+      'POST /api/v1/projects/7/columns': buildBoardColumn({ id: 300, name: 'Review', position: 2 }),
+    });
 
     renderAuthedPage(<BoardPage />, { props: populatedProps });
 
     await userEvent.click(screen.getByTestId('add-column-control'));
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Add column' }), 'Review');
+    await userEvent.click(await screen.findByRole('option', { name: 'Create column "Review"' }));
 
-    await waitFor(() => {
-      const call = fetchSpy.mock.calls.find(([url]) => url === '/api/v1/projects/7/columns');
-      expect(call).toBeTruthy();
-      expect(JSON.parse((call![1] as RequestInit).body as string).boardColumn.name).toBe('New column');
+    await waitFor(() =>
+      expect(sentBodies(calls, 'POST /api/v1/projects/7/columns')).toEqual([
+        {
+          board: 'DEF',
+          boardColumn: { name: 'Review' },
+        },
+      ]),
+    );
+    expect(await screen.findByRole('region', { name: 'Review' })).toBeInTheDocument();
+  });
+
+  it('puts a column of another board on the open board from the Add column popover', async () => {
+    const calls = answerFetch({
+      'PATCH /api/v1/projects/7/boards/DEF': buildBoard({ version: 1 }),
     });
 
-    fetchSpy.mockRestore();
+    renderAuthedPage(<BoardPage />, {
+      props: {
+        ...populatedProps,
+        projectColumns: [
+          { id: 100, name: 'Backlog', tasksCount: 1, boards: [{ key: 'DEF', name: 'Project Board' }] },
+          { id: 200, name: 'In Progress', tasksCount: 1, boards: [{ key: 'DEF', name: 'Project Board' }] },
+          { id: 500, name: 'Shipped', tasksCount: 3, boards: [{ key: 'OPS', name: 'Ops' }] },
+        ],
+      },
+    });
+
+    await userEvent.click(screen.getByTestId('add-column-control'));
+    await userEvent.type(await screen.findByRole('combobox', { name: 'Add column' }), 'ship');
+    await userEvent.click(await screen.findByRole('option', { name: /^Shipped · on Ops/ }));
+
+    await waitFor(() =>
+      expect(sentBodies(calls, 'PATCH /api/v1/projects/7/boards/DEF')).toEqual([
+        { version: 0, columnIds: [100, 200, 500] },
+      ]),
+    );
+    expect(router.reload).toHaveBeenCalledWith({ only: ['board', 'boards', 'project_columns', 'columns', 'tasks'] });
   });
 
   // Regression for #580: the collapsed column's own drag handle used to be dropped entirely —
@@ -2584,7 +2629,7 @@ describe('Projects/Board/BoardPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Board settings' }));
 
-    expect(await screen.findByRole('heading', { name: 'Board Settings' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Board settings' })).toBeInTheDocument();
   });
 
   it('keeps the board settings gear in the same toolbar group as Activity and Collapse all', () => {
@@ -3387,13 +3432,18 @@ describe('Projects/Board/BoardPage', () => {
       props: {
         ...populatedProps,
         columns: [
-          {
+          buildBoardColumn({
             id: 100,
             name: 'Backlog',
             position: 0,
-            purpose: null,
-            workflowBinding: { id: 1, workflowId: 5, workflowName: 'Implement', triggerMode: 'manual' },
-          },
+            workflowBinding: {
+              id: 1,
+              workflowId: 5,
+              workflowName: 'Implement',
+              triggerMode: 'manual',
+              cooldownSeconds: 0,
+            },
+          }),
           buildBoardColumn({ id: 200, name: 'In Progress', position: 1 }),
         ],
         // No active run → the trigger button is offered.
@@ -3501,6 +3551,61 @@ describe('Projects/Board/BoardPage', () => {
     expect(await screen.findByRole('menuitem', { name: 'Rename' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Collapse' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Delete column' })).toBeInTheDocument();
+  });
+
+  describe('renaming a column in its header', () => {
+    const renameFrom = async (name: string) => {
+      await userEvent.click(screen.getByRole('button', { name: `Column actions for ${name}` }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+      return screen.findByRole('textbox', { name: `Name of ${name}` });
+    };
+
+    it('keeps a refused name in the field with the reason under it, then saves the next one', async () => {
+      const refusal = 'Done already exists on QA. Pick another name.';
+      let answer: Response = jsonResponse({ error: refusal, code: 'name_taken' }, 422);
+      const fetchSpy = answerFetch({ 'PATCH /api/v1/projects/7/columns/200': () => answer });
+      renderAuthedPage(<BoardPage />, { props: populatedProps });
+
+      const field = await renameFrom('In Progress');
+      await userEvent.clear(field);
+      await userEvent.type(field, 'Done{Enter}');
+
+      await waitFor(() => expect(field).toHaveAccessibleDescription(refusal));
+      expect(field).toHaveValue('Done');
+      expect(router.reload).not.toHaveBeenCalled();
+
+      answer = jsonResponse({});
+      await userEvent.clear(field);
+      expect(field).not.toHaveAccessibleDescription(refusal);
+      await userEvent.type(field, 'Doing{Enter}');
+
+      await waitFor(() => expect(router.reload).toHaveBeenCalledWith({ only: ['columns', 'project_columns'] }));
+      expect(screen.queryByRole('textbox', { name: 'Name of In Progress' })).not.toBeInTheDocument();
+      expect(sentBodies(fetchSpy, 'PATCH /api/v1/projects/7/columns/200')).toEqual([
+        { boardColumn: { name: 'Done' } },
+        { boardColumn: { name: 'Doing' } },
+      ]);
+    });
+
+    it('gives up a refused name left as it is', async () => {
+      answerFetch({
+        'PATCH /api/v1/projects/7/columns/200': jsonResponse(
+          { error: 'Done already exists on QA. Pick another name.', code: 'name_taken' },
+          422,
+        ),
+      });
+      renderAuthedPage(<BoardPage />, { props: populatedProps });
+
+      const field = await renameFrom('In Progress');
+      await userEvent.clear(field);
+      await userEvent.type(field, 'Done{Enter}');
+      await waitFor(() => expect(field).toHaveAccessibleDescription(/already exists/));
+      await userEvent.click(screen.getByPlaceholderText('Search tasks'));
+
+      expect(screen.queryByRole('textbox', { name: 'Name of In Progress' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Done already exists on QA. Pick another name.')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Column actions for In Progress' })).toBeInTheDocument();
+    });
   });
 
   describe('deleting a column', () => {
@@ -3616,13 +3721,18 @@ describe('Projects/Board/BoardPage', () => {
       props: {
         ...populatedProps,
         columns: [
-          {
+          buildBoardColumn({
             id: 100,
             name: 'Automated',
             position: 0,
-            purpose: null,
-            workflowBinding: { id: 1, workflowId: 5, workflowName: 'GA4 Report', triggerMode: 'auto' },
-          },
+            workflowBinding: {
+              id: 1,
+              workflowId: 5,
+              workflowName: 'GA4 Report',
+              triggerMode: 'auto',
+              cooldownSeconds: 0,
+            },
+          }),
           buildBoardColumn({ id: 200, name: 'Manual', position: 1 }),
         ],
       },
@@ -3694,13 +3804,18 @@ describe('Projects/Board/BoardPage', () => {
       props: {
         ...populatedProps,
         columns: [
-          {
+          buildBoardColumn({
             id: 100,
             name: 'Auto Col',
             position: 0,
-            purpose: null,
-            workflowBinding: { id: 1, workflowId: 5, workflowName: 'GA4 Report', triggerMode: 'auto' },
-          },
+            workflowBinding: {
+              id: 1,
+              workflowId: 5,
+              workflowName: 'GA4 Report',
+              triggerMode: 'auto',
+              cooldownSeconds: 0,
+            },
+          }),
           buildBoardColumn({ id: 200, name: 'Manual Col', position: 1 }),
         ],
       },
@@ -4003,5 +4118,200 @@ describe('Projects/Board/BoardPage', () => {
     expect(await screen.findByText(/1 skipped/i)).toBeInTheDocument();
 
     fetchSpy.mockRestore();
+  });
+  describe('with several boards', () => {
+    const dev = buildBoard({ key: 'DEV', name: 'Dev', version: 2 });
+    const onDev = [{ key: 'DEV', name: 'Dev' }];
+    const onDevAndQa = [...onDev, { key: 'QA', name: 'QA' }];
+    const devColumns = [
+      buildBoardColumn({ id: 100, name: 'Backlog', position: 0, tasksCount: 1, boards: onDev }),
+      buildBoardColumn({ id: 200, name: 'Code review', position: 1, tasksCount: 4, boards: onDev }),
+      buildBoardColumn({ id: 300, name: 'Ready for QA', position: 2, tasksCount: 0, boards: onDevAndQa }),
+    ];
+    const severalProps = {
+      ...populatedProps,
+      board: dev,
+      boards: [
+        { key: 'DEV', name: 'Dev', tasksCount: 5 },
+        { key: 'QA', name: 'QA', tasksCount: 1 },
+      ],
+      columns: devColumns,
+      projectColumns: devColumns.map(({ id, name, tasksCount, boards }) => ({ id, name, tasksCount, boards })),
+      tasks: [makeTask({ id: 1, number: 11, title: 'Wire up authentication', boardColumnId: 100, position: 0 })],
+    };
+    const viewer = { projectPermissions: { canExecute: false, canManage: false } };
+    const devUrl = '/company/acme/projects/7/board/DEV';
+
+    beforeEach(() => {
+      notifications.clean();
+      sessionStorage.clear();
+      window.history.replaceState(null, '', devUrl);
+    });
+    afterEach(() => window.history.replaceState(null, '', '/'));
+
+    const openColumnMenu = async (name: string) => {
+      await userEvent.click(screen.getByRole('button', { name: `Column actions for ${name}` }));
+      return screen.findByRole('menu');
+    };
+
+    it('switches boards from the title and remembers the one it left', async () => {
+      renderAuthedPage(<BoardPage />, { props: severalProps });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Board: Dev' }));
+      const menu = await screen.findByRole('menu');
+      expect(within(menu).getByRole('menuitem', { name: 'Dev, DEV, 5 tasks' })).toHaveAttribute('aria-current', 'page');
+      await userEvent.click(within(menu).getByRole('menuitem', { name: 'QA, QA, 1 task' }));
+
+      expect(router.visit).toHaveBeenCalledWith('/company/acme/projects/7/board/QA');
+      expect(sessionStorage.getItem('board-history:7')).toBe(JSON.stringify(['DEV']));
+    });
+
+    it('opens New board from the switcher', async () => {
+      renderAuthedPage(<BoardPage />, { props: severalProps });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Board: Dev' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'New board' }));
+
+      expect(await screen.findByRole('dialog', { name: 'New board' })).toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: 'Name the current board' })).not.toBeInTheDocument();
+    });
+
+    it('finds a board by name once there are eight', async () => {
+      const boards = ['Dev', 'QA', 'Ops', 'Design', 'Sales', 'Legal', 'Hiring', 'Support'].map((name) => ({
+        key: name.slice(0, 3).toUpperCase(),
+        name,
+        tasksCount: 0,
+      }));
+      renderAuthedPage(<BoardPage />, { props: { ...severalProps, boards } });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Board: Dev' }));
+      await userEvent.type(await screen.findByRole('textbox', { name: 'Find a board' }), 'sup');
+
+      const menu = screen.getByRole('menu');
+      expect(within(menu).getByRole('menuitem', { name: 'Support, SUP, 0 tasks' })).toBeInTheDocument();
+      expect(within(menu).queryByRole('menuitem', { name: 'Legal, LEG, 0 tasks' })).not.toBeInTheDocument();
+    });
+
+    it('opens the Column map from the toolbar', async () => {
+      renderAuthedPage(<BoardPage />, { props: severalProps });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Column map' }));
+
+      expect(router.visit).toHaveBeenCalledWith('/company/acme/projects/7/board/map');
+    });
+
+    it('marks a column the other boards share', () => {
+      renderAuthedPage(<BoardPage />, { props: severalProps });
+
+      expect(
+        within(screen.getByRole('region', { name: 'Ready for QA' })).getByRole('img', { name: 'Also on QA' }),
+      ).toHaveTextContent('1');
+      expect(
+        within(screen.getByRole('region', { name: 'Backlog' })).queryByRole('img', { name: /^Also on/ }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('removes a column from the board, saying it stays in the project', async () => {
+      const fetchSpy = answerFetch({ 'PATCH /api/v1/projects/7/boards/DEV': buildBoard({ key: 'DEV', version: 3 }) });
+      renderAuthedPage(<BoardPage />, { props: severalProps });
+
+      const menu = await openColumnMenu('Ready for QA');
+      await userEvent.click(within(menu).getByRole('menuitem', { name: 'Remove from board' }));
+
+      expect(await screen.findByText('Removed Ready for QA from Dev. It is still in the project.')).toBeInTheDocument();
+      expect(sentBodies(fetchSpy, 'PATCH /api/v1/projects/7/boards/DEV')).toEqual([
+        { version: 2, columnIds: [100, 200] },
+      ]);
+      expect(screen.queryByRole('region', { name: 'Ready for QA' })).not.toBeInTheDocument();
+    });
+
+    it('says when a removed column is left on no board, with its tasks', async () => {
+      answerFetch({ 'PATCH /api/v1/projects/7/boards/DEV': buildBoard({ key: 'DEV', version: 3 }) });
+      renderAuthedPage(<BoardPage />, { props: severalProps });
+
+      const menu = await openColumnMenu('Code review');
+      await userEvent.click(within(menu).getByRole('menuitem', { name: 'Remove from board' }));
+
+      expect(
+        await screen.findByText(
+          'Removed Code review from Dev. It is not on any board now; its 4 tasks stay in the project.',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('names every board an empty shared column disappears from before deleting it', async () => {
+      renderAuthedPage(<BoardPage />, { props: severalProps });
+
+      const menu = await openColumnMenu('Ready for QA');
+      await userEvent.click(within(menu).getByRole('menuitem', { name: 'Delete column' }));
+
+      expect(
+        await screen.findByText('Delete Ready for QA? It disappears from Dev and QA. This action cannot be undone.'),
+      ).toBeInTheDocument();
+    });
+
+    it('scrolls to and lights up the column a link names, then drops the parameter', async () => {
+      window.history.replaceState(null, '', `${devUrl}?column=200`);
+
+      renderAuthedPage(<BoardPage />, { props: severalProps });
+
+      expect(screen.getByRole('region', { name: 'Code review' })).toHaveAttribute('aria-current', 'location');
+      expect(window.location.search).toBe('');
+      await waitFor(
+        () => expect(screen.getByRole('region', { name: 'Code review' })).not.toHaveAttribute('aria-current'),
+        { timeout: 3000 },
+      );
+    });
+
+    it('opens Board settings from a settings=1 link', async () => {
+      window.history.replaceState(null, '', `${devUrl}?settings=1`);
+
+      renderAuthedPage(<BoardPage />, { props: severalProps });
+
+      expect(await screen.findByRole('dialog', { name: 'Board settings' })).toBeInTheDocument();
+      expect(window.location.search).toBe('');
+    });
+
+    it('leaves Board settings shut for a viewer who follows a settings=1 link', () => {
+      window.history.replaceState(null, '', `${devUrl}?settings=1`);
+
+      renderAuthedPage(<BoardPage />, { props: { ...severalProps, ...viewer } });
+
+      expect(screen.queryByRole('dialog', { name: 'Board settings' })).not.toBeInTheDocument();
+    });
+
+    it('says where to start on a board whose columns hold no task yet', () => {
+      renderAuthedPage(<BoardPage />, {
+        props: {
+          ...severalProps,
+          columns: devColumns.map((c) => ({ ...c, tasksCount: 0 })),
+          tasks: [],
+        },
+      });
+
+      expect(screen.getByText('Dev is ready')).toBeInTheDocument();
+      expect(screen.getByText('Add a task to Backlog, or move one here from another board.')).toBeInTheDocument();
+      expect(screen.getByRole('region', { name: 'Backlog' })).toBeInTheDocument();
+    });
+
+    it('shows a viewer the boards but nothing that changes them', async () => {
+      renderAuthedPage(<BoardPage />, { props: { ...severalProps, ...viewer } });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Board: Dev' }));
+      const switcher = await screen.findByRole('menu');
+      expect(within(switcher).getByRole('menuitem', { name: 'Column map' })).toBeInTheDocument();
+      expect(within(switcher).queryByRole('menuitem', { name: 'New board' })).not.toBeInTheDocument();
+      await userEvent.keyboard('{Escape}');
+
+      expect(screen.queryByTestId('add-column-control')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Add task to Backlog' })).not.toBeInTheDocument();
+
+      const menu = await openColumnMenu('Backlog');
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent),
+      ).toEqual(['Collapse']);
+    });
   });
 });

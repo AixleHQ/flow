@@ -28,6 +28,7 @@ import {
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDebouncedValue } from '@mantine/hooks';
+import { notifications } from '@mantine/notifications';
 import {
   IconActivity,
   IconArrowsMaximize,
@@ -38,10 +39,11 @@ import {
   IconCheckbox,
   IconFlag,
   IconLayoutGrid,
+  IconLayoutKanban,
   IconListDetails,
-  IconPlus,
   IconSearch,
   IconSettings,
+  IconSitemap,
   IconUser,
   IconUsersGroup,
   IconX,
@@ -79,20 +81,30 @@ import {
   triggerWorkflowApiV1ProjectTaskPath,
   apiV1ProjectColumnsPath,
   apiV1ProjectColumnPath,
+  apiV1ProjectKeyedBoardPath,
   reorderApiV1ProjectColumnsPath,
+  companyProjectBoardByKeyPath,
+  companyProjectBoardMapPath,
   companyProjectBoardPath,
 } from 'shared/routes';
 import { ConfirmDeleteModal } from 'shared/ui/ConfirmDeleteModal';
+import { EmptyState } from 'shared/ui/EmptyState';
 import { PageHeader } from 'shared/ui/PageHeader';
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 
 import { ActivityFeedPanel } from './ActivityFeedPanel';
+import { AddColumnControl } from './AddColumnControl';
 import { assigneeFields, assigneeSelectData, parseAssigneeKey, type BoardTeam } from './assignee';
 import { BoardColumn } from './BoardColumn';
+import { rememberBoardLeft } from './boardHistory';
 import styles from './BoardPage.module.css';
 import { BoardPresetPicker } from './BoardPresetPicker';
 import { BoardSettingsDialog } from './BoardSettingsDialog';
+import { BoardSwitcher } from './BoardSwitcher';
+import { andJoin, tasksStay } from './boardText';
+import type { ColumnPick } from './ColumnCombobox';
+import { NewBoardDialog } from './NewBoardDialog';
 import { normalizeTask } from './normalizeTask';
 import { SelectionBar } from './SelectionBar';
 import { TagFilterCombobox } from './TagFilterCombobox';
@@ -100,7 +112,7 @@ import { TaskCardUI } from './TaskCardUI';
 import { TaskDetailSidebar } from './TaskDetailSidebar';
 import { TaskFieldInput } from './TaskFieldInput';
 import { TaskFieldLabel } from './TaskFieldRows';
-import { jsonHeaders, type BoardFilters, type Column, type Task } from './types';
+import { jsonHeaders, type BoardFilters, type BoardRef, type Column, type ProjectColumn, type Task } from './types';
 import { useBoardDnd } from './useBoardDnd';
 import { useBoardTaskPages } from './useBoardTaskPages';
 import { useBulkActions } from './useBulkActions';
@@ -122,7 +134,10 @@ const TASK_DETAIL_PROPS = [
 interface Props {
   project: Project;
   board: Board | null;
+  /** Every board of the project, in creation order. */
   boards?: BoardRef[];
+  /** Every column of the project, on any board or on none. */
+  projectColumns?: ProjectColumn[];
   boardPresets?: BoardPreset[];
   columns: Column[];
   // First page of each column only; the rest arrives through useBoardTaskPages.
@@ -203,11 +218,11 @@ const NO_EPICS: Array<{ id: number; number: number; title: string }> = [];
 const NO_TEAMS: BoardTeam[] = [];
 const NO_FIELDS: BoardField[] = [];
 const NO_BOARDS: BoardRef[] = [];
+const NO_PROJECT_COLUMNS: ProjectColumn[] = [];
 
-interface BoardRef {
-  key: string;
-  name: string;
-}
+const BOARD_LAYOUT_PROPS = ['board', 'boards', 'project_columns', 'columns', 'tasks'];
+
+const LINKED_COLUMN_MS = 2000;
 
 interface ColumnDeletion {
   column: Column;
@@ -224,11 +239,17 @@ const holdsTasks = (column: Column) =>
 const refusedForTasks = (error: unknown): error is ApiError =>
   error instanceof ApiError && (error.body as { code?: unknown } | undefined)?.code === 'column_has_tasks';
 
+const deletePrompt = (column: Column) =>
+  column.boards.length > 1
+    ? `Delete ${column.name}? It disappears from ${andJoin(column.boards.map((b) => b.name))}. This action cannot be undone.`
+    : `Delete ${column.name}? This action cannot be undone.`;
+
 const BoardPage = () => {
   const {
     project,
     board,
     boards = NO_BOARDS,
+    projectColumns = NO_PROJECT_COLUMNS,
     boardPresets,
     columns,
     tasks: serverTasks,
@@ -238,6 +259,7 @@ const BoardPage = () => {
     epics,
     members,
     teams = NO_TEAMS,
+    workflows,
     viewPresets,
     currentUserId,
     cableStream,
@@ -252,6 +274,7 @@ const BoardPage = () => {
     taskBudgetDefaults,
   } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
+  const multi = boards.length > 1;
 
   const [filters, setFilters] = useState<BoardFilters>(EMPTY_FILTERS);
 
@@ -300,12 +323,14 @@ const BoardPage = () => {
     setLocalTasks((prev) => prev.map((t) => (t.id === nextTask.id ? nextTask : t)));
   }, [selectedTaskProp, setLocalTasks]);
 
-  const boardUrl = companyProjectBoardPath(project.id);
+  // A one-board project keeps /board in the links it makes.
+  const boardUrl =
+    board && multi ? companyProjectBoardByKeyPath(project.id, board.key) : companyProjectBoardPath(project.id);
 
   // Agents change cards in quick bursts, one request per change, and every open board reloads on
   // each: a burst is folded into one reload, and a steady stream still reloads every few seconds.
   useInertiaCableStream(cableStream, {
-    only: ['tasks', 'columns', 'recent_activities', 'task_budget_defaults'],
+    only: ['tasks', 'columns', 'recent_activities', 'task_budget_defaults', 'board', 'boards', 'project_columns'],
     enabled: !!board,
     debounceMs: 1000,
     maxWaitMs: 3000,
@@ -322,8 +347,41 @@ const BoardPage = () => {
   const collapsedColumnsStorageKey = board ? `board:${board.id}:collapsedColumns` : null;
   const [collapsedColumns, setCollapsedColumns] = useLocalStorageSet<number>(collapsedColumnsStorageKey, new Set());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [newBoardOpen, setNewBoardOpen] = useState(false);
   const [columnDeletion, setColumnDeletion] = useState<ColumnDeletion | null>(null);
+  const [linkedColumnId, setLinkedColumnId] = useState<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // A save of the board's columns moves its version; the next change names the new one.
+  const [boardVersion, setBoardVersion] = useState(board?.version ?? 0);
+  useEffect(() => {
+    if (board) setBoardVersion(board.version);
+  }, [board, board?.version]);
+
+  // `?column=<id>` (from the Column map) and `?settings=1` act once and then leave the URL.
+  const boardId = board?.id;
+  useEffect(() => {
+    if (boardId === undefined) return;
+    const query = new URLSearchParams(window.location.search);
+    if (!query.has('column') && !query.has('settings')) return;
+    const columnId = Number(query.get('column'));
+    if (columnId) setLinkedColumnId(columnId);
+    if (query.get('settings') === '1' && canExecute) setSettingsOpen(true);
+    query.delete('column');
+    query.delete('settings');
+    const rest = query.toString();
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`,
+    );
+  }, [boardId, canExecute]);
+
+  useEffect(() => {
+    if (linkedColumnId === null) return;
+    const timer = setTimeout(() => setLinkedColumnId(null), LINKED_COLUMN_MS);
+    return () => clearTimeout(timer);
+  }, [linkedColumnId]);
 
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   // Explicit bulk-selection mode. Off by default: the board stays click-to-open / drag until the
@@ -550,6 +608,7 @@ const BoardPage = () => {
     useBoardDnd({
       projectId: project.id,
       enabled: !!board,
+      boardKey: board?.key,
       tasks: localTasks,
       setTasks: setLocalTasks,
       columns: localColumns,
@@ -629,15 +688,60 @@ const BoardPage = () => {
 
   const handleRenameColumn = useCallback(
     async (columnId: number, name: string) => {
-      await apiMutate(apiV1ProjectColumnPath(project.id, columnId), {
-        method: 'PATCH',
-        headers: jsonHeaders,
-        body: JSON.stringify({ boardColumn: { name } }),
-      });
-      router.reload({ only: ['columns'] });
+      try {
+        await apiRequest(apiV1ProjectColumnPath(project.id, columnId), {
+          method: 'PATCH',
+          headers: jsonHeaders,
+          body: JSON.stringify({ boardColumn: { name } }),
+        });
+      } catch (error) {
+        return error instanceof ApiError ? error.message : 'The column was not renamed.';
+      }
+      router.reload({ only: ['columns', 'project_columns'] });
+      return null;
     },
     [project.id],
   );
+
+  // Puts the board's columns in this order; the ones left out leave the board, not the project.
+  const placeColumns = useCallback(
+    async (columnIds: number[]) => {
+      if (!board) return;
+      const updated = await apiRequest<Board>(apiV1ProjectKeyedBoardPath(project.id, board.key), {
+        method: 'PATCH',
+        headers: jsonHeaders,
+        body: JSON.stringify({ version: boardVersion, columnIds }),
+      });
+      setBoardVersion(updated.version);
+    },
+    [board, project.id, boardVersion],
+  );
+
+  const removeFromBoard = async (column: Column) => {
+    if (!board) return;
+    try {
+      await placeColumns(localColumns.filter((c) => c.id !== column.id).map((c) => c.id));
+    } catch (error) {
+      notifyApiFailure(error, 'The column was not removed');
+      return;
+    }
+    setLocalColumns((prev) => prev.filter((c) => c.id !== column.id));
+    const nowhere = column.boards.every((b) => b.key === board.key) && column.tasksCount > 0;
+    notifications.show({
+      message: nowhere
+        ? `Removed ${column.name} from ${board.name}. It is not on any board now; its ${tasksStay(column.tasksCount)} in the project.`
+        : `Removed ${column.name} from ${board.name}. It is still in the project.`,
+    });
+    router.reload({ only: BOARD_LAYOUT_PROPS });
+  };
+
+  const switchBoard = (key: string) => {
+    if (!board || key === board.key) return;
+    rememberBoardLeft(project.id, board.key);
+    router.visit(companyProjectBoardByKeyPath(project.id, key));
+  };
+
+  const openColumnMap = () => router.visit(companyProjectBoardMapPath(project.id));
 
   const handleDeleteColumn = (column: Column) =>
     setColumnDeletion({ column, refusal: column.tasksCount > 0 ? holdsTasks(column) : null, archivedOnly: false });
@@ -660,23 +764,38 @@ const BoardPage = () => {
     router.reload({ only: ['columns', 'tasks'] });
   };
 
-  const handleAddColumnInline = useCallback(async () => {
-    try {
-      // Append the created column straight from the response instead of reloading the
-      // `columns` prop: a reload fired here is an async Inertia partial reload with no
-      // ordering guarantee against another one, so it can race a column-reorder reload
-      // fired moments later (e.g. the user immediately drags the new column) and land
-      // second, clobbering the persisted reorder with this stale, pre-drag order (#580).
-      const created = await apiRequest<Column>(apiV1ProjectColumnsPath(project.id), {
-        method: 'POST',
-        headers: jsonHeaders,
-        body: JSON.stringify({ boardColumn: { name: 'New column' } }),
-      });
-      setLocalColumns((prev) => [...prev, created]);
-    } catch (error) {
-      notifyApiFailure(error, 'The column was not created');
-    }
-  }, [project.id]);
+  const handleAddColumn = useCallback(
+    async (pick: ColumnPick) => {
+      if (!board) return;
+      if (pick.kind === 'existing') {
+        try {
+          await placeColumns([...localColumns.map((c) => c.id), pick.column.id]);
+        } catch (error) {
+          notifyApiFailure(error, 'The column was not added');
+          return;
+        }
+        router.reload({ only: BOARD_LAYOUT_PROPS });
+        return;
+      }
+      try {
+        // Append the created column straight from the response instead of reloading the
+        // `columns` prop: a reload fired here is an async Inertia partial reload with no
+        // ordering guarantee against another one, so it can race a column-reorder reload
+        // fired moments later (e.g. the user immediately drags the new column) and land
+        // second, clobbering the persisted reorder with this stale, pre-drag order (#580).
+        const created = await apiRequest<Column>(apiV1ProjectColumnsPath(project.id), {
+          method: 'POST',
+          headers: jsonHeaders,
+          body: JSON.stringify({ board: board.key, boardColumn: { name: pick.name } }),
+        });
+        setLocalColumns((prev) => [...prev, created]);
+        router.reload({ only: ['boards', 'project_columns'] });
+      } catch (error) {
+        notifyApiFailure(error, 'The column was not created');
+      }
+    },
+    [board, project.id, localColumns, placeColumns],
+  );
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -714,13 +833,34 @@ const BoardPage = () => {
     );
   }
 
+  const boardIsFresh =
+    multi &&
+    localColumns.length > 0 &&
+    !hasActiveFilters &&
+    !filters.showArchived &&
+    localTasks.length === 0 &&
+    localColumns.every((c) => (columnCounts[c.id] ?? c.tasksCount) === 0);
+
   return (
     <>
       <Head title={`Board — ${project.name}`} />
       <Box className={styles.boardRoot}>
         {/* Page header */}
         <PageHeader
-          title={boards.length > 1 ? board.name : 'Boards'}
+          title={
+            multi ? (
+              <BoardSwitcher
+                boards={boards}
+                current={board}
+                canCreate={canExecute}
+                onPick={switchBoard}
+                onOpenMap={openColumnMap}
+                onNewBoard={() => setNewBoardOpen(true)}
+              />
+            ) : (
+              'Boards'
+            )
+          }
           subtitle="Plan manual and agent work side by side — drop a task into an automated column to run its workflow, and track every run's progress, status, and cost right on the card."
           mb={16}
         />
@@ -965,7 +1105,12 @@ const BoardPage = () => {
               Activity
             </Button>
 
-            {/* Board settings — the only entry point to BoardSettingsDialog */}
+            <Tooltip label="Column map">
+              <ActionIcon variant="subtle" size="sm" aria-label="Column map" onClick={openColumnMap}>
+                <IconSitemap size={16} />
+              </ActionIcon>
+            </Tooltip>
+
             {canExecute && (
               <Tooltip label="Board settings">
                 <ActionIcon
@@ -1008,7 +1153,10 @@ const BoardPage = () => {
           onDragEnd={handleDragEnd}
           onDragCancel={handleDragCancel}
         >
-          <Box className={styles.boardArea} data-tour="board">
+          <Box
+            className={[styles.boardArea, boardIsFresh && styles.boardAreaShort].filter(Boolean).join(' ')}
+            data-tour="board"
+          >
             <SortableContext items={localColumns.map((c) => `col-${c.id}`)} strategy={horizontalListSortingStrategy}>
               {/*
                 A collapsed column still renders its tickets as compact draggable chips, so tickets
@@ -1046,7 +1194,7 @@ const BoardPage = () => {
                           void apiMutate(reorderApiV1ProjectColumnsPath(project.id), {
                             method: 'PATCH',
                             headers: jsonHeaders,
-                            body: JSON.stringify({ columnIds: reordered.map((c) => c.id) }),
+                            body: JSON.stringify({ board: board.key, columnIds: reordered.map((c) => c.id) }),
                           }).then((saved) => {
                             if (!saved) setLocalColumns(localColumns);
                           });
@@ -1062,7 +1210,7 @@ const BoardPage = () => {
                           void apiMutate(reorderApiV1ProjectColumnsPath(project.id), {
                             method: 'PATCH',
                             headers: jsonHeaders,
-                            body: JSON.stringify({ columnIds: reordered.map((c) => c.id) }),
+                            body: JSON.stringify({ board: board.key, columnIds: reordered.map((c) => c.id) }),
                           }).then((saved) => {
                             if (!saved) setLocalColumns(localColumns);
                           });
@@ -1070,6 +1218,7 @@ const BoardPage = () => {
                       : undefined
                   }
                   onDeleteColumn={() => handleDeleteColumn(col)}
+                  onRemoveFromBoard={multi && canExecute ? () => void removeFromBoard(col) : undefined}
                   onRenameColumn={handleRenameColumn}
                   isFiltered={hasActiveFilters}
                   isDropTarget={hoverColumnId === col.id}
@@ -1078,66 +1227,29 @@ const BoardPage = () => {
                   onToggleSelect={canExecute && bulkMode ? toggleSelect : undefined}
                   onToggleColumn={canExecute && bulkMode ? toggleColumn : undefined}
                   selectionMode={canExecute && bulkMode}
+                  currentBoardKey={board.key}
+                  highlighted={linkedColumnId === col.id}
                 />
               ))}
             </SortableContext>
 
-            {/* Add column button — vertical strip once the board has columns, pill on an empty board */}
-            {localColumns.length > 0 ? (
-              <Box
-                onClick={handleAddColumnInline}
-                className={styles.addColumnBtn}
-                data-testid="add-column-control"
-                data-orientation="vertical"
-                style={{
-                  flex: '0 0 46px',
-                  minWidth: 46,
-                  maxWidth: 46,
-                  alignSelf: 'stretch',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'flex-start',
-                  gap: 10,
-                  padding: '12px 0',
-                }}
-              >
-                <IconPlus size={15} />
-                <div
-                  style={{
-                    writingMode: 'vertical-rl',
-                    fontSize: 13,
-                    fontWeight: 500,
-                    userSelect: 'none',
-                  }}
-                >
-                  Add column
-                </div>
-              </Box>
-            ) : (
-              <Box
-                onClick={handleAddColumnInline}
-                className={styles.addColumnBtn}
-                data-testid="add-column-control"
-                data-orientation="horizontal"
-                style={{
-                  flex: '0 0 220px',
-                  minWidth: 220,
-                  alignSelf: 'flex-start',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                  height: 44,
-                  fontSize: 13,
-                  fontWeight: 500,
-                }}
-              >
-                <IconPlus size={15} />
-                Add column
-              </Box>
+            {canExecute && (
+              <AddColumnControl
+                orientation={localColumns.length > 0 ? 'vertical' : 'horizontal'}
+                projectColumns={projectColumns}
+                excludeIds={localColumns.map((c) => c.id)}
+                boardName={multi ? board.name : 'New'}
+                onPick={(pick) => void handleAddColumn(pick)}
+              />
             )}
           </Box>
+          {boardIsFresh && (
+            <EmptyState
+              icon={<IconLayoutKanban size={22} />}
+              title={`${board.name} is ready`}
+              description={`Add a task to ${localColumns[0].name}, or move one here from another board.`}
+            />
+          )}
           <DragOverlay dropAnimation={{ duration: 200, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' }}>
             {activeTask ? (
               <Box w={280} style={{ transform: 'rotate(2deg)', filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.3))' }}>
@@ -1182,7 +1294,7 @@ const BoardPage = () => {
         onClose={() => setColumnDeletion(null)}
         title="Delete column"
         itemId={columnDeletion?.column.id ?? null}
-        description={columnDeletion?.refusal ?? `Delete ${columnDeletion?.column.name}? This action cannot be undone.`}
+        description={columnDeletion?.refusal ?? (columnDeletion ? deletePrompt(columnDeletion.column) : '')}
         onConfirm={deleteColumn}
         blocked={!!columnDeletion?.refusal}
         blockedAction={
@@ -1203,9 +1315,24 @@ const BoardPage = () => {
         opened={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         projectId={project.id}
+        board={{ id: board.id, key: board.key, name: board.name, version: boardVersion }}
+        boards={boards}
+        projectColumns={projectColumns}
         columns={columns}
+        workflows={workflows}
         budgetDefaults={taskBudgetDefaults}
       />
+      {canExecute && (
+        <NewBoardDialog
+          opened={newBoardOpen}
+          onClose={() => setNewBoardOpen(false)}
+          projectId={project.id}
+          boards={boards}
+          soleBoard={multi ? null : { key: board.key, name: board.name, version: boardVersion }}
+          currentKey={board.key}
+          projectColumns={projectColumns}
+        />
+      )}
 
       {/* Create Task Drawer (AC-15) */}
       <Drawer

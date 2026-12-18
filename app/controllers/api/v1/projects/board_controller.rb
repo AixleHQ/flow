@@ -24,16 +24,13 @@ module Api
 
         def update
           board = resolved_board
-          board.update!(board_params)
+          board = Boards::Compose.new(current_project, actor: current_user)
+                                 .update!(board, version: board.lock_version, name: board_params[:name])
           render json: BoardResource.new(board).to_h
         end
 
         def destroy
-          board = resolved_board
-          raise Boards::LastBoard if current_project.boards.where.not(id: board.id).none?
-
-          board.destroy!
-          BoardRefresh.request_project(current_project)
+          Boards::Destroy.new(resolved_board, actor: current_user).call
           head :no_content
         end
 

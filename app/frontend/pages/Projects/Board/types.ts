@@ -25,15 +25,34 @@ export interface BoardFilters {
   showArchived: boolean;
 }
 
+/** A board as the board switcher lists it, in creation order. */
+export interface BoardRef {
+  key: string;
+  name: string;
+  tasksCount: number;
+}
+
+export interface BoardLabel {
+  key: string;
+  name: string;
+}
+
+/** One of the project's columns, on any board or on none. */
+export interface ProjectColumn {
+  id: number;
+  name: string;
+  tasksCount: number;
+  boards: BoardLabel[];
+}
+
+/** A column row of the Board settings dialog. `id` is null for a column the save creates. */
 export interface ColState {
+  uid: string;
   id: number | null;
   name: string;
   purpose: string;
-  workflowId: string | null;
-  triggerMode: string;
-  bindingId: number | null;
-  bindingChanged: boolean;
   budget: BudgetInputs;
+  removed: boolean;
 }
 
 // Categorical, so these read from the chart ramp rather than Material hexes;
