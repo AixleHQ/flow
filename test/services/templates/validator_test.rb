@@ -179,6 +179,23 @@ class Templates::ValidatorTest < ActiveSupport::TestCase
     assert_equal 2, errors.count { |error| error.include?("mcp_tool_limits") }
   end
 
+  test "a tool limit is only for a server on the http transport" do
+    errors = errors_for do |d|
+      linear, sentry = d["mcp_servers"]
+      linear["connector"]["target"] = "remote:sse:https://mcp.linear.app/sse"
+      sentry["custom"] = { "name" => "Sentry", "transport" => "stdio", "command" => "npx",
+                           "args" => [ "-y", "@sentry/mcp-server@1.2.3" ] }
+      workflow = d["workflows"].first
+      workflow["base"]["mcp_tool_limits"] = { "sentry" => [ "search_issues" ] }
+      workflow["steps"].last["mcp_tool_limits"] = { "linear" => [ "list_issues" ] }
+    end
+
+    assert_equal [
+      "workflow delivery base.mcp_tool_limits: sentry uses the stdio transport, and only a server on http can take a tool limit",
+      "workflow delivery step implement mcp_tool_limits: linear uses the sse transport, and only a server on http can take a tool limit"
+    ], errors
+  end
+
   test "a chat trigger names its messenger" do
     workflow = package.definition["workflows"].first["key"]
     errors = errors_for do |d|
