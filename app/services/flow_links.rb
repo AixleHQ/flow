@@ -15,7 +15,7 @@ module FlowLinks
   end
 
   def task(task)
-    project = task.board.project
+    project = task.project
     helpers.company_project_task_url(project, task.number, **options(project))
   end
 

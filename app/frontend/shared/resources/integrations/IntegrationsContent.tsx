@@ -84,6 +84,7 @@ import {
 } from './cloudAccessActions';
 import { CloudAccessDialog } from './CloudAccessDialog';
 import { GithubConnectModal, type GithubProps } from './GithubConnectModal';
+import { GithubInstallationPickModal } from './GithubInstallationPickModal';
 import { GithubProjectsModal } from './GithubProjectsModal';
 import { GitlabGroupModal } from './GitlabGroupModal';
 import { GitlabTrackersModal } from './GitlabTrackersModal';
@@ -1905,6 +1906,7 @@ export const IntegrationsContent = ({
         basePath={basePath}
         github={github}
       />
+      <GithubInstallationPickModal choices={github?.linkChoices ?? []} basePath={basePath} />
 
       <Modal opened={gitlabOpen} onClose={requestCloseGitlab} title="Connect GitLab" centered size="sm">
         <Stack gap="md">

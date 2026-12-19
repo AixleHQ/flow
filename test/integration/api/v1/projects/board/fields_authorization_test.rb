@@ -8,7 +8,7 @@ class Api::V1::Projects::Board::FieldsAuthorizationTest < ActionDispatch::Integr
   setup do
     setup_project_authz_personas
     @board = create(:board, project: @project)
-    @field = @board.board_fields.create!(label: "Start date", field_type: "date")
+    @field = @project.board_fields.create!(label: "Start date", field_type: "date")
   end
 
   teardown { teardown_authz }
@@ -38,7 +38,7 @@ class Api::V1::Projects::Board::FieldsAuthorizationTest < ActionDispatch::Integr
 
   test "destroy is a project write" do
     assert_project_write(transport: :api) do
-      delete api_v1_project_field_path(@project, @board.board_fields.create!(label: "Temp #{SecureRandom.hex(3)}",
+      delete api_v1_project_field_path(@project, @project.board_fields.create!(label: "Temp #{SecureRandom.hex(3)}",
                                                                              field_type: "text"))
     end
   end

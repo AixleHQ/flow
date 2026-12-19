@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   buildAgencyCost,
@@ -642,6 +642,117 @@ describe('Dashboard', () => {
   });
 });
 
+describe('Dashboard, what we bill where we host', () => {
+  const HOUR = 3600;
+  // Acme pays by card all week; Initech ends its trial at noon on the 14th and
+  // pays through AWS from 12:30; Globex is managed, without a limit.
+  const priced: DashboardData = {
+    tenants: [
+      buildTenant({ id: 1, name: 'Acme' }),
+      buildTenant({ id: 2, name: 'Globex', accountType: 'managed', billingMethod: null }),
+      buildTenant({ id: 3, name: 'Initech', billingMethod: 'saas_aws_marketplace' }),
+    ],
+    days: [
+      buildUsageDay({ companyId: 1, day: '2026-10-07', billedStripeSeconds: 48 * HOUR }),
+      buildUsageDay({ companyId: 1, day: '2026-10-14', billedStripeSeconds: 96 * HOUR }),
+      buildUsageDay({
+        companyId: 2,
+        day: '2026-10-15',
+        offeredSeconds: 0,
+        unlimitedSeconds: 24 * HOUR,
+        limitMin: null,
+        limitMax: null,
+        billingClass: 'managed',
+        managedSeconds: 48 * HOUR,
+      }),
+      buildUsageDay({ companyId: 3, day: '2026-10-13', billingClass: 'trial', trialSeconds: 96 * HOUR }),
+      buildUsageDay({ companyId: 3, day: '2026-10-14', trialSeconds: 48 * HOUR, billedAwsSeconds: 46 * HOUR }),
+    ],
+    measuredThrough: '2026-10-16T11:00:00Z',
+    snapshot: {
+      companies: 3,
+      members: 14,
+      projects: 5,
+      segments: buildSegmentCounts({ customer: { companies: 3, agencyClients: 0 } }),
+    },
+    pricing: { workerHourRate: 5 },
+  };
+
+  beforeEach(() => {
+    answerFetch({ 'GET /admin/dashboard/waits.json': [] });
+    window.history.replaceState(null, '', '/admin/dashboard');
+  });
+
+  it('splits worker hours by billing class and prices the billable and managed hours, per company and in total', async () => {
+    render(<Dashboard paths={paths} data={priced} now={now} />);
+    const headers = screen.getAllByRole('columnheader').map((header) => header.textContent ?? '');
+    const under = (row: string, header: string) => within(rowOf(row)).getAllByRole('cell')[headers.indexOf(header) - 1];
+
+    expect(headers.slice(headers.indexOf('Worker hours'), headers.indexOf('Busy hours'))).toEqual([
+      'Worker hours',
+      'Billable hours',
+      'Trial hours',
+      'Managed hours',
+      'Not billed hours',
+      'Expected revenue',
+      'Managed cost',
+    ]);
+    expect(under('Acme', 'Billable hours')).toHaveTextContent(/^96/);
+    expect(under('Acme', 'Expected revenue')).toHaveTextContent(/^\$480\.00/);
+    expect(under('Initech', 'Trial hours')).toHaveTextContent(/^144/);
+    expect(under('Initech', 'Not billed hours')).toHaveTextContent(/^2/);
+    expect(under('Initech', 'Expected revenue')).toHaveTextContent(/^\$230\.00/);
+    expect(under('Globex', 'Managed hours')).toHaveTextContent(/^48/);
+    expect(under('Globex', 'Managed cost')).toHaveTextContent(/^\$240\.00/);
+    expect(under('Globex', 'Expected revenue')).toHaveTextContent(/^\$0\.00/);
+    expect(under('Total, companies shown', 'Billable hours')).toHaveTextContent(/^142/);
+    expect(under('Total, companies shown', 'Expected revenue')).toHaveTextContent(/^\$710\.00/);
+    expect(under('Total, companies shown', 'Managed cost')).toHaveTextContent(/^\$240\.00/);
+
+    await userEvent.click(sortBy('Expected revenue'));
+
+    expect(screen.getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual([
+      'Acme',
+      'Initech',
+      'Globex',
+      'Total, companies shown',
+    ]);
+  });
+
+  it('shows what we bill in tiles, by who invoices it, compared with the period before', () => {
+    render(<Dashboard paths={paths} data={priced} now={now} />);
+
+    expect(tile('Worker hours').getByText(/^142 billable · 144 trial · 48 managed/)).toBeInTheDocument();
+    expect(tile('Worker hours').getByText(/2 not billed/)).toBeInTheDocument();
+    const billing = within(screen.getByRole('group', { name: 'Billing' }));
+    const billingTile = (name: string) => within(billing.getByRole('region', { name }));
+    expect(billingTile('Billable hours').getByText('142')).toBeInTheDocument();
+    expect(billingTile('Billable hours').getByText('▲ +196%')).toBeInTheDocument();
+    expect(billingTile('Billable hours').getByText('Stripe 96 · AWS 46')).toBeInTheDocument();
+    expect(billingTile('Expected revenue').getByText('$710.00')).toBeInTheDocument();
+    expect(billingTile('Expected revenue').getByText('Stripe $480.00 · AWS $230.00')).toBeInTheDocument();
+    expect(billingTile('Expected revenue').getByText('gross, at $5.00 a worker-hour')).toBeInTheDocument();
+    expect(billingTile('Managed cost').getByText('$240.00')).toBeInTheDocument();
+    expect(billingTile('Managed cost').getByText('48 managed hours at list price')).toBeInTheDocument();
+    expect(screen.getByText(/^Billable hours at the list price of \$5\.00 a worker-hour, gross/)).toBeInTheDocument();
+  });
+
+  it('leaves out what we bill when the report prices nothing, and reads past a link that sorts by it', () => {
+    window.history.replaceState(null, '', '/admin/dashboard?sort=expectedRevenue.desc');
+    render(<Dashboard paths={paths} data={{ ...priced, pricing: undefined }} now={now} />);
+
+    expect(screen.queryByRole('columnheader', { name: 'Expected revenue' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Billing' })).not.toBeInTheDocument();
+    expect(tile('Worker hours').getByText('capacity offered by worker limits')).toBeInTheDocument();
+    expect(screen.getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual([
+      'Acme',
+      'Globex',
+      'Initech',
+      'Total, companies shown',
+    ]);
+  });
+});
+
 describe('Dashboard, an agency’s copy', () => {
   const agencyPaths = { base: '/agency/northwind/dashboard' };
   const clients: DashboardData = {
@@ -705,14 +816,25 @@ describe('Dashboard, an agency’s copy', () => {
     expect(screen.queryByText(/Agencies/)).not.toBeInTheDocument();
   });
 
-  it('leaves out the columns and filters that are ours alone', () => {
-    render(<Dashboard paths={agencyPaths} data={clients} now={now} variant="agency" />);
+  it('leaves out the columns, tiles and filters that are ours alone', () => {
+    render(
+      <Dashboard
+        paths={agencyPaths}
+        data={{ ...clients, pricing: { workerHourRate: 5 } }}
+        now={now}
+        variant="agency"
+      />,
+    );
 
     const headers = screen.getAllByRole('columnheader').map((header) => header.textContent);
     expect(headers).toContain('Account status');
     expect(headers).not.toContain('Account type');
     expect(headers).not.toContain('Billing method');
     expect(headers).not.toContain('Channel');
+    expect(headers).not.toContain('Billable hours');
+    expect(headers).not.toContain('Expected revenue');
+    expect(headers).not.toContain('Managed cost');
+    expect(screen.queryByRole('group', { name: 'Billing' })).not.toBeInTheDocument();
     const filters = within(screen.getByRole('group', { name: 'Filters' }));
     expect(filters.getAllByRole('button').map((button) => button.textContent)).toEqual([
       'Account status',
@@ -765,5 +887,74 @@ describe('Dashboard, an agency’s copy', () => {
     );
     expect(dialog.queryByRole('link', { name: 'Company record' })).not.toBeInTheDocument();
     expect(dialog.queryByText(/Not billed|Paying/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Dashboard, choosing columns', () => {
+  const columnsButton = () => screen.getByRole('button', { name: /^Columns/ });
+  const headers = () => screen.getAllByRole('columnheader').map((header) => header.textContent ?? '');
+
+  beforeEach(() => {
+    answerFetch({ 'GET /admin/dashboard/waits.json': [] });
+    window.history.replaceState(null, '', '/admin/dashboard');
+    window.localStorage.clear();
+  });
+
+  afterEach(() => window.localStorage.clear());
+
+  it('offers the columns of this copy in groups, all shown at first', async () => {
+    render(<Dashboard paths={paths} data={data} now={now} />);
+
+    await userEvent.click(columnsButton());
+
+    expect(
+      within(screen.getByRole('group', { name: 'Queue' })).getByRole('checkbox', { name: 'p95 wait' }),
+    ).toBeChecked();
+    expect(within(screen.getByRole('group', { name: 'Sessions' })).getAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.queryByRole('checkbox', { name: 'Billable hours' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Agency session cost' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Company' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show all' })).toBeDisabled();
+  });
+
+  it('hides a column from the header, every row and the total, and remembers it in this browser', async () => {
+    const { unmount } = render(<Dashboard paths={paths} data={data} now={now} />);
+
+    await userEvent.click(columnsButton());
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Successful sessions' }));
+
+    expect(headers()).not.toContain('Successful sessions');
+    expect(within(rowOf('Acme')).getAllByRole('cell')).toHaveLength(headers().length - 1);
+    expect(within(rowOf('Total, companies shown')).getAllByRole('cell')).toHaveLength(headers().length - 1);
+    expect(columnsButton()).toHaveTextContent('Columns: 1 hidden');
+
+    unmount();
+    render(<Dashboard paths={paths} data={data} now={now} />);
+
+    expect(headers()).not.toContain('Successful sessions');
+    expect(headers()).toContain('Failed sessions');
+  });
+
+  it('shows every column again with Show all', async () => {
+    render(<Dashboard paths={paths} data={data} now={now} />);
+    await userEvent.click(columnsButton());
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Utilization' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Busy hours' }));
+    expect(headers()).not.toContain('Busy hours');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
+
+    expect(headers()).toEqual(expect.arrayContaining(['Utilization', 'Busy hours']));
+    expect(columnsButton()).toHaveTextContent(/^Columns$/);
+  });
+
+  it('goes back to sorting by company when the sorted column is hidden', async () => {
+    render(<Dashboard paths={paths} data={data} now={now} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Successful sessions' }));
+
+    await userEvent.click(columnsButton());
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Successful sessions' }));
+
+    expect(screen.getByRole('columnheader', { name: 'Company' })).toHaveAttribute('aria-sort', 'ascending');
   });
 });

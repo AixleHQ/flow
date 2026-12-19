@@ -19,6 +19,12 @@ class TaskDetailResource < BoardTaskResource
   # The board loads only active tasks, so the client cannot always resolve the parent epic from
   # the board's task list (an archived epic is not in it). Name it here so the task detail view
   # can always show which epic the task belongs to.
+  # The boards that show the task: those that hold its column.
+  typelize "Array<{ key: string; name: string }>"
+  attribute :column_boards do |task|
+    task.board_column.boards.map { |board| { key: board.key, name: board.name } }
+  end
+
   typelize "string | null"
   attribute :parent_task_title do |task|
     task.parent_task&.title

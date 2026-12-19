@@ -38,9 +38,9 @@ class BoardActivityChangesTest < ActiveSupport::TestCase
     ], entries
   end
 
-  test "names each board field that changed apart, by its label" do
-    @board.board_fields.create!(label: "Start date", field_type: "date")
-    @board.board_fields.create!(label: "Hours", field_type: "number")
+  test "names each project field that changed apart, by its label" do
+    @project.board_fields.create!(label: "Start date", field_type: "date")
+    @project.board_fields.create!(label: "Hours", field_type: "number")
 
     entries = changes_of(
       "field_values" => [ { "start_date" => "2026-12-20", "hours" => 3, "gone" => "x" },
@@ -53,14 +53,22 @@ class BoardActivityChangesTest < ActiveSupport::TestCase
     ], entries
   end
 
-  test "a feed that passes the board's field labels names its fields without a query per activity" do
-    activity = BoardActivity.create!(board: @board, board_task: @task, actor: @user, actor_type: :human,
+  test "a feed that passes the project's field labels names its fields without a query per activity" do
+    activity = BoardActivity.create!(project: @project, board_task: @task, actor: @user, actor_type: :human,
                                      event_type: :task_updated,
                                      metadata: { "changes" => { "field_values" => [ {}, { "start_date" => "2026-12-20" } ] } })
 
     labels = assert_no_queries { BoardActivityChanges.new(activity, field_labels: { "start_date" => "Start date" }).labels }
 
     assert_equal [ "Start date" ], labels
+  end
+
+  test "names a column of the project on any of its boards" do
+    elsewhere = create(:board_column, board: create(:board, project: @project), name: "Triage")
+
+    entries = changes_of("board_column_id" => [ @column.id, elsewhere.id ]).entries
+
+    assert_equal [ { field: "board_column_id", label: "Column", before: @column.name, after: "Triage" } ], entries
   end
 
   test "names what no longer exists as deleted" do
@@ -70,7 +78,7 @@ class BoardActivityChangesTest < ActiveSupport::TestCase
   end
 
   test "has nothing for an activity that is not an edit, or one recorded without values" do
-    moved = BoardActivity.create!(board: @board, board_task: @task, actor_type: :system, event_type: :task_moved,
+    moved = BoardActivity.create!(project: @project, board_task: @task, actor_type: :system, event_type: :task_moved,
                                   metadata: { "changes" => { "title" => %w[A B] } })
 
     assert_empty BoardActivityChanges.new(moved).entries
@@ -81,7 +89,7 @@ class BoardActivityChangesTest < ActiveSupport::TestCase
 
   def changes_of(changes)
     metadata = changes.nil? ? {} : { "changes" => changes }
-    BoardActivityChanges.new(BoardActivity.create!(board: @board, board_task: @task, actor: @user, actor_type: :human,
+    BoardActivityChanges.new(BoardActivity.create!(project: @project, board_task: @task, actor: @user, actor_type: :human,
                                                    event_type: :task_updated, metadata: metadata))
   end
 end

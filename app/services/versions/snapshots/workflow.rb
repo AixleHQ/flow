@@ -27,15 +27,21 @@ module Versions
         "asset_ids" => "Asset", "repository_ids" => "Repository", "config_item_ids" => "ConfigItem",
         "aws_oidc_role_ids" => "AwsOidcRole", "google_role_ids" => "GoogleRole", "azure_role_ids" => "AzureRole",
         "integration_ids" => "Integration",
-        "tracker_ids" => "ProjectTracker"
+        "tracker_ids" => "ProjectTracker",
+        "page_ids" => "Page", "edit_page_ids" => "Page"
       }.freeze
+      # The tool limits on a step's MCP server links, by server id; in a snapshot only
+      # when the step has some, and a snapshot without them restores none.
+      STEP_TOOL_LIMITS = "mcp_tool_limits"
+      CONFIG_TOOL_LIMITS = "base_mcp_tool_limits"
       CONFIG_REFERENCES = {
         "base_tool_ids" => "Tool", "base_skill_ids" => "Skill", "base_mcp_server_ids" => "MCPServer",
         "base_asset_ids" => "Asset", "base_repository_ids" => "Repository", "base_config_item_ids" => "ConfigItem",
         "base_aws_oidc_role_ids" => "AwsOidcRole", "base_google_role_ids" => "GoogleRole",
         "base_azure_role_ids" => "AzureRole",
         "base_integration_ids" => "Integration",
-        "base_tracker_ids" => "ProjectTracker"
+        "base_tracker_ids" => "ProjectTracker",
+        "base_page_ids" => "Page", "base_edit_page_ids" => "Page"
       }.freeze
 
       class << self
@@ -50,6 +56,8 @@ module Versions
             # has one whose sessions run as their person's profile says.
             attributes.delete("runner_id") if attributes["runner_id"].nil?
             attributes.delete("interface") if attributes["interface"].nil?
+            limits = step.mcp_tool_limits
+            attributes[STEP_TOOL_LIMITS] = limits.transform_keys(&:to_s) if limits.present?
             attributes
           end
           super.merge("steps" => steps).tap do |snapshot|
@@ -77,7 +85,7 @@ module Versions
 
         def restorable_step(step, project)
           sub_steps = Array(step["sub_steps"]).map { |sub| with_column_defaults(::SubStep, SUB_STEP_FIELDS, sub) }
-          lists = STEP_REFERENCES.keys.index_with { [] }
+          lists = STEP_REFERENCES.keys.index_with { [] }.merge(STEP_TOOL_LIMITS => {})
           attrs = with_column_defaults(::Step, STEP_FIELDS, lists.merge(step)).merge("sub_steps" => sub_steps)
           attrs.merge("reasoning_effort" => restorable_effort(attrs),
                       "runner_id" => restorable_runner_id(project, attrs["runner_id"]))
@@ -113,9 +121,10 @@ module Versions
         end
 
         def existing_config(config, project)
-          CONFIG_REFERENCES.each_with_object(config.dup) do |(key, model), memo|
+          restored = CONFIG_REFERENCES.each_with_object(config.dup) do |(key, model), memo|
             memo[key] = WorkflowStepSync.existing_ids(model, config[key], project: project)
           end
+          restored.merge(CONFIG_TOOL_LIMITS => MCP::ToolLimit.listed(config[CONFIG_TOOL_LIMITS], restored["base_mcp_server_ids"]))
         end
       end
     end

@@ -1,10 +1,12 @@
 import { Link } from '@inertiajs/react';
+import { Tooltip } from '@mantine/core';
 import type { ReactNode } from 'react';
 
 import { agentLabel } from '../agentRuntimes';
 
 import { AgentLogo } from './AgentLogo';
 import classes from './DetailHeader.module.css';
+import { modeHint } from './modeHint';
 import { ModeTag, modeLabel } from './ModeTag';
 import { StatusTag } from './StatusTag';
 
@@ -19,6 +21,8 @@ export interface HeaderStat {
   /** Prose values (dates, model chips) drop the mono face. */
   sans?: boolean;
   color?: string;
+  /** What the figure means, on hover of its label. */
+  hint?: string;
 }
 
 interface TokenBreakdown {
@@ -124,7 +128,10 @@ export function DetailHeader({
           )}
           {mode && (
             <span className={classes.metaItem}>
-              <span className={classes.metaKey}>Mode</span> {modeLabel(mode)}
+              <span className={classes.metaKey}>
+                <Hinted hint={modeHint(mode)}>Mode</Hinted>
+              </span>{' '}
+              {modeLabel(mode)}
             </span>
           )}
           {extraMeta.map((item) => (
@@ -139,7 +146,9 @@ export function DetailHeader({
         <div className={classes.stats}>
           {stats.map((stat) => (
             <div className={classes.stat} key={stat.label}>
-              <div className={classes.statKey}>{stat.label}</div>
+              <div className={classes.statKey}>
+                <Hinted hint={stat.hint ?? null}>{stat.label}</Hinted>
+              </div>
               <div
                 className={stat.sans ? `${classes.statValue} ${classes.statValueSans}` : classes.statValue}
                 style={stat.color ? { color: stat.color } : undefined}
@@ -174,5 +183,16 @@ export function DetailHeader({
 
       {tabs}
     </header>
+  );
+}
+
+function Hinted({ hint, children }: { hint: string | null; children: ReactNode }) {
+  if (!hint) return children;
+  return (
+    <Tooltip label={hint} withArrow multiline w={260}>
+      <span className={classes.hinted} tabIndex={0}>
+        {children}
+      </span>
+    </Tooltip>
   );
 }

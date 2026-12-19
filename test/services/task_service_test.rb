@@ -27,25 +27,25 @@ class TaskServiceTest < ActiveSupport::TestCase
 
   test "create saves task and records activity" do
     task = TaskService.create(
-      board: @board,
+      project: @board.project,
       params: { title: "New Task", board_column_id: @column.id },
       actor: @user
     )
 
     assert task.persisted?
     assert_equal "New Task", task.title
-    assert BoardActivity.exists?(board: @board, event_type: :task_created, board_task: task)
+    assert BoardActivity.exists?(project: @board.project, event_type: :task_created, board_task: task)
   end
 
   test "create returns invalid task on validation failure" do
     task = TaskService.create(
-      board: @board,
+      project: @board.project,
       params: { title: nil, board_column_id: @column.id },
       actor: @user
     )
 
     assert_not task.persisted?
-    assert_not BoardActivity.exists?(board: @board, event_type: :task_created)
+    assert_not BoardActivity.exists?(project: @board.project, event_type: :task_created)
   end
 
   test "create checks auto-trigger on column with auto binding" do
@@ -57,7 +57,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     ).once
 
     TaskService.create(
-      board: @board,
+      project: @board.project,
       params: { title: "Auto Task", board_column_id: @column.id },
       actor: @user
     )
@@ -66,45 +66,45 @@ class TaskServiceTest < ActiveSupport::TestCase
   # == archive / unarchive ==
 
   test "archive sets archived_at and records activity" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
 
     result = TaskService.archive(task: task, actor: @user)
 
     assert_predicate result, :archived?
     assert_predicate task.reload, :archived?
-    assert BoardActivity.exists?(board: @board, event_type: :task_archived, board_task: task)
+    assert BoardActivity.exists?(project: @board.project, event_type: :task_archived, board_task: task)
   end
 
   test "archive is a no-op on an already-archived task" do
-    task = create(:board_task, board: @board, board_column: @column, archived_at: Time.current)
+    task = create(:board_task, board_column: @column, archived_at: Time.current)
 
     TaskService.archive(task: task, actor: @user)
 
-    assert_equal 0, BoardActivity.where(board: @board, event_type: :task_archived, board_task: task).count
+    assert_equal 0, BoardActivity.where(project: @board.project, event_type: :task_archived, board_task: task).count
   end
 
   test "unarchive clears archived_at and records activity" do
-    task = create(:board_task, board: @board, board_column: @column, archived_at: Time.current)
+    task = create(:board_task, board_column: @column, archived_at: Time.current)
 
     result = TaskService.unarchive(task: task, actor: @user)
 
     assert_not result.archived?
     assert_not task.reload.archived?
-    assert BoardActivity.exists?(board: @board, event_type: :task_unarchived, board_task: task)
+    assert BoardActivity.exists?(project: @board.project, event_type: :task_unarchived, board_task: task)
   end
 
   test "unarchive is a no-op on an active task" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
 
     TaskService.unarchive(task: task, actor: @user)
 
-    assert_equal 0, BoardActivity.where(board: @board, event_type: :task_unarchived, board_task: task).count
+    assert_equal 0, BoardActivity.where(project: @board.project, event_type: :task_unarchived, board_task: task).count
   end
 
   # == bulk_action ==
 
   test "bulk_action looks up active runs in one query, not one per task" do
-    create_list(:board_task, 3, board: @board, board_column: @column)
+    create_list(:board_task, 3, board_column: @column)
     tasks = @board.board_tasks
 
     result = assert_queries_match(/SELECT DISTINCT "workflow_runs"/, count: 1) do
@@ -118,17 +118,17 @@ class TaskServiceTest < ActiveSupport::TestCase
   # == update ==
 
   test "update saves changes and records activity" do
-    task = create(:board_task, board: @board, board_column: @column, title: "Old")
+    task = create(:board_task, board_column: @column, title: "Old")
 
     result = TaskService.update(task: task, params: { title: "New" }, actor: @user)
 
     assert_equal "New", result.title
-    assert BoardActivity.exists?(board: @board, event_type: :task_updated, board_task: task)
+    assert BoardActivity.exists?(project: @board.project, event_type: :task_updated, board_task: task)
   end
 
   test "update assigns a valid epic parent" do
-    epic = create(:board_task, board: @board, board_column: @column, task_type: :epic)
-    task = create(:board_task, board: @board, board_column: @column, task_type: :story)
+    epic = create(:board_task, board_column: @column, task_type: :epic)
+    task = create(:board_task, board_column: @column, task_type: :story)
 
     result = TaskService.update(task: task, params: { parent_task_id: epic.id }, actor: @user)
 
@@ -137,9 +137,9 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "create and update set field values: update merges, nil clears, a bad value saves nothing" do
-    @board.board_fields.create!(label: "Start date", field_type: "date")
-    @board.board_fields.create!(label: "Hours", field_type: "number")
-    task = TaskService.create(board: @board, params: { title: "T", board_column: @column,
+    @board.project.board_fields.create!(label: "Start date", field_type: "date")
+    @board.project.board_fields.create!(label: "Hours", field_type: "number")
+    task = TaskService.create(project: @board.project, params: { title: "T", board_column: @column,
                                                        fields: { "start_date" => "2026-12-20", "hours" => "3" } },
                               actor: @user)
     assert_equal({ "start_date" => "2026-12-20", "hours" => 3 }, task.reload.field_values)
@@ -153,16 +153,16 @@ class TaskServiceTest < ActiveSupport::TestCase
     assert_includes result.errors.full_messages, "Start date (start_date) must be a date written YYYY-MM-DD"
     assert_equal [ "T", { "start_date" => "2026-12-20" } ], task.reload.values_at(:title, :field_values)
 
-    unknown = TaskService.create(board: @board, params: { title: "U", board_column: @column, fields: { "nope" => 1 } },
+    unknown = TaskService.create(project: @board.project, params: { title: "U", board_column: @column, fields: { "nope" => 1 } },
                                  actor: @user)
     assert_not unknown.persisted?
     assert_includes unknown.errors.full_messages, "Unknown field: nope"
   end
 
   test "update merges into the field values as stored, not as this copy of the task last read them" do
-    @board.board_fields.create!(label: "Start date", field_type: "date")
-    @board.board_fields.create!(label: "Hours", field_type: "number")
-    task = create(:board_task, board: @board, board_column: @column)
+    @board.project.board_fields.create!(label: "Start date", field_type: "date")
+    @board.project.board_fields.create!(label: "Hours", field_type: "number")
+    task = create(:board_task, board_column: @column)
     stale = BoardTask.find(task.id)
 
     TaskService.update(task: task, params: { fields: { "hours" => 5 } }, actor: @user)
@@ -172,14 +172,14 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "update surfaces validation errors and does not record activity on failure" do
-    non_epic = create(:board_task, board: @board, board_column: @column, task_type: :bug)
-    task = create(:board_task, board: @board, board_column: @column, task_type: :story)
+    non_epic = create(:board_task, board_column: @column, task_type: :bug)
+    task = create(:board_task, board_column: @column, task_type: :story)
 
     result = TaskService.update(task: task, params: { parent_task_id: non_epic.id }, actor: @user)
 
     assert result.errors[:parent_task].present?
     assert_nil task.reload.parent_task_id
-    assert_not BoardActivity.exists?(board: @board, event_type: :task_updated, board_task: task)
+    assert_not BoardActivity.exists?(project: @board.project, event_type: :task_updated, board_task: task)
   end
 
   # A column change arriving as an attribute is still a move: the board's whole
@@ -187,19 +187,19 @@ class TaskServiceTest < ActiveSupport::TestCase
   # board_column_id is a permitted attribute on the task endpoint.
   test "update that changes the column records a transition and a task_moved activity" do
     other = create(:board_column, board: @board, name: "Done")
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
 
     assert_difference -> { ColumnTransition.count }, 1 do
       TaskService.update(task: task, params: { board_column_id: other.id }, actor: @user)
     end
 
     assert_equal other.id, task.reload.board_column_id
-    assert BoardActivity.exists?(board: @board, event_type: :task_moved, board_task: task)
+    assert BoardActivity.exists?(project: @board.project, event_type: :task_moved, board_task: task)
   end
 
   test "move records the task_moved activity with the actor_type it was given, human by default" do
     other = create(:board_column, board: @board, name: "Done")
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
 
     TaskService.move(task: task, to_column: other, actor: @user, actor_type: :agent)
     TaskService.move(task: task, to_column: @column, actor: @user)
@@ -212,7 +212,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     other = create(:board_column, board: @board, name: "Done")
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: other, workflow: workflow, trigger_mode: :auto)
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
     WorkflowService.expects(:enqueue).once.returns(create(:workflow_run, workflow: workflow, project: @project, user: @user))
 
     TaskService.update(task: task, params: { board_column_id: other.id }, actor: @user)
@@ -220,20 +220,20 @@ class TaskServiceTest < ActiveSupport::TestCase
 
   test "update that renames and moves in one request logs the rename and the move separately" do
     other = create(:board_column, board: @board, name: "Done")
-    task = create(:board_task, board: @board, board_column: @column, title: "Old")
+    task = create(:board_task, board_column: @column, title: "Old")
 
     TaskService.update(task: task, params: { title: "New", board_column_id: other.id }, actor: @user)
 
     assert_equal "New", task.reload.title
     assert_equal other.id, task.board_column_id
-    assert BoardActivity.exists?(board: @board, event_type: :task_updated, board_task: task)
-    assert BoardActivity.exists?(board: @board, event_type: :task_moved, board_task: task)
+    assert BoardActivity.exists?(project: @board.project, event_type: :task_updated, board_task: task)
+    assert BoardActivity.exists?(project: @board.project, event_type: :task_moved, board_task: task)
   end
 
   # Re-submitting the form the card is already in must not manufacture a
   # transition — a move is a change of column, not a restatement of one.
   test "update to the column the task is already in records no transition" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
 
     assert_no_difference -> { ColumnTransition.count } do
       TaskService.update(task: task, params: { board_column_id: @column.id }, actor: @user)
@@ -244,7 +244,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   # fail validation rather than be quietly dropped on the way to #move.
   test "update to a column on another board is rejected" do
     foreign_column = create(:board_column, board: create(:board, project: create(:project, owner: @user, company: @company)))
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
 
     result = TaskService.update(task: task, params: { board_column_id: foreign_column.id }, actor: @user)
 
@@ -255,26 +255,26 @@ class TaskServiceTest < ActiveSupport::TestCase
   # == destroy ==
 
   test "destroy removes task and records activity" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
 
     assert_difference -> { BoardTask.count }, -1 do
       TaskService.destroy(task: task, actor: @user)
     end
 
-    assert BoardActivity.exists?(board: @board, event_type: :task_deleted)
+    assert BoardActivity.exists?(project: @board.project, event_type: :task_deleted)
   end
 
   # == destroy_comment ==
 
   test "destroy_comment removes the comment and records a comment_deleted activity" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
     comment = create(:task_comment, board_task: task, author: @user, body: "Typo here", tags: %w[review])
 
     assert_difference -> { TaskComment.count }, -1 do
       TaskService.destroy_comment(task: task, comment: comment, actor: @user)
     end
 
-    activity = BoardActivity.find_by!(board: @board, board_task: task, event_type: :comment_deleted)
+    activity = BoardActivity.find_by!(project: @board.project, board_task: task, event_type: :comment_deleted)
     assert_equal @user, activity.actor
     assert_equal({ "tag" => "review", "preview" => "Typo here" }, activity.metadata)
   end
@@ -282,7 +282,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   # == move ==
 
   test "move changes column and creates transition" do
-    task = create(:board_task, board: @board, board_column: @column, position: 1)
+    task = create(:board_task, board_column: @column, position: 1)
     new_column = create(:board_column, board: @board)
 
     assert_difference -> { ColumnTransition.count }, 1 do
@@ -294,7 +294,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "move within same column does not create transition" do
-    task = create(:board_task, board: @board, board_column: @column, position: 1)
+    task = create(:board_task, board_column: @column, position: 1)
 
     assert_no_difference -> { ColumnTransition.count } do
       TaskService.move(task: task, to_column: @column, position: 2, actor: @user)
@@ -306,7 +306,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     new_column = create(:board_column, board: @board)
     ColumnWorkflowBinding.create!(board_column: new_column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
 
-    task = create(:board_task, board: @board, board_column: @column, position: 1)
+    task = create(:board_task, board_column: @column, position: 1)
 
     WorkflowService.expects(:enqueue).with(
       has_entries(workflow: workflow, task: task, mode: :non_interactive)
@@ -321,7 +321,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     new_column = create(:board_column, board: @board)
     ColumnWorkflowBinding.create!(board_column: new_column, workflow: auto_workflow, trigger_mode: :auto, cooldown_seconds: 0)
 
-    task = create(:board_task, board: @board, board_column: @column, position: 1)
+    task = create(:board_task, board_column: @column, position: 1)
     create(:workflow_run, workflow: prior_workflow, project: @project, user: @user, board_task: task, state: "running")
 
     WorkflowService.expects(:enqueue).with(
@@ -336,7 +336,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "trigger_workflow starts workflow for manual binding" do
     workflow = create(:workflow, scope: @project)
     binding = ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :manual, cooldown_seconds: 0)
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
 
     WorkflowService.expects(:enqueue).with(
       has_entries(workflow: workflow, task: task, mode: :non_interactive)
@@ -350,7 +350,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "trigger_workflow hands back why a run was refused, not the unsaved run" do
     workflow = create(:workflow, scope: @project)
     binding = ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :manual, cooldown_seconds: 0)
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
 
     result = TaskService.trigger_workflow(task: task, binding: binding, actor: @user)
 
@@ -368,7 +368,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     assignee = project_member
     workflow = create(:workflow, scope: @project)
     binding = ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :manual, cooldown_seconds: 0)
-    task = create(:board_task, board: @board, board_column: @column, assignee: assignee)
+    task = create(:board_task, board_column: @column, assignee: assignee)
 
     WorkflowService.expects(:enqueue).with(has_entries(user: assignee)).returns(build(:workflow_run))
 
@@ -379,7 +379,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     assignee = project_member
     workflow = create(:workflow, scope: @project)
     binding = ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :manual, cooldown_seconds: 0)
-    task = create(:board_task, board: @board, board_column: @column, assignee: assignee)
+    task = create(:board_task, board_column: @column, assignee: assignee)
     WorkflowService.stubs(:enqueue).returns(build(:workflow_run))
 
     TaskService.trigger_workflow(task: task, binding: binding, actor: @user)
@@ -392,7 +392,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "trigger_workflow falls back to the requester on an unassigned task" do
     workflow = create(:workflow, scope: @project)
     binding = ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :manual, cooldown_seconds: 0)
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
 
     WorkflowService.expects(:enqueue).with(has_entries(user: @user)).returns(build(:workflow_run))
 
@@ -403,7 +403,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     viewer = project_member(role: :viewer)
     workflow = create(:workflow, scope: @project)
     binding = ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :manual, cooldown_seconds: 0)
-    task = create(:board_task, board: @board, board_column: @column, assignee: viewer)
+    task = create(:board_task, board_column: @column, assignee: viewer)
 
     # A viewer cannot launch a session at all, so a run must never be attributed
     # to one — it would be work they could not have started themselves.
@@ -416,7 +416,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     unconnected = project_member(credential: false)
     workflow = create(:workflow, scope: @project)
     binding = ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :manual, cooldown_seconds: 0)
-    task = create(:board_task, board: @board, board_column: @column, assignee: unconnected)
+    task = create(:board_task, board_column: @column, assignee: unconnected)
 
     # Otherwise the fix trades a run on the wrong account for one that dies with
     # "not logged in": a nil credential is silently skipped downstream, never raised.
@@ -429,7 +429,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     former = project_member
     workflow = create(:workflow, scope: @project)
     binding = ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :manual, cooldown_seconds: 0)
-    task = create(:board_task, board: @board, board_column: @column, assignee: former)
+    task = create(:board_task, board_column: @column, assignee: former)
     former.company_memberships.find_by(company: @company).update!(state: "revoked")
 
     WorkflowService.expects(:enqueue).with(has_entries(user: @user)).returns(build(:workflow_run))
@@ -442,7 +442,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project)
     auto_column = create(:board_column, board: @board)
     ColumnWorkflowBinding.create!(board_column: auto_column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
-    task = create(:board_task, board: @board, board_column: @column, assignee: assignee)
+    task = create(:board_task, board_column: @column, assignee: assignee)
 
     WorkflowService.expects(:enqueue).with(has_entries(user: assignee)).returns(build(:workflow_run))
 
@@ -451,7 +451,7 @@ class TaskServiceTest < ActiveSupport::TestCase
 
   test "trigger_workflow returns error for non-manual binding" do
     binding = nil
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
 
     result = TaskService.trigger_workflow(task: task, binding: binding, actor: @user)
     assert_equal "No workflow binding on current column", result[:error]
@@ -460,7 +460,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "trigger_workflow returns error when active run exists" do
     workflow = create(:workflow, scope: @project)
     binding = ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :manual, cooldown_seconds: 0)
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
     create(:workflow_run, workflow: workflow, project: @project, user: @user, board_task_id: task.id, state: "running")
 
     result = TaskService.trigger_workflow(task: task, binding: binding, actor: @user)
@@ -470,7 +470,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   # == resolve_gate ==
 
   test "resolve_gate marks gate as resolved with resolution data" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -489,7 +489,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
 
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -507,7 +507,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
 
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     gate1 = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -527,7 +527,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   # == mark_gate_stale ==
 
   test "mark_gate_stale ends the wait with a reason but never with a passing verdict" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -548,7 +548,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "mark_gate_stale records the escalation on the board activity feed" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -567,7 +567,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
 
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -585,7 +585,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
 
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -603,7 +603,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "resolve_gate_by_reconciliation resolves the gate and records the activity" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -633,7 +633,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   # second auto-trigger dispatch.
 
   test "resolve_gate is a no-op on an already resolved gate instead of overwriting its verdict" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -654,7 +654,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
 
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -670,7 +670,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "mark_gate_stale refuses to replace a provider verdict with 'we do not know'" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -690,7 +690,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "resolve_gate_by_reconciliation records no second activity when the webhook already won" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -709,7 +709,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "mark_gate_stale treats a gate deleted from under it as a lost race, not an error" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -721,7 +721,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "remove_gate deletes pending gate" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -737,7 +737,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
 
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -758,7 +758,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
 
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       status: :stale,
@@ -783,7 +783,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
 
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     gate = task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -807,7 +807,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
 
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     task.gates.create!(
       gate_type: :github_checks_completed,
       metadata: { repo_full_name: "org/app", pr_number: 1 },
@@ -823,7 +823,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
 
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
 
     WorkflowService.expects(:enqueue).with(
       has_entries(workflow: workflow, task: task, mode: :non_interactive)
@@ -842,7 +842,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     run = create(:workflow_run, :failed, workflow: workflow, project: @project, user: @user)
     run.update_columns(failure_reason: "quota_exceeded")
 
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
 
     WorkflowService.expects(:enqueue).with(
       has_entries(workflow: workflow, task: task, mode: :non_interactive)
@@ -856,7 +856,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
     create(:workflow_run, :failed, workflow: workflow, project: @project, user: @user)
 
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
 
     WorkflowService.expects(:enqueue).with(
       has_entries(workflow: workflow, task: task, mode: :non_interactive)
@@ -870,7 +870,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "the same card entering the column again within the cooldown starts one run" do
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 30)
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
 
     WorkflowService.expects(:enqueue).with(has_entries(workflow: workflow, task: task)).once
 
@@ -880,7 +880,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "the cooldown is per card: moving several cards at once starts each of them" do
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 30)
-    tasks = create_list(:board_task, 2, board: @board, board_column: @column, assignee: @user)
+    tasks = create_list(:board_task, 2, board_column: @column, assignee: @user)
 
     WorkflowService.expects(:enqueue).twice
 
@@ -890,7 +890,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "the card starts again once its cooldown has passed" do
     workflow = create(:workflow, scope: @project)
     ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 30)
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
 
     WorkflowService.expects(:enqueue).twice
 
@@ -921,7 +921,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "a passed gate with on_pass moves the task, and the column it enters starts its workflow instead of this one" do
     own = bind_auto(@column)
     review_column, review_workflow = routed_column("Code review")
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     gate = ci_gate(task, on_pass_column: review_column)
 
     WorkflowService.expects(:enqueue).with(has_entries(workflow: own)).never
@@ -943,7 +943,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     own = bind_auto(@column)
     review_column, review_workflow = routed_column("Code review")
     spec_column, spec_workflow = routed_column("Spec")
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     gate = ci_gate(task, on_pass_column: review_column, on_fail_column: spec_column)
 
     WorkflowService.expects(:enqueue).with(has_entries(workflow: own)).never
@@ -958,9 +958,9 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "a gate that names no column for its outcome leaves the task and runs this column's workflow again" do
     own = bind_auto(@column)
     review_column, review_workflow = routed_column("Code review")
-    unrouted = create(:board_task, board: @board, board_column: @column, assignee: @user)
-    failing = create(:board_task, board: @board, board_column: @column, assignee: @user)
-    here = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    unrouted = create(:board_task, board_column: @column, assignee: @user)
+    failing = create(:board_task, board_column: @column, assignee: @user)
+    here = create(:board_task, board_column: @column, assignee: @user)
 
     WorkflowService.expects(:enqueue).with(has_entries(workflow: review_workflow)).never
     [ unrouted, failing, here ].each do |task|
@@ -979,7 +979,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "with several gates the task acts once the last one ends, and a failure outweighs a pass" do
     own = bind_auto(@column)
     review_column, review_workflow = routed_column("Code review")
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     checks = ci_gate(task, pr: 1, on_pass_column: review_column)
     second = ci_gate(task, pr: 2, on_pass_column: review_column)
 
@@ -997,7 +997,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "a gate the task already acted on does not count against the next one" do
     own = bind_auto(@column)
     review_column, review_workflow = routed_column("Code review")
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
 
     WorkflowService.expects(:enqueue).with(has_entries(workflow: own, task: task)).once
     WorkflowService.expects(:enqueue).with(has_entries(workflow: review_workflow, task: task)).once
@@ -1011,7 +1011,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "a stale gate takes its on_fail route" do
     bind_auto(@column)
     spec_column, spec_workflow = routed_column("Spec")
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     gate = ci_gate(task, on_fail_column: spec_column)
 
     WorkflowService.expects(:enqueue).with(has_entries(workflow: spec_workflow, task: task)).once
@@ -1024,7 +1024,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "removing the last pending gate acts on the gates that ended before it" do
     own = bind_auto(@column)
     review_column, review_workflow = routed_column("Code review")
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     passed = ci_gate(task, pr: 1, on_pass_column: review_column)
     pending = ci_gate(task, pr: 2)
 
@@ -1040,7 +1040,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   test "a gate set by a draft's test run moves the task but starts no workflow" do
     bind_auto(@column)
     review_column, = routed_column("Code review")
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board_column: @column, assignee: @user)
     gate = task.gates.create!(gate_type: :github_checks_completed, creator: @user, on_pass_column: review_column,
                               metadata: { repo_full_name: "org/app", pr_number: 1, draft_test: true })
 
@@ -1054,7 +1054,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   # == agent actor ==
 
   test "create, update, add_comment and add_asset record the actor_type they were given, human by default" do
-    task = TaskService.create(board: @board, params: { title: "By agent", board_column_id: @column.id },
+    task = TaskService.create(project: @board.project, params: { title: "By agent", board_column_id: @column.id },
                               actor: @user, actor_type: :agent, agent_name: "Coder")
     TaskService.update(task: task, params: { title: "Renamed by agent" }, actor: @user, actor_type: :agent, agent_name: "Coder")
     TaskService.update(task: task, params: { title: "Renamed by person" }, actor: @user)
@@ -1069,7 +1069,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "add_comment as an agent writes the comment as the agent's" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
 
     comment = TaskService.add_comment(task: task, params: { body: "Done" }, actor: @user, actor_type: :agent, agent_name: "Coder")
 
@@ -1077,7 +1077,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "add_asset as an agent marks the asset as the agent's, while a person's stays an upload" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
 
     agents = TaskService.add_asset(task: task, params: { name: "report.md" }, actor: @user, actor_type: :agent)
     persons = TaskService.add_asset(task: task, params: { name: "notes.md" }, actor: @user)
@@ -1087,11 +1087,11 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "an agent's create, update or comment without an agent_name raises before it writes anything" do
-    task = create(:board_task, board: @board, board_column: @column, title: "Kept")
+    task = create(:board_task, board_column: @column, title: "Kept")
 
     assert_no_difference [ -> { BoardTask.count }, -> { TaskComment.count }, -> { BoardActivity.count } ] do
       assert_raises(ArgumentError) do
-        TaskService.create(board: @board, params: { title: "X", board_column_id: @column.id }, actor: @user, actor_type: :agent)
+        TaskService.create(project: @board.project, params: { title: "X", board_column_id: @column.id }, actor: @user, actor_type: :agent)
       end
       assert_raises(ArgumentError) { TaskService.update(task: task, params: { title: "Y" }, actor: @user, actor_type: :agent) }
       assert_raises(ArgumentError) { TaskService.add_comment(task: task, params: { body: "Z" }, actor: @user, actor_type: :agent) }
@@ -1105,7 +1105,7 @@ class TaskServiceTest < ActiveSupport::TestCase
     WorkflowService.expects(:enqueue).never
 
     task = assert_no_difference(-> { TriggerEvent.count }) do
-      TaskService.create(board: @board, params: { title: "Draft's card", board_column_id: @column.id },
+      TaskService.create(project: @board.project, params: { title: "Draft's card", board_column_id: @column.id },
                          actor: @user, start_column_workflow: false)
     end
 
@@ -1115,7 +1115,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   # == change_tag ==
 
   test "change_tag adds and removes a task's tag and records each change as task_updated" do
-    task = create(:board_task, board: @board, board_column: @column, tags: %w[backend])
+    task = create(:board_task, board_column: @column, tags: %w[backend])
 
     TaskService.change_tag(entity: task, tag: "urgent", action: "add", actor: @user, actor_type: :agent)
     TaskService.change_tag(entity: task, tag: "backend", action: "remove", actor: @user)
@@ -1128,7 +1128,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "change_tag on a comment records comment_updated" do
-    task = create(:board_task, board: @board, board_column: @column)
+    task = create(:board_task, board_column: @column)
     comment = create(:task_comment, board_task: task, author: @user, body: "Design", tags: [])
 
     TaskService.change_tag(entity: comment, tag: "tech_design", action: "add", actor: @user, actor_type: :agent)
@@ -1139,7 +1139,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "change_tag that changes nothing records no activity" do
-    task = create(:board_task, board: @board, board_column: @column, tags: %w[urgent])
+    task = create(:board_task, board_column: @column, tags: %w[urgent])
 
     assert_no_difference -> { BoardActivity.count } do
       TaskService.change_tag(entity: task, tag: "urgent", action: "add", actor: @user)
@@ -1148,7 +1148,7 @@ class TaskServiceTest < ActiveSupport::TestCase
   end
 
   test "change_tag adds to the tags as stored, not as this copy of the task last read them" do
-    task = create(:board_task, board: @board, board_column: @column, tags: [])
+    task = create(:board_task, board_column: @column, tags: [])
     stale = BoardTask.find(task.id)
 
     TaskService.change_tag(entity: task, tag: "first", action: "add", actor: @user)

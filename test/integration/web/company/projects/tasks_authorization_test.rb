@@ -6,7 +6,7 @@ require "test_helper"
 # via the shared AuthorizationMatrix harness (docs/testing.md §2).
 #
 # Policy (Web::Company::Projects::TasksPolicy): show? => project_accessible? (read).
-# The one routed action is GET /company/projects/:project_id/tasks/:number. As on the
+# The routed actions are GET /company/projects/:project_id/tasks and …/tasks/:number. As on the
 # board, current_project resolves through Project.for_user before the policy runs,
 # so strangers and foreign-company admins are scoped out to 404.
 class Web::Company::Projects::TasksAuthorizationTest < ActionDispatch::IntegrationTest
@@ -19,6 +19,10 @@ class Web::Company::Projects::TasksAuthorizationTest < ActionDispatch::Integrati
   end
 
   teardown { teardown_authz }
+
+  test "the Tasks list is a project read" do
+    assert_project_read { get company_project_tasks_path(@project) }
+  end
 
   test "show is a project read" do
     assert_project_read { get company_project_task_path(@project, @task.number) }

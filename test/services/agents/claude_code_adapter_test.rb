@@ -1233,7 +1233,7 @@ module Agents
     # downgraded a session the user had pinned to the account's own application profile —
     # and moved the spend onto a shared system profile.
     test "the model this session runs on is always in the allowlist" do
-      arn = "arn:aws:bedrock:us-east-1:541894707537:application-inference-profile/aae1a165gwk4"
+      arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/aae1a165gwk4"
 
       settings = settings_hash(
         @adapter.config_files({ "awsBedrock" => bedrock_block }, { model: arn })

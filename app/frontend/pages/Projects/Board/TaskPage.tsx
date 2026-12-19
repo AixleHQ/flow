@@ -16,7 +16,7 @@ import type TaskWorkflowRun from 'types/generated/TaskWorkflowRun';
 import { apiMutate } from 'shared/lib/apiFetch';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
-import { apiV1ProjectTaskPath, companyProjectBoardPath, companyProjectTaskPath } from 'shared/routes';
+import { apiV1ProjectTaskPath, companyProjectTaskPath, companyProjectTasksPath } from 'shared/routes';
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 
@@ -24,7 +24,7 @@ import type { BoardTeam } from './assignee';
 import styles from './BoardPage.module.css';
 import { normalizeTask } from './normalizeTask';
 import { TaskDetailSidebar } from './TaskDetailSidebar';
-import type { Column, Task } from './types';
+import type { BoardLabel, Column, ColumnGroup, JourneyStep, Task } from './types';
 
 interface Props {
   project: Project;
@@ -42,6 +42,9 @@ interface Props {
   taskActivities?: BoardActivity[];
   taskWorkflowRuns?: TaskWorkflowRun[];
   taskStatistics?: TaskStatistics | null;
+  taskJourney?: JourneyStep[];
+  columnsByBoard?: ColumnGroup[];
+  boards?: BoardLabel[];
   [key: string]: unknown;
 }
 
@@ -67,12 +70,23 @@ const TaskPage = () => {
     taskActivities,
     taskWorkflowRuns,
     taskStatistics,
+    taskJourney,
+    columnsByBoard,
+    boards,
   } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
-  const boardPath = companyProjectBoardPath(project.id);
+  const tasksPath = companyProjectTasksPath(project.id);
 
   useInertiaCableStream(taskCableStream ?? undefined, {
-    only: ['selected_task', 'task_comments', 'task_assets', 'task_activities', 'task_workflow_runs', 'task_statistics'],
+    only: [
+      'selected_task',
+      'task_comments',
+      'task_assets',
+      'task_activities',
+      'task_workflow_runs',
+      'task_statistics',
+      'task_journey',
+    ],
   });
 
   const task = useMemo(() => normalizeTask(selectedTask), [selectedTask]);
@@ -80,9 +94,9 @@ const TaskPage = () => {
 
   const deleteTask = useCallback(
     async (taskId: number) => {
-      if (await apiMutate(apiV1ProjectTaskPath(project.id, taskId), { method: 'DELETE' })) router.visit(boardPath);
+      if (await apiMutate(apiV1ProjectTaskPath(project.id, taskId), { method: 'DELETE' })) router.visit(tasksPath);
     },
-    [project.id, boardPath],
+    [project.id, tasksPath],
   );
 
   const openTaskNumber = useCallback(
@@ -94,7 +108,7 @@ const TaskPage = () => {
     <>
       <Head title={`#${task.number} ${task.title} — ${project.name}`} />
       <Group gap="sm" mb="sm">
-        <Anchor component={Link} href={boardPath} size="sm" c="dimmed" className={styles.taskPageBack}>
+        <Anchor component={Link} href={tasksPath} size="sm" c="dimmed" className={styles.taskPageBack}>
           <IconArrowLeft size={14} /> Tasks
         </Anchor>
         {task.archived && (
@@ -124,6 +138,9 @@ const TaskPage = () => {
         canExecute={canExecute}
         currentUserId={currentUserId ?? 0}
         boardFields={boardFields}
+        boards={boards}
+        columnsByBoard={columnsByBoard}
+        journey={taskJourney}
       />
     </>
   );

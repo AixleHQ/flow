@@ -3,10 +3,9 @@
 require "test_helper"
 
 # The runner protocol's conformance fixtures, runner/protocol/fixtures/v1/,
-# run against the default routes, which draw /runner/v1/* since row 26a, and
-# again in the gateway's mode (RunnerProtocolConformanceGatewayModeTest) until
-# row 26e removes it (docs/design/agent-runtimes/DESIGN.md §6,
-# §14.1; the format is runner/protocol/fixtures/README.md). Every fixture file
+# run against the default routes, which draw /runner/v1/*
+# (docs/design/agent-runtimes/DESIGN.md §6, §14.1; the format is
+# runner/protocol/fixtures/README.md). Every fixture file
 # is one test, so a new file is picked up without a code change, and a fixture
 # the gateway does not satisfy, or one this harness cannot read, fails the
 # suite. The setup steps call the real services.
@@ -400,9 +399,4 @@ class RunnerProtocolConformanceTest < ActionDispatch::IntegrationTest
     unknown = object.keys - allowed
     raise FixtureError, "#{where}: unknown key #{unknown.join(', ')}" if unknown.any?
   end
-end
-
-# The same fixtures against the routes of the gateway's own process.
-class RunnerProtocolConformanceGatewayModeTest < RunnerProtocolConformanceTest
-  include ProcessModeHelper::RunnerGateway
 end

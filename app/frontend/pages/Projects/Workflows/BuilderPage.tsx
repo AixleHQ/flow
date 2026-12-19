@@ -734,6 +734,9 @@ const BuilderPage = () => {
                       toolGroups={toolGroups}
                       skills={skills}
                       mcpServers={mcpServers}
+                      projectId={projectId}
+                      workflowToolLimits={workflow.baseMCPToolLimits}
+                      workflowPages={{ readIds: workflow.basePageIds ?? [], editIds: workflow.baseEditPageIds ?? [] }}
                       assets={assets}
                       repositories={repositories}
                       configItems={configItems}
@@ -811,6 +814,7 @@ const BuilderPage = () => {
               toolGroups={toolGroups}
               skills={skills}
               mcpServers={mcpServers}
+              projectId={projectId}
               assets={assets}
               repositories={repositories}
               configItems={configItems}

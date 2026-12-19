@@ -803,7 +803,7 @@ class SessionContextService
   def build_all_servers(delivered: nil)
     effective_items = resolve_effective_config_items
     external = resolve_mcp_servers
-                 .map { |s| resolve_server_secrets(s, effective_items, delivered: delivered) }
+                 .filter_map { |s| resolve_server_secrets(s, effective_items, delivered: delivered) }
 
     [ build_internal_mcp ] + external
   end
@@ -845,6 +845,13 @@ class SessionContextService
   end
 
   def resolve_server_secrets(server, effective_items, delivered: nil)
+    return proxied_server(server) if server.proxied?
+
+    if MCP::ToolLimit.limited?(session, server)
+      Rails.logger.warn("[SessionContext] MCPServer #{server.id} has a tool limit and no MCP proxy is configured; left out")
+      return nil
+    end
+
     resolved_headers = (server.headers || {}).transform_values do |value|
       resolve_embedded_references(value, effective_items, delivered)
     end
@@ -873,6 +880,22 @@ class SessionContextService
     end
 
     OpenStruct.new(attrs)
+  end
+
+  # The server keeps its name and transport, so the agent's tool names and
+  # permission grants do not change; its address is the proxy's, and the session
+  # key is its only credential. The OAuth token is still resolved here and
+  # dropped: a dead per_user credential has to stop the launch at the preflight
+  # (#inject_oauth_token!), not fail the agent's first call.
+  def proxied_server(server)
+    inject_oauth_token!(server, (server.headers || {}).dup)
+    OpenStruct.new(
+      name: server.name,
+      url: "#{runtime.callback_url(:mcp_proxy, session)}/#{server.id}",
+      transport: server.transport.to_s,
+      headers: { MCP::SessionKey::HEADER => session.mcp_key },
+      env: {}
+    )
   end
 
   # Scope-aware OAuth injection (oauth-unification §4.4). Only OAuth servers are

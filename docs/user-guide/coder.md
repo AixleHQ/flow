@@ -104,7 +104,7 @@ its context.
 ## Tools
 
 Attach them to a workflow or a step: a Coder connection does not grant them. They
-appear as the **Coder** group in the tool picker (see [Tools](/docs/tools)).
+appear as the **Coder** group in the tool picker (see [Tools](tools.md)).
 
 | Tool | What it does |
 | --- | --- |
@@ -166,8 +166,8 @@ the admin page shows the flag as locked by `CODER_REAP_ENABLED`.
 ## Limits
 
 - `coder_prepare_repo` clones public repositories and the repositories of
-  [GitHub](/docs/github), [GitLab](/docs/gitlab),
-  [Bitbucket](/docs/bitbucket) and [Azure DevOps](/docs/azure-devops)
+  [GitHub](github.md), [GitLab](gitlab.md),
+  [Bitbucket](bitbucket.md) and [Azure DevOps](azure-devops.md)
   connections. The credential reaches the workspace only in the clone's
   environment, never on its disk, but anyone who can reach the workspace
   while the clone runs can read it there. A GitHub token covers that one
@@ -234,7 +234,7 @@ the admin page shows the flag as locked by `CODER_REAP_ENABLED`.
 
 The template, prefix and lock TTL are set on each connection, not through
 environment variables. The full list is in the
-[configuration reference](/docs/config-schema).
+[configuration reference](../reference/configuration.md).
 
 ## When something goes wrong
 

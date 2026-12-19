@@ -10,10 +10,10 @@ the tracker is what agents and triggers address. Through it:
 - agents read and change issues with the `tracker_*` tools.
 
 Both work the same way for every provider. Connecting is per provider: see
-[Azure DevOps](/docs/azure-devops), [Jira](/docs/jira),
-[GitHub](/docs/github#github-projects-as-a-tracker),
-[GitLab](/docs/gitlab#gitlab-issues-as-a-tracker), [Linear](/docs/linear) and
-[YouTrack](/docs/youtrack).
+[Azure DevOps](azure-devops.md), [Jira](jira.md),
+[GitHub](github.md#github-projects-as-a-tracker),
+[GitLab](gitlab.md#gitlab-issues-as-a-tracker), [Linear](linear.md) and
+[YouTrack](youtrack.md).
 
 ---
 
@@ -211,7 +211,7 @@ The shortcut is one case of a tracker trigger. For anything else, open the
 workflow, go to **Triggers**, select **Add trigger**, and choose the trigger
 type **Task tracker event**. Until the project has a tracker that is not
 detached, that type is greyed out and points to the Trackers page. The general model — who a trigger runs as, and subjects — is
-in [Triggers and gates](/docs/triggers-and-gates).
+in [Triggers and gates](triggers-and-gates.md).
 
 ### Events
 
@@ -326,24 +326,24 @@ delivery works:
   projects the first time a tracker trigger is created or switched on.
   **Test connection** on the **Integrations** page checks them with Azure,
   recreates any that are missing or were refused, and names the ones Azure
-  still refuses. See [Service Hooks](/docs/azure-devops#service-hooks).
+  still refuses. See [Service Hooks](azure-devops.md#service-hooks).
 - **Jira** — a webhook Flow registers for an Atlassian-account connection, or
   one a Jira admin adds for a service-account connection. See
-  [The webhook](/docs/jira#the-webhook).
+  [The webhook](jira.md#the-webhook).
 - **GitHub Projects** — the GitHub App's own webhook, once the app has the
   Projects and Issues permissions and their events. See
-  [GitHub Projects as a tracker](/docs/github#github-projects-as-a-tracker).
+  [GitHub Projects as a tracker](github.md#github-projects-as-a-tracker).
 - **GitLab** — a webhook for issue and comment events, which Flow adds to each
   project you pick under **Issue boards**. Adding it needs the **Maintainer**
   role in that project. See
-  [GitLab issues as a tracker](/docs/gitlab#gitlab-issues-as-a-tracker).
+  [GitLab issues as a tracker](gitlab.md#gitlab-issues-as-a-tracker).
 - **Linear** — the webhook of Aixle's Linear app, or for an API-key connection
   one webhook per team, which only a workspace admin's key can register. See
-  [The webhooks](/docs/linear#the-webhooks).
+  [The webhooks](linear.md#the-webhooks).
 - **YouTrack** — the Aixle Flow app, which sets up each project's events
   itself when you connect, with a secret per project. Flow still re-reads the
   change, the comment and who made them from YouTrack before anything fires.
-  See [Connect](/docs/youtrack#connect).
+  See [Connect](youtrack.md#connect).
 
 Either way the tracker has to reach the deployment's domain. With a loopback
 or private host, Flow creates no Service Hooks and registers no Jira or Linear
@@ -373,7 +373,7 @@ on the trigger form (`status_reporting: none` through the API) to stop it.
 
 The `tracker_*` tools are listed in the tool picker under **Task trackers**
 once the project has a usable tracker. Attach them to a workflow or a step like
-any other tool ([Tools](/docs/tools)). A tracker trigger does not grant them:
+any other tool ([Tools](tools.md)). A tracker trigger does not grant them:
 attach the tools a step needs.
 
 | Tool | Does |
@@ -453,10 +453,10 @@ and the error names the primary tracker when that is in the session's set.
 ### Who a write is attributed to
 
 In the tracker, a change is made by whoever the connection acts as — see
-[What the connection runs as](/docs/azure-devops#what-the-connection-runs-as)
-for Azure DevOps, and the tables at the top of [Jira](/docs/jira) and
-[Linear](/docs/linear); on [YouTrack](/docs/youtrack) the Aixle Flow app's service user. On GitHub Projects it is the app, as `<app-slug>[bot]`. On
-[GitLab](/docs/gitlab#gitlab-issues-as-a-tracker) it is the service account of
+[What the connection runs as](azure-devops.md#what-the-connection-runs-as)
+for Azure DevOps, and the tables at the top of [Jira](jira.md) and
+[Linear](linear.md); on [YouTrack](youtrack.md) the Aixle Flow app's service user. On GitHub Projects it is the app, as `<app-slug>[bot]`. On
+[GitLab](gitlab.md#gitlab-issues-as-a-tracker) it is the service account of
 a Sign in with GitLab connection, or whoever a pasted token belongs to. In Flow, every
 write is recorded before it is sent, with the session, run and workflow that
 made it. That record is how "Changes made by Aixle" knows which run caused an
@@ -537,18 +537,18 @@ unavailable, and ask for them.
 
 ## Connecting
 
-- [Azure DevOps](/docs/azure-devops) — the organization, the Azure projects,
+- [Azure DevOps](azure-devops.md) — the organization, the Azure projects,
   and the Service Hooks.
-- [Jira](/docs/jira) — an Atlassian account or a service account, the webhook,
+- [Jira](jira.md) — an Atlassian account or a service account, the webhook,
   and board columns as statuses.
   What Aixle keeps about Jira accounts, and when it erases it, is under
-  [Personal data](/docs/jira#personal-data).
-- [GitHub](/docs/github#github-projects-as-a-tracker) — organization projects
+  [Personal data](jira.md#personal-data).
+- [GitHub](github.md#github-projects-as-a-tracker) — organization projects
   on the GitHub App connection, the permissions the app needs, and the Status
   field as the board's columns.
-- [GitLab](/docs/gitlab#gitlab-issues-as-a-tracker) — the projects picked under
+- [GitLab](gitlab.md#gitlab-issues-as-a-tracker) — the projects picked under
   **Issue boards**, the webhook on each, and a board's label lists as columns.
-- [Linear](/docs/linear) — Aixle's Linear app or an API key, the per-team
+- [Linear](linear.md) — Aixle's Linear app or an API key, the per-team
   webhooks, and workflow states as statuses.
-- [YouTrack](/docs/youtrack) — the Aixle Flow app from JetBrains Marketplace
+- [YouTrack](youtrack.md) — the Aixle Flow app from JetBrains Marketplace
   on YouTrack Cloud or a self-hosted server, and the State field as statuses.

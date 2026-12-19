@@ -3,8 +3,9 @@
 module Linear
   # What a connection's requests carry. An API key is sent as it is, with no
   # scheme. An OAuth grant's access token lasts a day and is renewed with the
-  # refresh token, under a row lock: Linear rotates the refresh token on every
-  # use, so two processes refreshing at once would leave one holding a retired one.
+  # refresh token. Linear rotates the refresh token on every use and keeps one
+  # grant per workspace, so the renewal runs under the Installation's lock and
+  # reaches every connection to the workspace.
   class Credential
     SKEW = 5.minutes
     REAUTHORIZE = "Linear no longer accepts this connection's authorization. Reconnect Linear."
@@ -43,18 +44,25 @@ module Linear
       @used = fresh?(data) ? data["access_token"] : renew
     end
 
+    # Another connection to the workspace may hold a newer grant than this one:
+    # it is taken before anything is refreshed. A refusal is recorded inside the
+    # lock, so a grant stored meanwhile is never marked refused.
     def renew(refused: nil)
-      @integration.with_lock do
-        data = @integration.credentials_data
-        next data["access_token"] if fresh?(data) && data["access_token"] != refused
+      installation = Installation.new(@integration)
+      token, refusal = installation.lock do |connections|
+        grant = installation.current(connections)
+        grant = grant.merge(Oauth.refresh(grant["refresh_token"])) unless fresh?(grant) && grant["access_token"] != refused
+        installation.store!(connections, grant)
+        [ grant["access_token"], nil ]
+      rescue Trackers::Error => e
+        raise unless e.code == "not_authorized"
 
-        @integration.credentials_data = data.merge(Oauth.refresh(data["refresh_token"]))
-        @integration.save!
-        @integration.credentials_data["access_token"]
+        installation.refused!(connections, grant, e)
+        [ nil, e ]
       end
-    rescue Trackers::Error => e
-      revoke!(e) if e.code == "not_authorized"
-      raise
+      raise refusal if refusal
+
+      token
     end
 
     # A grant from before Linear's refresh tokens has no expiry and no refresh token.
@@ -63,13 +71,6 @@ module Linear
       return data["refresh_token"].blank? if data["expires_at"].blank?
 
       Time.zone.parse(data["expires_at"]) > SKEW.from_now
-    end
-
-    # Outside the lock's transaction, which the refusal rolled back.
-    def revoke!(error)
-      Rails.logger.warn("[Linear::Credential] integration #{@integration.id} not authorized: #{error.message}")
-      @integration.update_columns(status: "error", settings: @integration.settings.to_h.merge("error" => REAUTHORIZE),
-                                  updated_at: Time.current)
     end
   end
 end

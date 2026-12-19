@@ -46,7 +46,7 @@ module InternalTools
       task = session.step_run&.workflow_run&.board_task
       return {} unless task && session.mode.to_s != "interactive"
 
-      Gates::Route.columns(task.board, on_pass: params[:on_pass], on_fail: params[:on_fail])
+      Gates::Route.columns(task.project, on_pass: params[:on_pass], on_fail: params[:on_fail])
     end
   end
 end

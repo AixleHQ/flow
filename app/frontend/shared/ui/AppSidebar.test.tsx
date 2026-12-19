@@ -5,9 +5,9 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Membership } from '@/types/generated';
-import { act, buildSharedProps, renderAuthedPage, screen, userEvent, within } from 'test/renderPage';
+import { act, buildSharedProps, renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
-import { EXPAND_SIDEBAR_EVENT, ProductTourProvider } from 'shared/lib/productTour';
+import { EXPAND_SIDEBAR_EVENT, ProductTourProvider, TOUR_EVENTS } from 'shared/lib/productTour';
 import { companyProjectsPath } from 'shared/routes';
 
 import { AppSidebar } from './AppSidebar';
@@ -182,6 +182,20 @@ describe('AppSidebar', () => {
     expect(docs).toHaveAttribute('target', '_blank');
   });
 
+  it('marks Boards on any board page and Tasks on the Tasks list', () => {
+    const sidebar = <AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />;
+    const { unmount } = renderAuthedPage(sidebar, { url: '/company/projects/7/board/DEV?n=4' });
+
+    expect(screen.getByRole('link', { name: 'Boards' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Tasks' })).not.toHaveAttribute('aria-current');
+    unmount();
+
+    renderAuthedPage(sidebar, { url: '/company/projects/7/tasks?n=4' });
+
+    expect(screen.getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Boards' })).not.toHaveAttribute('aria-current');
+  });
+
   it('offers no Docs item in the project navigation', () => {
     renderAuthedPage(<AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />);
 
@@ -193,7 +207,8 @@ describe('AppSidebar', () => {
 
     // Project nav items appear and link under the project id.
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/company/projects/7/overview');
-    expect(screen.getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/company/projects/7/board');
+    expect(screen.getByRole('link', { name: 'Boards' })).toHaveAttribute('href', '/company/projects/7/board');
+    expect(screen.getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/company/projects/7/tasks');
     expect(screen.getByRole('link', { name: 'Triggers' })).toHaveAttribute('href', '/company/projects/7/triggers');
     expect(screen.getByRole('link', { name: 'Teams' })).toHaveAttribute('href', '/company/projects/7/teams');
     // Sessions and runs are one entry, pointing at the unified list.
@@ -362,6 +377,20 @@ describe('AppSidebar', () => {
     expect(router.delete).toHaveBeenCalledWith('/logout');
   });
 
+  it('opens and closes the user footer menu when the product tour asks', async () => {
+    renderAuthedPage(<AppSidebar context="company" projects={[]} />);
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent(TOUR_EVENTS.openUserMenu));
+    });
+    expect(await screen.findByRole('menuitem', { name: 'Sign Out' })).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent(TOUR_EVENTS.closeUserMenu));
+    });
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Sign Out' })).not.toBeInTheDocument());
+  });
+
   it('opens the feedback dialog from the user footer menu while feedback is configured', async () => {
     const user = userEvent.setup();
     renderAuthedPage(<AppSidebar context="company" projects={[]} />, {
@@ -446,7 +475,13 @@ describe('AppSidebar', () => {
       localStorage.setItem(
         'product-tour',
         JSON.stringify({
-          tour: { variant: 'a', stepId: 'a5', projectId: null, runId: null, pausedAt: '/templates/aixle/hello-flow' },
+          tour: {
+            variant: 'a',
+            stepId: 'a-install',
+            projectId: null,
+            runId: null,
+            pausedAt: '/templates/aixle/hello-flow',
+          },
           watched: null,
         }),
       );

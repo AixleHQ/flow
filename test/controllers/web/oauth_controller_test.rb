@@ -54,11 +54,11 @@ class Web::OauthControllerTest < ActionDispatch::IntegrationTest
   # Encode a real state (side-effects the nonce into the stubbed cache) so the
   # callback can be driven exactly as the browser would return.
   def build_state(owner:, user: @user, provider: "sentry", return_to: "/company/projects",
-                  mcp_server_id: nil, code_verifier: "pkce-verifier-001", resource: nil, oauth_client_id: nil)
+                  mcp_server_id: nil, code_verifier: "pkce-verifier-001", resource: nil, oauth_client_id: nil, context: nil)
     Oauth::State.encode(
       owner_type: owner.class.name, owner_id: owner.id, user_id: user.id,
       provider: provider, return_to: return_to, mcp_server_id: mcp_server_id,
-      code_verifier: code_verifier, resource: resource, oauth_client_id: oauth_client_id
+      code_verifier: code_verifier, resource: resource, oauth_client_id: oauth_client_id, context: context
     )
   end
 
@@ -497,6 +497,27 @@ class Web::OauthControllerTest < ActionDispatch::IntegrationTest
     assert_equal server.id, cred.mcp_server_id
     assert_equal client.id, cred.oauth_client_id
     assert_equal "mcp-at-1", cred.access_token
+  end
+
+  test "callback (mcp) reads the server's tool list with the new connection when the member agreed to it" do
+    server = create(:mcp_server, :custom, scope: @project, auth_type: :oauth, credential_scope: :shared,
+                    url: "https://mcp.acme.test/v1")
+    client = build_dcr_client
+    stub_mcp_token_success!("https://auth.mcp.test/token")
+    resolve_hosts_publicly!
+    stub_request(:post, "https://mcp.acme.test/v1").to_return do |request|
+      rpc = JSON.parse(request.body)
+      result = rpc["method"] == "tools/list" ? { tools: [ { name: "search_issues", description: "Find", inputSchema: { type: "object" } } ] } : { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "t", version: "1" } }
+      { status: 200, body: { jsonrpc: "2.0", id: rpc["id"], result: result }.to_json, headers: { "Content-Type" => "application/json" } }
+    end
+    state = build_state(owner: @project, provider: "mcp:mcp.acme.test", mcp_server_id: server.id,
+                        resource: "https://mcp.acme.test/v1", oauth_client_id: client.id, context: { "read_tools" => true })
+
+    get oauth_callback_path, params: { code: "mcp-code-1", state: state }
+
+    assert_equal "Connected. Read 1 tool of #{server.name}.", flash[:notice]
+    assert_equal [ { "name" => "search_issues", "description" => "Find" } ], server.reload.tool_catalog
+    assert_requested(:post, "https://mcp.acme.test/v1") { |req| req.headers["Authorization"] == "Bearer mcp-at-1" }
   end
 
   # RFC 9207: an authorization response naming another issuer is a mix-up.

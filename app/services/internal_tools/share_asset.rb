@@ -2,7 +2,7 @@
 
 module InternalTools
   # Publishes a file at a stable share link: a project asset, an output of this
-  # workflow run, or a file attached to a task on this project's board. The link
+  # workflow run, or a file attached to a task of this project. The link
   # is served through a public viewer that renders the file inside a sandboxed
   # iframe, and its token lives on the file — so a project asset's URL stays the
   # same even as new versions are promoted.
@@ -71,7 +71,7 @@ module InternalTools
       case source
       when "project" then Asset.active.where(scope_type: "Project", scope_id: project.id)
       when "run" then workflow_run.workflow_run_assets
-      when "task" then find_task(BoardContextResolver.resolve(session)&.board_tasks)&.task_assets
+      when "task" then find_task(BoardContextResolver.project(session)&.board_tasks)&.task_assets
       end
     end
 

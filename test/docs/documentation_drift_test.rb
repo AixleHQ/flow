@@ -4,12 +4,12 @@ require "test_helper"
 
 # The living docs are read as a description of the code, and nothing else reads them
 # back. Each test pins one kind of claim that has gone stale before to the code or the
-# lockfile that decides it. Research reports, specs and strategy papers record what was
-# true when they were written, so they are not checked.
+# lockfile that decides it. Research reports and specs record what was true when they
+# were written, so they are not checked.
 class DocumentationDriftTest < ActiveSupport::TestCase
-  TOP_LEVEL_DOCS = %w[ARCHITECTURE.md README.md CONTRIBUTING.md ROADMAP.md].freeze
+  TOP_LEVEL_DOCS = %w[ARCHITECTURE.md README.md CONTRIBUTING.md].freeze
   HISTORICAL_DIRS = %w[
-    docs/research docs/implementation-artifacts docs/planning-artifacts docs/strategy docs/specs
+    docs/research docs/implementation-artifacts docs/planning-artifacts docs/specs
   ].freeze
   RUNTIME_GUIDES = %w[docs/user-guide/runtimes.md app/frontend/pages/Docs/data/pages/runtimes.md].freeze
 

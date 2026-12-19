@@ -3,6 +3,8 @@ import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, us
 import { apiFetch } from 'shared/lib/apiFetch';
 import { apiV1ProjectTasksPath } from 'shared/routes';
 
+import { placeTask } from './placeTask';
+
 // Per-column pagination for the board. The board page props carry only the first page of every
 // column plus each column's total, so this hook owns everything after that first page: it pulls
 // the next page when a column is scrolled, and — once a filter is on — re-queries every column
@@ -67,11 +69,15 @@ interface UseBoardTaskPagesResult<T extends PagedTask> {
   loadMore: (columnId: number) => void;
   /** Whether the board is currently reading filtered results from the server. */
   filtered: boolean;
+  /** Whether the tasks shown answer the filters as they are now, not an earlier set still on screen. */
+  settled: boolean;
 }
 
 interface ColumnPage<T> {
   items: T[];
   total: number;
+  /** A request failed after the first one, so `items` ends early. */
+  partial?: boolean;
 }
 
 /** Server-side spelling of the board filters. Empty when nothing is filtered. */
@@ -159,18 +165,23 @@ function serverShowsMove(task: PagedTask, pin: Pin): boolean {
   return pin.fromColumnId !== pin.boardColumnId || task.position === pin.position;
 }
 
+// A list that does not show the move yet shows the cards around it in their old places too, so the
+// move is replayed on it: setting the card's own position alone would tie it with the card it was
+// dropped on, and the tie can put it back above that card.
 function holdPinned<T extends PagedTask>(server: T[], pins: Map<number, Pin>, now: number): T[] {
-  if (pins.size === 0) return server;
-  return server.map((task) => {
-    const pin = pins.get(task.id);
-    if (!pin) return task;
+  let held = server;
+  for (const [taskId, pin] of pins) {
+    const task = server.find((t) => t.id === taskId);
+    if (!task) continue;
     const expired = pin.savedAt !== null && now - pin.savedAt > PIN_TTL_MS;
     if (expired || serverShowsMove(task, pin)) {
-      pins.delete(task.id);
-      return task;
+      pins.delete(taskId);
+      continue;
     }
-    return { ...task, boardColumnId: pin.boardColumnId, position: pin.position };
-  });
+    const from = held.find((t) => t.id === taskId) ?? task;
+    held = placeTask(held, taskId, from, pin);
+  }
+  return held;
 }
 
 function countByColumn(tasks: PagedTask[]): Record<number, number> {
@@ -178,6 +189,9 @@ function countByColumn(tasks: PagedTask[]): Record<number, number> {
   for (const task of tasks) counts[task.boardColumnId] = (counts[task.boardColumnId] ?? 0) + 1;
   return counts;
 }
+
+// The most tasks one request returns (PaginationConcern::MAX_PER_PAGE).
+const MAX_PAGE_SIZE = 100;
 
 export function useBoardTaskPages<T extends PagedTask>({
   projectId,
@@ -203,7 +217,7 @@ export function useBoardTaskPages<T extends PagedTask>({
   const columnsRef = useRef(columns);
   columnsRef.current = columns;
 
-  const fetchPage = useCallback(
+  const fetchChunk = useCallback(
     async (columnId: number, limit: number, offset: number): Promise<ColumnPage<T>> => {
       const params = boardFilterParams(filtersRef.current);
       params.set('board_column_id', String(columnId));
@@ -225,12 +239,45 @@ export function useBoardTaskPages<T extends PagedTask>({
     [projectId],
   );
 
+  // A refresh asks for as many cards as the column already shows, which can be more than the
+  // server answers in one request, so it is read in chunks. Cards can move between two chunks,
+  // which repeats one; and a chunk that fails leaves what was read before it.
+  const fetchPage = useCallback(
+    async (columnId: number, limit: number, offset: number): Promise<ColumnPage<T>> => {
+      let items: T[] = [];
+      let total = 0;
+      let read = 0;
+      let partial = false;
+      while (read < limit) {
+        const want = Math.min(MAX_PAGE_SIZE, limit - read);
+        let chunk: ColumnPage<T>;
+        try {
+          chunk = await fetchChunk(columnId, want, offset + read);
+        } catch (error) {
+          if (read === 0) throw error;
+          partial = true;
+          break;
+        }
+        items = mergeById(items, chunk.items);
+        read += chunk.items.length;
+        total = chunk.total;
+        if (chunk.items.length < want) break;
+      }
+      return { items, total, partial };
+    },
+    [fetchChunk],
+  );
+
   // Pages pulled by scrolling, in the unfiltered view. Kept apart from the props page so a cable
   // refresh (which re-sends page one) cannot throw away the pages the user scrolled to.
   const [extraTasks, setExtraTasks] = useState<T[]>([]);
   // The whole task list in the filtered view — there the server, not the props, decides membership.
   const [queryTasks, setQueryTasks] = useState<T[] | null>(null);
   const [queryTotals, setQueryTotals] = useState<Record<number, number>>({});
+  // The filters `queryTasks` answers: a column that fails to refresh may keep its cards only
+  // while they are still the ones asked for.
+  const answeredFilterRef = useRef<string | null>(null);
+  const [answeredKey, setAnsweredKey] = useState<string | null>(null);
   const [loading, setLoading] = useState<Record<number, boolean>>({});
 
   const extraTasksRef = useRef<T[]>(extraTasks);
@@ -317,6 +364,7 @@ export function useBoardTaskPages<T extends PagedTask>({
     if (!enabled || !filtered) {
       setQueryTasks(null);
       setQueryTotals(clearedMap);
+      answeredFilterRef.current = null;
       return;
     }
 
@@ -328,8 +376,19 @@ export function useBoardTaskPages<T extends PagedTask>({
 
     Promise.all(targets.map((id, i) => fetchPage(id, limits[i], 0).catch(() => null))).then((pages) => {
       if (cancelled) return;
-      setQueryTasks(uniqueById(pages.flatMap((page) => page?.items ?? [])));
-      setQueryTotals(Object.fromEntries(targets.map((id, i) => [id, pages[i]?.total ?? 0])));
+      const refreshed = answeredFilterRef.current === filterKey;
+      answeredFilterRef.current = filterKey;
+      const unread = new Set(refreshed ? targets.filter((_, i) => !pages[i] || pages[i].partial) : []);
+      setQueryTasks((prev) =>
+        mergeById(
+          pages.flatMap((page) => page?.items ?? []),
+          (prev ?? []).filter((task) => unread.has(task.boardColumnId)),
+        ),
+      );
+      setQueryTotals((prev) =>
+        Object.fromEntries(targets.map((id, i) => [id, pages[i]?.total ?? (unread.has(id) ? (prev[id] ?? 0) : 0)])),
+      );
+      setAnsweredKey(filterKey);
     });
 
     return () => {
@@ -354,7 +413,13 @@ export function useBoardTaskPages<T extends PagedTask>({
 
     Promise.all(targets.map((id) => fetchPage(id, perColumn[id], pageSize).catch(() => null))).then((pages) => {
       if (cancelled) return;
-      setExtraTasks(uniqueById(pages.flatMap((page) => page?.items ?? [])));
+      const unread = new Set(targets.filter((_, i) => !pages[i] || pages[i].partial));
+      setExtraTasks(
+        mergeById(
+          pages.flatMap((page) => page?.items ?? []),
+          loadedExtras.filter((task) => unread.has(task.boardColumnId)),
+        ),
+      );
     });
 
     return () => {
@@ -362,5 +427,7 @@ export function useBoardTaskPages<T extends PagedTask>({
     };
   }, [enabled, filtered, baseTasks, pageSize, fetchPage]);
 
-  return { tasks, setTasks, pinMove, settleMove, counts, hasMore, loading, loadMore, filtered };
+  const settled = !filtered || answeredKey === filterKey;
+
+  return { tasks, setTasks, pinMove, settleMove, counts, hasMore, loading, loadMore, filtered, settled };
 }

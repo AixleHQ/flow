@@ -1,10 +1,12 @@
-import type { DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
+import type { DragEndEvent, DragOverEvent, DragStartEvent, Over } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
 import { type Dispatch, type SetStateAction, useCallback, useRef, useState } from 'react';
 
 import { apiMutate } from 'shared/lib/apiFetch';
 import { moveApiV1ProjectTaskPath, reorderApiV1ProjectColumnsPath } from 'shared/routes';
 
+import { cancelDragClick } from './cancelDragClick';
+import { type Place, placeTask } from './placeTask';
 import type { PendingMove } from './useBoardTaskPages';
 
 const jsonHeaders = { 'Content-Type': 'application/json' };
@@ -30,6 +32,8 @@ interface UseBoardDndOptions<T extends DndTask, C extends DndColumn> {
   projectId: number;
   /** False until the project has a board — a drop then persists nothing. */
   enabled: boolean;
+  /** The board whose columns are reordered. */
+  boardKey?: string;
   tasks: T[];
   setTasks: Dispatch<SetStateAction<T[]>>;
   columns: C[];
@@ -47,11 +51,47 @@ interface UseBoardDndResult<T extends DndTask> {
   handleDragStart: (event: DragStartEvent) => void;
   handleDragOver: (event: DragOverEvent) => void;
   handleDragEnd: (event: DragEndEvent) => Promise<void>;
+  handleDragCancel: () => void;
+  /** Moves a card to the end of a column, as a drop on the column body would. */
+  moveTask: (taskId: number, columnId: number) => Promise<void>;
+}
+
+/** Where a dropped card goes, or null when the drop moves nothing. */
+function dropPlace<T extends DndTask>(over: Over, origTask: T, snapshot: T[]): Place | null {
+  let boardColumnId: number;
+  let position: number | undefined;
+
+  if (over.data.current?.task) {
+    const overTask = over.data.current.task as T;
+    boardColumnId = overTask.boardColumnId;
+    position = overTask.position;
+  } else if (over.data.current?.columnId) {
+    boardColumnId = over.data.current.columnId as number;
+  } else {
+    return null;
+  }
+
+  if (boardColumnId === origTask.boardColumnId && (position === undefined || position === origTask.position)) {
+    return null;
+  }
+
+  return { boardColumnId, position: position ?? endOfColumn(boardColumnId, origTask, snapshot) };
+}
+
+// Columns are paginated, so this max is over the pages the client has loaded, not the whole
+// column. That is the right answer anyway: a drop onto the column body lands the card after
+// the last card the user can see, and TaskService.move shifts the rest of the column down.
+function endOfColumn<T extends DndTask>(boardColumnId: number, origTask: T, snapshot: T[]): number {
+  const maxInTargetColumn = snapshot
+    .filter((t) => t.boardColumnId === boardColumnId && t.id !== origTask.id)
+    .reduce((max, t) => Math.max(max, t.position), 0);
+  return maxInTargetColumn + 1;
 }
 
 export function useBoardDnd<T extends DndTask, C extends DndColumn>({
   projectId,
   enabled,
+  boardKey,
   tasks,
   setTasks,
   columns,
@@ -76,9 +116,11 @@ export function useBoardDnd<T extends DndTask, C extends DndColumn>({
   tasksRef.current = tasks;
 
   const handleDragStart = useCallback((event: DragStartEvent) => {
+    if (!(event.activatorEvent instanceof KeyboardEvent)) cancelDragClick();
     const data = event.active.data.current;
     if (data?.type === 'column') {
       dragTypeRef.current = 'column';
+      draggedIdRef.current = null;
       setActiveTask(null);
     } else {
       dragTypeRef.current = 'task';
@@ -89,6 +131,22 @@ export function useBoardDnd<T extends DndTask, C extends DndColumn>({
     }
     setHoverColumnId(null);
   }, []);
+
+  // handleDragOver moves the card into each column the pointer crosses, so a drag that ends
+  // without a move has to take the card back to where it started.
+  const putBack = useCallback(
+    (origTask: T) => {
+      setTasks((prev) => {
+        const current = prev.find((t) => t.id === origTask.id);
+        if (!current) return prev;
+        if (current.boardColumnId === origTask.boardColumnId && current.position === origTask.position) return prev;
+        return prev.map((t) =>
+          t.id === origTask.id ? { ...t, boardColumnId: origTask.boardColumnId, position: origTask.position } : t,
+        );
+      });
+    },
+    [setTasks],
+  );
 
   const handleDragOver = useCallback(
     (event: DragOverEvent) => {
@@ -129,6 +187,37 @@ export function useBoardDnd<T extends DndTask, C extends DndColumn>({
     [setTasks],
   );
 
+  // Moves a card and persists it: the end of a drag, or a move the product tour asks for.
+  const moveTaskTo = useCallback(
+    async (origTask: T, snapshot: T[], place: Place) => {
+      const { boardColumnId: targetColumnId, position } = place;
+
+      pinMove?.(origTask.id, { fromColumnId: origTask.boardColumnId, boardColumnId: targetColumnId, position });
+      setTasks((prev) => placeTask(prev, origTask.id, origTask, place));
+
+      const moved = await apiMutate(moveApiV1ProjectTaskPath(projectId, origTask.id), {
+        method: 'PATCH',
+        headers: jsonHeaders,
+        body: JSON.stringify({ columnId: targetColumnId, position }),
+      });
+      // On success the cable confirms via board.touch → broadcast_refresh_to(board) → only: ['tasks', 'columns', 'recent_activities']
+      settleMove?.(origTask.id, !!moved);
+      if (!moved) setTasks(snapshot);
+    },
+    [projectId, setTasks, pinMove, settleMove],
+  );
+
+  const moveTask = useCallback(
+    async (taskId: number, columnId: number) => {
+      if (!enabled) return;
+      const snapshot = tasksRef.current.map((t) => ({ ...t }));
+      const task = snapshot.find((t) => t.id === taskId);
+      if (!task || task.boardColumnId === columnId) return;
+      await moveTaskTo(task, snapshot, { boardColumnId: columnId, position: endOfColumn(columnId, task, snapshot) });
+    },
+    [enabled, moveTaskTo],
+  );
+
   const handleDragEnd = useCallback(
     async (event: DragEndEvent) => {
       setActiveTask(null);
@@ -156,7 +245,7 @@ export function useBoardDnd<T extends DndTask, C extends DndColumn>({
         const saved = await apiMutate(reorderApiV1ProjectColumnsPath(projectId), {
           method: 'PATCH',
           headers: jsonHeaders,
-          body: JSON.stringify({ columnIds: newOrder.map((c) => c.id) }),
+          body: JSON.stringify({ board: boardKey, columnIds: newOrder.map((c) => c.id) }),
         });
         if (!saved) setColumns(columns);
         return;
@@ -164,84 +253,28 @@ export function useBoardDnd<T extends DndTask, C extends DndColumn>({
 
       // ── Task move ──────────────────────────────────────────────────────────
       dragTypeRef.current = null;
-      if (!over || !enabled) {
-        draggedIdRef.current = null;
-        return;
-      }
-
       const origTask = preDragSnapshotRef.current.find((t) => t.id === draggedIdRef.current);
       draggedIdRef.current = null;
       if (!origTask) return;
 
-      let targetColumnId: number;
-      let targetPosition: number | undefined;
-
-      if (over.data.current?.task) {
-        const overTask = over.data.current.task as T;
-        targetColumnId = overTask.boardColumnId;
-        targetPosition = overTask.position;
-      } else if (over.data.current?.columnId) {
-        targetColumnId = over.data.current.columnId as number;
-      } else {
+      const place = over && enabled ? dropPlace(over, origTask, preDragSnapshotRef.current) : null;
+      if (!place) {
+        putBack(origTask);
         return;
       }
-
-      const sameColumn = targetColumnId === origTask.boardColumnId;
-      if (sameColumn && targetPosition === undefined) return;
-      if (sameColumn && targetPosition === origTask.position) return;
-
-      // Columns are paginated, so this max is over the pages the client has loaded, not the whole
-      // column. That is the right answer anyway: a drop onto the column body lands the card after
-      // the last card the user can see, and TaskService.move shifts the rest of the column down.
-      const snapshot = preDragSnapshotRef.current;
-      const maxInTargetColumn = snapshot
-        .filter((t) => t.boardColumnId === targetColumnId && t.id !== origTask.id)
-        .reduce((max, t) => Math.max(max, t.position), 0);
-      const position = targetPosition ?? maxInTargetColumn + 1;
-
-      pinMove?.(origTask.id, { fromColumnId: origTask.boardColumnId, boardColumnId: targetColumnId, position });
-      setTasks((prev) => {
-        const next = prev.map((t) => ({ ...t }));
-        const dragged = next.find((t) => t.id === origTask.id);
-        if (!dragged) return prev;
-
-        for (const t of next) {
-          if (t.id === origTask.id) continue;
-          if (t.boardColumnId === targetColumnId) {
-            if (t.position >= position) t.position += 1;
-          }
-        }
-        dragged.boardColumnId = targetColumnId;
-        dragged.position = position;
-
-        const colTasks = next.filter((t) => t.boardColumnId === targetColumnId).sort((a, b) => a.position - b.position);
-        colTasks.forEach((t, i) => {
-          t.position = i;
-        });
-
-        if (!sameColumn) {
-          const oldColTasks = next
-            .filter((t) => t.boardColumnId === origTask.boardColumnId)
-            .sort((a, b) => a.position - b.position);
-          oldColTasks.forEach((t, i) => {
-            t.position = i;
-          });
-        }
-
-        return next;
-      });
-
-      const moved = await apiMutate(moveApiV1ProjectTaskPath(projectId, origTask.id), {
-        method: 'PATCH',
-        headers: jsonHeaders,
-        body: JSON.stringify({ columnId: targetColumnId, position }),
-      });
-      // On success the cable confirms via board.touch → broadcast_refresh_to(board) → only: ['tasks', 'columns', 'recent_activities']
-      settleMove?.(origTask.id, !!moved);
-      if (!moved) setTasks(preDragSnapshotRef.current);
+      await moveTaskTo(origTask, preDragSnapshotRef.current, place);
     },
-    [enabled, projectId, columns, setColumns, setTasks, pinMove, settleMove],
+    [enabled, projectId, boardKey, columns, setColumns, putBack, moveTaskTo],
   );
 
-  return { activeTask, hoverColumnId, handleDragStart, handleDragOver, handleDragEnd };
+  const handleDragCancel = useCallback(() => {
+    setActiveTask(null);
+    setHoverColumnId(null);
+    dragTypeRef.current = null;
+    const origTask = preDragSnapshotRef.current.find((t) => t.id === draggedIdRef.current);
+    draggedIdRef.current = null;
+    if (origTask) putBack(origTask);
+  }, [putBack]);
+
+  return { activeTask, hoverColumnId, handleDragStart, handleDragOver, handleDragEnd, handleDragCancel, moveTask };
 }

@@ -9,7 +9,7 @@ module TaskStatistics
       @user = create(:user, :admin, company: company)
       @project = create(:project, company: company, owner: @user)
       board = create(:board, project: @project)
-      @task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+      @task = create(:board_task, board_column: create(:board_column, board: board))
       @workflow = create(:workflow, scope: @project, name: "Implement")
       @step = create(:step, workflow: @workflow, name: "Code")
     end
@@ -56,7 +56,7 @@ module TaskStatistics
       other_step = create(:step, workflow: other_workflow, name: "Check")
       mine_a = create(:step_run, workflow_run: run_for(@task), step: @step)
       mine_b = create(:step_run, workflow_run: run_for(@task, workflow: other_workflow), step: other_step)
-      other_task = create(:board_task, board: @task.board, board_column: @task.board_column)
+      other_task = create(:board_task, board_column: @task.board_column)
       theirs = create(:step_run, workflow_run: run_for(other_task), step: @step)
       session = create(:terminal_session, user: @user)
       stat(mine_a, session, "a_tool", calls: 1)

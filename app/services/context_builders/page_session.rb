@@ -139,10 +139,11 @@ module ContextBuilders
 
     def task_context
       task = page.board_task
+      boards = task.boards.to_a
       lines = [ "# The board task this page belongs to", "",
-                "The page was made for this task: it is what the page is about.", "",
-                "- **Board:** #{task.board.name}",
-                "- **Task:** ##{task.number} #{task.title}" ]
+                "The page was made for this task: it is what the page is about.", "" ]
+      lines << "- **#{'Board'.pluralize(boards.size)}:** #{boards.map(&:name).join(', ')}" if boards.any?
+      lines << "- **Task:** ##{task.number} #{task.title}"
       lines << "- **Column:** #{task.board_column.name}" if task.board_column
       lines << "- **Priority:** #{task.priority}" if task.priority.present?
       lines << "- **Tags:** #{task.tags.join(', ')}" if task.tags.present?

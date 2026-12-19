@@ -99,3 +99,29 @@
 :global(.driver-active) :global(.mantine-Notifications-root) * {
   pointer-events: auto;
 }
+
+/* Above Driver's overlay (z-index 10000), so the run stays in sight while the tour dims the page. */
+.runIndicator {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10001;
+  max-width: calc(100vw - 32px);
+}
+
+.loop {
+  overflow-x: auto;
+}
+
+.loopPart {
+  flex: 1 0 auto;
+  padding: 8px 10px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 8px;
+  background: var(--app-bg-paper);
+}
+
+.loopArrow {
+  flex-shrink: 0;
+  color: var(--mantine-color-dimmed);
+}

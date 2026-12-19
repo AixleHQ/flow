@@ -193,7 +193,7 @@ By default a `coder` runner runs the agent in a container on the workspace, as
 a `manual` machine does. In **host mode** the agent's CLI runs on the
 workspace's own machine, with the toolchain the template installed and its
 Docker, the way a developer works there: it can run `docker compose up`. The
-terminal, the IDE, the watcher and the MITM proxy still run, in one *support
+terminal, the IDE, the watcher and the logging proxy still run, in one *support
 container* that Aixle starts beside the CLI.
 
 The form offers the **Execution mode** only when the `external_runners_host`
@@ -508,8 +508,8 @@ to start with the Docker daemon's own message.
 - A revoked runner offers no **Add machine**, and the platform refuses to
   create a token for it (`runner_revoked`). Revoking a runner revokes every
   token and credential it has issued.
-- On a self-hosted installation the machine must reach the runner gateway
-  (`/runner/v1`) on the platform's host. If the gateway is served on a private
+- On a self-hosted installation the machine must reach `/runner/v1`
+  on the platform's host. If the platform is served on a private
   address, the machine has to be inside that network or on its VPN.
 
 ## What the runner's status means

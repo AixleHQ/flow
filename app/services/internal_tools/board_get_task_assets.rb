@@ -28,10 +28,10 @@ module InternalTools
 
     def execute
       require_workflow_context!
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
+      project = BoardContextResolver.project(session)
+      return error("No project in the current context") unless project
 
-      task = find_task(board.board_tasks)
+      task = find_task(project.board_tasks)
       return error(task_not_found) unless task
 
       assets = task.task_assets.includes(:author, :tracker_attachment).order(created_at: :desc)

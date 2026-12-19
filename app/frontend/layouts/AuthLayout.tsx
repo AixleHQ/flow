@@ -53,6 +53,9 @@ export function AuthLayout({ children, projectId: propProjectId, noPadding, agen
     if (typeof flash.alert === 'string') {
       notifications.show({ message: flash.alert, color: 'red' });
     }
+    if (typeof flash.info === 'string') {
+      notifications.show({ message: flash.info });
+    }
     // "Needs setup" summary after copying a workflow from the catalog: a list of
     // resources that were not copied / need manual setup (secrets, assets, etc).
     // NOTE: Inertia camelizes prop keys, so the Rails `needs_setup` flash key

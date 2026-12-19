@@ -130,7 +130,7 @@ module EmailTriggers
     def thread_links(project_id, inbox_id, thread_key)
       ExternalResource.identifying(provider: SOURCE, instance: inbox_id, external_id: thread_key,
                                    kind: ExternalResource::EMAIL_THREAD)
-                      .joins(board_task: :board).where(boards: { project_id: project_id })
+                      .joins(:board_task).where(board_tasks: { project_id: project_id })
                       .merge(BoardTask.active).includes(:board_task).order(:created_at, :id)
     end
 

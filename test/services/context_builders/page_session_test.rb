@@ -6,8 +6,8 @@ class ContextBuilders::PageSessionTest < ActiveSupport::TestCase
   setup do
     @owner = create(:user, :with_company)
     @project = create(:project, company: @owner.companies.first, owner: @owner)
-    board = create(:board, project: @project)
-    @task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    @board = create(:board, project: @project)
+    @task = create(:board_task, board: @board, board_column: create(:board_column, board: @board))
     @step = create(:step, workflow: create(:workflow, scope: @project), name: "Quote", instructions: "Answer pricing questions.")
     @page = create(:page, project: @project, title: "Pricing", brief: "For prospects", setup_step: @step, chat_enabled: true)
     @session = create(:terminal_session, :agent_session, user: @owner, project: @project, mode: "interactive",
@@ -48,6 +48,7 @@ class ContextBuilders::PageSessionTest < ActiveSupport::TestCase
 
     content = sections["page_task"].content
 
+    assert_includes content, "- **Board:** #{@board.name}"
     assert_includes content, "##{@task.number} Fix login"
     assert_includes content, "Users are logged out after 5 minutes."
     assert_includes content, "no board tools"

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Web::Company::Projects::IntegrationsController < Web::Company::Projects::ApplicationController
+  include GithubConnectFlash
+
   AWS_OIDC_ACTIVITY_LIMIT = 20
   GOOGLE_ACTIVITY_LIMIT = 20
   AZURE_ACTIVITY_LIMIT = 20
@@ -475,6 +477,42 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
                 allow_other_host: true
   end
 
+  # For a member who cannot install or configure the App on the organization:
+  # GitHub's authorization of the App comes back to GithubSetupController with
+  # a code, which lists the installations they can see.
+  def github_app_link
+    unless github_link_available?
+      redirect_to company_project_integrations_path(current_project),
+                  alert: "Linking an installed GitHub App is not available on this deployment"
+      return
+    end
+
+    state = Oauth::State.encode(
+      owner_type: "Project", owner_id: current_project.id, user_id: current_user.id,
+      return_to: company_project_integrations_path(current_project), code_verifier: nil,
+      provider: "github_setup", context: { "mode" => "link" }
+    )
+    redirect_uri = company_integrations_github_setup_url(protocol: Settings.protocol, host: Settings.domain)
+    # allow_other_host: github.com, built from deployment Settings — never user-supplied.
+    redirect_to Github::InstallationOwnership.authorize_url(redirect_uri: redirect_uri, state: state),
+                allow_other_host: true
+  end
+
+  # The installation picked from the ones GitHub listed for this person.
+  def github_app_link_pick
+    choices = Github::InstallationChoices.take(user: current_user, project: current_project)
+    installation_id = choices.pluck("id").find { |id| id == params[:installation_id].to_i }
+    unless installation_id
+      redirect_to company_project_integrations_path(current_project),
+                  alert: "The list of installations expired — link the GitHub App again."
+      return
+    end
+
+    integration = github_service.create(installation_id: installation_id,
+                                        ownership: Github::InstallationOwnership.new(installations: choices))
+    redirect_to company_project_integrations_path(current_project), **github_connect_flash(integration)
+  end
+
   private
 
   # Everything the Cloud access dialog needs to generate each cloud's trust setup and show what
@@ -708,7 +746,17 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   # "GitHub App is not configured" is worse than one that says so up front, and
   # on such a deployment the dialog opens on the path that works.
   def github_props
-    { app_configured: Github::TokenService.app_configured? }
+    {
+      app_configured: Github::TokenService.app_configured?,
+      link_available: github_link_available?,
+      link_choices: params[:github_link] == "choose" ? Github::InstallationChoices.read(user: current_user, project: current_project) : []
+    }
+  end
+
+  # Needs GitHub to list a person's installations, which only the installation
+  # check's OAuth setup provides (its Redirect URI is registered on the App).
+  def github_link_available?
+    Github::TokenService.app_configured? && Github::InstallationOwnership.enforced?
   end
 
   # Deliberately not the organizations the company approved: the person names the

@@ -91,6 +91,8 @@ const STEP: FieldSpec[] = [
   { kind: 'refs', key: 'azure_role_ids', label: 'Azure roles', model: 'AzureRole' },
   { kind: 'refs', key: 'integration_ids', label: 'Integrations', model: 'Integration' },
   { kind: 'refs', key: 'tracker_ids', label: 'Trackers', model: 'ProjectTracker' },
+  { kind: 'refs', key: 'page_ids', label: 'Pages to read', model: 'Page' },
+  { kind: 'refs', key: 'edit_page_ids', label: 'Pages to edit', model: 'Page' },
   { kind: 'refs', key: 'asset_ids', label: 'Assets', model: 'Asset' },
   { kind: 'json', key: 'input_asset_specs', label: 'Input assets' },
   { kind: 'json', key: 'output_asset_specs', label: 'Output assets' },
@@ -117,6 +119,8 @@ const WORKFLOW: FieldSpec[] = [
   { kind: 'refs', key: 'config.base_azure_role_ids', label: 'Workflow Azure roles', model: 'AzureRole' },
   { kind: 'refs', key: 'config.base_integration_ids', label: 'Workflow integrations', model: 'Integration' },
   { kind: 'refs', key: 'config.base_tracker_ids', label: 'Workflow trackers', model: 'ProjectTracker' },
+  { kind: 'refs', key: 'config.base_page_ids', label: 'Workflow pages to read', model: 'Page' },
+  { kind: 'refs', key: 'config.base_edit_page_ids', label: 'Workflow pages to edit', model: 'Page' },
   { kind: 'refs', key: 'config.base_asset_ids', label: 'Workflow assets', model: 'Asset' },
   { kind: 'collection', key: 'steps', label: 'Sessions', itemKey: 'id', itemLabel: 'name', fields: STEP },
 ];

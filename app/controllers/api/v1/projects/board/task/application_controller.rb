@@ -9,7 +9,7 @@ module Api
             private
 
             def current_task
-              @current_task ||= current_board.board_tasks.find(params[:task_id])
+              @current_task ||= current_project.board_tasks.find(params[:task_id])
             end
           end
         end

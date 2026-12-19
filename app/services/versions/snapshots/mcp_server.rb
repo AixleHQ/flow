@@ -16,7 +16,7 @@ module Versions
       FIELDS = %w[name description transport url command args auth_type credential_scope enabled kind
                   connector_name connector_version connector_manifest].freeze
       EXCLUDED = %w[id scope_type scope_id project_id company_id encrypted_env encrypted_headers env headers
-                    tool_snapshot tool_drift tool_snapshot_at archived_at current_version_number
+                    tool_snapshot tool_drift tool_snapshot_at tool_catalog tool_catalog_at archived_at current_version_number
                     created_at updated_at].freeze
       SECRET_FIELDS = %w[env headers].freeze
 

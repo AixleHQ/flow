@@ -144,7 +144,7 @@ On flow.aixle.com the session a project starts next, when it gets a worker, is
 | Queue order | Next session |
 |---|---|
 | **Oldest work first** | the one whose board task was created first; a run with no task counts from when the run started |
-| **Furthest along first** | the one whose task sits furthest right on the board, then highest in its column; runs with no task go after every task, the oldest first |
+| **Furthest along first** | the one whose task sits furthest along the project's columns (its boards in the order they were made, each board's columns left to right), then highest in its column; runs with no task go after every task, the oldest first |
 | **Task priority first** | the one whose task has the highest priority (Critical, High, Medium, Low; a task with none counts as Medium), then the oldest work |
 | **Order of arrival** | the one that asked for a worker first |
 
@@ -212,7 +212,7 @@ A session that is not running yet tells you which of these it is waiting for:
 |---|---|
 | **Waiting for a free session slot** | Every worker the project may use is busy. Another session has to finish first. |
 | **Waiting for cluster capacity** | A worker was granted, but the cluster has nowhere to put the container yet. |
-| **Waiting for a free machine** | The project runs on its own [runner](/docs/runners), and every machine of it is busy. |
+| **Waiting for a free machine** | The project runs on its own [runner](runners.md), and every machine of it is busy. |
 | **Starting session…** | A worker is granted and the container is coming up. |
 
 On flow.aixle.com a worker that frees up goes to the project whose turn it is

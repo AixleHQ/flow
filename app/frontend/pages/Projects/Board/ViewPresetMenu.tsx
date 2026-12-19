@@ -4,6 +4,7 @@ import {
   IconAdjustmentsHorizontal,
   IconBookmark,
   IconBug,
+  IconCheck,
   IconChevronDown,
   IconPlus,
   IconUser,
@@ -17,33 +18,78 @@ import { apiMutate } from 'shared/lib/apiFetch';
 import { apiV1ProjectViewPresetsPath, apiV1ProjectViewPresetPath } from 'shared/routes';
 
 import { jsonHeaders, type BoardFilters } from './types';
+import {
+  EMPTY_VIEW_FILTERS,
+  boardFiltersToView,
+  hasViewFilters,
+  sameViewFilters,
+  savedViewFilters,
+  viewFiltersFromSaved,
+  viewToBoardFilters,
+  withoutBoardFilters,
+  type ViewFilters,
+} from './viewFilters';
 
-export function ViewPresetMenu({
-  projectId,
-  viewPresets,
-  currentUserId,
-  filters,
-  onApplyFilters,
-}: {
+interface CommonProps {
   projectId: number;
+  /** The project's saved views: the board toolbar and the Tasks list share them. */
   viewPresets: BoardViewPreset[];
   currentUserId: number;
+  /** False for a viewer: saving and deleting a view are changes. */
+  canSave?: boolean;
+}
+
+/** The board's own filters. */
+interface BoardFilterProps extends CommonProps {
   filters: BoardFilters;
   onApplyFilters: (filters: BoardFilters) => void;
-}) {
+}
+
+/** Every filter a saved view holds. */
+interface ViewFilterProps extends CommonProps {
+  viewFilters: ViewFilters;
+  onApplyViewFilters: (filters: ViewFilters) => void;
+  /** On a board, a view applies every filter except the board ones. */
+  onBoard?: boolean;
+}
+
+interface Preset {
+  id: string;
+  name: string;
+  filters: ViewFilters;
+}
+
+export function ViewPresetMenu(props: BoardFilterProps | ViewFilterProps) {
+  const { projectId, viewPresets, currentUserId, canSave = true } = props;
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveName, setSaveName] = useState('');
   const [saveShared, setSaveShared] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const hasActiveFilters = !!(
-    filters.assigneeId ||
-    filters.assigneeTeamId ||
-    filters.taskType ||
-    filters.priority ||
-    filters.tags.length > 0 ||
-    filters.search
-  );
+  const current = 'viewFilters' in props ? props.viewFilters : boardFiltersToView(props.filters);
+
+  // What a view becomes once applied here, so the menu can tell which one is showing.
+  const applied = (filters: ViewFilters): ViewFilters => {
+    if (!('viewFilters' in props)) return boardFiltersToView(viewToBoardFilters(filters));
+    return props.onBoard ? withoutBoardFilters(filters) : filters;
+  };
+
+  const apply = (filters: ViewFilters) => {
+    if ('viewFilters' in props) props.onApplyViewFilters(applied(filters));
+    else props.onApplyFilters(viewToBoardFilters(filters));
+  };
+
+  const hasActiveFilters =
+    'viewFilters' in props
+      ? hasViewFilters(props.viewFilters)
+      : !!(
+          props.filters.assigneeId ||
+          props.filters.assigneeTeamId ||
+          props.filters.taskType ||
+          props.filters.priority ||
+          props.filters.tags.length > 0 ||
+          props.filters.search
+        );
 
   const builtInPresets = useMemo(
     () => [
@@ -51,62 +97,38 @@ export function ViewPresetMenu({
         id: 'my-work',
         name: 'My Work',
         icon: <IconUser size={14} />,
-        apply: () =>
-          onApplyFilters({
-            assigneeId: String(currentUserId),
-            assigneeTeamId: null,
-            taskType: null,
-            priority: null,
-            tags: [],
-            search: '',
-            showArchived: false,
-          }),
+        filters: { ...EMPTY_VIEW_FILTERS, assigneeId: String(currentUserId) },
       },
       {
         id: 'all-bugs',
         name: 'All Bugs',
         icon: <IconBug size={14} />,
-        apply: () =>
-          onApplyFilters({
-            assigneeId: null,
-            assigneeTeamId: null,
-            taskType: 'bug',
-            priority: null,
-            tags: [],
-            search: '',
-            showArchived: false,
-          }),
+        filters: { ...EMPTY_VIEW_FILTERS, taskType: 'bug' },
       },
     ],
-    [currentUserId, onApplyFilters],
+    [currentUserId],
   );
 
-  const filtersToJson = (): Record<string, unknown> => {
-    const result: Record<string, unknown> = {};
-    if (filters.assigneeId) result.assignee_id = filters.assigneeId;
-    if (filters.assigneeTeamId) result.assignee_team_id = filters.assigneeTeamId;
-    if (filters.taskType) result.task_type = filters.taskType;
-    if (filters.priority) result.priority = filters.priority;
-    if (filters.tags.length > 0) result.tags = filters.tags;
-    if (filters.search) result.search = filters.search;
-    return result;
-  };
+  const savedPresets = useMemo(
+    () =>
+      viewPresets.map((preset) => ({
+        preset,
+        filters: viewFiltersFromSaved(preset.filters as Record<string, unknown>),
+      })),
+    [viewPresets],
+  );
 
-  // Presets are saved with snake_case keys, and the server camelizes them on the way back.
-  const applyViewPreset = (preset: BoardViewPreset) => {
-    const f = preset.filters as Record<string, unknown>;
-    const assigneeId = f.assigneeId ?? f.assignee_id;
-    const assigneeTeamId = f.assigneeTeamId ?? f.assignee_team_id;
-    onApplyFilters({
-      assigneeId: assigneeId ? String(assigneeId) : null,
-      assigneeTeamId: assigneeTeamId ? String(assigneeTeamId) : null,
-      taskType: ((f.taskType ?? f.task_type) as string | undefined) ?? null,
-      priority: (f.priority as string) ?? null,
-      tags: (f.tags as string[]) ?? [],
-      search: (f.search as string) ?? '',
-      showArchived: false,
-    });
-  };
+  const showing: Preset | undefined = [
+    ...builtInPresets,
+    ...savedPresets.map(({ preset, filters }) => ({ id: String(preset.id), name: preset.name, filters })),
+  ].find(({ filters }) => {
+    const shown = applied(filters);
+    return hasViewFilters(shown) && sameViewFilters(shown, current);
+  });
+
+  const check = (id: string) => (
+    <IconCheck size={14} style={{ visibility: showing?.id === id ? 'visible' : 'hidden' }} />
+  );
 
   const handleSave = async () => {
     if (!saveName.trim()) return;
@@ -115,7 +137,7 @@ export function ViewPresetMenu({
       method: 'POST',
       headers: jsonHeaders,
       body: JSON.stringify({
-        boardViewPreset: { name: saveName.trim(), shared: saveShared, filters: filtersToJson() },
+        boardViewPreset: { name: saveName.trim(), shared: saveShared, filters: savedViewFilters(current) },
       }),
     });
     if (saved) {
@@ -135,7 +157,7 @@ export function ViewPresetMenu({
 
   return (
     <>
-      <Menu shadow="md" width={220} position="bottom-start">
+      <Menu shadow="md" width={240} position="bottom-start">
         <Menu.Target>
           <Button
             variant="default"
@@ -144,39 +166,42 @@ export function ViewPresetMenu({
             rightSection={<IconChevronDown size={11} />}
             styles={{ root: { fontWeight: 400 } }}
           >
-            Presets
+            {showing?.name ?? 'Presets'}
           </Button>
         </Menu.Target>
         <Menu.Dropdown>
           <Menu.Label>Built-in</Menu.Label>
           {builtInPresets.map((bp) => (
-            <Menu.Item key={bp.id} leftSection={bp.icon} onClick={bp.apply}>
+            <Menu.Item key={bp.id} leftSection={bp.icon} rightSection={check(bp.id)} onClick={() => apply(bp.filters)}>
               {bp.name}
             </Menu.Item>
           ))}
 
-          {viewPresets.length > 0 && (
+          {savedPresets.length > 0 && (
             <>
               <Menu.Divider />
               <Menu.Label>Saved</Menu.Label>
-              {viewPresets.map((vp) => (
+              {savedPresets.map(({ preset: vp, filters }) => (
                 <Menu.Item
                   key={vp.id}
-                  onClick={() => applyViewPreset(vp)}
+                  onClick={() => apply(filters)}
                   rightSection={
-                    vp.userId === currentUserId ? (
-                      <ActionIcon
-                        size="xs"
-                        variant="subtle"
-                        color="red"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDelete(vp.id);
-                        }}
-                      >
-                        <IconX size={12} />
-                      </ActionIcon>
-                    ) : null
+                    <Group gap={4} wrap="nowrap">
+                      {check(String(vp.id))}
+                      {canSave && vp.userId === currentUserId ? (
+                        <ActionIcon
+                          size="xs"
+                          variant="subtle"
+                          color="red"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(vp.id);
+                          }}
+                        >
+                          <IconX size={12} />
+                        </ActionIcon>
+                      ) : null}
+                    </Group>
                   }
                   leftSection={<IconBookmark size={14} />}
                 >
@@ -193,7 +218,7 @@ export function ViewPresetMenu({
             </>
           )}
 
-          {hasActiveFilters && (
+          {canSave && hasActiveFilters && (
             <>
               <Menu.Divider />
               <Menu.Item leftSection={<IconPlus size={14} />} onClick={() => setSaveOpen(true)}>

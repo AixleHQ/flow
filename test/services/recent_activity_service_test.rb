@@ -14,10 +14,10 @@ class RecentActivityServiceTest < ActiveSupport::TestCase
 
   # ─── Helpers ────────────────────────────────────────────────────────────────
 
-  def create_board_activity(event_type:, board: @board, board_task: nil, actor: @user,
+  def create_board_activity(event_type:, project: @project, board_task: nil, actor: @user,
                             actor_type: "human", metadata: {}, created_at: Time.current)
     BoardActivity.create!(
-      event_type:, board:, board_task:, actor:, actor_type:, metadata:, created_at:
+      event_type:, project:, board_task:, actor:, actor_type:, metadata:, created_at:
     )
   end
 
@@ -211,10 +211,9 @@ class RecentActivityServiceTest < ActiveSupport::TestCase
 
   test "project scope limits results to the given project" do
     other_project = create(:project, company: @company, owner: @user)
-    other_board = create(:board, project: other_project)
 
-    create_board_activity(event_type: "task_created", board: @board)
-    create_board_activity(event_type: "task_updated", board: other_board)
+    create_board_activity(event_type: "task_created", project: @project)
+    create_board_activity(event_type: "task_updated", project: other_project)
     create_agent_session(state: "running", project: @project)
     create_agent_session(state: "running", project: other_project)
     create_run(state: "completed", project: @project)
@@ -231,9 +230,8 @@ class RecentActivityServiceTest < ActiveSupport::TestCase
     other_company = create(:company)
     other_user = create(:user, :employee, company: other_company)
     other_project = create(:project, company: other_company, owner: other_user)
-    other_board = create(:board, project: other_project)
 
-    create_board_activity(event_type: "task_created", board: other_board, actor: other_user)
+    create_board_activity(event_type: "task_created", project: other_project, actor: other_user)
     # Explicit project: the session's company is derived from its project, so
     # this must sit in the OTHER company's project to be out of scope.
     create_agent_session(state: "running", user: other_user, project: other_project)

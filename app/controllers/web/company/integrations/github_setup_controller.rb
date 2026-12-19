@@ -14,17 +14,28 @@
 # company-wide integrations screen, so a stateless (no-project) callback is
 # treated as a misroute and sent to the projects list.
 class Web::Company::Integrations::GithubSetupController < Web::Company::ApplicationController
+  include GithubConnectFlash
+
   # GitHub calls this endpoint without app-action context; authorization is
   # enforced in-action via `accessible_by?` + the signed-state user pin.
   skip_before_action :dynamic_authorize!, only: :github_setup
 
+  REQUESTED = "Your request for the GitHub App went to the organization's owners. Once one of them approves it, " \
+              "choose Connect → GitHub → The app is already installed on my organization."
+  NOTHING_TO_LINK = "GitHub lists no installation of the app that you can see. Install it on your organization, " \
+                    "or ask an organization owner to."
+  NOT_LISTED = "GitHub did not list your installations — connect GitHub again."
+
   def github_setup
     payload = Oauth::State.decode(params[:state])
     target_project = resolve_github_setup_project(payload)
+    linking = payload&.dig("context", "mode") == "link"
     signed_installation_id = payload&.dig("context", "installation_id")
     installation_id = signed_installation_id.presence || params[:installation_id]
 
-    if installation_id.blank?
+    if installation_id.blank? && !linking
+      # GitHub sends a member who cannot install the App back with a request instead.
+      flash[:notice] = REQUESTED if params[:setup_action] == "request"
       redirect_to github_setup_redirect_path(target_project)
       return
     end
@@ -50,6 +61,8 @@ class Web::Company::Integrations::GithubSetupController < Web::Company::Applicat
       return
     end
 
+    return link_installation(target_project) if linking
+
     if Github::InstallationOwnership.enforced? && params[:code].blank?
       # Back from the authorization without a code (declined): asking again would loop.
       if signed_installation_id.present?
@@ -61,21 +74,36 @@ class Web::Company::Integrations::GithubSetupController < Web::Company::Applicat
       return
     end
 
-    # The project's company, not the session's: a user in two companies may
-    # have switched away since starting the install.
-    integration = Github::IntegrationService.new(
-      company: target_project.company, connected_by: current_user, project: target_project
-    ).create(installation_id: installation_id, oauth_code: params[:code])
-    if integration.persisted? && integration.active?
-      redirect_to github_setup_redirect_path(target_project), notice: "GitHub connected"
-    else
-      redirect_to github_setup_redirect_path(target_project),
-                  alert: integration.errors.full_messages.to_sentence.presence ||
-                         integration.settings&.dig("error") || "GitHub connection failed — check integration status"
-    end
+    connect(target_project, installation_id, oauth_code: params[:code])
   end
 
   private
+
+  # Back from GitHub's authorization with no installation: connect the one the
+  # person can see, or let them pick when GitHub lists several.
+  def link_installation(project)
+    ownership = Github::InstallationOwnership.new(code: params[:code])
+    installations = ownership.installations
+    case installations.size
+    when 0
+      redirect_to github_setup_redirect_path(project), alert: NOTHING_TO_LINK
+    when 1
+      connect(project, installations.first["id"], ownership: ownership)
+    else
+      Github::InstallationChoices.store(user: current_user, project: project, installations: installations)
+      redirect_to company_project_integrations_path(project, github_link: "choose")
+    end
+  rescue Github::InstallationOwnership::Error
+    redirect_to github_setup_redirect_path(project), alert: NOT_LISTED
+  end
+
+  # The project's company, not the session's: a user in two companies may
+  # have switched away since starting the install.
+  def connect(project, installation_id, **verification)
+    integration = Github::IntegrationService.new(company: project.company, connected_by: current_user, project: project)
+                                            .create(installation_id: installation_id, **verification)
+    redirect_to github_setup_redirect_path(project), **github_connect_flash(integration)
+  end
 
   def github_setup_redirect_path(project)
     project ? company_project_integrations_path(project) : company_projects_path

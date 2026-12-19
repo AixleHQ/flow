@@ -16,6 +16,7 @@ class Runners::Infrastructure::Gateway::ProxyTest < ActiveSupport::TestCase
   test "a runner session calls every callback, the OTLP endpoint included, on its sidecar's constant port" do
     expected = {
       mcp: "http://127.0.0.1:7690/mcp",
+      mcp_proxy: "http://127.0.0.1:7690/mcp-proxy",
       agent_credential_sync: "http://127.0.0.1:7690/agent-credentials",
       agent_credential_refresh: "http://127.0.0.1:7690/agent-credentials-refresh",
       git_credentials: "http://127.0.0.1:7690/git-credentials",
@@ -54,6 +55,20 @@ class Runners::Infrastructure::Gateway::ProxyTest < ActiveSupport::TestCase
 
     assert_equal callbacks.sort, Runners::Infrastructure::Gateway::Proxy::ROUTES.values.map(&:callback).sort
     assert_raises(ArgumentError) { Runners::Infrastructure::Gateway::Proxy.local_url(:nope, @session) }
+  end
+
+  test "the mcp-proxy route takes a server id below it and forwards to the MCP proxy" do
+    Settings.mcp.stubs(:proxy_url).returns("http://mcp-proxy:8080/mcp/proxy")
+    route = Runners::Infrastructure::Gateway::Proxy.route("mcp-proxy")
+
+    assert route.allows?("POST", "7")
+    assert route.allows?("GET", "7")
+    assert route.allows?("POST", "7/messages")
+    assert_not route.allows?("POST", "7/../8")
+    assert_not route.allows?("PUT", "7")
+    assert_equal "http://mcp-proxy:8080/mcp/proxy/7/messages?p=%2Fm",
+                 Runners::Infrastructure::Gateway::Proxy.upstream_url(route, "7/messages", "p=%2Fm").to_s
+    assert_equal MCP::SessionKey::HEADER, Runners::Infrastructure::Gateway::Proxy.key_header(route)
   end
 
   test "a route passes only its methods, and only the paths below it that it takes" do

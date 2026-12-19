@@ -18,10 +18,11 @@ class BoardTaskNumberingConcurrencyTest < ActiveSupport::TestCase
   end
 
   teardown do
-    BoardActivity.where(board_id: @board.id).delete_all
-    BoardTask.where(board_id: @board.id).delete_all
-    BoardColumn.where(board_id: @board.id).delete_all
-    @board.delete
+    BoardActivity.where(project_id: @project.id).delete_all
+    BoardTask.where(project_id: @project.id).delete_all
+    BoardColumnPlacement.where(project_id: @project.id).delete_all
+    BoardColumn.where(project_id: @project.id).delete_all
+    Board.where(project_id: @project.id).delete_all
     # Before the user: projects.owner_id references it. Rows are deleted directly,
     # so `dependent: :destroy` never fires and every dependent is cleared by hand.
     @project.delete
@@ -34,16 +35,18 @@ class BoardTaskNumberingConcurrencyTest < ActiveSupport::TestCase
     @company.delete
   end
 
-  test "concurrent creates on one board get distinct, gapless numbers" do
-    numbers = race(Array.new(THREADS) { |i| -> { create_through_service("Task #{i}") } })
+  test "concurrent creates on two boards of one project get distinct, gapless numbers" do
+    other = create(:board_column, board: create(:board, project: @project))
+    columns = [ @column, other ]
+    numbers = race(Array.new(THREADS) { |i| -> { create_through_service("Task #{i}", columns[i % 2]) } })
 
     assert_equal (1..THREADS).to_a, numbers.sort
-    assert_equal THREADS, @board.reload.last_task_number
+    assert_equal THREADS, @project.reload.last_task_number
   end
 
   private
 
-  # Every job waits on one gate so they hit the board row together.
+  # Every job waits on one gate so they hit the project row together.
   def race(jobs)
     gate = Queue.new
     threads = jobs.map do |job|
@@ -56,9 +59,9 @@ class BoardTaskNumberingConcurrencyTest < ActiveSupport::TestCase
     threads.map(&:value)
   end
 
-  # A board record of its own per thread, as each request has: records are not thread-safe.
-  def create_through_service(title)
-    board = Board.find(@board.id)
-    TaskService.create(board: board, params: { title: title, board_column_id: @column.id }, actor: @user).number
+  # A project record of its own per thread, as each request has: records are not thread-safe.
+  def create_through_service(title, column)
+    project = Project.find(@project.id)
+    TaskService.create(project: project, params: { title: title, board_column_id: column.id }, actor: @user).number
   end
 end

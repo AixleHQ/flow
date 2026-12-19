@@ -90,9 +90,8 @@ module Admin
       # deleting a user who authored board activities must not raise and must
       # preserve those activities.
       project = create(:project, company: @user.companies.first, owner: @user)
-      board = create(:board, project: project)
       activity = BoardActivity.create!(
-        board: board, event_type: :task_created, actor: @user, actor_type: :human
+        project: project, event_type: :task_created, actor: @user, actor_type: :human
       )
 
       assert_no_difference([ "User.count", "BoardActivity.count" ]) do

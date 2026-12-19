@@ -55,6 +55,10 @@ module Runners
 
         ROUTES = [
           Route.new(name: "mcp", callback: :mcp, verbs: %w[GET POST DELETE], prefix: nil, key: :mcp),
+          # The MCP proxy (docs/design/mcp-step-tool-allowlist.md §4.2): `<server id>`
+          # below the route, and `<server id>/messages` for a server on the legacy SSE
+          # transport. The proxy checks the session key again on every request.
+          Route.new(name: "mcp-proxy", callback: :mcp_proxy, verbs: %w[GET POST DELETE], prefix: "", key: :mcp),
           Route.new(name: "agent-credentials", callback: :agent_credential_sync, verbs: %w[POST], prefix: nil, key: :agent),
           Route.new(name: "agent-credentials-refresh", callback: :agent_credential_refresh, verbs: %w[POST], prefix: nil,
                     key: :agent),

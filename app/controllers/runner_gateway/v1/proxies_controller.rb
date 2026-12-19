@@ -58,7 +58,7 @@ module RunnerGateway
       # ends, and a GET stream between events. Net::HTTP applies it to each
       # read, so it cuts an answer that sends no data for that long, not a
       # long one that keeps sending (PROTOCOL.md §5.8). It stays finite: a
-      # silent upstream would otherwise hold a gateway thread for good, even
+      # silent upstream would otherwise hold a web thread for good, even
       # after the runner has gone. A longer tool is asynchronous
       # (`read_tool_result`).
       READ_TIMEOUT = 900

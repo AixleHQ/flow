@@ -19,13 +19,7 @@ class BoardTaskDistributionService
   end
 
   def call
-    rows = BoardColumn
-      .joins(board: :project)
-      .then { |q| project ? q.where(boards: { project_id: project.id }) : q.where(projects: { company_id: company.id }) }
-      .select("board_columns.name, COUNT(board_tasks.id) AS task_count")
-      .joins(board_tasks_join)
-      .group("board_columns.id, board_columns.name, board_columns.position")
-      .order("board_columns.position ASC")
+    rows = columns_scope.in_project_order.select("board_columns.name", "(#{task_count_sql}) AS task_count")
 
     columns = rows.map { |row| ColumnCount.new(name: row.name, count: row.task_count.to_i) }
     total = columns.sum(&:count)
@@ -37,13 +31,14 @@ class BoardTaskDistributionService
 
   attr_reader :company, :project, :include_archived
 
-  def board_tasks_join
-    board_tasks = BoardTask.arel_table
-    board_columns = BoardColumn.arel_table
+  def columns_scope
+    return project.board_columns if project
 
-    condition = board_tasks[:board_column_id].eq(board_columns[:id])
-    condition = condition.and(board_tasks[:archived_at].eq(nil)) unless include_archived
+    BoardColumn.joins(:project).where(projects: { company_id: company.id }).order(:project_id)
+  end
 
-    board_columns.join(board_tasks, Arel::Nodes::OuterJoin).on(condition).join_sources
+  def task_count_sql
+    sql = "SELECT COUNT(*) FROM board_tasks WHERE board_tasks.board_column_id = board_columns.id"
+    include_archived ? sql : "#{sql} AND board_tasks.archived_at IS NULL"
   end
 end

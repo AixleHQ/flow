@@ -3,11 +3,10 @@
 **Status:** Built 2026-08-10 (#75, #76): platform phases 1–3 except D-8 (per decision below).
 **Created:** 2026-08-10
 **Baseline:** `origin/develop` @ `6e98a7b7`
-**Trigger:** field report from agent sessions working Flow project 27 (Collectively) on
-2026-08-09 — Coder integration 46 ("Coder (admin)"), `coder.staging.flow.aixle.com`,
-template `aws-ec2-spot-v1`. Two cards burned two QA windows each without running a
-single check; three more queued behind them. In none of the runs was the product code
-in question.
+**Trigger:** field report from agent sessions working a customer's project on
+2026-08-09, through a Coder integration on a staging Coder deployment, template
+`aws-ec2-spot-v1`. Cards burned whole QA windows without running a single check, and
+more queued behind them. In none of the runs was the product code in question.
 
 | Decision | State |
 |---|---|
@@ -33,7 +32,7 @@ From one QA session:
 
 | # | Allocation | Command | Timeout | Result |
 |---|---|---|---|---|
-| 1 | `collectively-prod-920a776c` | `export HOME=/root; uptime; docker --version` | 60 s | timed out |
+| 1 | `customer-prod-c` | `export HOME=/root; uptime; docker --version` | 60 s | timed out |
 | 2 | released `true`, re-allocated | same workspace | 120 s | timed out |
 | 3 | same workspace | `echo alive` | 180 s | timed out |
 | 4 | released `true`, re-allocated | same workspace | 120 s | timed out |
@@ -41,17 +40,17 @@ From one QA session:
 A separate session watched the same box sit at `load average: 84.34` and stop answering
 `uptime` for roughly 100 minutes.
 
-Pool at the time — 8 workspaces, 5 running, all on `aws-ec2-spot-v1`:
+The pool at the time, all on `aws-ec2-spot-v1` (workspace names replaced):
 
 ```
-collectively-prod-1b5aaa99   Running
-collectively-prod-598c5f75   Running
-collectively-prod-920a776c   Running   <- the only one ever handed out
-collectively-prod-955e3101   Running
-collectively-prod-aa9f2995   Running   (amber agent health)
-collectively-prod-9ef2e23a   Stopped
-aixle-prod-43ff9050          Stopped
-aixle-prod-7916ff12          Stopped
+customer-prod-a   Running
+customer-prod-b   Running
+customer-prod-c   Running   <- the only one ever handed out
+customer-prod-d   Running
+customer-prod-e   Running   (amber agent health)
+customer-prod-f   Stopped
+aixle-prod-g      Stopped
+aixle-prod-h      Stopped
 ```
 
 ## 2. Root causes
@@ -76,9 +75,9 @@ by name, and hands over the first workspace whose lock it can take. Two conseque
 
 ### RC-2 — a session that lands on a bad box cannot get off it
 
-Allocation is deterministic: same pool, same sort, same first free entry. `1b5aaa99` and
-`598c5f75` sort before `920a776c` and were held by *other* sessions' locks, so `920a776c`
-was the first free candidate — and stayed the first free candidate across every
+Allocation is deterministic: same pool, same sort, same first free entry. `customer-prod-a`
+and `customer-prod-b` sort before `customer-prod-c` and were held by *other* sessions'
+locks, so `customer-prod-c` was the first free candidate — and stayed the first free candidate across every
 release / re-allocate cycle. `coder_allocate_machine` exposes only `note`; there is no
 `exclude`, and no server-side memory that the last hand-out failed. Releasing and
 re-allocating is precisely the move a session makes when a box is bad, and it is
@@ -218,7 +217,7 @@ bounded and self-healing: worst case a healthy box is unavailable for 30 minutes
 D-0 fallback still hands it out if nothing better exists.
 
 **D-3 — `exclude` on `coder_allocate_machine`.**
-`exclude: ["collectively-prod-920a776c"]` — array of names the caller will not accept.
+`exclude: ["customer-prod-c"]` — array of names the caller will not accept.
 This is the escape hatch a session needs at exactly the moment it has evidence the
 server does not (a box that answers the probe but fails the actual work). Excluded names
 are skipped before locking, and the response reports which ones were skipped.
@@ -329,7 +328,7 @@ mutating the template they already run.
 
 Once v2 exists, the integration's `default_template` can finally be set, so allocation
 creates a workspace on demand instead of dividing a fixed set — a better fix for RC-2
-than any exclusion logic. Existing `collectively-prod-*` and `aixle-prod-*` boxes stay on
+than any exclusion logic. Existing `customer-prod-*` and `aixle-prod-*` boxes stay on
 v1 until recycled; workspace naming (which is what `machine_prefix` filters on) is chosen
 by the platform at creation and is independent of the template.
 
@@ -352,8 +351,7 @@ by the platform at creation and is independent of the template.
 - Still does not clone the repo: the credential for a private clone lives in the platform
   (D-10), and the workspace instance profile carries SSM permissions only.
 
-**D-14 — Recycle the two damaged boxes.** `collectively-prod-920a776c` and
-`collectively-prod-aa9f2995`. Operational, immediate, independent of every code change
+**D-14 — Recycle the two damaged boxes.** `customer-prod-c` and `customer-prod-e`. Operational, immediate, independent of every code change
 above.
 
 ---

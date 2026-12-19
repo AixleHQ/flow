@@ -45,6 +45,31 @@ Finish within ten minutes, signed in as the same Flow user and with the same
 company selected. The link Flow hands to GitHub expires after ten minutes and
 works only once.
 
+### If the app is already installed
+
+An organization owner connects it the same way: on GitHub choose the
+organization, then **Configure** and **Save**.
+
+A member who is not an owner cannot do either. GitHub lets them only request the
+app, and once it is installed its page has nothing for them to change, so GitHub
+never sends them back to Flow. They link it instead:
+
+1. On the project's **Integrations** page choose **Connect → GitHub**, pick
+   **The app is already installed on my organization**, and select
+   **Continue to GitHub**.
+2. Authorize **Aixle.com** when GitHub asks. It asks the first time only, and
+   it needs no owner rights.
+3. Flow asks GitHub which installations of the app you can see. One connects
+   straight away; from several, pick the one under
+   **Choose the GitHub installation** and select **Connect**.
+
+Anyone GitHub lists as able to see the installation can link it, such as a
+member of the organization with access to its repositories. After you request
+the app, Flow says so when GitHub sends you back; once an owner approves the
+request, link it as above. The option is there on a deployment that checks
+installations against the person who connects them
+([Who may connect an installation](#who-may-connect-an-installation)).
+
 The repositories you grant on GitHub are the ones Flow can list and clone. To
 change them later, change the installation's repository access on GitHub — the
 row's **Settings** icon links to the installation — and Flow's next listing
@@ -129,7 +154,7 @@ Anyone who can edit the project adds them. On **Repositories**, select
 **Add Repository**, keep **From integration**, pick the GitHub connection under
 **Integration**, then the **Repository** and its **Source branch**. **Purpose** is
 optional and tells agents what the repository is for. See
-[Repositories](/docs/repositories).
+[Repositories](../../app/frontend/pages/Docs/data/pages/repositories.md).
 
 - An app connection lists the repositories the installation was granted. A token
   connection lists the ones the token's owner owns, collaborates on, or reaches
@@ -235,7 +260,7 @@ A workflow step makes a board task wait for GitHub CI with `board_create_gate`:
 
 Both also take `on_pass` and `on_fail`: the board columns the task moves to when
 CI passes, or when it fails or goes stale. Without them the column's workflow runs
-again once the gate ends (see [Where the task goes next](/docs/triggers-and-gates#where-the-task-goes-next)).
+again once the gate ends (see [Where the task goes next](triggers-and-gates.md#where-the-task-goes-next)).
 
 The repository has to be attached to the task's project. While a gate is
 pending, the column's workflow does not start the next run for the task. The
@@ -256,14 +281,14 @@ A gate GitHub cannot answer for — the pull request is gone, it has no check
 suites, the repository was removed from the project — is marked **CI stale**
 with the reason, and so is a gate still waiting after 12 hours. A stale gate
 stops holding the card, but never counts as a pass. See
-[Triggers and gates](/docs/triggers-and-gates) for the whole lifecycle.
+[Triggers and gates](triggers-and-gates.md) for the whole lifecycle.
 
 ## Starting a workflow from GitHub
 
 The connection's webhooks close CI gates, start tracker triggers for the
 projects picked as trackers ([below](#github-projects-as-a-tracker)), and start
 **pull request** triggers when someone reviews or comments on a pull request of
-an attached repository ([Pull request events](/docs/triggers-and-gates#pull-request-events)).
+an attached repository ([Pull request events](triggers-and-gates.md#pull-request-events)).
 Those need an **app** connection: a token connection gets no webhooks.
 
 To start a workflow on anything else — a pull request opened, a push to `main` —
@@ -302,7 +327,7 @@ A GitHub project (the boards at `github.com/orgs/<org>/projects`) can be a
 start workflows when an issue lands on the board, moves to another column, is
 assigned or gets a comment, and agents read and change its issues with the
 `tracker_*` tools. What trackers are and how their triggers work is on
-[Trackers](/docs/trackers).
+[Trackers](trackers.md).
 
 It needs an **app** connection on an **organization**. GitHub gives apps no
 access at all to projects owned by a personal account — no API and no
@@ -373,7 +398,7 @@ failed.
   the Trackers page keeps files on the Aixle task instead. Images and videos
   people attached are read through the signed address GitHub gives the app;
   their PDFs, archives and logs cannot be read through the API.
-  [Files](/docs/trackers#github) has the details.
+  [Files](trackers.md#github) has the details.
 
 ## Acting as yourself
 
@@ -381,7 +406,7 @@ By default an agent's commits are authored as *Aixle Flow* and its pull requests
 are opened by the GitHub App, so a squash merge lands on the base branch as the
 App's bot. To have work in your own name, connect your GitHub account and let
 agents use it. (GitLab and Bitbucket have the same:
-[GitLab](/docs/gitlab#acting-as-yourself), [Bitbucket](/docs/bitbucket#acting-as-yourself).)
+[GitLab](gitlab.md#acting-as-yourself), [Bitbucket](bitbucket.md#acting-as-yourself).)
 
 **Connect.** Open **Profile → Connected accounts** and press **Connect GitHub**.
 GitHub asks you to authorize the Aixle App; Flow keeps the connection fresh for
@@ -524,7 +549,7 @@ key that does not parse shows up as a connection in error, not at boot.
   api.github.com rate limit for reading public repositories nobody installed the
   app on. It needs no scopes; never use a customer's token for it.
 
-The full list is in [Configuration](/docs/configuration).
+The full list is in [Configuration](configuration.md).
 
 ### Who may connect an installation
 
@@ -547,7 +572,10 @@ organization can be connected from several companies. After installing or
 configuring the app on GitHub, the person is asked to authorize it, the first
 time only, and Flow checks with GitHub that they can see the installation. This
 is also how a second company connects an organization that already has the app:
-**Configure** on GitHub, save, authorize.
+**Configure** on GitHub, save, authorize. It also adds
+**The app is already installed on my organization** to **Connect GitHub**, for
+people who cannot change the installation on GitHub
+([If the app is already installed](#if-the-app-is-already-installed)).
 
 Add the Redirect URI before turning the setting on: without it GitHub refuses
 the authorization, and no installation connects. The client credentials alone
@@ -574,7 +602,12 @@ authorization step.
 | *"The GitHub setup link expired — open the project's Integrations page and connect GitHub again."* | More than ten minutes passed between **Continue to GitHub** and the return | Start again from the project's **Integrations** page |
 | *"Connect a GitHub integration from within a project."* | The return from GitHub carried no link Flow issued: the install was started on GitHub rather than from Flow, or another company is selected | Start again from the project's **Integrations** page |
 | *"GitHub setup link expired or already used — start the connection again."* | The return link was used before, or by a different Flow user | Start again |
-| Back on **Integrations**, nothing connected, no message | GitHub returned without an installation — for example, you requested the app from an organization owner instead of installing it | Connect again once it is installed |
+| *"Your request for the GitHub App went to the organization's owners. …"* | You are not an owner of the organization, so GitHub let you only request the app | Once an owner approves it, link it with **The app is already installed on my organization** |
+| On GitHub, **Update access** is greyed out and GitHub never sends you back | The app is already installed on every repository, and you are not an owner, so there is nothing for you to change | Choose **The app is already installed on my organization** instead |
+| Back on **Integrations**, nothing connected, no message | GitHub returned without an installation | Connect again; if the app is already installed, choose **The app is already installed on my organization** |
+| *"GitHub lists no installation of the app that you can see. …"* | The app is not installed on any account your GitHub user can see | Install it, or ask an organization owner to |
+| *"GitHub did not list your installations — connect GitHub again."* | You declined the authorization on GitHub, or GitHub did not answer | Connect again |
+| *"The list of installations expired — link the GitHub App again."* | More than ten minutes passed before you picked an installation | Link it again |
 | *"This GitHub installation is already connected to another workspace"* | Another company holds this installation | The operator can enable user authorization ([above](#who-may-connect-an-installation)) |
 | *"Could not confirm you have access to this GitHub installation"* | The GitHub user who finished the install cannot see it, or the app's user authorization is off while its client credentials are set | Install as someone who can see it; operator: turn the authorization on |
 | A row in error, named *GitHub (unverified)* if it never verified, with *"Failed to verify installation: …"*, *"GitHub App ID not configured"*, *"GitHub App private key not configured …"*, *"GitHub App private key file not found at …"* or *"Invalid PEM format"* | The deployment's app configuration | Fix it, then select the row's **Test connection** |

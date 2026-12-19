@@ -15,6 +15,17 @@ class Web::Company::Projects::SettingsControllerTest < ActionDispatch::Integrati
     assert_inertia_page "Projects/Settings/SettingsPage"
   end
 
+  test "show passes the project's task fields in their order" do
+    @project.board_fields.create!(label: "Stage", field_type: "enum", options: %w[pilot live])
+    @project.board_fields.create!(label: "Start date", field_type: "date")
+
+    get company_project_settings_path(@project)
+
+    assert_equal [ %w[stage enum], %w[start_date date] ],
+                 inertia.props[:boardFields].map { |field| field.values_at("key", "fieldType") }
+    assert_equal %w[pilot live], inertia.props[:boardFields].first["options"]
+  end
+
   test "update redirects on success" do
     patch company_project_settings_path(@project), params: {
       project: { name: "Renamed Project" }
@@ -253,7 +264,7 @@ class Web::Company::Projects::SettingsControllerTest < ActionDispatch::Integrati
     SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: @project))
     SessionAdmissionService.drain!
     column = create(:board_column, board: create(:board, project: @project))
-    tasks = [ 2.days.ago, 3.days.ago ].map { |at| create(:board_task, board: column.board, board_column: column, created_at: at) }
+    tasks = [ 2.days.ago, 3.days.ago ].map { |at| create(:board_task, board_column: column, created_at: at) }
     newer, older = tasks.map do |task|
       session = create(:terminal_session, user: @user, project: @project, session_type: "workflow_step")
       create(:step_run, workflow_run: create(:workflow_run, project: @project, user: @user, board_task: task), terminal_session: session)

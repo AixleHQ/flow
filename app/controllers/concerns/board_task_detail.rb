@@ -7,8 +7,8 @@ module BoardTaskDetail
   extend ActiveSupport::Concern
 
   # Epics offered as a parent in the create-task drawer. Nesting is one level deep and
-  # boards run to a handful of epics, so the whole list ships; the cap only exists so a
-  # pathological board cannot unbound the payload.
+  # projects run to a handful of epics, so the whole list ships; the cap only exists so a
+  # pathological project cannot unbound the payload.
   EPIC_OPTIONS_LIMIT = 200
 
   private
@@ -17,22 +17,24 @@ module BoardTaskDetail
   # is preloaded: for one record a preload costs the query a lazy read does, the counts are
   # COUNTs instead of every comment and asset row, and a partial reload of another prop
   # reads none of it (Bullet, tasks_render_test).
-  def find_board_task(board, number)
-    board.board_tasks.find_by(number: number)
+  def find_project_task(number)
+    current_project.board_tasks.find_by(number: number)
   end
 
   # What the task's pickers choose from: its column, fields, parent epic, tags and assignee.
-  def board_options_props(board)
+  def board_options_props(board = nil, current: board)
     {
       columns: -> {
-        board.board_columns.with_tasks_count.includes(column_workflow_binding: :workflow)
-             .order(:position).map { |c| BoardColumnResource.new(c).to_h }
+        columns = board ? board.ordered_columns : current_project.board_columns.in_project_order
+        columns.with_tasks_count.preload(:boards, column_workflow_binding: :workflow)
+               .map { |c| BoardColumnResource.new(c).to_h }
       },
-      board_fields: -> { board.board_fields.map { |field| BoardFieldResource.new(field).to_h } },
-      board_tags: -> { board.board_tasks.active.distinct.pluck(Arel.sql("unnest(tags)")).compact.sort },
+      columns_by_board: -> { columns_by_board(current) },
+      board_fields: -> { current_project.board_fields.map { |field| BoardFieldResource.new(field).to_h } },
+      board_tags: -> { current_project.board_tasks.active.distinct.pluck(Arel.sql("unnest(tags)")).compact.sort },
       epics: -> {
-        board.board_tasks.active.where(task_type: "epic").order(:title).limit(EPIC_OPTIONS_LIMIT)
-             .pluck(:id, :number, :title).map { |id, number, title| { id: id, number: number, title: title } }
+        current_project.board_tasks.active.where(task_type: "epic").order(:title).limit(EPIC_OPTIONS_LIMIT)
+                       .pluck(:id, :number, :title).map { |id, number, title| { id: id, number: number, title: title } }
       },
       members: -> { current_project.joined_member_users.map { |u| BoardMemberResource.new(u).to_h } },
       # docs/design/project-teams.md: a task can be assigned to a team instead of a person.
@@ -43,8 +45,33 @@ module BoardTaskDetail
     }
   end
 
+  # The Column select and Bulk move offer every project column once, grouped:
+  # the current board's first, then each other board's in creation order, then
+  # the columns on no board. Without a current board the first board leads.
+  # Each column carries its trigger mode: a move into another board's column
+  # can start runs, and the page holds no binding for that column.
+  def columns_by_board(current = nil)
+    boards = current_project.boards.in_order
+                            .includes(board_column_placements: { board_column: :column_workflow_binding }).to_a
+    boards.unshift(boards.delete(current)) if current && boards.include?(current)
+    seen = Set.new
+    groups = boards.map do |board|
+      columns = board.board_column_placements.map(&:board_column)
+                     .reject { |column| seen.include?(column.id) }.each { |column| seen << column.id }
+      { board: { key: board.key, name: board.name }, columns: columns.map { |c| column_option(c) } }
+    end
+    rest = current_project.board_columns.where.not(id: seen.to_a).includes(:column_workflow_binding).order(:name)
+    groups << { board: nil, columns: rest.map { |c| column_option(c) } } if rest.any?
+    groups.reject { |group| group[:columns].empty? }
+  end
+
+  def column_option(column)
+    { id: column.id, name: column.name, trigger_mode: column.column_workflow_binding&.trigger_mode }
+  end
+
   def task_detail_props(task)
     {
+      task_journey: -> { task ? Boards::Journey.for(task) : [] },
       task_cable_stream: -> { task ? inertia_cable_stream(task) : nil },
       selected_task: -> { task ? TaskDetailResource.new(task).to_h : nil },
       task_comments: -> {
@@ -58,7 +85,7 @@ module BoardTaskDetail
       },
       task_activities: -> {
         next [] unless task
-        field_labels = BoardField.labels_for(task.board_id)
+        field_labels = BoardField.labels_for(task.project_id)
         task.board_activities.includes(:actor, :board_task).order(created_at: :desc)
             .map { |a| BoardActivityResource.new(a, params: { without_changes: true, field_labels: field_labels }).to_h }
       },

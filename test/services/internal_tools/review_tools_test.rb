@@ -8,8 +8,8 @@ module InternalTools
       @company = create(:company)
       @owner = create(:user, company: @company, name: "Dana Kim")
       @project = create(:project, company: @company, owner: @owner, interactive_pages_enabled: true)
-      board = create(:board, project: @project)
-      @task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+      @board = create(:board, project: @project)
+      @task = create(:board_task, board: @board, board_column: create(:board_column, board: @board))
       @workflow = create(:workflow, scope: @project)
       @step = create(:step, workflow: @workflow)
       @page = create(:page, :published, project: @project)
@@ -46,7 +46,7 @@ module InternalTools
     end
 
     test "request_review puts the columns named in on_pass and on_fail on the review gate" do
-      design = create(:board_column, board: @task.board, name: "Design")
+      design = create(:board_column, board: @board, name: "Design")
 
       data = payload(call(RequestReview, step_session("non_interactive"), page_id: @page.public_id,
                                                                           on_pass: "Design", on_fail: @task.board_column.name))
@@ -55,10 +55,10 @@ module InternalTools
       assert_equal [ design, @task.board_column ], [ gate.on_pass_column, gate.on_fail_column ]
     end
 
-    test "request_review refuses a column its task's board does not have, and opens nothing" do
+    test "request_review refuses a column its task's project does not have, and opens nothing" do
       result = call(RequestReview, step_session("non_interactive"), page_id: @page.public_id, on_pass: "Shipped")
 
-      assert_equal "on_pass: no column 'Shipped' on this board. Columns: #{@task.board_column.name}", result[:stderr]
+      assert_equal "on_pass: no column 'Shipped' in this project. Columns: #{@task.board_column.name}", result[:stderr]
       assert_equal 0, PageReview.count
     end
 

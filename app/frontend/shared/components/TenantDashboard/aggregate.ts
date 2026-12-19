@@ -24,6 +24,18 @@ export interface TenantSummary {
   firstDay: string;
   lastDay: string;
   workerHours: number;
+  /** What the meter billed, from its ledger: Stripe's and AWS Marketplace's together. */
+  billableHours: number;
+  stripeHours: number;
+  awsHours: number;
+  trialHours: number;
+  managedHours: number;
+  /** Worker hours nobody pays for and we did not mean to give away. */
+  notBilledHours: number;
+  /** Billable hours at the list price, in US dollars, before the AWS Marketplace fee. */
+  expectedRevenue: number;
+  /** Managed hours at the list price: the capacity we give away. */
+  managedCost: number;
   busyHours: number;
   minWorkers: number;
   maxWorkers: number;
@@ -49,6 +61,14 @@ export interface TenantSummary {
 
 export interface Totals {
   workerHours: number;
+  billableHours: number;
+  stripeHours: number;
+  awsHours: number;
+  trialHours: number;
+  managedHours: number;
+  notBilledHours: number;
+  expectedRevenue: number;
+  managedCost: number;
   busyHours: number;
   sessionsSucceeded: number;
   sessionsFailed: number;
@@ -83,6 +103,28 @@ const unlimitedShare = (row: UsageDay) => Math.min(1, row.unlimitedSeconds / (ro
 // worker hours exactly what its workers were busy: fully used. A day the limit
 // was set or cleared on is split by the share of it without one.
 const workerSecondsOf = (row: UsageDay) => row.offeredSeconds + row.occupiedSeconds * unlimitedShare(row);
+
+// The billed seconds are the ledger's and come first. The trial and managed
+// seconds are summed by the hour, while the worker seconds take a day's unlimited
+// share, so each is capped at what is left, and the four parts add up to the
+// worker seconds.
+interface BillingSeconds {
+  stripe: number;
+  aws: number;
+  trial: number;
+  managed: number;
+  notBilled: number;
+}
+
+function billingSecondsOf(row: UsageDay): BillingSeconds {
+  const worker = workerSecondsOf(row);
+  const stripe = row.billedStripeSeconds ?? 0;
+  const aws = row.billedAwsSeconds ?? 0;
+  const unbilled = Math.max(0, worker - stripe - aws);
+  const trial = Math.min(row.trialSeconds ?? 0, unbilled);
+  const managed = Math.min(row.managedSeconds ?? 0, unbilled - trial);
+  return { stripe, aws, trial, managed, notBilled: unbilled - trial - managed };
+}
 
 export function periodOf(grain: Exclude<Grain, 'custom'>, day: string): string {
   if (grain === 'week') return mondayOf(day);
@@ -128,11 +170,13 @@ export function comparisonRange(grain: Grain, range: DayRange, dataEnd: string):
   return { start, end: addDays(start, length) };
 }
 
+/** `workerHourRate`: the list price in US dollars that billable and managed hours are priced at. */
 export function summarize(
   days: UsageDay[],
   tenants: Tenant[],
   range: DayRange,
   agencyCosts: AgencyCost[] = [],
+  workerHourRate = 0,
 ): TenantSummary[] {
   const byId = new Map(tenants.map((tenant) => [tenant.id, tenant]));
   const byTenant = new Map<number, UsageDay[]>();
@@ -152,6 +196,12 @@ export function summarize(
     rows.sort((a, b) => a.day.localeCompare(b.day));
     const sum = (pick: (row: UsageDay) => number) => rows.reduce((total, row) => total + pick(row), 0);
     const worker = sum(workerSecondsOf);
+    const billing = rows.map(billingSecondsOf);
+    const hoursOf = (pick: (split: BillingSeconds) => number) =>
+      billing.reduce((total, split) => total + pick(split), 0) / 3600;
+    const stripeHours = hoursOf((split) => split.stripe);
+    const awsHours = hoursOf((split) => split.aws);
+    const managedHours = hoursOf((split) => split.managed);
     const busy = sum((row) => row.occupiedSeconds);
     const admitted = sum((row) => row.sessionsAdmitted);
     const bounded = rows.flatMap((row) => (row.limitMin === null ? [] : [row.limitMin]));
@@ -165,6 +215,14 @@ export function summarize(
       firstDay: rows[0].day,
       lastDay: rows[rows.length - 1].day,
       workerHours: worker / 3600,
+      billableHours: stripeHours + awsHours,
+      stripeHours,
+      awsHours,
+      trialHours: hoursOf((split) => split.trial),
+      managedHours,
+      notBilledHours: hoursOf((split) => split.notBilled),
+      expectedRevenue: (stripeHours + awsHours) * workerHourRate,
+      managedCost: managedHours * workerHourRate,
       busyHours: busy / 3600,
       minWorkers: bounded.length ? Math.min(...bounded) : Infinity,
       maxWorkers: everUnlimited || !maxima.length ? Infinity : Math.max(...maxima),
@@ -252,6 +310,14 @@ export function totalsOf(rows: TenantSummary[]): Totals | null {
   const sum = (pick: (row: TenantSummary) => number) => rows.reduce((total, row) => total + pick(row), 0);
   return {
     workerHours: sum((row) => row.workerHours),
+    billableHours: sum((row) => row.billableHours),
+    stripeHours: sum((row) => row.stripeHours),
+    awsHours: sum((row) => row.awsHours),
+    trialHours: sum((row) => row.trialHours),
+    managedHours: sum((row) => row.managedHours),
+    notBilledHours: sum((row) => row.notBilledHours),
+    expectedRevenue: sum((row) => row.expectedRevenue),
+    managedCost: sum((row) => row.managedCost),
     busyHours: sum((row) => row.busyHours),
     sessionsSucceeded: sum((row) => row.sessionsSucceeded),
     sessionsFailed: sum((row) => row.sessionsFailed),
@@ -272,6 +338,12 @@ export const byChannel = <T extends { channel?: string | null }>(rows: T[]): ByC
 
 export type DeltaField =
   | 'workerHours'
+  | 'billableHours'
+  | 'trialHours'
+  | 'managedHours'
+  | 'notBilledHours'
+  | 'expectedRevenue'
+  | 'managedCost'
   | 'busyHours'
   | 'minWorkers'
   | 'maxWorkers'
@@ -292,8 +364,12 @@ export interface Delta {
 }
 
 // Which way is better. Hours, limits and cost have no better direction: more of
-// any is neither good nor bad on its own.
+// any is neither good nor bad on its own. Billed hours and revenue are the
+// exception, and hours nobody pays for are better fewer.
 const BETTER: Partial<Record<ChangeField, 1 | -1>> = {
+  billableHours: 1,
+  expectedRevenue: 1,
+  notBilledHours: -1,
   utilization: 1,
   avgWaitSeconds: -1,
   p95WaitSeconds: -1,

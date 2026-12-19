@@ -7,6 +7,10 @@ module Activities
         step_run = StepRun.find(input["step_run_id"])
         session = step_run.terminal_session
 
+        if held_at_launch?(session)
+          return quota_failure_result(step_run, session, held_detection(session), hold: false)
+        end
+
         detection = detect_quota_error(session)
         if detection.quota_error?
           return quota_failure_result(step_run, session, detection)
@@ -71,13 +75,23 @@ module Activities
         step = step_run.step
         return unless task && step && !step.allow_non_interactive && session&.mode.to_s == "interactive" && session.user
 
-        BoardActivity.create!(board: task.board, board_task: task, event_type: :step_completed_by_person,
+        BoardActivity.create!(project: task.project, board_task: task, event_type: :step_completed_by_person,
                               actor: session.user, actor_type: :human,
                               metadata: { "step_name" => step.name, "workflow_name" => run.workflow.name,
                                           "workflow_run_id" => run.id })
-        task.board.touch
+        BoardRefresh.request_columns(task.board_column_id)
       rescue StandardError => e
         Rails.logger.warn("[CompleteStepActivity] step_completed_by_person not recorded for step run ##{step_run.id}: #{e.message}")
+      end
+
+      # Refused once it had a worker, its login already on a quota hold
+      # (SessionService.revalidate_admission!): a quota stop whose hold is already there.
+      def held_at_launch?(session)
+        session&.aborted? && AgentCredential::QuotaHeld.message?(session.error_message)
+      end
+
+      def held_detection(session)
+        QuotaErrorDetector::Result.new(quota_error: true, message: session.error_message)
       end
 
       # A real stop leaves the session's own CLI's message either in error_message (the
@@ -163,12 +177,12 @@ module Activities
             .tr("\r", "\n")
       end
 
-      def quota_failure_result(step_run, session, detection)
+      def quota_failure_result(step_run, session, detection, hold: true)
         # The credential that hit the quota is the one this session ran on: its company's.
         credential = SessionCompany.agent_credentials_for(session).find_by(agent_type: session&.agent_type)
         step_run.mark_failed!(detection.message, error_category: :quota_exceeded)
         step_run.workflow_run.mark_quota_failed!(credential_id: credential&.id)
-        hold_credential(credential, detection)
+        hold_credential(credential, detection) if hold
         ProjectTeams::QuotaEvent.publish(step_run.workflow_run, credential)
         Notifications.publish("run.quota_exceeded", subject: step_run.workflow_run,
                                                     project: step_run.workflow_run.project,

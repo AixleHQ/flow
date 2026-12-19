@@ -452,8 +452,7 @@ The existing helper path (`GitCredentials::SessionGitSetup`) is reused unchanged
   - gate types in `references/aixle-system-reference.md`;
   - a new `docs/operations/bitbucket-app.md` (register, deploy per environment, install link, rotation, the self-hosting path);
   - an entry in `docs/index.md`;
-  - a CHANGELOG entry under **Integrations**;
-  - remove the stale "Bitbucket OAuth" line in `CONTRIBUTORS-INTERNAL.md`.
+  - a CHANGELOG entry under **Integrations**.
 
 ## 11. Implementation sequence
 

@@ -266,6 +266,25 @@ class AgentCredential < ApplicationRecord
     end
   end
 
+  # A workflow step got a worker on a login that a run already stopped on its provider's
+  # quota (QuotaHold): SessionService.revalidate_admission! refuses it before the container
+  # starts, and the step reads the refusal on its session as a quota stop.
+  class QuotaHeld < StandardError
+    MESSAGE = /account limit reached: .+'s account is on hold until \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/
+
+    attr_reader :credential
+
+    def self.message?(text) = MESSAGE.match?(text.to_s)
+
+    def initialize(credential)
+      @credential = credential
+      owner = credential.user&.name.presence || "its owner"
+      super("#{AgentRuntime.label_for(credential.agent_type)} account limit reached: #{owner}'s account is on hold " \
+            "until #{credential.quota_exhausted_until.utc.strftime('%Y-%m-%d %H:%M UTC')}. If its limit was raised, " \
+            "signing in to it again in Profile settings lifts the hold.")
+    end
+  end
+
   # The session asks for a model the login's account does not offer, on a CLI that would
   # quietly run its default model instead (Agents::BaseAdapter#runs_default_model_for_unknown?).
   class ModelUnavailable < PreflightError

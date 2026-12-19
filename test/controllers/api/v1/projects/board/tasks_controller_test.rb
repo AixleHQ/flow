@@ -25,6 +25,18 @@ module Api
           assert_response :success
         end
 
+        test "index narrows to a board, or to the rest of the project for the search fall-through" do
+          ops = create(:board, project: @project, name: "Ops", key: "OPS")
+          triage = create(:board_column, board: ops, name: "Triage")
+          on_ops = create(:board_task, board_column: triage, title: "Deploy fix")
+
+          get :index, params: { project_id: @project.id, board: "ops" }
+          assert_equal [ on_ops.id ], response.parsed_body.pluck("id")
+
+          get :index, params: { project_id: @project.id, exclude_board: @board.key }
+          assert_equal [ on_ops.id ], response.parsed_body.pluck("id")
+        end
+
         test "index carries each card's budget rows without a query per card" do
           create(:task_budget, board_task: @task, runs_budget: 4, runs_spend: 3)
 
@@ -338,6 +350,61 @@ module Api
 
           assert_response :success
           assert_equal 2, JSON.parse(response.body).length
+        end
+
+        test "index answers at most 100 tasks, with or without a limit, and reports the whole count" do
+          now = Time.current
+          BoardTask.insert_all!((1..100).map do |n|
+            { project_id: @project.id, board_column_id: @col2.id, title: "Task #{n}", number: 1000 + n, position: n,
+              created_at: now, updated_at: now }
+          end)
+
+          get :index, params: { project_id: @project.id }
+          assert_response :success
+          assert_equal 100, JSON.parse(response.body).length
+          assert_equal "101", response.headers["X-Total-Count"]
+
+          get :index, params: { project_id: @project.id, limit: 5000 }
+          assert_equal 100, JSON.parse(response.body).length
+
+          get :index, params: { project_id: @project.id, limit: 100, offset: 100 }
+          assert_equal 1, JSON.parse(response.body).length
+        end
+
+        test "index treats an unreadable limit or offset as absent instead of failing" do
+          create_list(:board_task, 2, board: @board, board_column: @col2)
+
+          [ { limit: "abc" }, { limit: "0" }, { limit: "-3" }, { limit: [ "1" ] }, { offset: "-5" }, { offset: "x" },
+            { offset: (2**63).to_s } ].each do |bad|
+            get :index, params: { project_id: @project.id, board_column_id: @col2.id }.merge(bad)
+
+            assert_response :success, bad.inspect
+            assert_equal 2, JSON.parse(response.body).length, bad.inspect
+          end
+        end
+
+        test "index takes the Tasks list's saved-view filters and lists the latest change first" do
+          @project.board_fields.create!(label: "Release notes", field_type: "text")
+          ops = create(:board, project: @project, name: "Ops", key: "OPS")
+          icebox = create(:board_column, project: @project, name: "Icebox")
+          older = create(:board_task, board_column: icebox, title: "Older", field_values: { "release_notes" => "beta flag" })
+          newer = create(:board_task, board_column: create(:board_column, board: ops), title: "Newer",
+                                      field_values: { "release_notes" => "beta build" })
+          create(:board_task, board_column: icebox, title: "No notes")
+          older.update!(updated_at: 2.days.ago)
+
+          get :index, params: { project_id: @project.id, board_ids: [ ops.id.to_s ], no_board: "true",
+                                fields: { release_notes: { contains: "beta" } }, sort: "updated",
+                                view: "card", limit: 1, offset: 0 }
+
+          assert_response :success
+          assert_equal [ newer.id ], response.parsed_body.pluck("id")
+          assert_equal "2", response.headers["X-Total-Count"]
+
+          get :index, params: { project_id: @project.id, board_ids: [ ops.id.to_s ], no_board: "true",
+                                fields: { release_notes: { contains: "beta" } }, sort: "updated", limit: 1, offset: 1 }
+
+          assert_equal [ older.id ], response.parsed_body.pluck("id")
         end
 
         test "index ignores a q that is a plain string instead of failing" do

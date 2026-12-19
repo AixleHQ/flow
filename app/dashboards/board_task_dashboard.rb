@@ -4,12 +4,12 @@ require "administrate/base_dashboard"
 
 class BoardTaskDashboard < Administrate::BaseDashboard
   include SkipAdministrateCollectionIncludes
-  skip_administrate_collection_includes :board, :board_column
+  skip_administrate_collection_includes :project, :board_column
 
   ATTRIBUTE_TYPES = {
     id: Field::Number.with_options(searchable: true),
     number: Field::Number,
-    board: Field::BelongsTo,
+    project: Field::BelongsTo,
     board_column: Field::BelongsTo,
     assignee: Field::BelongsTo.with_options(optional: true),
     parent_task: Field::BelongsTo.with_options(optional: true),
@@ -37,7 +37,7 @@ class BoardTaskDashboard < Administrate::BaseDashboard
     id
     number
     title
-    board
+    project
     board_column
     task_type
     priority
@@ -49,7 +49,7 @@ class BoardTaskDashboard < Administrate::BaseDashboard
     id
     number
     title
-    board
+    project
     board_column
     assignee
     parent_task

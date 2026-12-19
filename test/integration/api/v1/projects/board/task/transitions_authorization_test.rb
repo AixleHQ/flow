@@ -15,9 +15,8 @@ require "test_helper"
 # collaborator/viewer are permitted (the viewer is a collaborator and index is a
 # GET, so the read-only-mutation backstop does not apply), while strangers and
 # foreign-company admins are scoped out to 404 (Project.for_user(current_user)
-# .find raises RecordNotFound before the policy). A project has no auto-created
-# board, so the board/column/task fixtures the task-nested route requires are
-# built here (current_board raises RecordNotFound without a board).
+# .find raises RecordNotFound before the policy). The task-nested route needs a
+# task, so the board/column/task fixtures are built here.
 class Api::V1::Projects::Board::Task::TransitionsAuthorizationTest < ActionDispatch::IntegrationTest
   include AuthorizationMatrix
 

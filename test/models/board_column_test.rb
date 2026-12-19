@@ -7,102 +7,81 @@ class BoardColumnTest < ActiveSupport::TestCase
     @company = create(:company)
     @owner = create(:user, company: @company)
     @project = create(:project, company: @company, owner: @owner)
-    @board = Board.create!(name: "Board", project: @project)
+    @board = create(:board, project: @project, name: "Dev", key: "DEV", created_at: 2.days.ago)
   end
 
   # == Validations ==
 
-  test "valid with all required fields" do
-    column = BoardColumn.new(name: "Backlog", board: @board)
-    assert column.valid?
+  test "valid with a name and a project, on no board" do
+    assert_predicate BoardColumn.new(name: "Backlog", project: @project), :valid?
   end
 
-  test "invalid without name" do
-    column = BoardColumn.new(board: @board)
-    refute_predicate column, :valid?
-    assert column.errors[:name].present?
+  test "invalid without name or project" do
+    assert_predicate BoardColumn.new(project: @project).tap(&:valid?).errors[:name], :present?
+    assert_predicate BoardColumn.new(name: "Backlog").tap(&:valid?).errors[:project], :present?
   end
 
-  test "invalid without board" do
-    column = BoardColumn.new(name: "Backlog")
-    refute_predicate column, :valid?
-  end
+  test "a name is unique in the project, whatever its case and spaces" do
+    create(:board_column, board: @board, name: "Backlog")
 
-  test "position uniqueness scoped to board" do
-    BoardColumn.create!(name: "Backlog", board: @board, position: 1)
-    duplicate = BoardColumn.new(name: "Todo", board: @board, position: 1)
-    refute_predicate duplicate, :valid?
-    assert duplicate.errors[:position].present?
-  end
+    duplicate = BoardColumn.new(name: " backlog ", project: @project)
 
-  test "same position allowed on different boards" do
-    other_project = create(:project, company: @company, owner: @owner)
-    other_board = Board.create!(name: "Other", project: other_project)
-
-    BoardColumn.create!(name: "Backlog", board: @board, position: 1)
-    column = BoardColumn.new(name: "Backlog", board: other_board, position: 1)
-    assert column.valid?
-  end
-
-  # == Auto-position ==
-
-  test "auto-assigns position on create" do
-    col1 = BoardColumn.create!(name: "Backlog", board: @board)
-    col2 = BoardColumn.create!(name: "Done", board: @board)
-
-    assert_equal 1, col1.position
-    assert_equal 2, col2.position
-  end
-
-  test "auto-assigns next position after existing" do
-    BoardColumn.create!(name: "A", board: @board, position: 5)
-    col = BoardColumn.create!(name: "B", board: @board)
-    assert_equal 6, col.position
-  end
-
-  test "does not override explicit position" do
-    col = BoardColumn.create!(name: "A", board: @board, position: 10)
-    assert_equal 10, col.position
+    assert_not duplicate.valid?
+    assert_equal [ "Backlog already exists on Dev. Pick another name." ], duplicate.errors[:base]
+    assert_predicate BoardColumn.new(name: "Backlog", project: create(:project, company: @company, owner: @owner)), :valid?
   end
 
   # == Associations ==
 
-  test "belongs to board" do
-    column = BoardColumn.create!(name: "Backlog", board: @board)
-    assert_equal @board, column.board
+  test "a column sits on every board that places it, in board creation order" do
+    qa = create(:board, project: @project, name: "QA", key: "QA")
+    column = create(:board_column, board: qa)
+    @board.place!(column)
+
+    assert_equal [ @board, qa ], column.boards.to_a
   end
 
-  test "destroying board destroys columns" do
-    BoardColumn.create!(name: "Backlog", board: @board)
-    BoardColumn.create!(name: "Done", board: @board)
+  test "a column that holds a task is not destroyed" do
+    column = create(:board_column, board: @board)
+    create(:board_task, board_column: column)
 
-    assert_difference("BoardColumn.count", -2) do
-      @board.destroy
-    end
+    assert_not column.destroy
+    assert_predicate column.reload, :persisted?
   end
 
-  test "board columns ordered by position" do
-    col3 = BoardColumn.create!(name: "C", board: @board, position: 3)
-    col1 = BoardColumn.create!(name: "A", board: @board, position: 1)
-    col2 = BoardColumn.create!(name: "B", board: @board, position: 2)
+  # == Order ==
 
-    assert_equal [ col1, col2, col3 ], @board.board_columns.to_a
+  test "the project's order: boards in creation order, each column once at its first place, then columns on no board" do
+    qa = create(:board, project: @project, name: "QA", key: "QA")
+    icebox = create(:board_column, project: @project, name: "Icebox")
+    testing = create(:board_column, board: qa, name: "Testing")
+    done = create(:board_column, board: @board, name: "Done")
+    ready = create(:board_column, board: @board, name: "Ready", position: 1)
+    qa.place!(done, position: 1)
+
+    assert_equal [ ready, done, testing, icebox ], @project.board_columns.in_project_order.to_a
+  end
+
+  test "named finds a column by its name, whatever its case and spaces" do
+    column = create(:board_column, board: @board, name: "Code review")
+
+    assert_equal [ column ], @project.board_columns.named("  CODE REVIEW ").to_a
   end
 
   # == Task counts ==
 
   test "with_tasks_count counts each column's active tasks in one query" do
-    backlog = BoardColumn.create!(name: "Backlog", board: @board, position: 1)
-    done = BoardColumn.create!(name: "Done", board: @board, position: 2)
-    BoardColumn.create!(name: "Empty", board: @board, position: 3)
-    create_list(:board_task, 2, board: @board, board_column: backlog)
-    create(:board_task, board: @board, board_column: done)
-    create(:board_task, board: @board, board_column: done, archived_at: Time.current)
+    backlog = create(:board_column, board: @board, name: "Backlog")
+    done = create(:board_column, board: @board, name: "Done")
+    create(:board_column, board: @board, name: "Empty")
+    create_list(:board_task, 2, board_column: backlog)
+    create(:board_task, board_column: done)
+    create(:board_task, board_column: done, archived_at: Time.current)
 
     counts = nil
     # One query for every column: the board header would otherwise pay a count per column.
     assert_queries_count(1) do
-      counts = @board.board_columns.with_tasks_count.order(:position).map { |c| [ c.name, c[:tasks_count] ] }
+      counts = @board.ordered_columns.with_tasks_count.map { |c| [ c.name, c[:tasks_count] ] }
     end
 
     assert_equal [ [ "Backlog", 2 ], [ "Done", 1 ], [ "Empty", 0 ] ], counts
@@ -111,9 +90,7 @@ class BoardColumnTest < ActiveSupport::TestCase
   # == Ransack ==
 
   test "ransackable_attributes returns expected fields" do
-    attrs = BoardColumn.ransackable_attributes
-    assert_includes attrs, "name"
-    assert_includes attrs, "position"
-    assert_includes attrs, "purpose"
+    assert_includes BoardColumn.ransackable_attributes, "name"
+    assert_includes BoardColumn.ransackable_attributes, "purpose"
   end
 end

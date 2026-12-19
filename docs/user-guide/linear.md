@@ -40,12 +40,18 @@ Linear does not offer the app in its mention picker or as an assignee — that
 takes Linear's agent features, which Flow does not use. A comment that types
 the app's username as `@name` still counts as mentioning it, but the dependable
 way into a workflow is a state move
-([Connect a board column](/docs/trackers#connect-a-board-column)) or a new
+([Connect a board column](trackers.md#connect-a-board-column)) or a new
 issue. If you want "assign it to Aixle" to start work, connect with the API key
 of an account kept for Flow instead.
 
 Reconnecting (the same steps again) renews the authorization in place: the
 trackers and their triggers stay.
+
+One workspace can be connected through the app in several projects, even in
+different companies. Linear keeps one installation of the app per workspace and
+replaces its authorization each time someone approves it, so Flow shares that
+one authorization among every connection to the workspace: connecting it in one
+project renews the others too. Each connection keeps its own teams.
 
 ## With an API key
 
@@ -153,5 +159,6 @@ delivery to the connections of the workspace it names.
 - *"Linear no longer accepts this connection's authorization. Reconnect
   Linear."* — the app was uninstalled or its access revoked. *"Linear rejected
   this connection's API key"* — the key was deleted. Either way, connect again;
-  the trackers stay.
+  the trackers stay. Connecting the workspace through the app in any project
+  brings back every app connection to it.
 - Triggers never fire on an API-key connection — see [The webhooks](#the-webhooks).

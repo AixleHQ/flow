@@ -16,7 +16,8 @@ Aixle Flow is the team layer on top of personal AI coding agents. A person puts
 work on a board. An agent picks it up, does the work, and the team sees the
 run, the output, and the cost — without anyone opening a terminal.
 
-A **Company** is the workspace. Inside it, each **Project** has one board. Move
+A **Company** is the workspace. Inside it, each **Project** has its columns and
+tasks, shown on one or more boards. Move
 a card into a column that is bound to a workflow, and the workflow starts. A
 workflow is a sequence of steps; each step is one agent doing one job. Steps
 can run in parallel, wait for each other, retry, or pause for a human. Every
@@ -45,7 +46,7 @@ they name a flow users would recognize.
 | Area | What it covers |
 | --- | --- |
 | **Overview** | Project home: activity, task distribution, token and session-time usage, workflow run status |
-| **Tasks** | The board: columns, cards, subtasks, comments, attachments, gates, activity. Column → workflow binding (auto or manual). Board templates (Simple Kanban, Dev Team, Full SDLC) offered on an empty board |
+| **Tasks** | Boards and the Column map, the Tasks list and saved views: columns, cards, subtasks, comments, attachments, gates, activity. Column → workflow binding (auto or manual). Board templates (Simple Kanban, Dev Team, Full SDLC) offered on an empty board |
 | **Workflows** | Named processes made of steps: instructions, which agent runs, dependencies, on-failure behavior (fail / retry / skip), human approval, inputs/outputs. Publishing and duplicating |
 | **Triggers & gates** | When a workflow starts (task enters column, manual run, schedule, Slack or Teams message, Slack button click, email to a trigger's address, incoming webhook, task tracker event, pull request review or comment) and what can pause a run: a gate waiting on CI (waiting / passed / failed / stale) or a step waiting on a person |
 | **Sessions & Runs** | One list for both: workflow runs (step timeline, parallel waves, approve / retry / skip, cost) and the agent sessions inside them (status, live terminal and chat, log, tokens, artifacts, cost) |
@@ -103,7 +104,7 @@ they name a flow users would recognize.
 
 | Area | What it covers |
 | --- | --- |
-| **Admin** | The superadmin area: the dashboard (the platform at a glance, and worker hours, busy hours, peak workers, queue wait and session outcomes per company and period, with each company's creation date, account status, account type and billing method, filters on them and on the segment, and a breakdown of one company's queue) and the administration of companies (their segment, and marking one for deletion), users and the rest |
+| **Admin** | The superadmin area: the dashboard (the platform at a glance, and worker hours with the billable, trial, managed and not billed part of them, the expected revenue and managed cost at the list price, busy hours, peak workers, queue wait and session outcomes per company and period, with each company's creation date, account status, account type and billing method, filters on them and on the segment, and a breakdown of one company's queue) and the administration of companies (their segment, and marking one for deletion), users and the rest |
 
 ### Help
 

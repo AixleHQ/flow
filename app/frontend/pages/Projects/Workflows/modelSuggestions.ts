@@ -18,7 +18,8 @@ export interface RatedStep {
   rated: true;
   difficulty: number;
   rung: Rung;
-  kinds: { id: string; label: string; group: string; deciding: boolean }[];
+  /** The kinds of work rated NEEDED or more, each with the classifier's probability that the step needs it. */
+  kinds: { id: string; label: string; group: string; deciding: boolean; probability: number }[];
   decidingGroups: string[];
   verdicts: Record<string, Verdict>;
 }

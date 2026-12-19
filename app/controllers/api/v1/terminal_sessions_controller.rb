@@ -244,7 +244,8 @@ module Api
           tool_ids: [], skill_ids: [], mcp_server_ids: [],
           input_asset_ids: [], repository_ids: [], config_item_ids: [], integration_ids: [], tracker_ids: [],
           page_ids: [], edit_page_ids: [],
-          session_config: [ :bmad_enabled, { bmad_modules: [] } ]
+          session_config: [ :bmad_enabled, { bmad_modules: [] } ],
+          mcp_tool_limits: {}
         )
       end
 

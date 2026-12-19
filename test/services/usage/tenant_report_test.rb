@@ -161,6 +161,75 @@ class Usage::TenantReportTest < ActiveSupport::TestCase
     assert_not Usage::TenantReport.new(now: @day + 1.day).to_h.key?(:agency_costs)
   end
 
+  test "where we host, a day carries what each provider accepted and the hours given away, by the hour" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    Settings.stubs(:pricing).returns(Hashie::Mash.new(queue_hourly_rate: 8))
+    @acme.update!(stripe_customer_id: "cus_acme")
+    initech = create(:company, name: "Initech")
+    carried = create(:company, name: "Carried")
+    hour(@acme, @day + 9.hours, offered_seconds: 3_600, billing_class: "trial")
+    hour(@acme, @day + 10.hours, offered_seconds: 3_600)
+    hour(@acme, @day + 11.hours, offered_seconds: 3_600)
+    hour(@globex, @day + 9.hours, offered_seconds: 7_200, billing_class: "no_customer")
+    hour(@globex, @day + 10.hours, offered_seconds: 7_200)
+    hour(@globex, @day + 11.hours, offered_seconds: 7_200)
+    hour(@globex, @day + 12.hours, offered_seconds: 7_200)
+    hour(initech, @day + 10.hours, offered_seconds: 3_600, billing_class: "no_customer")
+    hour(carried, @day + 10.hours, occupied_seconds: 1_800, unlimited_seconds: 3_600, billing_class: "managed")
+    license = create(:marketplace_license, :active, company: @globex)
+    ledger = ->(provider, at, breakdown, state: "reported", receipts: {}) do
+      CapacityMeterReport.create!(provider: provider, period_start: at, quantity_seconds: breakdown.values.sum,
+                                  breakdown: breakdown.transform_keys { |company| company.id.to_s },
+                                  state: state, receipts: receipts)
+    end
+    ledger.call("stripe", @day + 9.hours, { @acme => 1_200 })
+    ledger.call("stripe", @day + 10.hours, { @acme => 2_400, initech => 3_600 })
+    ledger.call("stripe", @day + 11.hours, { @acme => 3_600 }, state: "failed")
+    ledger.call("aws_marketplace_saas", @day + 9.hours, { @globex => 1_800 },
+                receipts: { license.license_arn => "record-9" })
+    ledger.call("aws_marketplace_saas", @day + 10.hours, { @globex => 7_200 },
+                receipts: { license.license_arn => "record-10" })
+    ledger.call("aws_marketplace_saas", @day + 11.hours, { @globex => 7_200 },
+                receipts: { license.license_arn => Billing::Meter::AwsMarketplaceSaas::DISPUTED })
+    ledger.call("aws_marketplace_saas", @day + 12.hours, { @globex => 3_600, initech => 3_600 }, state: "failed",
+                receipts: { license.license_arn => "record-12" })
+
+    report = Usage::TenantReport.new(now: @day + 1.day).to_h
+    days = report[:days].index_by { |day| day[:company_id] }
+    billing = ->(company) do
+      days[company.id].slice(:billed_stripe_seconds, :billed_aws_seconds, :trial_seconds, :managed_seconds)
+    end
+
+    assert_equal({ worker_hour_rate: 8.0 }, report[:pricing])
+    assert_equal({ billed_stripe_seconds: 3_600, billed_aws_seconds: 0, trial_seconds: 3_600, managed_seconds: 0 },
+                 billing.call(@acme))
+    assert_equal "paying", days[@acme.id][:billing_class]
+    assert_equal({ billed_stripe_seconds: 0, billed_aws_seconds: 12_600, trial_seconds: 0, managed_seconds: 0 },
+                 billing.call(@globex))
+    assert_equal({ billed_stripe_seconds: 0, billed_aws_seconds: 0, trial_seconds: 0, managed_seconds: 0 },
+                 billing.call(initech))
+    assert_equal({ billed_stripe_seconds: 0, billed_aws_seconds: 0, trial_seconds: 0, managed_seconds: 1_800 },
+                 billing.call(carried))
+  end
+
+  test "what we bill is in neither a self-hosted report nor an agency's" do
+    hour(@acme, @day + 10.hours, offered_seconds: 3_600)
+    CapacityMeterReport.create!(provider: "stripe", period_start: @day + 10.hours, quantity_seconds: 3_600,
+                                breakdown: { @acme.id.to_s => 3_600 }, state: "reported")
+    agency = create(:agency)
+    create(:agency_attachment, agency: agency, company: @acme, starts_at: @day)
+    billing_keys = %i[billed_stripe_seconds billed_aws_seconds trial_seconds managed_seconds]
+
+    self_hosted = Usage::TenantReport.new(now: @day + 1.day).to_h
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    agencys = Usage::TenantReport.new(now: @day + 1.day, agency: agency).to_h
+
+    [ self_hosted, agencys ].each do |report|
+      assert_not report.key?(:pricing)
+      assert_empty report[:days].sole.slice(*billing_keys)
+    end
+  end
+
   test "our report names the agency each tenant came through" do
     agency = create(:agency, name: "Northwind Partners")
     create(:agency_attachment, agency: agency, company: @acme)

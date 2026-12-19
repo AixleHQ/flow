@@ -53,7 +53,8 @@ module Linear
 
     # The OAuth callback. A connection this project already has to the
     # workspace is renewed in place; otherwise a pending one waits for its teams
-    # (#configure).
+    # (#configure). The authorization replaced the grant of every other app
+    # connection to the workspace, so they all take the new one.
     def connect_oauth(code:)
       raise ConfigurationError, "Linear's OAuth app is not configured on this deployment" unless AppConfig.oauth_enabled?
 
@@ -70,6 +71,7 @@ module Linear
       integration.assign_attributes(name: "Linear · #{organization[:name]}", settings: settings,
                                     status: ready ? :active : :inactive, connected_by: @connected_by)
       integration.save!
+      Installation.new(integration).replace!
       ready ? after_connect(integration) : integration
     end
 

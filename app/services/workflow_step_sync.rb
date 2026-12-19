@@ -19,8 +19,8 @@
 # is validated, then set again in dependency order so a transient cycle is
 # never seen by the cycle validation.
 class WorkflowStepSync
-  STEP_COLUMNS = (Versions::Snapshots::Workflow::STEP_FIELDS + Versions::Snapshots::Workflow::STEP_REFERENCES.keys -
-                  %w[id depends_on_step_ids]).freeze
+  STEP_COLUMNS = (Versions::Snapshots::Workflow::STEP_FIELDS + Versions::Snapshots::Workflow::STEP_REFERENCES.keys +
+                  [ Versions::Snapshots::Workflow::STEP_TOOL_LIMITS ] - %w[id depends_on_step_ids]).freeze
   SUB_STEP_COLUMNS = (Versions::Snapshots::Workflow::SUB_STEP_FIELDS - %w[id]).freeze
 
   # Ids of rows that still exist, in the given order. A reference to a row that
@@ -83,6 +83,10 @@ class WorkflowStepSync
         next if !attrs.key?(column) || @refuse_unknown.include?(column)
 
         attrs[column] = self.class.existing_ids(model, attrs[column], project: @workflow.runner_project)
+      end
+      if attrs.key?("mcp_tool_limits")
+        listed = attrs.key?("mcp_server_ids") ? attrs["mcp_server_ids"] : step.mcp_server_ids
+        attrs["mcp_tool_limits"] = MCP::ToolLimit.listed(attrs["mcp_tool_limits"], listed)
       end
       attrs["agent_id"] = nil if attrs["agent_id"].present? && !Agent.exists?(attrs["agent_id"])
       step.assign_attributes(attrs.merge("depends_on_step_ids" => [], "deleted_at" => nil))

@@ -55,8 +55,11 @@ module PersonalTools
             items: { type: "integer" }
       param :mcp_server_ids, type: :array,
             description: "MCP server ids. Replaces the whole list — read the current value with " \
-                         "get_workflow_step first.",
+                         "get_workflow_step first. A server that stays on the list keeps its tool limit.",
             items: { type: "integer" }
+      param(:mcp_tool_limits, type: :object,
+                              description: MCP::ToolLimit.param_doc("mcp_server_ids", "get_workflow_step"))
+        .merge!(MCP::ToolLimit::LIMITS_SCHEMA)
       param :repository_ids, type: :array,
             description: "Repository ids cloned for this step. Replaces the whole list.",
             items: { type: "integer" }
@@ -141,6 +144,7 @@ module PersonalTools
       name instructions agent_id required_agent_runtime preferred_model reasoning_effort runner_id interface tool_ids skill_ids
       mcp_server_ids repository_ids asset_ids input_asset_specs output_asset_specs on_failure max_retries skip_policy
       config_item_ids aws_oidc_role_ids google_role_ids azure_role_ids integration_ids tracker_ids page_ids edit_page_ids depends_on_step_ids bmad_enabled allow_non_interactive
+      mcp_tool_limits
     ].freeze
 
     def execute
@@ -151,6 +155,9 @@ module PersonalTools
 
       attrs = UPDATABLE.each_with_object({}) { |k, h| h[k] = params[k] if params.key?(k) }
       return error("No fields to update") if attrs.empty?
+      if attrs.key?(:mcp_tool_limits) && (refusal = MCP::ToolLimit.unlimitable_error(attrs[:mcp_tool_limits]))
+        return error(refusal)
+      end
       if attrs.key?(:runner_id) && (refusal = Runners::Interface.step_selection_error(workflow, step.runner_id, attrs[:runner_id]))
         return error(refusal)
       end

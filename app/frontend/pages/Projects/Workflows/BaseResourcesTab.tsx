@@ -17,6 +17,9 @@ import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { integrationLabel } from 'shared/lib/integrationLabel';
 import { type ToolGroup } from 'shared/lib/toolPicker';
 import { attachableTrackers, trackerLabel } from 'shared/lib/trackerLabel';
+import { ToolLimitList } from 'shared/resources/mcp-servers/ToolLimitList';
+import { listedLimits, type LimitableServer } from 'shared/resources/mcp-servers/toolLimits';
+import { PageAccessList } from 'shared/resources/page-access/PageAccessList';
 import { RunnerSelect } from 'shared/resources/runners/runnerChoice';
 import { runnerUnusableReason } from 'shared/resources/runners/runnerCopy';
 import type { TrackerOption } from 'shared/resources/triggers/trackerTrigger';
@@ -34,6 +37,7 @@ type BaseResources = Pick<
   | 'baseToolIds'
   | 'baseSkillIds'
   | 'baseMCPServerIds'
+  | 'baseMCPToolLimits'
   | 'baseAssetIds'
   | 'baseRepositoryIds'
   | 'baseConfigItemIds'
@@ -52,7 +56,9 @@ interface BaseResourcesTabProps {
   tools: NamedItem[];
   toolGroups: ToolGroup[];
   skills: NamedItem[];
-  mcpServers: NamedItem[];
+  mcpServers: LimitableServer[];
+  /** For the tool limit picker; null outside a project. */
+  projectId?: number | null;
   assets: AssetPickerItem[];
   repositories: NamedItem[];
   configItems: ConfigItemPicker[];
@@ -66,7 +72,7 @@ interface BaseResourcesTabProps {
   integrations?: IntegrationPicker[];
   /** The project's trackers; the picker shows only when it has an attached one. */
   trackers?: TrackerOption[];
-  /** The project's pages; the pickers show only when it has one. */
+  /** The project's pages; the Pages list shows only when it has one. */
   pages?: NamedItem[];
   runners: RunnerSummary[];
   readOnly: boolean;
@@ -79,6 +85,7 @@ export function BaseResourcesTab({
   toolGroups,
   skills,
   mcpServers,
+  projectId = null,
   assets,
   repositories,
   configItems,
@@ -123,14 +130,11 @@ export function BaseResourcesTab({
   const trackerChoices = attachableTrackers(trackers, baseTrackerIds);
   const basePageIds = workflow.basePageIds ?? [];
   const baseEditPageIds = workflow.baseEditPageIds ?? [];
-  const pageSelectStyles = {
-    input: {
-      background: 'var(--bg-card)',
-      border: '1px solid var(--border)',
-      borderRadius: 5,
-      fontSize: 13,
-      minHeight: 36,
-    },
+  const pageInputStyle = {
+    background: 'var(--bg-card)',
+    border: '1px solid var(--border)',
+    borderRadius: 5,
+    minHeight: 36,
   };
 
   return (
@@ -231,7 +235,11 @@ export function BaseResourcesTab({
                 placeholder: 'Select MCP servers…',
                 data: toSelectData(mcpServers),
                 value: toStringArr(workflow.baseMCPServerIds),
-                onChange: (v: string[]) => onWorkflowChange('baseMCPServerIds', toNumberArr(v)),
+                onChange: (v: string[]) => {
+                  const ids = toNumberArr(v);
+                  onWorkflowChange('baseMCPServerIds', ids);
+                  onWorkflowChange('baseMCPToolLimits', listedLimits(workflow.baseMCPToolLimits, ids));
+                },
                 isEmpty: workflow.baseMCPServerIds.length === 0,
                 supersededByInherit: true,
                 emptyHint: 'None added',
@@ -301,6 +309,16 @@ export function BaseResourcesTab({
                       minHeight: 36,
                     },
                   }}
+                />
+              )}
+              {label === 'MCP Servers' && (
+                <ToolLimitList
+                  projectId={projectId}
+                  servers={workflow.baseMCPServerIds.flatMap((id) => mcpServers.filter((server) => server.id === id))}
+                  limits={workflow.baseMCPToolLimits}
+                  onChange={(limits) => onWorkflowChange('baseMCPToolLimits', limits)}
+                  subject="workflow"
+                  readOnly={readOnly}
                 />
               )}
             </Field>
@@ -397,34 +415,21 @@ export function BaseResourcesTab({
             </Field>
           )}
           {pages.length > 0 && (
-            <>
-              <Field label="Pages to read" isEmpty={basePageIds.length === 0} emptyHint="None added">
-                <MultiSelect
-                  data={toSelectData(pages)}
-                  value={toStringArr(basePageIds)}
-                  onChange={(v) => onWorkflowChange('basePageIds', toNumberArr(v))}
-                  disabled={readOnly}
-                  searchable
-                  placeholder="Select pages…"
-                  aria-label="Pages to read"
-                  description="Each session gets the page's latest content in /workspace/pages/<id>/content/."
-                  styles={pageSelectStyles}
+            <div style={{ gridColumn: '1 / -1' }}>
+              <Field label="Pages" isEmpty={false} emptyHint="">
+                <PageAccessList
+                  pages={pages}
+                  value={{ readIds: basePageIds, editIds: baseEditPageIds }}
+                  onChange={({ readIds, editIds }) => {
+                    onWorkflowChange('basePageIds', readIds);
+                    onWorkflowChange('baseEditPageIds', editIds);
+                  }}
+                  showMadeByRun
+                  readOnly={readOnly}
+                  inputStyle={pageInputStyle}
                 />
               </Field>
-              <Field label="Pages to edit" isEmpty={baseEditPageIds.length === 0} emptyHint="None added">
-                <MultiSelect
-                  data={toSelectData(pages)}
-                  value={toStringArr(baseEditPageIds)}
-                  onChange={(v) => onWorkflowChange('baseEditPageIds', toNumberArr(v))}
-                  disabled={readOnly}
-                  searchable
-                  placeholder="Select pages…"
-                  aria-label="Pages to edit"
-                  description="Sessions may publish new versions with page_publish. Pages a run makes come in by themselves."
-                  styles={pageSelectStyles}
-                />
-              </Field>
-            </>
+            </div>
           )}
         </div>
       </div>

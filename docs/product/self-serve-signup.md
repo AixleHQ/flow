@@ -273,7 +273,7 @@ over the first ledger, and a sum cannot drift from the thing it sums.
 | --- | --- | --- |
 | `DEPLOYMENT_MODE` | `saas` | Whether any of this exists at all |
 | `REGISTRATION_ENABLED` | `false` | Whether a stranger may sign a company up |
-| `PRICING_QUEUE_HOURLY_RATE` | `5` | The list price shown on `/how-it-works` |
+| `PRICING_QUEUE_HOURLY_RATE` | `5` | The list price shown on `/how-it-works`, and the price of the admin dashboard's expected revenue |
 | `TRIAL_DAYS` | `14` | How long a new company's free trial lasts |
 | `SESSION_PROJECT_CONCURRENCY_DEFAULT` | `4` | A project's maximum when neither it nor its company has a limit |
 

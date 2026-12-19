@@ -13,9 +13,7 @@ require "test_helper"
 # every accessible role (owner/admin/collaborator/viewer) is permitted — the
 # viewer is a collaborator and #index is a safe GET — while stranger/foreign
 # admin are scoped out (Project.for_user(...).find raises RecordNotFound => 404
-# before the policy runs). A project has no auto-created board and #index calls
-# current_board (current_project.board || raise RecordNotFound), so a board is
-# built here to keep allowed roles on the 200 path.
+# before the policy runs).
 class Api::V1::Projects::Board::ActivitiesAuthorizationTest < ActionDispatch::IntegrationTest
   include AuthorizationMatrix
 

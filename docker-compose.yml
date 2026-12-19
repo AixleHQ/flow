@@ -53,16 +53,16 @@ x-web-environment: &web-environment
   RAILS_MAX_THREADS: '10'
   # The ports the stack listens on, overridable so a second stack can run
   # beside the first on one machine (a worktree under review, say) instead of
-  # colliding on 4000/4001/4002/4003. Everything derived from them follows:
+  # colliding on 4000/4001/4002. Everything derived from them follows:
   # config/puma.rb and config/puma_mcp.rb bind them, and config/settings.yml
   # builds domain, asset_host, container_asset_host and the internal base URL
   # from the same two values.
   PORT: ${PORT:-4000}
   # Fixed here rather than derived inside the app: foreman gives every
-  # Procfile.dev process its own PORT (mcp 4100, runner_gateway 4200), so the
-  # `web:#{PORT}` default of config/settings.yml points those two processes at a
-  # port nothing listens on. The runner gateway forwards the callback proxy's
-  # `assets` route to this host (Runners::Proxy.upstream_url).
+  # Procfile.dev process its own PORT (mcp 4100), so the `web:#{PORT}` default of
+  # config/settings.yml points that process at a port nothing listens on. The web
+  # app forwards the callback proxy's `assets` route to this host
+  # (Runners::Proxy.upstream_url).
   CONTAINER_ASSET_HOST: web:${PORT:-4000}
   # The same for the app's own address: without it the mcp process builds the
   # links its tools return to people (a page's or a task's screen) on its
@@ -73,7 +73,6 @@ x-web-environment: &web-environment
   # `runner-relay` service below, in the `runners` profile.
   RUNNERS_RELAY_TUNNEL_MODE: ${RUNNERS_RELAY_TUNNEL_MODE:-session}
   MCP_PORT: ${MCP_PORT:-4002}
-  RUNNER_GATEWAY_PORT: ${RUNNER_GATEWAY_PORT:-4003}
   VITE_RUBY_PORT: ${VITE_RUBY_PORT:-4001}
   REDIS_URL: redis://redis:6379/1
   DOCKER_NETWORK: ${DOCKER_NETWORK:-app_default}
@@ -126,7 +125,6 @@ services:
       - '${BIND_ADDRESS:-127.0.0.1}:${PORT:-4000}:${PORT:-4000}'
       - '${BIND_ADDRESS:-127.0.0.1}:${VITE_RUBY_PORT:-4001}:${VITE_RUBY_PORT:-4001}'
       - '${BIND_ADDRESS:-127.0.0.1}:${MCP_PORT:-4002}:${MCP_PORT:-4002}'  # MCP server (separate Puma via Procfile.dev)
-      - '${BIND_ADDRESS:-127.0.0.1}:${RUNNER_GATEWAY_PORT:-4003}:${RUNNER_GATEWAY_PORT:-4003}'  # runner gateway (separate Puma via Procfile.dev)
       # The runner-relay service shares this container's network namespace (below), so its
       # ports are published here.
       - '${BIND_ADDRESS:-127.0.0.1}:${RUNNER_RELAY_PORT:-4004}:${RUNNER_RELAY_PORT:-4004}'  # runner-relay: the runners' tunnel
@@ -240,7 +238,7 @@ services:
   # The dev `local` adapter (docs/design/agent-runtimes/DESIGN.md §12.2): a host
   # runner of a `manual` runner, registered and started with bin/runner-local.
   # Only with the `runners` profile, so `make up` does not start it. It shares
-  # web's network namespace to reach the runner gateway on 127.0.0.1, and drives
+  # web's network namespace to reach the web app on 127.0.0.1, and drives
   # this machine's Docker daemon, where it starts the session containers.
   # Its binary and state live in RUNNER_LOCAL_DIR, a directory of this machine
   # mounted at the same path: the daemon resolves the proxy sidecar's bind
@@ -263,7 +261,7 @@ services:
       RUNNER_LOCAL_DIR: ${RUNNER_LOCAL_DIR:-/tmp/aixle-runner-local}
       # The tunnel's WebSocket opens on the relay, on this namespace's loopback. The platform's
       # ingress would send `/runner/v1/tunnel` to the relay and the rest of `/runner/v1/` to the
-      # gateway, which the plain-http gateway address of this stack cannot do.
+      # web app, which the plain-http address of this stack cannot do.
       AIXLE_RUNNER_TUNNEL_URL: ws://127.0.0.1:${RUNNER_RELAY_PORT:-4004}/runner/v1/tunnel
     depends_on:
       web:
@@ -295,8 +293,9 @@ services:
       RUNNER_RELAY_REDIS_URL: redis://redis:6379/1
       RUNNER_RELAY_REDIS_CHANNEL_PREFIX: aixle_development
       RUNNER_RELAY_RAILS_URL: http://127.0.0.1:${PORT:-4000}
-      # The runner gateway's address, for the callback proxy's authorization (runner-relay.md §10.3).
-      RUNNER_RELAY_GATEWAY_URL: http://127.0.0.1:${RUNNER_GATEWAY_PORT:-4003}
+      # The address of the endpoint that answers the relay's short reads and the callback proxy's
+      # authorization (runner-relay.md §10.3): the web app.
+      RUNNER_RELAY_GATEWAY_URL: http://127.0.0.1:${PORT:-4000}
       # The development fallback of Settings.runners.relay.ticket_key: the same value, or no
       # ticket the app mints verifies here.
       RUNNER_RELAY_TICKET_KEY: ${RUNNERS_RELAY_TICKET_KEY:-runner relay development ticket key}
@@ -311,6 +310,32 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+    restart: on-failure:5
+    attach: false
+
+  # The MCP proxy (docs/design/mcp-step-tool-allowlist.md §4.2): agent containers reach
+  # every remote MCP server of their session through it (Settings.mcp.proxy_url), with
+  # only their session key, and it asks web for the credential and the tool limit on each
+  # request. On the agent network so containers reach it; not published on the host.
+  mcp-proxy:
+    build:
+      context: ./mcp-proxy
+    image: ${MCP_PROXY_IMAGE:-mcp-proxy}
+    environment:
+      MCP_PROXY_LISTEN: 0.0.0.0:8080
+      MCP_PROXY_ADMIN_LISTEN: 127.0.0.1:9090
+      MCP_PROXY_RAILS_URL: http://web:${PORT:-4000}
+      # The development fallback of Settings.mcp.proxy_internal_token: the same value.
+      MCP_PROXY_INTERNAL_TOKEN: ${MCP_PROXY_INTERNAL_TOKEN:-mcp-proxy-development-internal-token}
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9090/readyz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [ default, agents ]
     restart: on-failure:5
     attach: false
 

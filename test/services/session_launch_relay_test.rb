@@ -70,6 +70,31 @@ class SessionLaunchRelayTest < ActiveSupport::TestCase
     assert_nothing_raised { SessionService.revalidate_admission!(@session.reload) }
   end
 
+  test "a step that gets a worker on a login on a quota hold is refused before its container starts" do
+    SessionService.unstub(:revalidate_admission!)
+    @user.update!(name: "Dana Reyes")
+    held = create(:agent_credential, user: @user, company: @user.companies.first, agent_type: "kiro_cli",
+                                     quota_exhausted_until: 2.weeks.from_now)
+    workflow = create(:workflow, scope: @project)
+    run = create(:workflow_run, :running, project: @project, workflow: workflow, user: @user)
+    step_run = create(:step_run, workflow_run: run, step: create(:step, workflow: workflow), terminal_session: @session)
+    @session.update!(session_type: "workflow_step", agent_type: "kiro_cli", metadata: { "step_run_id" => step_run.id })
+    TemporalService.expects(:start_workflow).never
+    WorkflowService.expects(:notify_container_finished).with { |**kwargs| kwargs[:step_run] == step_run }.at_least_once
+
+    SessionLaunchRelay.dispatch(@admission)
+
+    # Failed, so the run completes the step as a quota stop instead of cancelling itself.
+    assert_equal "failed", @session.reload.state
+    assert_equal AgentCredential::QuotaHeld.new(held).message, @session.error_message
+    assert_match(/\AKiro CLI account limit reached: Dana Reyes's account is on hold until /, @session.error_message)
+    assert @admission.reload.released_at
+
+    # A session a person starts by hand gets through: the CLI tells them.
+    by_hand = create(:terminal_session, user: @user, project: @project, session_type: "agent_session", agent_type: "kiro_cli")
+    assert_nothing_raised { SessionService.revalidate_admission!(by_hand) }
+  end
+
   # Production, 2026-09-09: nine "Verify the story on real staging" steps were
   # refused over three and a half hours because one project-shared Sentry grant
   # had expired. Every one of them ended as a bare `cancelled` with an empty

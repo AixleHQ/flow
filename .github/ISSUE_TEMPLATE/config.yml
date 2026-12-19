@@ -1,6 +1,4 @@
 # Issue template chooser configuration.
-# TODO (product): enable GitHub Discussions on the repo for the Q&A link below
-# to work (Settings → General → Features → Discussions).
 blank_issues_enabled: false
 contact_links:
   - name: 💬 Questions & discussion

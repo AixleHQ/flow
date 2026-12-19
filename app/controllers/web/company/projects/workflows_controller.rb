@@ -119,9 +119,9 @@ class Web::Company::Projects::WorkflowsController < Web::Company::Projects::Appl
       draft_of: workflow.draft? ? draft_of_props(workflow) : nil,
       active_trigger_count: workflow.draft? ? 0 : active_trigger_count(workflow),
       issues: DataFlow::Check.for_workflow(workflow, project: current_project).issues.map(&:as_json),
-      board_columns: current_project.board&.board_columns&.includes(column_workflow_binding: :workflow)&.map { |c|
+      board_columns: current_project.board_columns.in_project_order.preload(column_workflow_binding: :workflow).map { |c|
         { id: c.id, name: c.name, bound_workflow_name: c.column_workflow_binding&.workflow&.name }
-      } || [],
+      },
       # Detached ones too: a trigger keeps the tracker it names through a detach.
       # The same list is the Trackers picker of the builder (docs/design/session-trackers.md §5.1).
       trackers: ProjectTracker.for_project(current_project).for_picker.order(:created_at).map { |t| TrackerPickerResource.new(t).to_h },

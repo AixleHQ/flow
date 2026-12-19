@@ -15,6 +15,19 @@ class Web::Company::Projects::TasksRenderTest < ActionDispatch::IntegrationTest
 
   teardown { Bullet.enable = true }
 
+  test "the Tasks list gets the project's boards, columns with their boards and saved views" do
+    icebox = create(:board_column, project: @project, name: "Icebox")
+    BoardViewPreset.create!(project: @project, user: @user, name: "Mine", filters: { "assignee_id" => @user.id })
+
+    get company_project_tasks_path(@project)
+
+    assert_inertia_page "Projects/Tasks/TasksListPage"
+    assert_equal [ @board.key ], inertia.props[:boards].pluck("key")
+    assert_equal [ [ @column.id, [ @board.key ] ], [ icebox.id, [] ] ],
+                 inertia.props[:projectColumns].map { |c| [ c["id"], c["boards"].pluck("key") ] }
+    assert_equal [ "Mine" ], inertia.props[:viewPresets].pluck("name")
+  end
+
   test "show renders the task page for the task with that board number" do
     other = create(:board_task, board: @board, board_column: @column, title: "Not this one")
     task = create(:board_task, board: @board, board_column: @column, title: "Ship the task page", tags: %w[ui])
@@ -30,6 +43,7 @@ class Web::Company::Projects::TasksRenderTest < ActionDispatch::IntegrationTest
     assert_equal "Ship the task page", props[:selectedTask][:title]
     assert_equal [ "Looks good" ], props[:taskComments].pluck(:body)
     assert_equal [ "Backlog" ], props[:columns].pluck(:name)
+    assert_equal [ @board.key ], props[:boards].pluck("key")
     assert_equal %w[ui], props[:boardTags]
     assert_equal @user.id, props[:currentUserId]
   end

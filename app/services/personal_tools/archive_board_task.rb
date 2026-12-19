@@ -17,8 +17,8 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project.board, :update?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
-      task = find_task(project.board&.board_tasks)
+      authorize!(project, :update?, policy: Web::Company::Projects::Board::TasksPolicy, project: project)
+      task = find_task(project.board_tasks)
       return error(task_not_found) unless task
 
       # Through TaskService, so the board activity feed records the change the

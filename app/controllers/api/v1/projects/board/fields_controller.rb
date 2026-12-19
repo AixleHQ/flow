@@ -4,14 +4,14 @@ module Api
   module V1
     module Projects
       module Board
-        # The fields a board's tasks carry (docs/design/board-task-fields.md).
+        # The fields the project's tasks carry (docs/design/board-task-fields.md).
         class FieldsController < Board::ApplicationController
           def index
-            render json: current_board.board_fields.map { |field| BoardFieldResource.new(field).to_h }
+            render json: current_project.board_fields.map { |field| BoardFieldResource.new(field).to_h }
           end
 
           def create
-            field = current_board.board_fields.build(field_params)
+            field = current_project.board_fields.build(field_params)
             if field.save
               render json: BoardFieldResource.new(field).to_h, status: :created
             else
@@ -20,7 +20,7 @@ module Api
           end
 
           def update
-            field = current_board.board_fields.find(params[:id])
+            field = current_project.board_fields.find(params[:id])
             if field.update(field_params)
               render json: BoardFieldResource.new(field).to_h
             else
@@ -29,14 +29,14 @@ module Api
           end
 
           def destroy
-            current_board.board_fields.find(params[:id]).destroy!
+            current_project.board_fields.find(params[:id]).destroy!
             head :no_content
           end
 
           # @summary Reorder board fields
           def reorder
-            Positions.reorder!(current_board.board_fields, params[:field_ids])
-            render json: current_board.board_fields.reload.map { |field| BoardFieldResource.new(field).to_h }
+            Positions.reorder!(current_project.board_fields, params[:field_ids])
+            render json: current_project.board_fields.reload.map { |field| BoardFieldResource.new(field).to_h }
           end
 
           private

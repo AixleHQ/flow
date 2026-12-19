@@ -5,7 +5,8 @@ import type BoardActivity from 'types/generated/BoardActivity';
 import { apiFetch } from 'shared/lib/apiFetch';
 import { apiV1ProjectActivitiesPath } from 'shared/routes';
 
-export function useBoardActivitiesLoadMore(projectId: number, initialActivities: BoardActivity[]) {
+/** `boardKey` keeps the later pages to that board's activity, as the first page is. */
+export function useBoardActivitiesLoadMore(projectId: number, initialActivities: BoardActivity[], boardKey?: string) {
   const [extraActivities, setExtraActivities] = useState<BoardActivity[]>([]);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
@@ -21,7 +22,9 @@ export function useBoardActivitiesLoadMore(projectId: number, initialActivities:
     const nextPage = page + 1;
     setLoading(true);
     try {
-      const res = await apiFetch(apiV1ProjectActivitiesPath(projectId) + `?page=${nextPage}&per_page=20`);
+      const params = new URLSearchParams({ page: String(nextPage), per_page: '20' });
+      if (boardKey) params.set('board', boardKey);
+      const res = await apiFetch(`${apiV1ProjectActivitiesPath(projectId)}?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
         const items: BoardActivity[] = data.items ?? data ?? [];
@@ -33,7 +36,7 @@ export function useBoardActivitiesLoadMore(projectId: number, initialActivities:
       /* ignore */
     }
     setLoading(false);
-  }, [projectId, page]);
+  }, [projectId, page, boardKey]);
 
   const activities = useMemo(() => [...initialActivities, ...extraActivities], [initialActivities, extraActivities]);
 

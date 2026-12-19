@@ -60,10 +60,7 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement at
-`conduct@aixle.com`.
-
-> **TODO (product):** confirm/create the `conduct@aixle.com` mailbox (or reuse
-> an existing contact) for Code of Conduct reports.
+`legal.flow@aixle.com`.
 
 All complaints will be reviewed and investigated promptly and fairly. All
 community leaders are obligated to respect the privacy and security of the

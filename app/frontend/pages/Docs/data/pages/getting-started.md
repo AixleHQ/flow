@@ -39,10 +39,13 @@ Nothing can run on your behalf until you connect at least one agent.
 Where your installation has the product tour switched on, onboarding ends on a
 **Getting started** page instead of the project list. Its cards connect an
 agent, open the template catalog, start AI Builder or set up Personal MCP, and
-start the **product tour**: about five minutes that install the *Hello Flow*
-starter template into a new project and run its workflow with your agent, from
-the board to the finished result. A viewer gets a shorter tour of projects,
-the board and Sessions & Runs, with nothing to run.
+start the **product tour**. In about five minutes it sets up a small assistant:
+you install the *Hello Flow* starter template into a new project, switch on its
+trigger and put a company's name on the board, and two agents research the
+company and make a one-page profile. While they work, the tour shows where each
+part of the project lives, and the tools you can bring for your own processes;
+when they finish, it opens the one-pager on the card. A viewer gets a shorter
+tour of projects, the board and Sessions & Runs, with nothing to run.
 
 You land on Getting started after each sign-in until you finish or skip your
 tour. Start it again at any time from **Start product tour** in the user menu.
@@ -79,7 +82,8 @@ start with a runtime picked, are not affected: they run on that runtime only.
 
 Go to **Projects**, pick one, and you land on its **Overview**: recent
 activity, how tasks are spread across the board, runs, sessions, success rate,
-and spend. From there, **Tasks** is the board where work actually happens.
+and spend. From there, **Boards** opens the board where work actually happens,
+and **Tasks** lists every task of the project.
 
 ## What to read next
 

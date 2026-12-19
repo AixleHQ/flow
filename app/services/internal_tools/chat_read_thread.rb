@@ -60,7 +60,7 @@ module InternalTools
       thread = params[:thread].presence || (slack_context["thread_ts"] if channel == slack_context["channel"])
       return error("No thread given, and this run was not started from a thread in that channel") if thread.blank?
 
-      response, call_error = slack_call do
+      response, call_error = slack_call(read: true) do
         Slack::Client.conversation_replies(token: slack_bot_token(integration), channel: channel, ts: thread, limit: limit)
       end
       return call_error if call_error

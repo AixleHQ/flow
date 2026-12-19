@@ -29,7 +29,8 @@ class SessionConfigResolver
       tool_ids: resolve_tool_ids,
       skill_ids: resolve_skill_ids,
       mcp_server_ids: resolve_mcp_server_ids,
-      config_item_ids: resolve_config_item_ids,
+      mcp_tool_limits: resolve_mcp_tool_limits,
+      config_item_ids: agent_readable_config_item_ids,
       aws_oidc_role_ids: resolve_aws_oidc_role_ids,
       google_role_ids: resolve_google_role_ids,
       azure_role_ids: resolve_azure_role_ids,
@@ -78,17 +79,25 @@ class SessionConfigResolver
   # when the workflow inherits, the project's.
   #
   # This resolves ENTITLEMENT, not delivery — nothing is injected into the
-  # container. The set is exactly what `get_config_item` is allowed to decrypt,
-  # which is why the tool and its injection rule both read it here rather than
-  # walking `session.config_items` (empty for a workflow step).
-  #
-  # Public because the tool layer calls it directly.
+  # container. Public because the tool layer calls it directly.
   #
   # An attached MCP server that names a config item in a header or env value
   # (`config_item:NAME`) attaches that item too: its value reaches the session
-  # through the server, so it is audited, redacted and listed like any other.
+  # through the server, so it is audited and redacted like any other. This is the
+  # set those references resolve against; what the agent itself may read is
+  # #agent_readable_config_item_ids.
   def resolve_config_item_ids
     (attached_config_item_ids + mcp_referenced_config_item_ids).uniq
+  end
+
+  # What `get_config_item` may decrypt, and what the context file names: the set
+  # above less the items only a proxied server references. The MCP proxy fills in
+  # that server's headers, so the agent never needs the value, and holding it would
+  # let the agent call the server around its tool limit
+  # (docs/design/mcp-step-tool-allowlist.md §4.2). Read here rather than from
+  # `session.config_items`, which is empty for a workflow step.
+  def agent_readable_config_item_ids
+    (attached_config_item_ids + mcp_referenced_config_item_ids(proxied: false)).uniq
   end
 
   # Workflow steps only, and only by an explicit pick: `inherit_all_project_resources`
@@ -133,13 +142,16 @@ class SessionConfigResolver
     (explicit_tracker_ids + origin_tracker_ids).uniq
   end
 
-  def mcp_referenced_config_item_ids
+  # `proxied: false` leaves out the servers the MCP proxy carries.
+  def mcp_referenced_config_item_ids(proxied: true)
     return [] unless project.present?
 
     ids = resolve_mcp_server_ids
     return [] if ids.blank?
 
-    names = MCPServer.visible_for_project(project).where(id: ids).flat_map(&:config_item_refs).uniq
+    servers = MCPServer.visible_for_project(project).where(id: ids).to_a
+    servers.reject!(&:proxied?) unless proxied
+    names = servers.flat_map(&:config_item_refs).uniq
     return [] if names.empty?
 
     ConfigItem.visible_for_project(project).where(name: names).pluck(:id)
@@ -309,6 +321,14 @@ class SessionConfigResolver
     ids += workflow&.base_mcp_server_ids || []
     ids += step&.mcp_server_ids || []
     ids.uniq
+  end
+
+  # The tool limits the session starts with: every route that carries one narrows,
+  # and a server brought by `inherit_all_project_resources` alone has none.
+  def resolve_mcp_tool_limits
+    return session.mcp_tool_limits.to_h if standalone_session?
+
+    MCP::ToolLimit.combine(resolve_mcp_server_ids, workflow&.base_mcp_tool_limits || {}, step&.mcp_tool_limits || {})
   end
 
   def resolve_repository_ids

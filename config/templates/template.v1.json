@@ -264,6 +264,68 @@
         "columns"
       ]
     },
+    "columns": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 65536
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ]
+      }
+    },
+    "boards": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{2,5}$"
+          },
+          "columns": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$",
+              "maxLength": 64
+            }
+          }
+        },
+        "required": [
+          "name",
+          "key",
+          "columns"
+        ]
+      }
+    },
     "agents": {
       "type": "array",
       "items": {
@@ -806,6 +868,24 @@
                 },
                 "uniqueItems": true
               },
+              "mcp_tool_limits": {
+                "description": "Tool limits on the MCP servers listed beside it: each key is one of those servers, and its tools are the only ones a session may call on it.",
+                "type": "object",
+                "propertyNames": {
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "maxLength": 64
+                },
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "maxItems": 500,
+                  "uniqueItems": true
+                }
+              },
               "assets": {
                 "type": "array",
                 "items": {
@@ -887,6 +967,24 @@
                     "maxLength": 64
                   },
                   "uniqueItems": true
+                },
+                "mcp_tool_limits": {
+                  "description": "Tool limits on the MCP servers listed beside it: each key is one of those servers, and its tools are the only ones a session may call on it.",
+                  "type": "object",
+                  "propertyNames": {
+                    "pattern": "^[a-z][a-z0-9_]*$",
+                    "maxLength": 64
+                  },
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    "maxItems": 500,
+                    "uniqueItems": true
+                  }
                 },
                 "assets": {
                   "type": "array",
@@ -1188,6 +1286,14 @@
         ]
       }
     }
+  },
+  "dependentRequired": {
+    "columns": [
+      "boards"
+    ],
+    "boards": [
+      "columns"
+    ]
   },
   "required": [
     "format_version",

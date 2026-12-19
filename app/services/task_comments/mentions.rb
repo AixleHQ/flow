@@ -27,7 +27,7 @@ module TaskComments
     # comment, written under its run's person, may ask that person.
     # @return [Array<TaskCommentMention>] the mentions added
     def sync(comment, actor:, agent_name: nil)
-      project = comment.board_task.board.project
+      project = comment.board_task.project
       author_id = comment.author_id if comment.author_type.human?
       wanted = mentionable(project, scan(comment.body), author_id: author_id)
       current = comment.mentions.to_a

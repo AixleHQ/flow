@@ -51,6 +51,9 @@ module PersonalTools
             description: "MCP server ids. Replaces the whole list — read the current value with " \
                          "get_workflow_step first.",
             items: { type: "integer" }
+      param(:mcp_tool_limits, type: :object,
+                              description: MCP::ToolLimit.param_doc("mcp_server_ids", "get_workflow_step"))
+        .merge!(MCP::ToolLimit::LIMITS_SCHEMA)
       param :repository_ids, type: :array,
             description: "Repository ids cloned for this step.",
             items: { type: "integer" }
@@ -133,7 +136,8 @@ module PersonalTools
 
     OPTIONAL = %i[required_agent_runtime preferred_model reasoning_effort runner_id interface tool_ids skill_ids mcp_server_ids
                 repository_ids asset_ids input_asset_specs output_asset_specs on_failure max_retries skip_policy
-                config_item_ids aws_oidc_role_ids google_role_ids azure_role_ids integration_ids tracker_ids page_ids edit_page_ids depends_on_step_ids bmad_enabled allow_non_interactive].freeze
+                config_item_ids aws_oidc_role_ids google_role_ids azure_role_ids integration_ids tracker_ids page_ids edit_page_ids depends_on_step_ids bmad_enabled allow_non_interactive
+                mcp_tool_limits].freeze
 
     def execute
       project = find_project!
@@ -142,6 +146,10 @@ module PersonalTools
       return error("Workflow not found in this project") unless workflow
 
       if params.key?(:runner_id) && (refusal = Runners::Interface.step_selection_error(workflow, nil, params[:runner_id]))
+        return error(refusal)
+      end
+
+      if params.key?(:mcp_tool_limits) && (refusal = MCP::ToolLimit.unlimitable_error(params[:mcp_tool_limits]))
         return error(refusal)
       end
 
@@ -155,6 +163,7 @@ module PersonalTools
       end
       success(id: step.id, workflow_id: workflow.id, name: step.name, position: step.position,
               tool_ids: step.tool_ids, skill_ids: step.skill_ids, mcp_server_ids: step.mcp_server_ids,
+              mcp_tool_limits: step.mcp_tool_limits,
               repository_ids: step.repository_ids, asset_ids: step.asset_ids,
               input_asset_specs: step.input_asset_specs, output_asset_specs: step.output_asset_specs,
               on_failure: step.on_failure.to_s, max_retries: step.max_retries, skip_policy: step.skip_policy.to_s,

@@ -15,7 +15,7 @@ class BoardTask < ApplicationRecord
   extend Enumerize
   include DecodesHtmlEntities
 
-  belongs_to :board
+  belongs_to :project
   belongs_to :board_column
   belongs_to :assignee, class_name: "User", optional: true
   belongs_to :assignee_team, class_name: "ProjectTeam", optional: true, inverse_of: :assigned_tasks
@@ -38,16 +38,17 @@ class BoardTask < ApplicationRecord
   decodes_html_entities :title
 
   validates :title, presence: true
-  validate :column_belongs_to_board
+  validate :column_in_project
 
   validate :parent_must_be_epic, if: -> { parent_task_id.present? }
-  validate :parent_same_board, if: -> { parent_task_id.present? }
+  validate :parent_same_project, if: -> { parent_task_id.present? }
   validate :max_one_level_nesting, if: -> { parent_task_id.present? }
   validate :assignee_is_project_member, if: -> { assignee_id.present? }
   validate :assignee_team_in_project, if: -> { assignee_team_id.present? }
   validate :one_assignee
   validate :field_values_fit_board_fields, if: -> { @fields_not_an_object || will_save_change_to_field_values? }
 
+  before_validation :inherit_project, on: :create
   before_validation :assign_next_position, on: :create
   before_validation :keep_one_assignee
   before_create :assign_number
@@ -61,12 +62,12 @@ class BoardTask < ApplicationRecord
   # as it is scrolled.
   PAGE_SIZE = 25
 
-  scope :for_company, ->(company) { joins(board: :project).where(projects: { company_id: company.id }) }
+  scope :for_company, ->(company) { joins(:project).where(projects: { company_id: company.id }) }
   scope :with_tag, ->(tag) { where("? = ANY(tags)", tag) }
   scope :tags_overlap, ->(tags) { where("tags && ARRAY[?]::varchar[]", Array(tags)) }
   scope :tags_contains, ->(tags) { where("tags @> ARRAY[?]::varchar[]", Array(tags)) }
-  # What a person types to find a task: words from its title, or its board
-  # number with or without the `#` — the same match the board's search box makes.
+  # What a person types to find a task: words from its title, or its number
+  # with or without the `#` — the same match the board's search box makes.
   scope :matching, ->(query) {
     text = query.to_s.strip
     by_title = where("board_tasks.title ILIKE ?", "%#{sanitize_sql_like(text)}%")
@@ -94,8 +95,16 @@ class BoardTask < ApplicationRecord
   # itself — `position` restarts per column, so rows of different columns would
   # interleave in whatever order the planner felt like, and offset pagination
   # over an unstable order re-serves some tasks while never showing others.
-  scope :in_flat_board_order, -> {
-    joins(:board_column).order("board_columns.position ASC, board_tasks.position ASC, board_tasks.id ASC")
+  # With a board, its columns in its order; without one, the project's column
+  # order (BoardColumn.in_project_order).
+  scope :in_flat_order, ->(board = nil) {
+    if board
+      joins(board_column: :board_column_placements)
+        .where(board_column_placements: { board_id: board.id })
+        .order("board_column_placements.position ASC, board_tasks.position ASC, board_tasks.id ASC")
+    else
+      joins(:board_column).merge(BoardColumn.in_project_order).order("board_tasks.position ASC, board_tasks.id ASC")
+    end
   }
 
   # The first `limit` tasks of *every* column, in one query — what keeps the board's
@@ -122,7 +131,7 @@ class BoardTask < ApplicationRecord
     @fields_not_an_object = !changes.respond_to?(:each_pair)
     return if @fields_not_an_object
 
-    fields = board.board_fields.index_by(&:key)
+    fields = project.board_fields.index_by(&:key)
     merged = field_values.dup
     changes.each_pair do |key, value|
       key = key.to_s
@@ -137,7 +146,12 @@ class BoardTask < ApplicationRecord
   end
 
   def self.ransackable_associations(_auth_object = nil)
-    %w[board board_column assignee assignee_team parent_task child_tasks]
+    %w[project board_column assignee assignee_team parent_task child_tasks]
+  end
+
+  # The boards that show the task: the boards that hold its column.
+  def boards
+    board_column.boards
   end
 
   private
@@ -151,13 +165,13 @@ class BoardTask < ApplicationRecord
   def reorder_waiting_sessions
     return unless Deployment.saas?
 
-    project = board.project
     SessionAdmissionKey.recompute!(project) if project.queue_order.in?(%w[furthest_along task_priority])
   end
-  def analytics_project = board&.project
+
+  def analytics_project = project
 
   def touch_board
-    BoardRefresh.request(board)
+    BoardRefresh.request_columns(board_column_id, saved_change_to_board_column_id&.first)
   end
 
   def broadcast_task_updates
@@ -170,7 +184,7 @@ class BoardTask < ApplicationRecord
       return
     end
 
-    fields = board.board_fields.index_by(&:key)
+    fields = project.board_fields.index_by(&:key)
     field_values.each do |key, value|
       field = fields[key]
       if field.nil?
@@ -194,6 +208,10 @@ class BoardTask < ApplicationRecord
     e.message
   end
 
+  def inherit_project
+    self.project ||= board_column&.project
+  end
+
   def assign_next_position
     return if position.present?
 
@@ -201,22 +219,22 @@ class BoardTask < ApplicationRecord
   end
 
   def assign_number
-    self.number = board.next_task_number!
+    self.number = project.next_task_number!
   end
 
-  def column_belongs_to_board
-    return unless board_column && board
-    return if board_column.board_id == board_id
+  def column_in_project
+    return unless board_column && project
+    return if board_column.project_id == project_id
 
-    errors.add(:board_column, "must belong to the same board")
+    errors.add(:board_column, "must belong to the same project")
   end
 
   def parent_must_be_epic
     errors.add(:parent_task, "must be an epic") unless parent_task&.task_type&.to_sym == :epic
   end
 
-  def parent_same_board
-    errors.add(:parent_task, "must belong to the same board") unless parent_task&.board_id == board_id
+  def parent_same_project
+    errors.add(:parent_task, "must belong to the same project") unless parent_task&.project_id == project_id
   end
 
   def max_one_level_nesting
@@ -224,13 +242,13 @@ class BoardTask < ApplicationRecord
   end
 
   def assignee_is_project_member
-    return if assignee && board&.project&.accessible_by?(assignee)
+    return if assignee && project&.accessible_by?(assignee)
 
     errors.add(:assignee, "must be a member of the project")
   end
 
   def assignee_team_in_project
-    return if assignee_team && assignee_team.project_id == board&.project_id
+    return if assignee_team && assignee_team.project_id == project_id
 
     errors.add(:assignee_team, "must be a team of this project")
   end

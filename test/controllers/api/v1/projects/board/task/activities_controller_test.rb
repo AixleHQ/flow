@@ -16,7 +16,7 @@ module Api
             @column = create(:board_column, board: @board)
             @task = create(:board_task, board: @board, board_column: @column)
             BoardActivity.create!(
-              board: @board,
+              project: @project,
               board_task: @task,
               actor: @user,
               event_type: :task_created,

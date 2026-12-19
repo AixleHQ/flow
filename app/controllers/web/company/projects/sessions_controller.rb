@@ -130,7 +130,7 @@ class Web::Company::Projects::SessionsController < Web::Company::Projects::Appli
       # rows under it), the same ones the workflow builder offers.
       tool_groups: Tools::PickerGroups.for_project(current_project),
       skills: skills.map { |s| { id: s.id, name: s.title.presence || s.name } },
-      mcp_servers: mcp_servers.map { |m| { id: m.id, name: m.name } },
+      mcp_servers: mcp_servers.map { |m| { id: m.id, name: m.name, transport: m.transport.to_s } },
       assets: assets.map { |a| { id: a.id, name: a.folder.present? ? "#{a.folder}/#{a.name}" : a.name, folder: a.folder } },
       repositories: repositories.map { |r| { id: r.id, name: r.display_name } },
       # Names and types only — a config item's value never reaches a prop.

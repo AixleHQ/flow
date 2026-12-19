@@ -5,7 +5,7 @@ minutes** on first run (most of the time is Docker building the web image
 and downloading about 2 GB of agent images); subsequent starts are seconds.
 
 > **info** **Goal: under 5 minutes.** We're not there yet. The web image build
-> and the agent image download are the slow steps. Tracking it on the public roadmap (`ROADMAP.md`).
+> and the agent image download are the slow steps.
 
 ## Prerequisites
 
@@ -34,10 +34,10 @@ values before the first boot, create the file yourself first:
 cp .env.example .env.development
 ```
 
-`make` generates the password only when `.env.development` does not exist yet,
-so a copied file keeps the example's public placeholder: set `ADMIN_PASSWORD`
-to a password of your own. You can leave most other values as-is to boot the
-app. To enable OAuth sign-in, fill in the matching provider section:
+`make` still replaces the example's placeholder `ADMIN_PASSWORD` in a copied
+file with a random one; a password you set yourself stays. You can leave most
+other values as-is to boot the app. To enable OAuth sign-in, fill in the
+matching provider section:
 
 | Want to enable…                  | Variables to set                                              |
 | -------------------------------- | ------------------------------------------------------------- |
@@ -93,7 +93,7 @@ Open **http://localhost:4000** and sign in with the seeded user —
 A new project has no board until you pick a layout for it, and no column
 starts a workflow until a trigger binds one to it.
 
-1. Create a project. Its **Tasks** page offers the layouts: pick **Simple Kanban**,
+1. Create a project. Its **Boards** page offers the layouts: pick **Simple Kanban**,
    **Dev Team** or **Full SDLC** with **Use this template**. The layout
    creates columns only.
 2. Create a workflow — **Workflows → New Workflow**, or install one from

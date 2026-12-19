@@ -1,5 +1,18 @@
 import { router, usePage } from '@inertiajs/react';
-import { Badge, Box, Button, Card, Group, MultiSelect, Select, Stack, Switch, Text, Textarea } from '@mantine/core';
+import {
+  Badge,
+  Box,
+  Button,
+  Card,
+  Group,
+  Input,
+  MultiSelect,
+  Select,
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+} from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconAdjustments, IconMessages, IconPlayerPlay, IconRobot, IconSparkles } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -18,6 +31,9 @@ import { postNavigate } from 'shared/lib/postNavigate';
 import { type ToolGroup } from 'shared/lib/toolPicker';
 import { trackerLabel } from 'shared/lib/trackerLabel';
 import { allowUnload } from 'shared/lib/unsaved-changes/guards';
+import { ToolLimitList } from 'shared/resources/mcp-servers/ToolLimitList';
+import { listedLimits, type LimitableServer, type ToolLimits } from 'shared/resources/mcp-servers/toolLimits';
+import { PageAccessList } from 'shared/resources/page-access/PageAccessList';
 import { RunnerCredentialNote, RunnerSelect } from 'shared/resources/runners/runnerChoice';
 import { runnerUnusableReason } from 'shared/resources/runners/runnerCopy';
 import { apiV1TerminalSessionsPath } from 'shared/routes';
@@ -54,7 +70,7 @@ export interface SessionNewFormProps {
    */
   toolGroups?: ToolGroup[];
   skills?: NamedItem[];
-  mcpServers?: NamedItem[];
+  mcpServers?: LimitableServer[];
   repositories?: NamedItem[];
   assets?: AssetPickerItem[];
   configItems?: ConfigItemOption[];
@@ -165,6 +181,7 @@ export const SessionNewForm = ({
   const [selectedToolIds, setSelectedToolIds] = useState<number[]>([]);
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
   const [selectedMcpServers, setSelectedMcpServers] = useState<string[]>([]);
+  const [mcpToolLimits, setMcpToolLimits] = useState<ToolLimits>({});
   const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
   const [selectedAssets, setSelectedAssets] = useState<number[]>([]);
   const [selectedConfigItems, setSelectedConfigItems] = useState<string[]>([]);
@@ -299,6 +316,8 @@ export const SessionNewForm = ({
             toolIds: selectedToolIds.length > 0 ? selectedToolIds : undefined,
             skillIds: selectedSkills.length > 0 ? selectedSkills.map(Number) : undefined,
             mcpServerIds: selectedMcpServers.length > 0 ? selectedMcpServers.map(Number) : undefined,
+            mcpToolLimits:
+              selectedMcpServers.length > 0 ? listedLimits(mcpToolLimits, selectedMcpServers.map(Number)) : undefined,
             repositoryIds: selectedRepos.length > 0 ? selectedRepos.map(Number) : undefined,
             inputAssetIds: selectedAssets.length > 0 ? selectedAssets : undefined,
             configItemIds: selectedConfigItems.length > 0 ? selectedConfigItems.map(Number) : undefined,
@@ -359,6 +378,7 @@ export const SessionNewForm = ({
     selectedToolIds,
     selectedSkills,
     selectedMcpServers,
+    mcpToolLimits,
     selectedRepos,
     selectedAssets,
     selectedConfigItems,
@@ -576,15 +596,27 @@ export const SessionNewForm = ({
       )}
 
       {mcpServers.length > 0 && (
-        <MultiSelect
-          label="MCP Servers"
-          placeholder="Select MCP servers..."
-          data={mcpServers.map((s) => ({ value: String(s.id), label: s.name }))}
-          value={selectedMcpServers}
-          onChange={setSelectedMcpServers}
-          searchable
-          clearable
-        />
+        <div>
+          <MultiSelect
+            label="MCP Servers"
+            placeholder="Select MCP servers..."
+            data={mcpServers.map((s) => ({ value: String(s.id), label: s.name }))}
+            value={selectedMcpServers}
+            onChange={(ids) => {
+              setSelectedMcpServers(ids);
+              setMcpToolLimits((limits) => listedLimits(limits, ids.map(Number)));
+            }}
+            searchable
+            clearable
+          />
+          <ToolLimitList
+            projectId={resolvedProjectId ? Number(resolvedProjectId) : null}
+            servers={selectedMcpServers.flatMap((id) => mcpServers.filter((server) => String(server.id) === id))}
+            limits={mcpToolLimits}
+            onChange={setMcpToolLimits}
+            subject="session"
+          />
+        </div>
       )}
 
       {repositories.length > 0 && (
@@ -660,30 +692,21 @@ export const SessionNewForm = ({
       )}
 
       {pages.length > 0 && (
-        <>
-          <MultiSelect
-            label="Pages to read"
-            description="Each page's latest content is copied into /workspace/pages/<id>/content/."
-            placeholder="Select pages..."
-            aria-label="Pages to read"
-            data={pages.map((p) => ({ value: String(p.id), label: p.name }))}
-            value={selectedPages}
-            onChange={setSelectedPages}
-            searchable
-            clearable
-          />
-          <MultiSelect
-            label="Pages to edit"
-            description="The agent may publish new versions of these pages."
-            placeholder="Select pages..."
-            aria-label="Pages to edit"
-            data={pages.map((p) => ({ value: String(p.id), label: p.name }))}
-            value={selectedEditPages}
-            onChange={setSelectedEditPages}
-            searchable
-            clearable
-          />
-        </>
+        <Input.Wrapper
+          label="Pages"
+          description="Each page's latest content is copied into /workspace/pages/<id>/content/. Pick Edit to let the agent publish new versions."
+        >
+          <Box mt={6}>
+            <PageAccessList
+              pages={pages}
+              value={{ readIds: selectedPages.map(Number), editIds: selectedEditPages.map(Number) }}
+              onChange={({ readIds, editIds }) => {
+                setSelectedPages(readIds.map(String));
+                setSelectedEditPages(editIds.map(String));
+              }}
+            />
+          </Box>
+        </Input.Wrapper>
       )}
 
       {/* ── Execution ───────────────────────────────── */}
