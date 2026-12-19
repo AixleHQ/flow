@@ -13,6 +13,8 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-19
+
 ### Added
 
 - **Workflows**: a step can be limited to some tools of a remote MCP server, for example only the tools that read, and Flow refuses every other tool: the agent does not see it, and a call to it is refused. Set it with **Limit** on the server's row under the step's **MCP Servers**, on the workflow's **Base Resources** (a step's limit only narrows the workflow's), or in a new session; agents set it through the personal MCP as `mcp_tool_limits`. The picker lists the server's tools with their descriptions, read when you ask: **Read the tool list**, or **Also read its tool list** when you connect an OAuth server. A server that runs inside the container (`stdio`) cannot be limited.
@@ -43,6 +45,9 @@ governance, community health — carry none.
 - **Templates**: a click anywhere on a template's card in the catalog opens the template, not only its name.
 - **Sign-in & onboarding**: Getting started says how long the tour takes and what it builds, and marks a finished tour as **Completed** with **Replay tour**.
 - **Sessions & Runs**: a run's Mode and Sessions figures explain what they mean on hover. While the product tour is on, the run page shows each live session as one line, with the agent's terminal behind **Show details**.
+- Runners: for operators, the separate runner gateway process is gone. The web app serves `/runner/v1/*` itself, on its own port, and `RUNNER_GATEWAY_PORT`, `RUNNER_GATEWAY_MAX_THREADS`, `RUNNER_GATEWAY_MIN_THREADS`, `RUNNER_GATEWAY_PIDFILE` and `AIXLE_PROCESS_MODE` no longer do anything. An installation that routed `/runner/v1` to the gateway's port routes it to the web port instead. The web app no longer caps request bodies on that path, so cap them at 2 MiB in your reverse proxy. Compose's `RUNNER_RELAY_GATEWAY_URL` points at the web port. The ops wait and the callback proxy's forward stay in the web app for setups with no relay in front.
+- **Workflows**: the **Suggest models** window shows again what the workflow needs: a line above the runtime tabs lists each kind of work its steps call for (coding, reading documents, writing…) with how many steps need it. Clicking one marks those steps and says how sure the rating is that each needs it; Why shows that probability too.
+- **Triggers & gates**: where we host Flow, the Slack slash command is `/flow` (`/flow run`, `/flow status`) instead of `/aixle`. In a workspace where another app also registers `/aixle`, Slack sent the command to that app and answered that the app did not respond; the 2.2.0 entry put this down to Slack's certificate check. A self-hosted Slack app keeps the name it registered, and *Connecting Slack* now asks for a name no other app in the workspace uses.
 
 ### Fixed
 
@@ -53,24 +58,14 @@ governance, community health — carry none.
 - **Tasks**: a card dragged into another column and back to its own, or dragged and then cancelled with Escape, now goes back to its place. It used to stay at the bottom of its column, or in the other column, until the board refreshed, though it had not moved.
 - **Tasks**: Enter on a card reached with Tab opens it, instead of picking it up to move. Space picks a card up.
 - **Workflows**: a step on an agent account already stopped at its usage limit now fails as soon as it gets a worker, before its agent starts, with a message that names the account, its owner and when the hold ends (*Kiro CLI account limit reached: …'s account is on hold until …*). Before, it started the agent, only for the provider to refuse it minutes later. A team still hands the run to its next member, and the owner gets the Inbox item a quota stop sends. A Claude Code account held after its 5-hour or weekly limit is no longer held until a full per-model weekly resets.
-
 - **Integrations**: a member who is not an owner of a GitHub organization can now connect the GitHub App an owner installed there: **Connect → GitHub → The app is already installed on my organization** asks GitHub which installations of the app they can see and connects the one they pick. Before, GitHub never sent them back to Flow, and the project stayed with no GitHub connection. Flow also says what to do when GitHub returns someone who only requested the app.
-
 - **Integrations**: connecting one Linear workspace through Aixle's Linear app in several projects, even in different companies, no longer disconnects the others. Linear keeps one installation of an app per workspace and replaces its authorization on every connect, so each connect used to leave every other connection to that workspace on *"Linear no longer accepts this connection's authorization"*. Now they all share the latest authorization, and the ones that broke this way come back by themselves.
-
 - **Connectors**: an installation served over plain http (local development, a self-hosted install without TLS) can now connect an MCP server whose OAuth server accepts client ID metadata documents. Flow registers with the server instead, since such a document must be served over https. Before, every authorization failed there. A client left from an earlier failed attempt is replaced on the next connect.
-
 - **Integrations**: a Slack workspace that stops answering no longer holds a request or a run for a minute or more: calls to Slack give up after 15 seconds, and an agent is told that a message Slack did not confirm may still have been posted.
 - **Integrations**: a file from Slack or Teams whose download is cut off is no longer saved to the project as if it were whole. A Slack download is tried again up to twice before the file is left out.
 - **Tasks**: on a filtered board, a column whose refresh fails keeps the cards it showed instead of emptying.
 - Local setup: a fresh `make setup` fills the template catalog while it seeds the database, so the templates are there at the first sign-in instead of after the worker's hourly sync.
 - Local setup: `make setup` and `make up` replace the example's placeholder `ADMIN_PASSWORD` in a `.env.development` copied by hand with a random password, so no local install signs in with the password published in `.env.example`. A password you set yourself stays.
-
-### Changed
-
-- Runners: for operators, the separate runner gateway process is gone. The web app serves `/runner/v1/*` itself, on its own port, and `RUNNER_GATEWAY_PORT`, `RUNNER_GATEWAY_MAX_THREADS`, `RUNNER_GATEWAY_MIN_THREADS`, `RUNNER_GATEWAY_PIDFILE` and `AIXLE_PROCESS_MODE` no longer do anything. An installation that routed `/runner/v1` to the gateway's port routes it to the web port instead. The web app no longer caps request bodies on that path, so cap them at 2 MiB in your reverse proxy. Compose's `RUNNER_RELAY_GATEWAY_URL` points at the web port. The ops wait and the callback proxy's forward stay in the web app for setups with no relay in front.
-- **Workflows**: the **Suggest models** window shows again what the workflow needs: a line above the runtime tabs lists each kind of work its steps call for (coding, reading documents, writing…) with how many steps need it. Clicking one marks those steps and says how sure the rating is that each needs it; Why shows that probability too.
-- **Triggers & gates**: where we host Flow, the Slack slash command is `/flow` (`/flow run`, `/flow status`) instead of `/aixle`. In a workspace where another app also registers `/aixle`, Slack sent the command to that app and answered that the app did not respond; the 2.2.0 entry put this down to Slack's certificate check. A self-hosted Slack app keeps the name it registered, and *Connecting Slack* now asks for a name no other app in the workspace uses.
 
 ## [2.2.0] - 2026-12-16
 
@@ -2430,7 +2425,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.2.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.3.0...develop
+[2.3.0]: https://github.com/AixleHQ/flow/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/AixleHQ/flow/compare/v2.1.2...v2.2.0
 [2.1.2]: https://github.com/AixleHQ/flow/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/AixleHQ/flow/compare/v2.1.0...v2.1.1
