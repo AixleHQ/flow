@@ -1044,7 +1044,7 @@ module Agents
       # The stat folds stderr into stdout, so a stat that ran and failed always says
       # why. A non-zero answer with no output at all is the runtime giving up on the
       # exec itself (a timed-out Kubernetes exec returns exactly that), which says
-      # nothing about the file — PALAD-AI-TEMPORAL-1W failed a launch on one.
+      # nothing about the file; one such answer once failed a launch.
       if status.to_i.nonzero? && Array(stdout).join.strip.empty? && Array(stderr).join.strip.empty?
         stdout, stderr, status = stat_file(runtime, container_id, path)
         attempts = 2

@@ -390,8 +390,24 @@ class SessionAdmissionServiceTest < ActiveSupport::TestCase
   test "an unusable scope default falls back instead of wedging every queue" do
     # A ConfigMap typo, which must fall back rather than wedge every queue.
     with_scope_defaults(project: "lots")
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
 
     assert_equal 4, SessionAdmissionPolicy.scope_default("Project")
+  end
+
+  test "a self-hosted project with nothing configured has no limit" do
+    with_scope_defaults(project: nil)
+    project = create(:project, owner: @user, company: @user.companies.first)
+    sessions = Array.new(6) { enqueue(project: project) }
+
+    assert_nil SessionAdmissionPolicy.project_cap(project.id)
+    assert_equal sessions.map(&:id).sort, SessionAdmissionService.drain!.sort
+  end
+
+  test "a self-hosted installation can still cap its projects" do
+    with_scope_defaults(project: 2)
+
+    assert_equal 2, SessionAdmissionPolicy.scope_default("Project")
   end
 
   test "a scope override beats the deployment default, which beats nothing" do

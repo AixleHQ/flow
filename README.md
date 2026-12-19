@@ -69,9 +69,9 @@ Three tiers, each independently navigable:
 
 | Tier         | For                            | Where                                       |
 | ------------ | ------------------------------ | ------------------------------------------- |
-| **Quickstart** | First-time users, < 5 min    | [docs/quickstart.md](docs/quickstart.md)    |
-| **User Guide** | Common workflows & gotchas   | [docs/user-guide/](docs/user-guide/)        |
-| **Reference**  | Full API / CLI / config surface | [docs/reference/](docs/reference/)       |
+| **Quickstart** | First-time users, ~10 min    | [docs/quickstart.md](docs/quickstart.md)    |
+| **User Guide** | Common workflows & gotchas   | [docs/user-guide/](docs/user-guide/index.md) |
+| **Reference**  | Full API / CLI / config surface | [docs/reference/](docs/reference/index.md) |
 
 ## Running it in production
 
@@ -85,7 +85,9 @@ together from the same parts:
 - **Agent sessions.** On one host, sessions run as Docker containers through the Docker
   socket. A deployment that serves several companies sets `CONTAINER_RUNTIME=kubernetes`,
   which gives each project its own namespace.
-- **Configuration.** [`.env.example`](.env.example) and the
+- **Configuration.** An installation is self-hosted unless `DEPLOYMENT_MODE` says
+  otherwise: no billing, no worker limits, no terms to accept.
+  [`.env.example`](.env.example) and the
   [configuration reference](docs/reference/configuration.md) cover every variable.
 
 The hosted version runs on Kubernetes, and its manifests are not in this repository. A
@@ -113,7 +115,7 @@ ecosystem. A few projects shaped how we think:
   code-friendly, and priced per run rather than per step.
 - **[Dify](https://dify.ai)** and **[Langflow](https://www.langflow.org)**
   — visual, open-source orchestration of LLM agents and pipelines.
-- **Paperclip** — treating a roster of agents like an org, with budgets,
+- **[Paperclip](https://paperclip.ing)** — treating a roster of agents like an org, with budgets,
   governance, and per-agent cost as first-class concerns.
 - **[Cursor](https://www.cursor.com)** — background agents that run in
   isolation and are triggered by events, not just a human at a keyboard.

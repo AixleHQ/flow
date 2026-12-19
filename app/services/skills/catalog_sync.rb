@@ -386,7 +386,7 @@ module Skills
 
     # A row we cannot write was never stamped, so it stayed first in the queue and every
     # later run died on it before anything behind it got a turn — one upstream SKILL.md
-    # stopped the backfill and the audit pass for four days (PALAD-AI-TEMPORAL-1M).
+    # stopped the backfill and the audit pass for four days.
     # Stamping it is what lets the queue move. If the stamp fails too, the database
     # itself is the problem and the run should fail.
     def skip_unwritable(row, error)

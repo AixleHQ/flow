@@ -117,8 +117,8 @@ interface ConcurrencyAllocation {
 interface Concurrency {
   maxSessions: number | null;
   guaranteedSessions?: number | null;
-  /** What the project runs at most with no maximum of its own. */
-  defaultCap?: number;
+  /** What the project runs at most with no maximum of its own; null for no limit. */
+  defaultCap?: number | null;
   /** A reservation saved before the two numbers were separate, kept as both. */
   setBeforeSplit?: boolean;
   canManage: boolean;
@@ -127,13 +127,15 @@ interface Concurrency {
    * on the company's Workers page, and this page shows them; otherwise one number is both.
    */
   split?: boolean;
+  /** False in a self-hosted installation: it sells no workers, so the page shows no number. */
+  billed?: boolean;
   workerPriority?: string;
   /** Which of the project's waiting sessions gets the next worker it receives (where we host). */
   queueOrder?: string;
   canSetQueueOrder?: boolean;
   /** How long a session waits before it goes ahead of the project's order. */
   overdueMinutes?: number;
-  default: number;
+  default: number | null;
   /** The company's own limit, shared by its projects, or null when it has none. */
   companyLimit: number | null;
   /** The most this project could be set to right now; null when there is no limit. */
@@ -178,6 +180,8 @@ const SettingsPage = () => {
   } = usePage<Props>().props;
   const pageErrors = usePage().props.errors;
   const { canExecute } = useProjectPermissions();
+  // One number per project outside the hosted product, and none in a self-hosted one.
+  const reservedWorkers = !concurrency.split && concurrency.billed !== false;
 
   const form = useForm({
     initialValues: {
@@ -204,7 +208,7 @@ const SettingsPage = () => {
           },
           // Sent only when this person may set it: the key's presence is what tells
           // the server a limit was submitted at all, and an empty one clears it.
-          ...(concurrency.canManage && !concurrency.split ? { concurrency: values.concurrency.trim() } : {}),
+          ...(reservedWorkers && concurrency.canManage ? { concurrency: values.concurrency.trim() } : {}),
         } as Record<string, FormDataConvertible>,
         {
           preserveScroll: true,
@@ -343,7 +347,7 @@ const SettingsPage = () => {
                   />
                 </Box>
 
-                {!concurrency.split && (
+                {reservedWorkers && (
                   <Box>
                     {concurrency.canManage ? (
                       <NumberInput

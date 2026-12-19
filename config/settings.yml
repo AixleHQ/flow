@@ -951,7 +951,7 @@ runners:
 
 # Which product this installation is: `self_hosted`, `saas` or `aws_marketplace`.
 # It decides who may move a company's session limit and who is billed for it.
-# Unset reads as `saas`, which is the safe direction — see app/services/deployment.rb.
+# Unset reads as `self_hosted`; a hosted installation sets `saas` — see app/services/deployment.rb.
 deployment:
   mode: <%= ENV['DEPLOYMENT_MODE'] %>
 
@@ -967,9 +967,9 @@ deployment:
 # `project_default` IS read live, i.e. re-read at every boot, so a ConfigMap edit
 # takes effect on the next pod with nothing to run afterwards. A value that is
 # not a positive integer is logged and ignored in favour of the built-in fallback
-# of 4 rather than raised — a typo must not wedge every queue in the
-# installation; the queue-health line reports it, which is where an operator
-# sees it.
+# of 4 (no limit in a self-hosted installation) rather than raised — a typo must
+# not wedge every queue in the installation; the queue-health line reports it,
+# which is where an operator sees it.
 #
 # There is no per-user default: sessions launched outside a project are not
 # queued at all.

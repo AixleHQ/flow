@@ -25,10 +25,8 @@ const capacity = {
   allocations: [{ name: 'Gateway', maxSessions: 6 }],
   projectDefault: 4,
   canManage: true,
-  billed: false,
+  billed: true,
 };
-
-const billed = { ...capacity, billed: true };
 
 async function typeWorkers(value: string) {
   await userEvent.clear(screen.getByLabelText(/Workers/));
@@ -93,15 +91,13 @@ describe('Company settings page', () => {
     expect(screen.getByText(/Reserved: Gateway 6/)).toBeInTheDocument();
   });
 
-  it('lets a self-hosted admin change the limit without asking', async () => {
-    const patch = vi.spyOn(router, 'patch').mockImplementation(() => undefined);
-    renderAuthedPage(<SettingsPage />, { props: { company, capacity, canManage: true } });
+  it('shows a self-hosted company no worker count, since nobody sells its workers', () => {
+    renderAuthedPage(<SettingsPage />, {
+      props: { company, capacity: { ...capacity, billed: false, projectDefault: null }, canManage: true },
+    });
 
-    await typeWorkers('30');
-    await userEvent.click(screen.getByRole('button', { name: 'Save workers' }));
-
-    await waitFor(() => expect(patch).toHaveBeenCalled());
-    expect(patch.mock.calls[0][1]).toEqual({ capacity: '30' });
+    expect(screen.queryByLabelText(/Workers/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save workers' })).not.toBeInTheDocument();
   });
 
   it('settles the worker count once it is saved', async () => {
@@ -110,6 +106,8 @@ describe('Company settings page', () => {
 
     await typeWorkers('30');
     await userEvent.click(screen.getByRole('button', { name: 'Save workers' }));
+    const question = await screen.findByRole('dialog', { name: 'Change workers from 20 to 30?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Confirm change' }));
     await waitFor(() => expect(patch).toHaveBeenCalled());
     const options = patch.mock.calls[0][2] as { onSuccess?: () => void };
     act(() => options.onSuccess?.());
@@ -119,7 +117,7 @@ describe('Company settings page', () => {
 
   it('asks a billed admin to confirm the new worker count before saving it', async () => {
     const patch = vi.spyOn(router, 'patch').mockImplementation(() => undefined);
-    renderAuthedPage(<SettingsPage />, { props: { company, capacity: billed, canManage: true } });
+    renderAuthedPage(<SettingsPage />, { props: { company, capacity, canManage: true } });
 
     await typeWorkers('30');
     await userEvent.click(screen.getByRole('button', { name: 'Save workers' }));
@@ -136,7 +134,7 @@ describe('Company settings page', () => {
 
   it('keeps the typed count unsaved when the change is cancelled', async () => {
     const patch = vi.spyOn(router, 'patch').mockImplementation(() => undefined);
-    renderAuthedPage(<SettingsPage />, { props: { company, capacity: billed, canManage: true } });
+    renderAuthedPage(<SettingsPage />, { props: { company, capacity, canManage: true } });
 
     await typeWorkers('30');
     await userEvent.click(screen.getByRole('button', { name: 'Save workers' }));
@@ -150,7 +148,7 @@ describe('Company settings page', () => {
 
   it('never saves the worker count with the branding', async () => {
     const patch = vi.spyOn(router, 'patch').mockImplementation(() => undefined);
-    renderAuthedPage(<SettingsPage />, { props: { company, capacity: billed, canManage: true } });
+    renderAuthedPage(<SettingsPage />, { props: { company, capacity, canManage: true } });
 
     await typeWorkers('30');
     await userEvent.type(screen.getByLabelText(/Display name/), 'Acme');
@@ -162,7 +160,7 @@ describe('Company settings page', () => {
 
   it('does not save the worker count on Enter', async () => {
     const patch = vi.spyOn(router, 'patch').mockImplementation(() => undefined);
-    renderAuthedPage(<SettingsPage />, { props: { company, capacity: billed, canManage: true } });
+    renderAuthedPage(<SettingsPage />, { props: { company, capacity, canManage: true } });
 
     await typeWorkers('30{Enter}');
 
@@ -171,7 +169,7 @@ describe('Company settings page', () => {
   });
 
   it('offers no Save for a changed worker count when leaving the page', async () => {
-    renderAuthedPage(<SettingsPage />, { props: { company, capacity: billed, canManage: true } });
+    renderAuthedPage(<SettingsPage />, { props: { company, capacity, canManage: true } });
 
     await typeWorkers('30');
     let held = false;

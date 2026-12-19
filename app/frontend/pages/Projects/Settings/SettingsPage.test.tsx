@@ -33,6 +33,23 @@ const concurrency = {
 };
 
 describe('Projects/Settings/SettingsPage', () => {
+  it('shows a self-hosted project no worker number, and never submits one', async () => {
+    renderAuthedPage(<SettingsPage />, {
+      props: { project, concurrency: { ...concurrency, default: null, billed: false } },
+    });
+
+    expect(screen.queryByLabelText('Reserved workers')).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText('Project Name'), ' 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    expect(router.patch).toHaveBeenCalledWith(
+      '/company/projects/7/settings',
+      expect.not.objectContaining({ concurrency: expect.anything() }),
+      expect.anything(),
+    );
+  });
+
   it('shows a trialing company its one worker, with nothing to reserve', () => {
     renderAuthedPage(<SettingsPage />, {
       props: {

@@ -169,7 +169,7 @@ class QueueHealthCheckTest < ActiveSupport::TestCase
     admission
   end
 
-  # The production shape of PALAD-AI-RAILS-39: one project's pool at its cap,
+  # A shape seen in production: one project's pool at its cap,
   # sessions finishing and the next one granted each time, the oldest wait
   # reported as an error every minute all the same.
   test "a long wait in a pool that keeps granting slots is not reported" do
@@ -184,7 +184,7 @@ class QueueHealthCheckTest < ActiveSupport::TestCase
     assert_empty QueueHealthCheck.warnings(stats)
   end
 
-  # The production shape of PALAD-AI-RAILS-3S: a project limited to one session
+  # A shape seen in production: a project limited to one session
   # whose runs take hours grants nothing for as long as each one runs, with more
   # queued behind it all day. Admitted and still launching, or wrapping up, is as
   # live as running.
@@ -243,7 +243,7 @@ class QueueHealthCheckTest < ActiveSupport::TestCase
     assert_empty QueueHealthCheck.snapshot[:stalled_pools]
   end
 
-  # PALAD-AI-RAILS-3S on 1.15.0: the company's only slot came back seconds before
+  # Seen on 1.15.0: the company's only slot came back seconds before
   # the check, and the reconciler's drain granted it in the same minute.
   test "a company slot released moments ago is not reported while the drain hands it on" do
     with_company_limit(@company, 1)

@@ -2,7 +2,7 @@
 
 # Deleting a Project destroys its agents before its workflows/steps (association
 # declaration order), and steps.agent_id -> agents was RESTRICT, raising
-# ActiveRecord::InvalidForeignKey (Sentry PALAD-AI-RAILS-1V). Nullify instead:
+# ActiveRecord::InvalidForeignKey. Nullify instead:
 # agents can be company-scoped/shared, so steps must not be destroyed with them.
 class FixStepsAgentFkOnDelete < ActiveRecord::Migration[8.1]
   def up

@@ -150,7 +150,7 @@ class SessionService
     # Built first and admitted second, in separate transactions. Building renders
     # the instructions and attaches every resolved resource, and doing that under
     # the installation-wide writer lock stalled every other admission decision for
-    # up to 20 s (PALAD-AI-RAILS-2Z). The step_run row lock is what keeps a retried
+    # up to 20 s. The step_run row lock is what keeps a retried
     # launch from building twice; the run is re-checked under the writer lock,
     # which is where a cancel writes its stop marker.
     def create_for_workflow_step(step_run:)

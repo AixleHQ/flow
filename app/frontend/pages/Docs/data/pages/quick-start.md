@@ -2,7 +2,7 @@
 
 Get a working Aixle Flow instance on your machine. Plan for **10–15
 minutes** on first run (most of the time is Docker building the web image
-and downloading about 2 GB of agent images); subsequent starts are seconds.
+and pulling the agent images); subsequent starts are seconds.
 
 > **info** **Goal: under 5 minutes.** We're not there yet. The web image build
 > and the agent image download are the slow steps.
@@ -12,6 +12,9 @@ and downloading about 2 GB of agent images); subsequent starts are seconds.
 - **Docker** and **Docker Compose** (Desktop on macOS/Windows, or
   Docker Engine on Linux). 8 GB of RAM allocated to Docker is enough
   for a single developer.
+- **About 25 GB of free disk** for Docker: a fresh install holds about 15 GB of
+  images and 7 GB of build cache. `docker builder prune` frees the cache once
+  `make setup` has finished.
 - **git**, **make** and **jq**. `make setup` pulls the agent images on the
   host, and the script reads the list of runtimes with `jq`.
 - Ruby and Node are *not* required on the host — everything else runs in

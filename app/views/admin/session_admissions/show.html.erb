@@ -17,7 +17,12 @@ environment. This page reports what they resolve to.
         <th>Queues</th>
         <td>
           One queue per project, capped by its own maximum, else
-          <%= Deployment.saas? ? "by its company's limit (#{@scope_defaults["Project"]} each for a company with none)" : "#{@scope_defaults["Project"]} each" %>.
+          <% project_default = @scope_defaults["Project"] %>
+          <%= if Deployment.saas?
+                "by its company's limit (#{project_default} each for a company with none)"
+              else
+                project_default ? "#{project_default} each" : "not at all (no SESSION_PROJECT_CONCURRENCY_DEFAULT)"
+              end %>.
           A project's guarantee is drawn from the company that owns it; its maximum takes nothing.
           A company with no limit of its own is unbounded, and unbilled.
           Sessions launched outside a project (agent logins) queue per user, <%= SessionAdmissionService::AUTH_POOL_LIMIT %> at a time, outside any company's limit.

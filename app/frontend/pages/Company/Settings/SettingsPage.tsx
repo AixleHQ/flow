@@ -70,7 +70,8 @@ interface Capacity {
   available: number | null;
   reserved: number;
   allocations: CapacityAllocation[];
-  projectDefault: number;
+  /** Null where a project without a limit of its own has none. */
+  projectDefault: number | null;
   /** What the company runs on the free trial, where it has no number to choose; absent otherwise. */
   trialWorkers?: number | null;
   /** The projects reserve more than the company may run, so no reservation is kept. */
@@ -81,7 +82,10 @@ interface Capacity {
   split?: boolean;
   /** False in the hosted product: the number we invoice for is not self-serve. */
   canManage: boolean;
-  /** This installation invoices for the number, so changing it asks first. */
+  /**
+   * This installation invoices for the number, so changing it asks first. A self-hosted
+   * one invoices nobody and has no workers to set, so the Workers card is not shown.
+   */
   billed: boolean;
 }
 
@@ -196,11 +200,6 @@ const SettingsPage = () => {
     if (workersForm.validate().hasErrors) return;
 
     const requested = workersForm.getValues().capacity.trim();
-    if (!capacity.billed) {
-      saveWorkers(requested);
-      return;
-    }
-
     modals.openConfirmModal({
       title: `Change workers from ${capacity.maxSessions ?? 'no limit'} to ${requested || 'no limit'}?`,
       children: <Text size="sm">The number of workers changes your bill.</Text>,
@@ -290,82 +289,86 @@ const SettingsPage = () => {
             </Card>
           </form>
 
-          <Card withBorder padding="lg">
-            <Group gap="xs" mb="md">
-              <IconAdjustments size={18} />
-              <Text fw={600}>Workers</Text>
-            </Group>
-            <Stack gap="md">
-              {capacity.canManage ? (
-                <NumberInput
-                  ref={workersInput}
-                  label="Workers"
-                  description={`How many sessions this company may run at once — each worker runs one. ${capacity.split ? 'Projects can be guaranteed workers out of it; the rest is shared by every project, each up to its own max.' : `Projects reserve workers out of it; those without a reservation share what is left, up to ${capacity.projectDefault} each.`} ${capacity.minimum > 1 ? `At least ${capacity.minimum} in this installation.` : 'Leave empty for no limit.'}`}
-                  placeholder="No limit"
-                  min={capacity.minimum}
-                  allowDecimal={false}
-                  allowNegative={false}
-                  value={workersForm.values.capacity}
-                  error={workersForm.errors.capacity || pageErrors?.capacity}
-                  onChange={(v) => {
-                    workersForm.setFieldValue('capacity', v === '' || v == null ? '' : String(v));
-                  }}
-                />
-              ) : (
-                <Box>
-                  <Text fz="sm" fw={500}>
-                    Workers
-                  </Text>
-                  <Group gap={6} mt={4}>
-                    <Text fz="xl" fw={600}>
-                      {capacity.trialWorkers ?? capacity.maxSessions ?? 'No limit'}
+          {capacity.billed && (
+            <Card withBorder padding="lg">
+              <Group gap="xs" mb="md">
+                <IconAdjustments size={18} />
+                <Text fw={600}>Workers</Text>
+              </Group>
+              <Stack gap="md">
+                {capacity.canManage ? (
+                  <NumberInput
+                    ref={workersInput}
+                    label="Workers"
+                    description={`How many sessions this company may run at once — each worker runs one. ${capacity.split ? 'Projects can be guaranteed workers out of it; the rest is shared by every project, each up to its own max.' : `Projects reserve workers out of it; those without a reservation share what is left, up to ${capacity.projectDefault} each.`} ${capacity.minimum > 1 ? `At least ${capacity.minimum} in this installation.` : 'Leave empty for no limit.'}`}
+                    placeholder="No limit"
+                    min={capacity.minimum}
+                    allowDecimal={false}
+                    allowNegative={false}
+                    value={workersForm.values.capacity}
+                    error={workersForm.errors.capacity || pageErrors?.capacity}
+                    onChange={(v) => {
+                      workersForm.setFieldValue('capacity', v === '' || v == null ? '' : String(v));
+                    }}
+                  />
+                ) : (
+                  <Box>
+                    <Text fz="sm" fw={500}>
+                      Workers
                     </Text>
-                    <IconLock size={14} />
-                    <Text fz="xs" c="dimmed">
-                      {capacity.trialWorkers != null
-                        ? 'one worker until a card is added — then choose how many'
-                        : 'contact us to change this'}
-                    </Text>
+                    <Group gap={6} mt={4}>
+                      <Text fz="xl" fw={600}>
+                        {capacity.trialWorkers ?? capacity.maxSessions ?? 'No limit'}
+                      </Text>
+                      <IconLock size={14} />
+                      <Text fz="xs" c="dimmed">
+                        {capacity.trialWorkers != null
+                          ? 'one worker until a card is added — then choose how many'
+                          : 'contact us to change this'}
+                      </Text>
+                    </Group>
+                  </Box>
+                )}
+
+                {capacity.reservationsPaused && capacity.effectiveLimit != null && (
+                  <ReservationsPausedAlert
+                    reserved={capacity.reserved}
+                    workers={capacity.effectiveLimit}
+                    split={capacity.split}
+                  />
+                )}
+
+                {capacity.maxSessions != null && capacity.trialWorkers == null && (
+                  <Box>
+                    <Divider mb="xs" />
+                    {!capacity.reservationsPaused && (
+                      <Text fz="xs" c="dimmed">
+                        {capacity.split
+                          ? `${capacity.reserved} of ${capacity.maxSessions} is guaranteed to projects, leaving ${capacity.available} shared by every project, each up to its own max.`
+                          : `${capacity.reserved} of ${capacity.maxSessions} is reserved by projects, leaving ${capacity.available} shared by every project that has no reservation of its own.`}
+                      </Text>
+                    )}
+                    {capacity.allocations.length > 0 && (
+                      <Text fz="xs" c="dimmed" mt={4}>
+                        {capacity.split ? 'Guaranteed' : 'Reserved'}:{' '}
+                        {capacity.allocations
+                          .map((a) => `${a.name} ${a.guaranteedSessions ?? a.maxSessions}`)
+                          .join(', ')}
+                      </Text>
+                    )}
+                  </Box>
+                )}
+
+                {capacity.canManage && (
+                  <Group justify="flex-end">
+                    <Button onClick={confirmWorkers} loading={isSavingWorkers} disabled={!workersForm.isDirty()}>
+                      Save workers
+                    </Button>
                   </Group>
-                </Box>
-              )}
-
-              {capacity.reservationsPaused && capacity.effectiveLimit != null && (
-                <ReservationsPausedAlert
-                  reserved={capacity.reserved}
-                  workers={capacity.effectiveLimit}
-                  split={capacity.split}
-                />
-              )}
-
-              {capacity.maxSessions != null && capacity.trialWorkers == null && (
-                <Box>
-                  <Divider mb="xs" />
-                  {!capacity.reservationsPaused && (
-                    <Text fz="xs" c="dimmed">
-                      {capacity.split
-                        ? `${capacity.reserved} of ${capacity.maxSessions} is guaranteed to projects, leaving ${capacity.available} shared by every project, each up to its own max.`
-                        : `${capacity.reserved} of ${capacity.maxSessions} is reserved by projects, leaving ${capacity.available} shared by every project that has no reservation of its own.`}
-                    </Text>
-                  )}
-                  {capacity.allocations.length > 0 && (
-                    <Text fz="xs" c="dimmed" mt={4}>
-                      {capacity.split ? 'Guaranteed' : 'Reserved'}:{' '}
-                      {capacity.allocations.map((a) => `${a.name} ${a.guaranteedSessions ?? a.maxSessions}`).join(', ')}
-                    </Text>
-                  )}
-                </Box>
-              )}
-
-              {capacity.canManage && (
-                <Group justify="flex-end">
-                  <Button onClick={confirmWorkers} loading={isSavingWorkers} disabled={!workersForm.isDirty()}>
-                    Save workers
-                  </Button>
-                </Group>
-              )}
-            </Stack>
-          </Card>
+                )}
+              </Stack>
+            </Card>
+          )}
         </Stack>
       </SettingsTabs>
     </AuthLayout>

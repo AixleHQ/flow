@@ -15,10 +15,15 @@ governance, community health — carry none.
 
 ### Changed
 
+- **Company settings**: a self-hosted installation has no worker limits: sessions start when they are asked for instead of four at a time per project. Company settings no longer show **Workers**, and project settings no longer show **Reserved workers**. `SESSION_PROJECT_CONCURRENCY_DEFAULT` still caps every project when an operator sets it.
+- `DEPLOYMENT_MODE` left unset now means `self_hosted` rather than `saas`. A hosted installation must set `DEPLOYMENT_MODE=saas`; one that sets `STRIPE_SECRET_KEY` without it refuses to boot.
+- Local setup: `make setup` no longer prints every SQL statement while it seeds the database, and it ends with where to sign in.
+- TRADEMARK.md no longer names the project's former codename.
 - `/api/v1` and the web app's other JSON requests answer an error with `code`, `message` and, when it carries data, `details`, instead of `error` or `errors`. "Errors" in the API reference lists the codes.
 
 ### Fixed
 
+- **Docs**: the in-app **Runners** page describes the current **Add machine** dialog: a **Docker** tab with one `docker run` command and a **Linux service** tab with a one-line install.
 - **Templates**: a template that limits the tools of a server not on http (`stdio`, `sse`) is refused, with the server and its transport, as the step editor and the personal MCP server refuse such a limit. It used to install, and a limited `stdio` server was then left out of the step's sessions.
 - **Workflows**: a server that had a tool limit and has since moved off http (to `sse` or `stdio`) is left out of the step's sessions, and its row in the step or the workflow's base resources says agents don't get it, with **Remove limit**. An `sse` server used to keep its limit, on a transport where the limit cannot hold.
 
@@ -254,7 +259,7 @@ governance, community health — carry none.
   is sent.
 
 ### Changed
-- Runners: the platform now recommends `aixle-runner` 0.7.0 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.0](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.0) by their SHA-256. It adds host mode on Coder workspaces: the machine ([#329](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/329)), the runner's host backend ([#330](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/330)) and the support container with the MITM proxy ([#333](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/333)). A restart of the runner service no longer kills the session container ([#319](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/319)), the callback proxy moves into the relay ([#325](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/325)) and the relay serves the ops long-poll ([#332](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/332)). Machines update themselves unless they opted out; the Docker variant does not update itself.
+- Runners: the platform now recommends `aixle-runner` 0.7.0 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.0](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.0) by their SHA-256. It adds host mode on Coder workspaces: the machine, the runner's host backend and the support container with the MITM proxy. A restart of the runner service no longer kills the session container, the callback proxy moves into the relay and the relay serves the ops long-poll. Machines update themselves unless they opted out; the Docker variant does not update itself.
 - **Wrappers**: a custom tool's files are pinned like its definition. A file changed straight in the database hides the tool from sessions until it is saved again, and a binary whose stored bytes no longer match the SHA-256 taken at upload does not run. A migration stamps the files of existing tools.
 - **Profile**: the Agent Runtimes card says how run order works ("Flow tries runtimes top to bottom") and shows every runtime in one layout, with a status of Connected, Expiring soon, Sign-in required or Limit reached, and a note when a skipped runtime hands steps to the next. Drag a runtime to reorder it, from anywhere on its card but its buttons (on a phone, press and hold it first), or use the keyboard on its handle. **Sign in again** appears only when a login needs it (and the usage limits card points to it), a failed login says in plain words what happened with the vendor's error under the ⓘ details, **Disconnect** asks first, Claude Design moved into the Claude Code details, and dates are in English whatever the browser's language.
 
