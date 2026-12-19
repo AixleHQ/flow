@@ -86,8 +86,9 @@ together from the same parts:
   socket. A deployment that serves several companies sets `CONTAINER_RUNTIME=kubernetes`,
   which gives each project its own namespace.
 - **Configuration.** Set `DEPLOYMENT_MODE=self_hosted`. Left unset, an installation runs
-  as the hosted SaaS: only a platform admin can change a company's session limit, and
-  billing expects Stripe. [`.env.example`](.env.example) and the
+  as Aixle's hosted product: it asks every user to accept Aixle's terms, shows the
+  Billing and Workers pages, and only a platform admin can lift a company's worker
+  limit. [`.env.example`](.env.example) and the
   [configuration reference](docs/reference/configuration.md) cover every variable.
 
 The hosted version runs on Kubernetes, and its manifests are not in this repository. A
