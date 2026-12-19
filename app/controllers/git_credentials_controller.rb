@@ -24,7 +24,7 @@ class GitCredentialsController < ActionController::API
     render json: credential.to_h, content_type: "application/json"
   rescue GitCredentials::Vendor::NotAuthorized => e
     Rails.logger.warn("[GitCredentials] session=#{session&.id} repository=#{params[:repository_id]} denied: #{e.message}")
-    render_api_error(:forbidden, "forbidden", "This session may not use that repository.")
+    render_api_error(:forbidden, "not_authorized", "This session may not use that repository.")
   rescue StandardError => e
     Rails.logger.error("[GitCredentials] session=#{session&.id} repository=#{params[:repository_id]} failed: #{e.class}")
     render_api_error(:bad_gateway, "unavailable", "The repository credential could not be issued.")
@@ -34,6 +34,6 @@ class GitCredentialsController < ActionController::API
 
   def unauthorized
     Rails.logger.warn("[GitCredentials] rejected an unauthenticated credential request")
-    render_api_error(:unauthorized, "unauthorized", "The session or its key is not valid.")
+    render_api_error(:unauthorized, "unauthenticated", "The session or its key is not valid.")
   end
 end

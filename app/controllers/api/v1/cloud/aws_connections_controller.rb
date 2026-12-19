@@ -58,12 +58,13 @@ module Api
           render json: connection_state
         end
 
-        # A failed check carries the provider's own wording in `message`.
+        # A failed check carries the provider's own wording in `message`. 422, not 502: AWS
+        # answered, and what it refused is this profile's connection or model access.
         def health
           result = CloudAuth::AwsHealthCheck.new(user: current_user, company: current_company).call
           return render json: { modelId: result.model_id } if result.ok?
 
-          render_api_error(result.stage == :not_connected ? :conflict : :bad_gateway,
+          render_api_error(result.stage == :not_connected ? :conflict : :unprocessable_content,
                            result.error_code, result.error_message.presence || "AWS refused the request.",
                            details: { stage: result.stage, modelId: result.model_id }.compact)
         end
@@ -121,13 +122,13 @@ module Api
         end
 
         def missing(key)
-          render_api_error(:unprocessable_entity, "missing_parameter", "#{key} is required")
+          render_api_error(:bad_request, "missing_parameter", "#{key} is required")
         end
 
         # A connection is billed to a company, so a caller acting for none (a super admin
         # with no membership) has nowhere to put one.
         def no_company
-          render_api_error(:unprocessable_entity, "no_company", "no active company for this user")
+          render_api_error(:unprocessable_content, "no_company", "no active company for this user")
         end
 
         def render_cloud_auth_error(error)
@@ -141,7 +142,7 @@ module Api
           case error
           when CloudAuth::DeniedError then :forbidden
           when CloudAuth::ExpiredError, CloudAuth::InvalidRegistrationError then :gone
-          else :unprocessable_entity
+          else :unprocessable_content
           end
         end
       end

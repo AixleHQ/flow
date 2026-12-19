@@ -158,7 +158,7 @@ describe('AwsConnectionModal', () => {
   });
 
   it('surfaces the backend message when starting fails', async () => {
-    scriptFetch({ create: { status: 422, body: { message: 'start_url is required' } } });
+    scriptFetch({ create: { status: 400, body: { code: 'missing_parameter', message: 'start_url is required' } } });
     renderPage(<AwsConnectionModal opened onClose={vi.fn()} />);
 
     await fillAndContinue();

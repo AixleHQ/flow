@@ -50,6 +50,6 @@ class Api::V1::Projects::Board::FieldsTest < ActionDispatch::IntegrationTest
          params: { boardField: { key: "Start Date", label: "Start", fieldType: "datetime" } }, as: :json
 
     assert_response :unprocessable_entity
-    assert_equal 2, response.parsed_body.dig("details", "fields").values.flatten.size
+    assert_equal %w[fieldType key], response.parsed_body.dig("details", "fields").keys.sort
   end
 end

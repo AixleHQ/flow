@@ -109,7 +109,7 @@ class CloudCredentialsController < ActionController::API
   end
 
   def unauthorized
-    render_api_error(:unauthorized, "unauthorized", "The session or its key is not valid.")
+    render_api_error(:unauthorized, "unauthenticated", "The session or its key is not valid.")
   end
 
   def withhold_from_auth_session?(session)

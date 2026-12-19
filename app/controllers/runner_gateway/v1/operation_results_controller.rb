@@ -23,7 +23,7 @@ module RunnerGateway
 
         body = request.request_parameters
         unless Runners::Interface.valid_protocol?("op_result.request", body)
-          return refuse(:unprocessable_entity, "invalid_result",
+          return refuse(:unprocessable_content, "invalid_result",
                         "`status` must be ok, error or expired, `exit_code` an integer, `stdout` and `stderr` " \
                         "strings, `data` an object and `error` an object of `class` and `message` strings.")
         end

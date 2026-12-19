@@ -12,6 +12,24 @@ class Api::V1::ErrorFormatTest < ActionDispatch::IntegrationTest
     @board = create(:board, project: @project)
   end
 
+  test "a request without a signed-in session answers unauthenticated" do
+    get api_v1_project_entity_version_path(@project, 0)
+
+    assert_response :unauthorized
+    assert_equal({ "code" => "unauthenticated", "message" => "Sign in to continue" }, response.parsed_body)
+  end
+
+  test "a request without a required parameter answers missing_parameter" do
+    sign_in_as(@owner)
+
+    post api_v1_project_view_presets_path(@project), params: {}, as: :json
+
+    assert_response :bad_request
+    body = response.parsed_body
+    assert_equal "missing_parameter", body["code"]
+    assert_match(/board_view_preset/, body["message"])
+  end
+
   test "a record that does not exist answers not_found" do
     sign_in_as(@owner)
 
@@ -29,7 +47,7 @@ class Api::V1::ErrorFormatTest < ActionDispatch::IntegrationTest
     sign_in_as(viewer)
 
     post api_v1_project_view_presets_path(@project),
-         params: { board_view_preset: { name: "Mine", filters: { status: "open" } } }, as: :json
+         params: { board_view_preset: { name: "Mine", filters: { priority: "high" } } }, as: :json
 
     assert_response :forbidden
     body = response.parsed_body
@@ -41,7 +59,7 @@ class Api::V1::ErrorFormatTest < ActionDispatch::IntegrationTest
     sign_in_as(@owner)
 
     post api_v1_project_view_presets_path(@project),
-         params: { board_view_preset: { name: "", filters: { status: "open" } } }, as: :json
+         params: { board_view_preset: { name: "", filters: { priority: "high" } } }, as: :json
 
     assert_response :unprocessable_entity
     body = response.parsed_body

@@ -14,7 +14,7 @@ class Web::Profile::ActAsConsentsController < Web::ApplicationController
   def update
     switches = permitted_switches
     unless switches
-      return render_api_error(:unprocessable_entity, "invalid_parameter",
+      return render_api_error(:unprocessable_content, "invalid_parameter",
                               "Send inOwnTasks and/or inOthersTasks, each true or false.")
     end
 
@@ -26,7 +26,7 @@ class Web::Profile::ActAsConsentsController < Web::ApplicationController
   rescue UserConnections::UnknownProvider, UserConnections::ProjectNotFound
     head :not_found
   rescue UserConnections::SwitchNotOffered => e
-    render_api_error(:unprocessable_entity, "switch_not_offered", e.message)
+    render_api_error(:unprocessable_content, "switch_not_offered", e.message)
   end
 
   private

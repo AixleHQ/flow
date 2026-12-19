@@ -18,7 +18,7 @@ module Api
           when :not_found
             render_api_error(:not_found, "not_found", result.error)
           when :unauthorized
-            render_api_error(:unauthorized, "unauthorized", result.error)
+            render_api_error(:unauthorized, "unauthenticated", result.error)
           else
             render_api_error(:internal_server_error, "not_saved", result.error || "Failed to persist usage")
           end

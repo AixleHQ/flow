@@ -71,11 +71,14 @@ class Api::V1::ErrorFormatResourcesTest < ActionDispatch::IntegrationTest
     assert_equal "unsafe_mcp_url", response.parsed_body["code"]
   end
 
-  test "an invalid state in an action that never rescued it still surfaces as a server error" do
+  test "an invalid state answers invalid_state in every session action" do
     session = create(:terminal_session, :auth_setup, user: @owner, company: @company, state: "failed")
     Sessions::Lifecycle.stubs(:reset_auth).raises(TerminalSession::InvalidStateError, "cannot reset")
 
-    assert_raises(TerminalSession::InvalidStateError) { post reset_api_v1_terminal_session_path(session), as: :json }
+    post reset_api_v1_terminal_session_path(session), as: :json
+
+    assert_response :bad_request
+    assert_equal({ "code" => "invalid_state", "message" => "cannot reset" }, response.parsed_body)
   end
 
   test "an agent that cannot start answers agent_credential_unavailable" do

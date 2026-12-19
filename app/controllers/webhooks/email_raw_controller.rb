@@ -14,7 +14,7 @@ module Webhooks
 
       raw = request.body.read(MAX_BYTES + 1).to_s
       return head :content_too_large if raw.bytesize > MAX_BYTES
-      return head :unprocessable_entity if raw.strip.empty?
+      return head :unprocessable_content if raw.strip.empty?
 
       location = EmailTriggers::RawStore.store(raw)
       EmailTriggers::ReceiveRawJob.perform_later(location, envelope_recipients)

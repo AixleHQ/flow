@@ -5,8 +5,13 @@ module Api
     class TerminalSessionsController < ApplicationController
       skip_before_action :authenticate_user!, only: []
 
-      CHAT_INPUT_STATUSES = { invalid: :unprocessable_entity, busy: :conflict, idle: :conflict, closed: :conflict,
-                              unsupported: :unprocessable_entity, failed: :bad_gateway }.freeze
+      CHAT_INPUT_STATUSES = { invalid: :unprocessable_content, busy: :conflict, idle: :conflict, closed: :conflict,
+                              unsupported: :unprocessable_content, failed: :bad_gateway }.freeze
+
+      rescue_from TerminalSession::InvalidStateError, with: :render_invalid_state
+      rescue_from Oauth::PreflightError, CloudAuth::PreflightError, with: :render_reauth_required
+      rescue_from SessionService::UnsafeMcpUrlError, AgentCredential::PreflightError, SessionAdmissionService::Stopped,
+                  with: :render_launch_refusal
 
       def show
         session = find_session(params[:id])
@@ -54,10 +59,6 @@ module Api
         end
 
         render json: TerminalSessionResource.new(session, params: { viewer: current_user }).to_h, status: :created
-      rescue Oauth::PreflightError, CloudAuth::PreflightError => e
-        render_reauth_required(e)
-      rescue SessionService::UnsafeMcpUrlError, AgentCredential::PreflightError, SessionAdmissionService::Stopped => e
-        render_launch_refusal(e)
       end
 
       def destroy
@@ -70,7 +71,7 @@ module Api
         # "ok" to that would report a deletion that did not happen.
         unless session.destroy
           message = session.errors.full_messages.to_sentence
-          render_api_error(:conflict, "conflict", message)
+          render_api_error(:conflict, "session_held", message)
           return
         end
         head :ok
@@ -81,8 +82,6 @@ module Api
         session = current_user.terminal_sessions.find(params[:id])
         Sessions::Lifecycle.finish(session)
         render json: TerminalSessionResource.new(session, params: { viewer: current_user }).to_h
-      rescue TerminalSession::InvalidStateError => e
-        render_invalid_state(e)
       end
 
       # @summary Suspend an interactive session, keeping its files and conversation for Restore
@@ -90,8 +89,6 @@ module Api
         session = current_user.terminal_sessions.find(params[:id])
         Sessions::Lifecycle.suspend(session)
         render json: TerminalSessionResource.new(session.reload, params: { viewer: current_user }).to_h
-      rescue TerminalSession::InvalidStateError => e
-        render_invalid_state(e)
       end
 
       # @summary Start a session that continues a suspended one
@@ -101,12 +98,6 @@ module Api
         return render_record_errors(restored) unless restored.persisted?
 
         render json: TerminalSessionResource.new(restored, params: { viewer: current_user }).to_h, status: :created
-      rescue TerminalSession::InvalidStateError => e
-        render_invalid_state(e)
-      rescue Oauth::PreflightError, CloudAuth::PreflightError => e
-        render_reauth_required(e)
-      rescue SessionService::UnsafeMcpUrlError, AgentCredential::PreflightError, SessionAdmissionService::Stopped => e
-        render_launch_refusal(e)
       end
 
       # @summary Throw away an authentication session so a fresh one can start
@@ -124,10 +115,12 @@ module Api
       # @summary Stream a finished session's captured terminal log (raw ANSI bytes)
       def terminal_log
         session = find_readable_session(params[:id])
-        return head :not_found unless session.concluded? || session.suspended? || session.restored?
+        unless session.concluded? || session.suspended? || session.restored?
+          return render_api_error(:not_found, "not_found", "The terminal log is kept once the session ends")
+        end
 
         log = session.session_logs.find_by(name: "terminal_output.log")
-        return head :not_found unless log&.file
+        return render_api_error(:not_found, "not_found", "This session has no terminal log") unless log&.file
 
         response.set_header("X-Log-Truncated", "true") if log.file_size.to_i > MAX_LOG_BYTES
         # Masked again on the way out: a log stored before the masking learned to see
@@ -159,14 +152,14 @@ module Api
       def render_chat_input(result)
         return head :no_content if result.ok?
 
-        render_api_error(CHAT_INPUT_STATUSES.fetch(result.status), result.status.to_s, result.error)
+        render_api_error(CHAT_INPUT_STATUSES.fetch(result.status), "chat_#{result.status}", result.error)
       end
 
       # Session-start preflight (§4.6): block launch with a "Connect …" CTA rather
       # than starting a session doomed to fail during provisioning. Both errors carry
       # the same entry shape, so the client renders one list.
       def render_reauth_required(error)
-        render_api_error(:unprocessable_entity, "reauth_required", error.message,
+        render_api_error(:unprocessable_content, "reauth_required", error.message,
                          details: { connections: error.connections })
       end
 
@@ -179,7 +172,7 @@ module Api
         when AgentCredential::PreflightError then "agent_credential_unavailable"
         else "session_stopped"
         end
-        render_api_error(:unprocessable_entity, code, error.message)
+        render_api_error(:unprocessable_content, code, error.message)
       end
 
       def render_invalid_state(error)

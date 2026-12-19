@@ -32,16 +32,14 @@ module Api
             end
             render json: BoardColumnResource.new(column).to_h
           rescue TaskBudgets::Invalid => e
-            render_api_error(:unprocessable_entity, "invalid_budget", e.message)
+            render_api_error(:unprocessable_content, "invalid_budget", e.message)
           end
 
           def destroy
             Boards::Columns.destroy!(current_project.board_columns.find(params[:id]))
             head :no_content
           rescue ActiveRecord::RecordNotDestroyed => e
-            messages = e.record.errors.full_messages
-            render_api_error(:unprocessable_entity, "not_destroyed", messages.to_sentence,
-                             details: { fields: e.record.errors.to_hash })
+            render_record_errors(e.record, code: "not_destroyed")
           end
 
           # @summary Reorder a board's columns

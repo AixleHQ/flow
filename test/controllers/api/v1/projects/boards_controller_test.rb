@@ -39,7 +39,7 @@ module Api
           get :show, params: { project_id: @project.id, key: "OPS" }
 
           assert_response :unprocessable_entity
-          assert_equal({ "error" => "no board OPS: this project has Dev (DEV).", "code" => "unknown_board" },
+          assert_equal({ "code" => "unknown_board", "message" => "no board OPS: this project has Dev (DEV)." },
                        response.parsed_body)
         end
 
@@ -56,7 +56,7 @@ module Api
           post :create, params: { project_id: @project.id, name: "Ops", key: "DEV", column_ids: [ @ready.id ] }, as: :json
 
           assert_response :unprocessable_entity
-          assert_equal({ "error" => "DEV is already used by Dev.", "code" => "invalid_key" }, response.parsed_body)
+          assert_equal({ "code" => "invalid_key", "message" => "DEV is already used by Dev." }, response.parsed_body)
         end
 
         test "create refuses a column id of another project" do

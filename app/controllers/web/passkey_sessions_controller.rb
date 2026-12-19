@@ -24,7 +24,7 @@ class Web::PasskeySessionsController < Web::ApplicationController
   def create
     challenge = session.delete(CHALLENGE_KEY)
     if challenge.blank?
-      return render_api_error(:unprocessable_entity, "no_challenge", "The passkey request has expired. Try again.")
+      return render_api_error(:unprocessable_content, "no_challenge", "The passkey request has expired. Try again.")
     end
 
     provider = IdentityProvider.deployment!("passkey")
@@ -38,7 +38,7 @@ class Web::PasskeySessionsController < Web::ApplicationController
   rescue Auth::IdentityResolver::SuperAdminProviderError
     render_api_error(:forbidden, "super_admin_password_only", "This account signs in with a password only.")
   rescue Auth::Method::Failure
-    render_api_error(:unprocessable_entity, "passkey_rejected", "That passkey was not accepted.")
+    render_api_error(:unprocessable_content, "passkey_rejected", "That passkey was not accepted.")
   end
 
   private

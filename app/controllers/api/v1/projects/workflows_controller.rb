@@ -24,7 +24,7 @@ module Api
           workflow = current_project.workflows.active.find(params[:id])
 
           if workflow.has_active_runs?
-            render_api_error(:unprocessable_entity, "workflow_has_active_runs", "Cannot delete workflow with active runs")
+            render_api_error(:unprocessable_content, "workflow_has_active_runs", "Cannot delete workflow with active runs")
             return
           end
 

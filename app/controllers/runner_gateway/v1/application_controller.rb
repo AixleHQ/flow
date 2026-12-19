@@ -36,8 +36,8 @@ module RunnerGateway
         "credential_reuse_detected" => :unauthorized,
         "runner_revoked" => :unauthorized,
         "runner_version_unsupported" => :bad_request,
-        "invalid_registration" => :unprocessable_entity,
-        "invalid_check_in" => :unprocessable_entity,
+        "invalid_registration" => :unprocessable_content,
+        "invalid_check_in" => :unprocessable_content,
         "not_found" => :not_found,
         "no_session" => :conflict
       }.freeze
@@ -122,7 +122,7 @@ module RunnerGateway
       # message.
       def check_registration_version
         if runner_version.length > RUNNER_VERSION_MAX_LENGTH
-          return refuse(:unprocessable_entity, "invalid_registration",
+          return refuse(:unprocessable_content, "invalid_registration",
                         "X-Aixle-Runner-Version must be at most #{RUNNER_VERSION_MAX_LENGTH} characters.")
         end
         return unless Runners::Interface.unsupported_version?(runner_version)
