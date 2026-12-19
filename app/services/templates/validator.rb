@@ -66,6 +66,7 @@ module Templates
       check_unique_keys
       check_boards
       check_step_references
+      check_tool_limit_transports
       check_depends_on
       check_reasoning_efforts
       check_triggers
@@ -155,6 +156,38 @@ module Templates
           unknown_refs(step["mcp_tool_limits"].to_h.keys, Array(step["mcp_servers"]), "#{label} mcp_tool_limits")
         end
       end
+    end
+
+    # The rule the editor and the personal MCP server apply (MCP::ToolLimit.limitable?).
+    # Left to the installer, a limited stdio server is left out of every session of the
+    # step instead of being narrowed.
+    def check_tool_limit_transports
+      transports = @package.section("mcp_servers").to_h { |server| [ server["key"], server_transport(server) ] }
+      @package.section("workflows").each do |workflow|
+        limits = { "workflow #{workflow['key']} base.mcp_tool_limits" => workflow.dig("base", "mcp_tool_limits") }
+        workflow["steps"].each do |step|
+          limits["workflow #{workflow['key']} step #{step['key']} mcp_tool_limits"] = step["mcp_tool_limits"]
+        end
+        limits.each do |label, by_server|
+          by_server.to_h.each_key do |key|
+            transport = transports[key]
+            next if transport.nil? || transport == "http"
+
+            @errors << "#{label}: #{key} uses the #{transport} transport, and only a server on http can take a tool limit"
+          end
+        end
+      end
+    end
+
+    def server_transport(server)
+      if (custom = server["custom"])
+        custom["transport"].presence || "http"
+      elsif (connector = server["connector"])
+        manifest = JSON.parse(@package.file(connector.dig("manifest", "path")).to_s)
+        MCP::ConnectorManifest.find_target(manifest, connector["target"])&.dig("transport")
+      end
+    rescue JSON::ParserError
+      nil
     end
 
     def unknown_refs(used, known, label)
