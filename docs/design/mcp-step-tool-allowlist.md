@@ -266,8 +266,11 @@ different ways. Writing the reaction into the instructions makes it part of the 
   existing policy would never reach a namespace made before it. The proxy's namespace must also
   let session namespaces in on that port.
 - **Templates.** A template names a limit by server key, in a workflow's `base` and in each step
-  (`mcp_tool_limits`, `config/templates/template.v1.json`). The schema's copy in the
-  `flow-templates` repository needs the same field.
+  (`mcp_tool_limits`, `config/templates/template.v1.json`). The validator refuses a limit on a
+  server that is not on http (a `custom` server on `stdio` or `sse`, or a connector whose target
+  is not http), as the editor and the personal MCP server do; installed anyway, a limited stdio
+  server would be left out of the step's sessions instead of narrowed. The `flow-templates` repository keeps a copy of the schema for template
+  authors; its pull requests are checked with Flow's own validator.
 
 ## 5. Record-level limits
 
