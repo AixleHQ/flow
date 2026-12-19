@@ -60,3 +60,23 @@ export function unlimitableNote(server: LimitableServer): string | null {
   if (server.transport === 'sse') return 'Uses the legacy SSE transport, which takes no limit';
   return null;
 }
+
+/**
+ * A limit on a server that cannot take one, kept from when it was on http: sessions leave
+ * such a server out rather than hand it every tool.
+ */
+export function leftOutNote(server: LimitableServer, fromWorkflow: boolean): string | null {
+  let what: string | null = null;
+  if (server.transport === 'stdio') what = "a server in the agent's container";
+  if (server.transport === 'sse') what = 'a server on the legacy SSE transport';
+  if (what === null) return null;
+  const limit = fromWorkflow ? "the workflow's limit covers it" : 'it has a tool limit';
+  return `Agents don't get this server: ${limit}, and ${what} can't take one`;
+}
+
+export function leftOutReason(server: LimitableServer, fromWorkflow: boolean): string | null {
+  const reason = unlimitableReason(server);
+  if (reason === null) return null;
+  const fix = fromWorkflow ? " Remove the limit from the workflow's base resources." : '';
+  return `${reason} While it has a limit, agents don't get it.${fix}`;
+}

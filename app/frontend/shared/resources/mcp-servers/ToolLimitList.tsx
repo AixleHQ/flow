@@ -1,9 +1,11 @@
 import { ActionIcon, Badge, Box, Button, Group, Stack, Text, Tooltip } from '@mantine/core';
-import { IconInfoCircle, IconLock } from '@tabler/icons-react';
+import { IconAlertTriangle, IconInfoCircle, IconLock } from '@tabler/icons-react';
 import { useState, type FC, type ReactNode } from 'react';
 
 import { ToolLimitModal, type ToolLimitSubject } from './ToolLimitModal';
 import {
+  leftOutNote,
+  leftOutReason,
   type LimitableServer,
   limitOf,
   limitSummary,
@@ -52,15 +54,28 @@ interface RowProps {
   workflowLimit: string[] | null;
   readOnly: boolean;
   onOpen: () => void;
+  onRemove: () => void;
 }
 
-const ServerRow: FC<RowProps> = ({ server, tools, workflowLimit, readOnly, onOpen }) => {
+const InfoTip: FC<{ label: string | null; ariaLabel: string }> = ({ label, ariaLabel }) => (
+  <Tooltip label={label} withArrow multiline w={300} events={{ hover: true, focus: true, touch: true }}>
+    <ActionIcon variant="default" size={30} aria-label={ariaLabel}>
+      <IconInfoCircle size={16} />
+    </ActionIcon>
+  </Tooltip>
+);
+
+const ServerRow: FC<RowProps> = ({ server, tools, workflowLimit, readOnly, onOpen, onRemove }) => {
   const note = unlimitableNote(server);
-  const refused = tools ? refusedByCeiling(tools, workflowLimit) : [];
+  const leftOut = note !== null && (tools !== null || workflowLimit !== null);
+  const refused = tools && !leftOut ? refusedByCeiling(tools, workflowLimit) : [];
 
   let meta: ReactNode;
   let pill: ReactNode;
-  if (note) {
+  if (leftOut) {
+    meta = null;
+    pill = null;
+  } else if (note) {
     meta = note;
     pill = (
       <Badge {...pillProps} variant="outline" color="gray" style={{ flexShrink: 0, borderStyle: 'dashed' }}>
@@ -98,20 +113,23 @@ const ServerRow: FC<RowProps> = ({ server, tools, workflowLimit, readOnly, onOpe
   }
 
   let action: ReactNode = null;
-  if (note) {
+  if (leftOut && tools !== null && !readOnly) {
     action = (
-      <Tooltip
-        label={unlimitableReason(server)}
-        withArrow
-        multiline
-        w={300}
-        events={{ hover: true, focus: true, touch: true }}
+      <Button
+        size="compact-sm"
+        variant="default"
+        onClick={onRemove}
+        aria-label={`Remove the tool limit of ${server.name}`}
       >
-        <ActionIcon variant="default" size={30} aria-label={`Why ${server.name} can't be limited`}>
-          <IconInfoCircle size={16} />
-        </ActionIcon>
-      </Tooltip>
+        Remove limit
+      </Button>
     );
+  } else if (leftOut) {
+    action = (
+      <InfoTip label={leftOutReason(server, tools === null)} ariaLabel={`Why agents don't get ${server.name}`} />
+    );
+  } else if (note) {
+    action = <InfoTip label={unlimitableReason(server)} ariaLabel={`Why ${server.name} can't be limited`} />;
   } else if (readOnly) {
     if (tools !== null) {
       action = (
@@ -152,9 +170,19 @@ const ServerRow: FC<RowProps> = ({ server, tools, workflowLimit, readOnly, onOpe
         <Text fz={13} fw={500} truncate>
           {server.name}
         </Text>
-        <Text fz={12} c="var(--app-text-secondary)" truncate>
-          {meta}
-        </Text>
+        {meta !== null && (
+          <Text fz={12} c="var(--app-text-secondary)" truncate>
+            {meta}
+          </Text>
+        )}
+        {leftOut && (
+          <Group gap={4} wrap="nowrap" align="flex-start">
+            <IconAlertTriangle size={13} color="var(--app-warning-fg)" style={{ flexShrink: 0, marginTop: 2 }} />
+            <Text fz={12} c="var(--app-warning-fg)">
+              {leftOutNote(server, tools === null)}
+            </Text>
+          </Group>
+        )}
         {refused.length > 0 && (
           <Text fz={12} c="var(--app-warning-fg)">
             {refused.length === 1
@@ -201,6 +229,7 @@ export const ToolLimitList: FC<ToolLimitListProps> = ({
               workflowLimit={limitOf(ceiling, server.id)}
               readOnly={readOnly}
               onOpen={() => setEditing(server)}
+              onRemove={() => onChange(withLimit(limits, server.id, null))}
             />
           ))}
         </Box>

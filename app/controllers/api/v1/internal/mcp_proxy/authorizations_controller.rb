@@ -28,6 +28,8 @@ module Api
             return refuse(:bad_gateway, "The MCP server could not be reached") if unsafe?(server)
 
             allowed = ::MCP::ToolLimit.for(session, server)
+            return refuse(:forbidden, off_http_message(server)) if allowed && !::MCP::ToolLimit.limitable?(server)
+
             response.set_header("Cache-Control", "no-store")
             render json: {
               upstream: server.url,
@@ -62,6 +64,14 @@ module Api
           end
 
           def remote?(server) = REMOTE_TRANSPORTS.include?(server.transport.to_s) && server.url.present?
+
+          # A limit set while the server was on http outlives a change of its transport. On
+          # the legacy SSE transport the agent sees the server's message path and session id,
+          # which many such servers accept without the credential, so the limit cannot hold.
+          def off_http_message(server)
+            "#{server.name} has a tool limit, which needs the http transport, and now uses #{server.transport}; " \
+              "a person removes the limit or moves the server back to http"
+          end
 
           # Checked again on every request: the URL was checked when it was saved, but
           # what its name resolves to can change since. The proxy checks the address it

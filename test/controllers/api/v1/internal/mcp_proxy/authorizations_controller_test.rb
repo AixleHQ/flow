@@ -42,6 +42,18 @@ module Api
             assert_equal %w[search_issues], response.parsed_body["allowed_tools"]
           end
 
+          test "refuses a limited server that has left http, which a limit needs" do
+            @session.update!(mcp_tool_limits: { @server.id => %w[search_issues] })
+            @server.update!(transport: :sse)
+
+            authorize_call
+
+            assert_response :forbidden
+            assert_equal "Tracker has a tool limit, which needs the http transport, and now uses sse; " \
+                         "a person removes the limit or moves the server back to http",
+                         response.parsed_body["message"]
+          end
+
           test "an empty limit stays a limit, and a limit that cannot be read allows nothing" do
             @session.update!(mcp_tool_limits: { @server.id => [] })
 
