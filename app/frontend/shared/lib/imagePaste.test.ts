@@ -44,6 +44,14 @@ describe('uploadImage', () => {
     );
   });
 
+  it('surfaces the refusal of a container started from an older image', async () => {
+    answerFetch({ [`POST ${UPLOAD_URL}`]: jsonResponse({ error: 'Images are limited to 10.0 MB' }, 413) });
+
+    await expect(uploadImage(UPLOAD_URL, new File(['x'], 'a.png', { type: 'image/png' }))).rejects.toThrow(
+      'Images are limited to 10.0 MB',
+    );
+  });
+
   it('explains a session whose container predates image paste', async () => {
     answerFetch({ [`POST ${UPLOAD_URL}`]: new Response('404 page not found', { status: 404 }) });
 
