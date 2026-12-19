@@ -19,7 +19,7 @@ module RunnerGateway
       def create
         body = request.request_parameters
         unless Runners::Interface.valid_protocol?("register.request", body)
-          return refuse(:unprocessable_entity, "invalid_registration",
+          return refuse(:unprocessable_content, "invalid_registration",
                         "`name` is required and must be a string, `facts` must be an object, " \
                         "`auto_update` true or false, and `os` and `arch` strings of at most 255 characters.")
         end

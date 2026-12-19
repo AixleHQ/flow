@@ -180,7 +180,7 @@ describe('AzureDevopsConnectModal with your own Entra app', () => {
     const user = userEvent.setup();
     mockFetch(() => ({
       ok: false,
-      payload: { error: 'federation_rejected', message: 'No federated credential matches' },
+      payload: { code: 'federation_rejected', message: 'No federated credential matches' },
     }));
     renderModal();
     await useOwnApp(user);

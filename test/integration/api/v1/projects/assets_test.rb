@@ -50,7 +50,7 @@ class Api::V1::Projects::AssetsTest < ActionDispatch::IntegrationTest
     patch api_v1_project_asset_path(@project, moving), params: { asset: { folder: "archive" } }, as: :json
 
     assert_response :unprocessable_entity
-    assert { response.parsed_body["error"].present? }
+    assert { response.parsed_body["message"].present? }
     assert_equal "docs", moving.reload.folder
   end
 

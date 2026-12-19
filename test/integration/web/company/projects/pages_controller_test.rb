@@ -145,7 +145,7 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
 
     post password_company_project_page_path(@project, @page), params: { op: "set", password: "short" }
     assert_response :unprocessable_content
-    assert_equal "At least 12 characters", response.parsed_body["error"]
+    assert_equal "At least 12 characters", response.parsed_body["message"]
 
     post password_company_project_page_path(@project, @page), params: { op: "set", password: "a-long-shared-secret" }
     assert @page.reload.password_matches?("a-long-shared-secret")

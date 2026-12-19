@@ -7,6 +7,7 @@ module Api
       include Pundit::Authorization
       include AuthorizationConcern
       include PaginationConcern
+      include ApiErrorRendering
 
       # Cookie-authenticated, so CSRF-protected like the web tree: SameSite=Lax
       # leaves same-site origins (sibling subdomains, anything served under the
@@ -38,6 +39,7 @@ module Api
       # `save!`/`create!` in the tree answers 500 with no hint of which field was rejected.
       rescue_from ActiveRecord::RecordInvalid, with: :record_invalid
       rescue_from ActionController::InvalidAuthenticityToken, with: :invalid_authenticity_token
+      rescue_from ActionController::ParameterMissing, with: :parameter_missing
       rescue_from Versions::StaleVersion, with: :stale_version
       rescue_from Versions::InUse, with: :entity_in_use
       rescue_from Boards::Error, with: :board_refused
@@ -59,7 +61,7 @@ module Api
         return unless current_user
         return if current_user.super_admin?
 
-        render json: { error: "Not authorized" }, status: :forbidden if read_only_request?
+        user_not_authorized if read_only_request?
       end
 
       def read_only_request?
@@ -87,42 +89,55 @@ module Api
         company = auth_policy_company
         return if company_auth_policy_satisfied?(company)
 
-        render json: { error: "step_up_required", stepUpUrl: step_up_path(company_id: company.id) }, status: :forbidden
+        step_up_url = step_up_path(company_id: company.id)
+        render_api_error(:forbidden, "step_up_required", "Sign in the way this company requires to continue",
+                         details: { stepUpUrl: step_up_url })
       end
 
       def auth_policy_company
         backstop_company || current_company
       end
 
+      def authenticate_user!
+        render_api_error(:unauthorized, "unauthenticated", "Sign in to continue") unless signed_in?
+      end
+
       def user_not_authorized
-        render json: { error: "Not authorized" }, status: :forbidden
+        render_api_error(:forbidden, "not_authorized", "Not authorized")
       end
 
       def stale_version(error)
-        render json: { error: error.message, currentVersionNumber: error.current_number }, status: :conflict
+        render_api_error(:conflict, "stale_version", error.message,
+                         details: { currentVersionNumber: error.current_number })
       end
 
       def entity_in_use(error)
-        render json: { error: error.message, usages: error.usages }, status: :unprocessable_entity
+        render_api_error(:unprocessable_content, "entity_in_use", error.message,
+                         details: { usages: error.usages })
       end
 
       def board_refused(error)
-        status = error.is_a?(Boards::BoardConflict) ? :conflict : :unprocessable_entity
-        render json: { error: error.message, code: error.code }, status: status
+        status = error.is_a?(Boards::BoardConflict) ? :conflict : :unprocessable_content
+        render_api_error(status, error.code, error.message)
       end
 
       def record_not_found
-        render json: { error: "Record not found" }, status: :not_found
+        render_api_error(:not_found, "not_found", "Record not found")
       end
 
       def invalid_authenticity_token
-        render json: { error: "Invalid or missing CSRF token" }, status: :unprocessable_entity
+        render_api_error(:unprocessable_content, "invalid_csrf_token", "Invalid or missing CSRF token")
+      end
+
+      def parameter_missing(error)
+        render_api_error(:bad_request, "missing_parameter", error.message)
       end
 
       def record_invalid(exception)
-        messages = exception.record ? exception.record.errors.full_messages : []
-        messages = [ exception.message ] if messages.empty?
-        render json: { error: messages.to_sentence, errors: messages }, status: :unprocessable_entity
+        record = exception.record
+        return render_record_errors(record) if record&.errors&.any?
+
+        render_api_error(:unprocessable_content, "validation_failed", exception.message, details: { fields: {} })
       end
     end
   end

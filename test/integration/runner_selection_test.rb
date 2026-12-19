@@ -63,7 +63,7 @@ class RunnerSelectionTest < ActionDispatch::IntegrationTest
     post trigger_workflow_api_v1_project_task_path(@project, task), params: { runner_id: @runner.id }, as: :json
 
     assert_response :unprocessable_entity
-    assert_equal [ "External runners are not enabled for this company." ], response.parsed_body["errors"]
+    assert_equal "External runners are not enabled for this company.", response.parsed_body["message"]
     assert_equal 0, WorkflowRun.count
   end
 
@@ -101,7 +101,7 @@ class RunnerSelectionTest < ActionDispatch::IntegrationTest
     post api_v1_terminal_sessions_path, params: { terminal_session: session_params(runner_id: @runner.id) }, as: :json
 
     assert_response :unprocessable_entity
-    assert_equal [ "External runners are not enabled for this company." ], response.parsed_body["errors"]
+    assert_equal "External runners are not enabled for this company.", response.parsed_body["message"]
   end
 
   test "with the flag the session API saves the session on its runner, failed with the message" do
@@ -122,7 +122,7 @@ class RunnerSelectionTest < ActionDispatch::IntegrationTest
     save_workflow(runner_id: @runner.id)
 
     assert_response :unprocessable_entity
-    assert_equal [ "External runners are not enabled for this company." ], response.parsed_body["errors"]
+    assert_equal "External runners are not enabled for this company.", response.parsed_body["message"]
     assert_nil @workflow.reload.runner_id
   end
 

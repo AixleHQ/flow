@@ -300,7 +300,7 @@ describe('Dashboard', () => {
   });
 
   it('says so when the p95 wait cannot be loaded', async () => {
-    answerFetch({ 'GET /admin/dashboard/waits.json': jsonResponse({ error: 'boom' }, 500) });
+    answerFetch({ 'GET /admin/dashboard/waits.json': jsonResponse({}, 500) });
     render(<Dashboard paths={paths} data={data} now={now} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('p95 wait could not be loaded');

@@ -7,8 +7,9 @@
 # company's bound workspaces are never listed or confirmed to project members.
 class Web::Company::Projects::BitbucketInstallationsController < Web::Company::Projects::ApplicationController
   def create
-    return render(status: :not_found, json: { error: "unavailable", message: "Bitbucket app mode is not configured here" }) unless
-      Bitbucket::AppConfig.app_mode_enabled?
+    unless Bitbucket::AppConfig.app_mode_enabled?
+      return render_api_error(:not_found, "unavailable", "Bitbucket app mode is not configured here")
+    end
 
     installation = bound_installation(params[:workspace].to_s)
     unless installation
@@ -19,7 +20,7 @@ class Web::Company::Projects::BitbucketInstallationsController < Web::Company::P
     integration = Bitbucket::Forge::Connection.connect!(installation: installation, project: current_project, user: current_user)
     render json: { connected: true, integration_id: integration.id, name: integration.name }
   rescue Bitbucket::Error => e
-    render status: :unprocessable_content, json: { error: e.code, message: e.message }
+    render_api_error(:unprocessable_content, e.code, e.message)
   end
 
   private

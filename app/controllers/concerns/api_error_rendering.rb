@@ -1,0 +1,24 @@
+# frozen_string_literal: true
+
+# One error body for the JSON API: `code` (stable, for a script to branch on),
+# `message` (for a person) and, when the error carries data, `details`.
+# The codes of /api/v1 are listed under "Errors" in docs/reference/api.md.
+module ApiErrorRendering
+  private
+
+  def render_api_error(status, code, message, details: nil)
+    body = { code: code, message: message }
+    body[:details] = details unless details.nil?
+    render json: body, status: status
+  end
+
+  # A record that failed validation: `message` joins the reasons, `details.fields` has them by field.
+  def render_record_errors(record, status: :unprocessable_content, code: "validation_failed")
+    render_api_error(status, code, record.errors.full_messages.to_sentence,
+                     details: { fields: field_errors(record) })
+  end
+
+  def field_errors(record)
+    record.errors.to_hash.transform_keys { |attribute| attribute.to_s.camelize(:lower) }
+  end
+end

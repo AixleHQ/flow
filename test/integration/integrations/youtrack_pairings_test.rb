@@ -89,7 +89,7 @@ class Integrations::YoutrackPairingsTest < ActionDispatch::IntegrationTest
     travel YoutrackPairing::EXPIRY + 1.second do
       complete(pairing, secret)
       assert_response :conflict
-      assert_equal "not_approved", response.parsed_body["error"]
+      assert_equal "not_approved", response.parsed_body["code"]
     end
   end
 
@@ -97,7 +97,7 @@ class Integrations::YoutrackPairingsTest < ActionDispatch::IntegrationTest
     pairing, secret = YoutrackPairing.start!(instance_url: "https://acme.youtrack.cloud", project: @project, user: @user)
 
     complete(pairing, secret, instance_url: "https://evil.youtrack.cloud")
-    assert_equal [ 422, "instance_mismatch" ], [ response.status, response.parsed_body["error"] ]
+    assert_equal [ 422, "instance_mismatch" ], [ response.status, response.parsed_body["code"] ]
 
     complete(pairing, secret, service_user: { login: "jdoe" })
     assert_response :unprocessable_content
@@ -107,7 +107,7 @@ class Integrations::YoutrackPairingsTest < ActionDispatch::IntegrationTest
 
     @youtrack.fail_next(:me, Trackers::Error.new("YouTrack rejected the permanent token", code: "not_authorized"))
     complete(pairing, secret)
-    assert_equal [ 422, "not_authorized" ], [ response.status, response.parsed_body["error"] ]
+    assert_equal [ 422, "not_authorized" ], [ response.status, response.parsed_body["code"] ]
 
     assert_equal [ 0, "approved" ], [ Integration.count, pairing.reload.state ]
   end

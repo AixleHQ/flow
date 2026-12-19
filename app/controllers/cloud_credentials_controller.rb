@@ -13,6 +13,8 @@
 # Failures are logged here on purpose. The helper's own stderr is discarded by every
 # SDK, so this log is the only place a broken connection is visible.
 class CloudCredentialsController < ActionController::API
+  include ApiErrorRendering
+
   # Set by `aixle-aws-creds --role <name>`: an AWS OIDC role of the session's step rather
   # than the company's Bedrock connection. A header and not a path, because the runner's
   # callback proxy forwards this route with no path below it.
@@ -23,6 +25,14 @@ class CloudCredentialsController < ActionController::API
   # none for the signed assertion itself (docs/design/cloud-access-integration.md §4.2).
   AZURE_ROLE_HEADER = "X-Aixle-Azure-Role"
   AZURE_RESOURCE_HEADER = "X-Aixle-Azure-Resource"
+
+  # What the container is told when the provider's own message stays in the log.
+  MESSAGES = {
+    "not_connected" => "No cloud account is connected.",
+    "not_entitled" => "This step does not have that role.",
+    "provider_error" => "The cloud provider did not issue credentials.",
+    "reauthorization_required" => "The cloud connection must be signed in again."
+  }.freeze
 
   def create
     session = TerminalSession.find_by(id: request.headers["X-Session-Id"])
@@ -99,7 +109,7 @@ class CloudCredentialsController < ActionController::API
   end
 
   def unauthorized
-    render json: { error: "unauthorized" }, status: :unauthorized
+    render_api_error(:unauthorized, "unauthenticated", "The session or its key is not valid.")
   end
 
   def withhold_from_auth_session?(session)
@@ -115,7 +125,7 @@ class CloudCredentialsController < ActionController::API
   def withhold_preexisting(session)
     request_cloud_connect(session)
     Rails.logger.info("[CloudCredentials] session=#{session.id} withheld: pre-existing connection in an auth session")
-    render json: { error: "not_connected" }, status: :conflict
+    render_api_error(:conflict, "not_connected", MESSAGES.fetch("not_connected"))
   end
 
   # Saved through the model on purpose: its broadcasts_to is what wakes the browser. Set
@@ -133,6 +143,6 @@ class CloudCredentialsController < ActionController::API
     Rails.logger.error(
       "[CloudCredentials] session=#{session&.id} #{code}: #{error.class.name.demodulize} #{error.message}"
     )
-    render json: { error: code, message: message }.compact, status: status
+    render_api_error(status, code, message || MESSAGES.fetch(code, "AWS did not issue credentials for this role."))
   end
 end

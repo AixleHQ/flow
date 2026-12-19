@@ -101,7 +101,7 @@ class Web::Company::Projects::AzureDevopsFederatedTest < ActionDispatch::Integra
          params: { organization: "contoso", client_id: @client_id }, as: :json
 
     assert_response :unprocessable_content
-    assert_equal "federation_rejected", response.parsed_body["error"]
+    assert_equal "federation_rejected", response.parsed_body["code"]
     assert_match(/subject/, response.parsed_body["message"])
   end
 

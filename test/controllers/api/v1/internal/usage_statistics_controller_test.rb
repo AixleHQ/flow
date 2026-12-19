@@ -48,7 +48,7 @@ module Api
 
           assert_response :bad_request
           json = response.parsed_body
-          assert_equal "Invalid JSON", json["error"]
+          assert_equal "Invalid JSON", json["message"]
         end
 
         test "#create returns not_found when service returns not_found" do
@@ -77,7 +77,7 @@ module Api
 
           assert_response :internal_server_error
           json = response.parsed_body
-          assert json["error"].present?
+          assert json["message"].present?
         end
 
         test "#create passes raw body to service" do

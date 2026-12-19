@@ -64,7 +64,7 @@ describe('BitbucketAppConnect', () => {
     const user = userEvent.setup();
     answerFetch({
       [`POST ${BASE}/bitbucket_attach`]: jsonResponse(
-        { error: 'permission_denied', message: 'Bitbucket denied this operation' },
+        { code: 'permission_denied', message: 'Bitbucket denied this operation' },
         422,
       ),
     });

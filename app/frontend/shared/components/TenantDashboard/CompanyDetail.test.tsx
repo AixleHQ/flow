@@ -172,7 +172,7 @@ describe('CompanyDetail', () => {
   });
 
   it('says so when the breakdown cannot be loaded', async () => {
-    const { dialog } = await openAcme(jsonResponse({ error: 'boom' }, 500));
+    const { dialog } = await openAcme(jsonResponse({}, 500));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent('could not be loaded');
   });

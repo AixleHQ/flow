@@ -14,7 +14,7 @@ module Api
               )
               head :no_content
             rescue TaskBudgets::Invalid => e
-              render json: { errors: [ e.message ] }, status: :unprocessable_entity
+              render_api_error(:unprocessable_content, "invalid_budget", e.message)
             end
           end
         end

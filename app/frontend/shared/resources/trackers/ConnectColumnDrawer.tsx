@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import type { ProjectTracker } from '@/types/generated';
 
+import { errorMessage } from 'shared/lib/apiError';
 import { apiFetch } from 'shared/lib/apiFetch';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { COPY_ATTACHMENTS_HINT, COPY_ATTACHMENTS_LABEL } from 'shared/resources/triggers/trackerTrigger';
@@ -93,7 +94,7 @@ export const ConnectColumnDrawer = ({ projectId, tracker, workflows, boardColumn
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setError((data.errors ?? ['Failed to connect the column']).join(', '));
+        setError(errorMessage(data) ?? 'Failed to connect the column');
         return;
       }
       notifications.show({ message: 'Column connected', color: 'green' });

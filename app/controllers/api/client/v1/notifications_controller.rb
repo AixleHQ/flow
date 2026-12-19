@@ -52,10 +52,10 @@ module Api
           read = flag(:read)
           archived = flag(:archived)
           if read.nil? && archived.nil?
-            return render_error(:unprocessable_entity, "nothing_to_change", "Send `read`, `archived` or both")
+            return render_error(:unprocessable_content, "nothing_to_change", "Send `read`, `archived` or both")
           end
           if archived == false
-            return render_error(:unprocessable_entity, "cannot_unarchive", "An archived item cannot be brought back")
+            return render_error(:unprocessable_content, "cannot_unarchive", "An archived item cannot be brought back")
           end
 
           notification.update!(changes_for(notification, read: read, archived: archived))

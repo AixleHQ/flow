@@ -1718,7 +1718,7 @@ describe('IntegrationsContent', () => {
     it('shows the server message in the form when the stored token’s template lookup fails', async () => {
       answerFetch({
         'GET /projects/42/integrations/9/coder_template_list': jsonResponse(
-          { error: 'unreachable', message: 'Coder at coder.aixle.dev could not be reached.' },
+          { code: 'unreachable', message: 'Coder at coder.aixle.dev could not be reached.' },
           422,
         ),
       });

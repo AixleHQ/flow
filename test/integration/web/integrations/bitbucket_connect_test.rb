@@ -104,6 +104,6 @@ class Web::Integrations::BitbucketConnectTest < ActionDispatch::IntegrationTest
     post integrations_bitbucket_connect_path, params: pairing_params.merge(project_id: @project.id), as: :json
 
     assert_response :unprocessable_content
-    assert_equal "bound_elsewhere", response.parsed_body["error"]
+    assert_equal "bound_elsewhere", response.parsed_body["code"]
   end
 end

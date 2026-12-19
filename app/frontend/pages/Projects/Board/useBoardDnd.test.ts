@@ -289,7 +289,7 @@ describe('useBoardDnd', () => {
   // fetch resolves for a refusal too; a 403/422 must not leave the card where it was dropped.
   it("puts the card back and shows the server's reason when the move is refused", async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ error: 'Task has an active agent run' }), {
+      new Response(JSON.stringify({ code: 'validation_failed', message: 'Task has an active agent run' }), {
         status: 422,
         headers: { 'Content-Type': 'application/json' },
       }),
@@ -350,7 +350,7 @@ describe('useBoardDnd', () => {
 
   it('restores the column order when the server refuses the reorder', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ error: 'You cannot change this board' }), {
+      new Response(JSON.stringify({ code: 'not_authorized', message: 'You cannot change this board' }), {
         status: 403,
         headers: { 'Content-Type': 'application/json' },
       }),

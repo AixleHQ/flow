@@ -52,7 +52,7 @@ therefore accepts every call it accepted before boards could be several.
 
 The refusals and their texts are `Boards::Error` subclasses in
 `app/services/boards.rb`. Personal MCP tools and in-session tools return the
-message unchanged; REST returns `{ error, code }` with 422, or 409 for a board
+message unchanged; REST returns `{ code, message }` with 422, or 409 for a board
 changed since it was loaded.
 
 An agent creating a task in a session always names the column (`column_name`

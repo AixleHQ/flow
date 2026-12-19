@@ -120,7 +120,7 @@ class AzureGitCredentialsTest < ActionDispatch::IntegrationTest
     post PATH, params: { repository_id: other_repository.id }, headers: headers
 
     assert_response :forbidden
-    assert_equal "not_authorized", response.parsed_body["error"]
+    assert_equal "not_authorized", response.parsed_body["code"]
   end
 
   test "refuses a repository belonging to another project" do
@@ -174,7 +174,7 @@ class AzureGitCredentialsTest < ActionDispatch::IntegrationTest
     post PATH, params: { repository_id: @repository.id }, headers: headers
 
     assert_response :service_unavailable
-    assert_equal "credential_action_required", response.parsed_body["error"]
+    assert_equal "credential_action_required", response.parsed_body["code"]
   end
 
   private

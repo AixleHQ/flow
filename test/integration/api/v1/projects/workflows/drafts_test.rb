@@ -28,7 +28,7 @@ class Api::V1::Projects::Workflows::DraftsTest < ActionDispatch::IntegrationTest
 
     post api_v1_project_workflow_draft_path(@project, @workflow), params: { aggregate: { name: "Release", steps: [] } }, as: :json
     assert_response :unprocessable_entity
-    assert_match(/already has a draft/, response.parsed_body["errors"].first)
+    assert_match(/already has a draft/, response.parsed_body["message"])
   end
 
   test "the page it links to is under the project's company, not the one the session opened last" do
@@ -71,7 +71,8 @@ class Api::V1::Projects::Workflows::DraftsTest < ActionDispatch::IntegrationTest
     post apply_api_v1_project_workflow_draft_path(@project, @workflow), as: :json
 
     assert_response :conflict
-    assert_equal [ 1, 2 ], response.parsed_body.values_at("baseVersionNumber", "liveVersionNumber")
+    assert_equal "live_changed", response.parsed_body["code"]
+    assert_equal [ 1, 2 ], response.parsed_body["details"].values_at("baseVersionNumber", "liveVersionNumber")
     assert_equal "Build (hotfix)", @build.reload.name
 
     post apply_api_v1_project_workflow_draft_path(@project, @workflow), params: { overwrite: true }, as: :json

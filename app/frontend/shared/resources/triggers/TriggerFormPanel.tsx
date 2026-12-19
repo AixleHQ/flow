@@ -18,6 +18,7 @@ import { IconCheck, IconCopy, IconLock, IconPlus, IconUser, IconUsers, IconX } f
 import cronstrue from 'cronstrue';
 import { useCallback, useState } from 'react';
 
+import { errorMessage } from 'shared/lib/apiError';
 import { apiFetch } from 'shared/lib/apiFetch';
 import { TIMEZONE_OPTIONS } from 'shared/lib/timezones';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
@@ -387,7 +388,7 @@ export function TriggerFormPanel({
       }
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setError((data.errors ?? ['Failed to save trigger']).join(', '));
+        setError(errorMessage(data) ?? 'Failed to save trigger');
         return;
       }
       if (!isEdit && kind === 'webhook') {

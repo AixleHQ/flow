@@ -16,7 +16,7 @@ module Api
                                     base_version: params[:base_version])
             render json: WorkflowResource.new(workflow).to_h
           else
-            render json: { errors: workflow.errors.full_messages }, status: :unprocessable_entity
+            render_record_errors(workflow)
           end
         end
 
@@ -24,7 +24,7 @@ module Api
           workflow = current_project.workflows.active.find(params[:id])
 
           if workflow.has_active_runs?
-            render json: { error: "Cannot delete workflow with active runs" }, status: :unprocessable_entity
+            render_api_error(:unprocessable_content, "workflow_has_active_runs", "Cannot delete workflow with active runs")
             return
           end
 

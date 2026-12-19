@@ -58,17 +58,15 @@ module Api
           render json: connection_state
         end
 
-        # Deliberately 200 even when the connection is broken: a failed probe is a
-        # successful diagnosis, and the payload carries the provider's own wording.
+        # A failed check carries the provider's own wording in `message`. 422, not 502: AWS
+        # answered, and what it refused is this profile's connection or model access.
         def health
           result = CloudAuth::AwsHealthCheck.new(user: current_user, company: current_company).call
-          render json: {
-            ok: result.ok?,
-            stage: result.stage,
-            model_id: result.model_id,
-            error_code: result.error_code,
-            error_message: result.error_message
-          }
+          return render json: { modelId: result.model_id } if result.ok?
+
+          render_api_error(result.stage == :not_connected ? :conflict : :unprocessable_content,
+                           result.error_code, result.error_message.presence || "AWS refused the request.",
+                           details: { stage: result.stage, modelId: result.model_id }.compact)
         end
 
         def destroy
@@ -124,20 +122,18 @@ module Api
         end
 
         def missing(key)
-          render json: { error: "missing_parameter", message: "#{key} is required" },
-                 status: :unprocessable_entity
+          render_api_error(:bad_request, "missing_parameter", "#{key} is required")
         end
 
         # A connection is billed to a company, so a caller acting for none (a super admin
         # with no membership) has nowhere to put one.
         def no_company
-          render json: { error: "no_company", message: "no active company for this user" },
-                 status: :unprocessable_entity
+          render_api_error(:unprocessable_content, "no_company", "no active company for this user")
         end
 
         def render_cloud_auth_error(error)
-          render json: { error: error.class.name.demodulize.underscore, message: error.message },
-                 status: cloud_auth_status(error)
+          code = error.class.name.demodulize.underscore
+          render_api_error(cloud_auth_status(error), code, error.message)
         end
 
         # A dead authorization is not the caller's fault and is not retryable with the
@@ -146,7 +142,7 @@ module Api
           case error
           when CloudAuth::DeniedError then :forbidden
           when CloudAuth::ExpiredError, CloudAuth::InvalidRegistrationError then :gone
-          else :unprocessable_entity
+          else :unprocessable_content
           end
         end
       end

@@ -83,7 +83,7 @@ class CloudCredentialsTest < ActionDispatch::IntegrationTest
     post PATH, headers: headers
 
     assert_response :conflict
-    assert_equal "not_connected", JSON.parse(response.body)["error"]
+    assert_equal "not_connected", JSON.parse(response.body)["code"]
   end
 
   # == an auth session starts with nothing connected ==
@@ -131,7 +131,7 @@ class CloudCredentialsTest < ActionDispatch::IntegrationTest
     post PATH, headers: headers
 
     assert_response :conflict
-    assert_equal "not_connected", JSON.parse(response.body)["error"]
+    assert_equal "not_connected", JSON.parse(response.body)["code"]
   end
 
   # The helper only runs because something asked for AWS credentials; inside an auth
@@ -170,7 +170,7 @@ class CloudCredentialsTest < ActionDispatch::IntegrationTest
     post PATH, headers: headers
 
     assert_response :unauthorized
-    assert_equal "reauthorization_required", JSON.parse(response.body)["error"]
+    assert_equal "reauthorization_required", JSON.parse(response.body)["code"]
   end
 
   test "reports a bearer-token connection as not vendable" do

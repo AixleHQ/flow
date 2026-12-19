@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 
+import { errorMessage } from 'shared/lib/apiError';
 import { apiFetch } from 'shared/lib/apiFetch';
 
 export interface BulkResult {
@@ -9,14 +10,9 @@ export interface BulkResult {
   skipped: Array<{ id: number; reason: string }>;
 }
 
-interface ErrorBody {
-  error?: string;
-}
-
 async function parseError(res: Response, fallback: string): Promise<string> {
   try {
-    const body = (await res.json()) as ErrorBody;
-    return body.error ?? fallback;
+    return errorMessage(await res.json()) ?? fallback;
   } catch {
     return fallback;
   }

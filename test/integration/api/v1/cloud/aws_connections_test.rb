@@ -76,11 +76,11 @@ module Api
 
         test "create requires a start url and an identity center region" do
           post api_v1_cloud_aws_connection_path, params: { sso_region: "us-west-2" }
-          assert_response :unprocessable_entity
-          assert_equal "missing_parameter", response.parsed_body["error"]
+          assert_response :bad_request
+          assert_equal "missing_parameter", response.parsed_body["code"]
 
           post api_v1_cloud_aws_connection_path, params: { start_url: START_URL }
-          assert_response :unprocessable_entity
+          assert_response :bad_request
         end
 
         # The verification URL is passed through verbatim — never constructed. The
@@ -124,7 +124,7 @@ module Api
         test "poll requires a handle" do
           post poll_api_v1_cloud_aws_connection_path
 
-          assert_response :unprocessable_entity
+          assert_response :bad_request
         end
 
         # == complete ==
@@ -162,23 +162,21 @@ module Api
           post complete_api_v1_cloud_aws_connection_path,
                params: { handle: handle, account_id: "111122223333", role_name: "BedrockUser" }
 
-          assert_response :unprocessable_entity
+          assert_response :bad_request
         end
 
         # == health ==
 
-        test "health reports not_connected for a user with no connection" do
+        test "health answers conflict for a user with no connection" do
           post health_api_v1_cloud_aws_connection_path
 
-          assert_response :success
+          assert_response :conflict
           body = response.parsed_body
-          refute body["ok"]
-          assert_equal "not_connected", body["stage"]
+          assert_equal "not_connected", body["code"]
+          assert_equal "not_connected", body.dig("details", "stage")
         end
 
-        # A failed probe is a successful diagnosis — the caller gets 200 and the reason,
-        # not an error status it has to interpret.
-        test "health answers 200 with the provider message when the probe fails" do
+        test "health answers unprocessable with the provider message when the probe fails" do
           check = mock("health_check")
           check.stubs(:call).returns(CloudAuth::AwsHealthCheck::Result.new(
                                       ok: false, stage: :invoke, model_id: "m",
@@ -189,11 +187,9 @@ module Api
 
           post health_api_v1_cloud_aws_connection_path
 
-          assert_response :success
-          body = response.parsed_body
-          refute body["ok"]
-          assert_equal "invoke", body["stage"]
-          assert_equal "not authorized to perform bedrock:InvokeModel", body["error_message"]
+          assert_response :unprocessable_content
+          assert_equal({ "code" => "AccessDeniedException", "message" => "not authorized to perform bedrock:InvokeModel",
+                         "details" => { "stage" => "invoke", "modelId" => "m" } }, response.parsed_body)
         end
 
         test "a viewer may not spend a token probing" do

@@ -8,7 +8,7 @@ module Api
           class WorkflowBindingsController < Board::ApplicationController
             def show
               binding = current_column.column_workflow_binding
-              return head(:not_found) unless binding
+              return record_not_found unless binding
 
               render json: ColumnWorkflowBindingResource.new(binding).to_h
             end
@@ -25,7 +25,7 @@ module Api
 
             def update
               binding = current_column.column_workflow_binding
-              return head(:not_found) unless binding
+              return record_not_found unless binding
 
               binding.update!(binding_params)
               render json: ColumnWorkflowBindingResource.new(binding).to_h
@@ -33,7 +33,7 @@ module Api
 
             def destroy
               binding = current_column.column_workflow_binding
-              return head(:not_found) unless binding
+              return record_not_found unless binding
 
               binding.destroy!
               head :no_content

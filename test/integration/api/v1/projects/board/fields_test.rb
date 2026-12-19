@@ -31,7 +31,7 @@ class Api::V1::Projects::Board::FieldsTest < ActionDispatch::IntegrationTest
 
     patch api_v1_project_task_path(@project, task_id), params: { boardTask: { fields: { "stage" => "launch" } } }, as: :json
     assert_response :unprocessable_entity
-    assert_equal [ "Stage (stage) must be one of: pilot, live" ], response.parsed_body["errors"]
+    assert_equal "Stage (stage) must be one of: pilot, live", response.parsed_body["message"]
 
     patch api_v1_project_field_path(@project, stage["id"]), params: { boardField: { key: "phase" } }, as: :json
     assert_response :unprocessable_entity
@@ -50,6 +50,6 @@ class Api::V1::Projects::Board::FieldsTest < ActionDispatch::IntegrationTest
          params: { boardField: { key: "Start Date", label: "Start", fieldType: "datetime" } }, as: :json
 
     assert_response :unprocessable_entity
-    assert_equal 2, response.parsed_body["errors"].size
+    assert_equal %w[fieldType key], response.parsed_body.dig("details", "fields").keys.sort
   end
 end

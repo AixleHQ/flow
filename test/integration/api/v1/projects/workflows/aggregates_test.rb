@@ -77,13 +77,13 @@ class Api::V1::Projects::Workflows::AggregatesTest < ActionDispatch::Integration
       save([ { id: @build.id, name: "Build", runner_id: runner.id } ])
     end
     assert_response :unprocessable_entity
-    assert_match(/Build: External runners are not enabled/, response.parsed_body["errors"].to_sentence)
+    assert_match(/Build: External runners are not enabled/, response.parsed_body["message"])
 
     with_feature(:external_runners, true, company: @company) do
       save([ { id: @build.id, name: "Build", runner_id: create(:runner).id } ])
     end
     assert_response :unprocessable_entity
-    assert_match(/is not available to project/, response.parsed_body["errors"].to_sentence)
+    assert_match(/is not available to project/, response.parsed_body["message"])
     assert_nil @build.reload.runner_id
   end
 
@@ -133,7 +133,7 @@ class Api::V1::Projects::Workflows::AggregatesTest < ActionDispatch::Integration
            { id: @test.id, name: "Test", depends_on_step_ids: [ @build.id ] } ])
 
     assert_response :unprocessable_entity
-    assert_match(/Reasoning effort medium is not available for gemini_cli/, response.parsed_body["error"])
+    assert_match(/Reasoning effort medium is not available for gemini_cli/, response.parsed_body["message"])
     assert_nil @build.reload.required_agent_runtime
   ensure
     Bullet.enable = true
@@ -161,7 +161,7 @@ class Api::V1::Projects::Workflows::AggregatesTest < ActionDispatch::Integration
     save([ { id: @test.id, name: "Test", depends_on_step_ids: [ @build.id ] } ])
 
     assert_response :unprocessable_entity
-    assert_match(/depends on a step that is not in the workflow/, response.parsed_body["errors"].first)
+    assert_match(/depends on a step that is not in the workflow/, response.parsed_body["message"])
     assert_not @build.reload.deleted?
   end
 

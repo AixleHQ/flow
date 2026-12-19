@@ -298,7 +298,7 @@ describe('SessionChat', () => {
     it('keeps the message and says why when the agent could not take it', async () => {
       live([entries[0], entries[5]], {
         [`POST ${MESSAGE}`]: jsonResponse(
-          { error: 'The agent is still working. Wait for its answer, or stop it.', reason: 'busy' },
+          { code: 'chat_busy', message: 'The agent is still working. Wait for its answer, or stop it.' },
           409,
         ),
       });

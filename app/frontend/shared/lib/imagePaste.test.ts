@@ -35,6 +35,16 @@ describe('uploadImage', () => {
   });
 
   it("surfaces the container's refusal", async () => {
+    answerFetch({
+      [`POST ${UPLOAD_URL}`]: jsonResponse({ code: 'too_large', message: 'Images are limited to 10.0 MB' }, 413),
+    });
+
+    await expect(uploadImage(UPLOAD_URL, new File(['x'], 'a.png', { type: 'image/png' }))).rejects.toThrow(
+      'Images are limited to 10.0 MB',
+    );
+  });
+
+  it('surfaces the refusal of a container started from an older image', async () => {
     answerFetch({ [`POST ${UPLOAD_URL}`]: jsonResponse({ error: 'Images are limited to 10.0 MB' }, 413) });
 
     await expect(uploadImage(UPLOAD_URL, new File(['x'], 'a.png', { type: 'image/png' }))).rejects.toThrow(

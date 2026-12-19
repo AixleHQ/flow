@@ -57,7 +57,7 @@ class Web::Company::Projects::JiraIntegrationsTest < ActionDispatch::Integration
          params: { site_url: "acme.atlassian.net", client_id: "sa", client_secret: "wrong" }, as: :json
 
     assert_response :unprocessable_content
-    assert_equal "not_authorized", response.parsed_body["error"]
+    assert_equal "not_authorized", response.parsed_body["code"]
     assert_equal 0, Integration.where(project: @project).count
   end
 

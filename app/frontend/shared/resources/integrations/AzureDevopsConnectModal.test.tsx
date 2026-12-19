@@ -159,7 +159,7 @@ describe('AzureDevopsConnectModal', () => {
 
   it('reports a verification failure without creating anything', async () => {
     const user = userEvent.setup();
-    mockFetch(() => ({ ok: false, payload: { error: 'not_authorized', message: 'That token cannot administer it' } }));
+    mockFetch(() => ({ ok: false, payload: { code: 'not_authorized', message: 'That token cannot administer it' } }));
     renderModal();
     await choosePat(user);
 
@@ -178,7 +178,7 @@ describe('AzureDevopsConnectModal', () => {
     mockFetch(() => ({
       ok: false,
       payload: {
-        error: 'not_authorized',
+        code: 'not_authorized',
         message: 'The client application is missing a service principal in the tenant',
       },
     }));

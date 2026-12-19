@@ -13,6 +13,7 @@ require:
   - ./.rubocop/cops/configuration/no_env_in_app.rb
   - ./.rubocop/cops/tenant/scoped_tool_lookup.rb
   - ./.rubocop/cops/database/board_task_number_bypass.rb
+  - ./.rubocop/cops/api/error_body_shape.rb
 
 AllCops:
   NewCops: enable
@@ -69,6 +70,18 @@ Database/BoardTaskNumberBypass:
   Include:
     - "app/**/*"
     - "lib/**/*"
+
+# A JSON error is { code, message, details? } ("Errors" in docs/reference/api.md). Excluded
+# are the endpoints whose clients parse another shape: JSON-RPC on /mcp, OAuth on the MCP
+# authorization server, and the runner gateway and client API, read by released runners and apps.
+Api/ErrorBodyShape:
+  Include:
+    - "app/controllers/**/*"
+  Exclude:
+    - "app/controllers/mcp_controller.rb"
+    - "app/controllers/mcp_auth/**/*"
+    - "app/controllers/runner_gateway/**/*"
+    - "app/controllers/api/client/**/*"
 
 # Doctrine R6: no `any_instance` in new tests. The Exclude list below is the
 # pre-doctrine offender set, frozen on 2026-07-02 — it only ever shrinks.

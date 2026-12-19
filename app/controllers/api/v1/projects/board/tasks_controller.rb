@@ -6,7 +6,7 @@ module Api
       module Board
         class TasksController < Board::ApplicationController
           rescue_from BoardFields::Filter::Invalid do |e|
-            render json: { error: e.message }, status: :unprocessable_entity
+            render_api_error(:unprocessable_content, "invalid_filter", e.message)
           end
 
           # @summary List board tasks, filtered and paginated
@@ -46,7 +46,7 @@ module Api
             if task.persisted?
               render json: task_json(task), status: :created
             else
-              render json: { errors: task.errors.full_messages }, status: :unprocessable_entity
+              render_record_errors(task)
             end
           end
 
@@ -56,7 +56,7 @@ module Api
             if task.errors.empty?
               render json: task_json(task)
             else
-              render json: { errors: task.errors.full_messages }, status: :unprocessable_entity
+              render_record_errors(task)
             end
           end
 
@@ -92,18 +92,18 @@ module Api
           def bulk_actions
             action_type = params[:action_type]
             unless action_type.present?
-              render json: { errors: [ "action_type is required" ] }, status: :bad_request and return
+              render_api_error(:bad_request, "missing_parameter", "action_type is required") and return
             end
 
             action = action_type.to_sym
 
             unless TaskService::BULK_ACTIONS.include?(action)
-              render json: { errors: [ "Unknown action" ] }, status: :bad_request and return
+              render_api_error(:bad_request, "unknown_action", "Unknown action") and return
             end
 
             task_ids = Array(params[:task_ids]).map(&:to_i)
             if task_ids.empty?
-              render json: { errors: [ "task_ids is required" ] }, status: :bad_request and return
+              render_api_error(:bad_request, "missing_parameter", "task_ids is required") and return
             end
 
             tasks = current_project.board_tasks.where(id: task_ids)
@@ -112,11 +112,11 @@ module Api
             when :move_to_column
               col_id = params[:column_id]
               unless col_id.present?
-                render json: { errors: [ "column_id is required" ] }, status: :bad_request and return
+                render_api_error(:bad_request, "missing_parameter", "column_id is required") and return
               end
               col = current_project.board_columns.find_by(id: col_id)
               unless col
-                render json: { errors: [ "Column not found" ] }, status: :not_found and return
+                render_api_error(:not_found, "not_found", "Column not found") and return
               end
               col
             end
@@ -148,7 +148,7 @@ module Api
             result = TaskService.trigger_workflow(task: task, binding: binding, actor: current_user, **pick)
 
             if result.is_a?(Hash) && result[:error]
-              render json: { errors: [ result[:error] ] }, status: :unprocessable_entity
+              render_api_error(:unprocessable_content, "workflow_not_started", result[:error])
             else
               render json: WorkflowRunResource.new(result, params: { viewer: current_user }).to_h
             end

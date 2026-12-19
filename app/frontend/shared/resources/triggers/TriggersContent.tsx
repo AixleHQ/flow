@@ -4,6 +4,7 @@ import { notifications } from '@mantine/notifications';
 import { IconBolt, IconInfoCircle, IconPlus } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { errorMessage } from 'shared/lib/apiError';
 import { apiFetch } from 'shared/lib/apiFetch';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
 import {
@@ -157,7 +158,7 @@ export function TriggersContent({
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      notifications.show({ message: (data.errors ?? ['Failed to update the trigger']).join(', '), color: 'red' });
+      notifications.show({ message: errorMessage(data) ?? 'Failed to update the trigger', color: 'red' });
       return;
     }
     setTriggers((prev) => prev.map((x) => (x.id === t.id && x.kind === t.kind ? { ...x, enabled } : x)));

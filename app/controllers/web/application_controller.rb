@@ -3,6 +3,7 @@
 class Web::ApplicationController < ApplicationController
   include AuthConcern
   include PaginationConcern
+  include ApiErrorRendering
 
   wrap_parameters false
 

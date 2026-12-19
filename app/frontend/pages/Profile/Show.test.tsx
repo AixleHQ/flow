@@ -1015,13 +1015,13 @@ describe('Profile/Show', () => {
   // Claude Code hides Bedrock errors, so a broken connection otherwise presents as an
   // agent that never answers. The profile is where the user finds out why.
 
-  const stubAwsFetch = (state: object, health?: object) =>
+  const stubAwsFetch = (state: object, health?: object, healthStatus = 200) =>
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      const json = (body: object) =>
-        new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      const json = (body: object, status = 200) =>
+        new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-      if (url.includes('/cloud/aws_connection/health')) return json(health ?? {});
+      if (url.includes('/cloud/aws_connection/health')) return json(health ?? {}, healthStatus);
       if (url.includes('/cloud/aws_connection')) return json(state);
       return json({});
     });
@@ -1069,11 +1069,11 @@ describe('Profile/Show', () => {
     stubAwsFetch(
       { connected: true, reason: null },
       {
-        ok: false,
-        stage: 'invoke',
-        error_code: 'AccessDeniedException',
-        error_message: 'not authorized to perform bedrock:InvokeModel',
+        code: 'AccessDeniedException',
+        message: 'not authorized to perform bedrock:InvokeModel',
+        details: { stage: 'invoke', modelId: 'm' },
       },
+      422,
     );
     const profile = buildProfile({ configuredAgents: [], agentCredentials: [] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
@@ -1084,12 +1084,12 @@ describe('Profile/Show', () => {
   });
 
   it('reports a reachable connection with the model it probed', async () => {
-    stubAwsFetch({ connected: true, reason: null }, { ok: true, model_id: 'us.anthropic.claude-sonnet-4-6' });
+    stubAwsFetch({ connected: true, reason: null }, { modelId: 'us.anthropic.claude-sonnet-4-6' });
     const profile = buildProfile({ configuredAgents: [], agentCredentials: [] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Test' }));
 
-    expect(await screen.findByText(/AWS Bedrock reachable/i)).toBeInTheDocument();
+    expect(await screen.findByText('AWS Bedrock reachable (us.anthropic.claude-sonnet-4-6)')).toBeInTheDocument();
   });
 });

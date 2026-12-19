@@ -13,6 +13,7 @@ import {
 } from '@tabler/icons-react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { errorMessage } from 'shared/lib/apiError';
 import { apiFetch } from 'shared/lib/apiFetch';
 import type { TrackerOption } from 'shared/resources/triggers/trackerTrigger';
 import { TriggerCards } from 'shared/resources/triggers/TriggerCards';
@@ -125,7 +126,7 @@ export function TriggersTab({
         });
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
-          notifications.show({ message: (data.errors ?? ['Failed to update the trigger']).join(', '), color: 'red' });
+          notifications.show({ message: errorMessage(data) ?? 'Failed to update the trigger', color: 'red' });
           return;
         }
         setTriggers((prev) => prev.map((x) => (x.id === t.id && x.kind === t.kind ? { ...x, enabled } : x)));
