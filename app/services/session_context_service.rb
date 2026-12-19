@@ -845,6 +845,10 @@ class SessionContextService
   end
 
   def resolve_server_secrets(server, effective_items, delivered: nil)
+    if MCP::ToolLimit.limited?(session, server) && !MCP::ToolLimit.limitable?(server)
+      Rails.logger.warn("[SessionContext] MCPServer #{server.id} has a tool limit but is not on http; left out")
+      return nil
+    end
     return proxied_server(server) if server.proxied?
 
     if MCP::ToolLimit.limited?(session, server)

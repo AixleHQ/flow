@@ -205,6 +205,23 @@ class SessionContextServiceTest < ActiveSupport::TestCase
     assert_not_includes result.values.join, "Bearer secret"
   end
 
+  test "generate_mcp_config leaves out a limited server off http, even with the MCP proxy" do
+    Settings.mcp.stubs(:proxy_url).returns("http://mcp-proxy:8080/mcp/proxy")
+    limited = create(:mcp_server, :custom, name: "tracker", url: "https://tracker.example.com/sse",
+                     transport: "sse", scope: @project, headers: {})
+    open = create(:mcp_server, :custom, name: "context7", url: "https://context7.com/mcp",
+                  transport: "http", scope: @project, headers: {})
+    session = create(:terminal_session, user: @user, project: @project, agent_type: "cursor_cli",
+                                        mcp_tool_limits: { limited.id => %w[search_issues] })
+    session.mcp_servers << limited << open
+
+    result = context_service(session).generate_mcp_config
+
+    servers = JSON.parse(result["/workspace/.cursor/mcp.json"])["mcpServers"]
+    assert_not servers.key?("tracker")
+    assert servers.key?("context7")
+  end
+
   test "generate_mcp_config generates Gemini CLI format" do
     server = create(:mcp_server, :custom, name: "tavily", url: "https://tavily.com/mcp",
                     transport: "sse", scope: @project, headers: {})

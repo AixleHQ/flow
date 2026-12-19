@@ -370,6 +370,9 @@ else: the agent can then read it, and use it to reach the server around the limi
   inside the agent's container, next to its credential, so Flow cannot limit
   it: host it as a remote server instead. A legacy `sse` server takes none
   either. The row of such a server says it can't be limited.
+- A server that had a limit and has moved off `http` since is left out of the
+  step's sessions, so agents don't get it at all. Its row says so: remove the
+  limit, or move the server back to `http`.
 - Limits stay with the step: saving a server list keeps the limit of every
   server that stays on it, and duplicates, drafts, reverts and templates carry
   them.

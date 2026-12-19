@@ -203,7 +203,11 @@ streams, so a slow tool no longer slows Flow's own MCP endpoint (§8, point 6).
 - **The legacy SSE transport** passes too. The proxy rewrites the stream's `endpoint` event to its
   own `<server id>/messages` address and refuses an endpoint on another origin, which would get the
   agent's session key. A limit is not offered on this transport: a refused call could not be
-  answered as a tool result there.
+  answered as a tool result there, and the rewritten address shows the agent the server's message
+  path and session id, which many such servers accept without the credential. A limit set while
+  the server was on http outlives a change of its transport, so such a server is left out of the
+  session (`SessionContextService`), and the proxy's authorization refuses it with a message that
+  says what a person does.
 - **The limit follows the session key, not the CLI.** An agent that calls the proxy from a script
   with the same key gets the same answers.
 - **The limit a session starts with is the one it keeps.** An edit applies from the next session.
@@ -258,7 +262,9 @@ different ways. Writing the reaction into the instructions makes it part of the 
   descriptions. A server moved to another address drops its list, and versions do not record it.
 - **A row per server.** Every server on the list has a row that says what it may call, with
   **Limit** or **Edit**. The row of a `stdio` or `sse` server says it can't be limited, with the
-  reason on its info button, instead of opening the picker.
+  reason on its info button, instead of opening the picker. If such a server still has a limit
+  from when it was on http, its row says agents don't get it, with **Remove limit** where the
+  limit was set, or the reason on its info button when the limit is the workflow's.
 - **Reaching the proxy on Kubernetes.** A session namespace denies traffic by default, and its
   internet egress leaves out the cluster's own addresses. The runtime adds the NetworkPolicy
   `runtime-allow-mcp-proxy-egress` (pods labelled `app: mcp-proxy` in the app's namespace, TCP
@@ -268,8 +274,8 @@ different ways. Writing the reaction into the instructions makes it part of the 
 - **Templates.** A template names a limit by server key, in a workflow's `base` and in each step
   (`mcp_tool_limits`, `config/templates/template.v1.json`). The validator refuses a limit on a
   server that is not on http (a `custom` server on `stdio` or `sse`, or a connector whose target
-  is not http), as the editor and the personal MCP server do; installed anyway, a limited stdio
-  server would be left out of the step's sessions instead of narrowed. The `flow-templates` repository keeps a copy of the schema for template
+  is not http), as the editor and the personal MCP server do; installed anyway, such a server
+  would be left out of the step's sessions instead of narrowed. The `flow-templates` repository keeps a copy of the schema for template
   authors; its pull requests are checked with Flow's own validator.
 
 ## 5. Record-level limits

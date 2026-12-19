@@ -20,6 +20,7 @@ governance, community health — carry none.
 ### Fixed
 
 - **Templates**: a template that limits the tools of a server not on http (`stdio`, `sse`) is refused, with the server and its transport, as the step editor and the personal MCP server refuse such a limit. It used to install, and a limited `stdio` server was then left out of the step's sessions.
+- **Workflows**: a server that had a tool limit and has since moved off http (to `sse` or `stdio`) is left out of the step's sessions, and its row in the step or the workflow's base resources says agents don't get it, with **Remove limit**. An `sse` server used to keep its limit, on a transport where the limit cannot hold.
 
 ## [2.3.0] - 2026-12-19
 
