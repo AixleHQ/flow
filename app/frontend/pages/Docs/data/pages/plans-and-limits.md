@@ -1,8 +1,8 @@
 # Plans & limits
 
 > **This page is about Aixle Flow hosted by us and paid for by card.** If your
-> company runs Flow on its own servers, nothing here applies — your operator sets
-> the limits and nobody is billed. If you bought Flow through AWS Marketplace,
+> company runs Flow on its own servers, nothing here applies — there are no worker
+> limits unless your operator sets one, and nobody is billed. If you bought Flow through AWS Marketplace,
 > hosted by us or installed in your own AWS account, see
 > [AWS Marketplace billing](/docs/aws-marketplace-billing) instead: AWS invoices
 > you, and there is no free trial or card. Where it is offered, **Pay via AWS

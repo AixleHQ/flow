@@ -11,11 +11,13 @@
 #                    invoices them. Their admin sets the capacity, and the
 #                    installation meters the whole of it to AWS.
 #
-# UNSET READS AS SAAS. The dangerous direction is a hosted installation whose
-# variable was forgotten: a company admin would grant themselves capacity we
-# invoice nobody for. The other direction only means a self-hosted operator sets
-# the number from the admin, which they already have. Development and test set
-# `self_hosted` explicitly in their own settings files.
+# UNSET READS AS SELF_HOSTED, so an installation someone runs for themselves
+# needs no setting. The dangerous direction is a hosted installation whose
+# variable went missing: every company unbounded, nobody invoiced. A hosted
+# installation configures Stripe and self-hosted ones do not, so the boot refuses
+# the two together (#stripe_without_saas?, config/initializers/required_env.rb).
+# A value that is set but not recognised still reads as saas: whoever set it
+# meant something other than the default.
 module Deployment
   SELF_HOSTED = "self_hosted"
   SAAS = "saas"
@@ -31,11 +33,11 @@ module Deployment
       raw = Settings.deployment&.mode.to_s.strip.downcase
       return raw if MODES.include?(raw)
 
-      if raw.present?
-        Rails.logger.error(
-          "[Deployment] DEPLOYMENT_MODE=#{raw.inspect} is not one of #{MODES.join(', ')}; reading as #{SAAS}"
-        )
-      end
+      return SELF_HOSTED if raw.empty?
+
+      Rails.logger.error(
+        "[Deployment] DEPLOYMENT_MODE=#{raw.inspect} is not one of #{MODES.join(', ')}; reading as #{SAAS}"
+      )
       SAAS
     end
 
@@ -63,6 +65,8 @@ module Deployment
     # Only a platform administrator may leave a company without a number, and
     # only where AWS is not the one counting.
     def bills_capacity? = !self_hosted?
+
+    def stripe_without_saas? = self_hosted? && Settings.stripe&.secret_key.present?
 
     def misconfigured?
       raw = Settings.deployment&.mode.to_s.strip

@@ -15,6 +15,8 @@ governance, community health — carry none.
 
 ### Changed
 
+- **Company settings**: a self-hosted installation has no worker limits: sessions start when they are asked for instead of four at a time per project. Company settings no longer show **Workers**, and project settings no longer show **Reserved workers**. `SESSION_PROJECT_CONCURRENCY_DEFAULT` still caps every project when an operator sets it.
+- `DEPLOYMENT_MODE` left unset now means `self_hosted` rather than `saas`. A hosted installation must set `DEPLOYMENT_MODE=saas`; one that sets `STRIPE_SECRET_KEY` without it refuses to boot.
 - Local setup: `make setup` no longer prints every SQL statement while it seeds the database, and it ends with where to sign in.
 - TRADEMARK.md no longer names the project's former codename.
 - `/api/v1` and the web app's other JSON requests answer an error with `code`, `message` and, when it carries data, `details`, instead of `error` or `errors`. "Errors" in the API reference lists the codes.

@@ -12,6 +12,10 @@ class SessionAdmissionPolicy < ApplicationRecord
   # Project is the only scope. A "User" scope used to hold project-less sessions,
   # which in practice meant agent logins; those are exempt from admission now
   # (SessionAdmissionService#enqueue!), so the scope governed nothing.
+  #
+  # The fallback applies where capacity is sold. A self-hosted installation has
+  # none: unset there, a project has no limit (nil), because nobody sells its
+  # workers and a cap of 4 only kept sessions waiting on a cluster with room.
   SCOPE_DEFAULTS = {
     "Project" => { setting: :project_default, variable: "SESSION_PROJECT_CONCURRENCY_DEFAULT", fallback: 4 }
   }.freeze
@@ -42,8 +46,9 @@ class SessionAdmissionPolicy < ApplicationRecord
 
   def self.scope_default(scope_type)
     config = SCOPE_DEFAULTS.fetch(scope_type)
+    fallback = config[:fallback] unless Deployment.self_hosted?
     raw = deployment_setting(config[:setting]).to_s.strip
-    return config[:fallback] if raw.empty?
+    return fallback if raw.empty?
     return raw.to_i if raw.match?(/\A[1-9]\d*\z/)
 
     # Never raise on the grant path: a typo in a ConfigMap must not wedge every
@@ -51,9 +56,9 @@ class SessionAdmissionPolicy < ApplicationRecord
     # operator sees it without anything having to raise.
     Rails.logger.error(
       "[SessionAdmission] #{config[:variable]}=#{raw.inspect} is not a positive integer; " \
-      "falling back to #{config[:fallback]}"
+      "falling back to #{fallback || 'no limit'}"
     )
-    config[:fallback]
+    fallback
   end
 
   def self.scope_defaults = SCOPE_DEFAULTS.keys.index_with { |type| scope_default(type) }
@@ -61,8 +66,8 @@ class SessionAdmissionPolicy < ApplicationRecord
   # How many sessions a project may run at once: its own maximum, else the
   # default. Where we host, the default is the company's workers, so a company
   # that buys more can use them all in one project. Elsewhere, and in a company
-  # without a limit, it is the deployment default, the only thing that stops one
-  # project from filling the cluster there.
+  # without a limit, it is the deployment default; nil, no limit, in a
+  # self-hosted installation that sets none.
   def self.project_cap(project_id, company_id = nil)
     own = SessionConcurrencyLimit.where(scope_type: "Project", scope_id: project_id).pick(:max_sessions)
     own || default_project_cap(company_id || Project.where(id: project_id).pick(:company_id))

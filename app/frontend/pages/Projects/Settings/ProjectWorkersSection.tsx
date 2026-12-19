@@ -46,7 +46,7 @@ export interface ProjectWorkersConcurrency {
   /** What the company may run; null when it has no limit. */
   effectiveLimit?: number | null;
   /** What the project runs at most when it has no Max at once of its own. */
-  defaultCap?: number;
+  defaultCap?: number | null;
 }
 
 function QueueOrderCard({ projectId, concurrency }: { projectId: number; concurrency: ProjectWorkersConcurrency }) {

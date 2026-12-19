@@ -5,7 +5,7 @@
 > in your own AWS account**, on your own cluster. AWS invoices you for either.
 > If you pay us by card, see [Plans & limits](/docs/plans-and-limits) instead. If
 > your company runs Flow on its own servers outside Marketplace, nothing is
-> metered at all and your operator sets the limits.
+> metered and there are no worker limits unless your operator sets one.
 
 ## Hosted by us, billed through AWS
 

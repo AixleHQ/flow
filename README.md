@@ -85,10 +85,9 @@ together from the same parts:
 - **Agent sessions.** On one host, sessions run as Docker containers through the Docker
   socket. A deployment that serves several companies sets `CONTAINER_RUNTIME=kubernetes`,
   which gives each project its own namespace.
-- **Configuration.** Set `DEPLOYMENT_MODE=self_hosted`. Left unset, an installation runs
-  as Aixle's hosted product: it asks every user to accept Aixle's terms, shows the
-  Billing and Workers pages, and only a platform admin can lift a company's worker
-  limit. [`.env.example`](.env.example) and the
+- **Configuration.** An installation is self-hosted unless `DEPLOYMENT_MODE` says
+  otherwise: no billing, no worker limits, no terms to accept.
+  [`.env.example`](.env.example) and the
   [configuration reference](docs/reference/configuration.md) cover every variable.
 
 The hosted version runs on Kubernetes, and its manifests are not in this repository. A
