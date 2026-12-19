@@ -414,8 +414,11 @@ git-hooks:
 # First-time setup: build images, install deps, prepare database, pull the agent images
 setup: ensure-env git-hooks
 	$(DOCKER_COMPOSE) build
-	$(DOCKER_COMPOSE) run --rm web echo "Setup complete"
+	$(DOCKER_COMPOSE) run --rm web echo "Database ready"
 	@make pull-agents || { echo "Pulling the agent images failed; building them instead."; make build-agents; }
+	@echo ""
+	@echo "Setup complete. Run 'make up', open http://localhost:4000 and sign in as admin@example.com"
+	@echo "with the ADMIN_PASSWORD from .env.development."
 
 # Start all services
 up: ensure-env

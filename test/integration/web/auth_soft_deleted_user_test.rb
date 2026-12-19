@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# Regression coverage for the soft-delete of users (Sentry PALAD-AI-RAILS-27):
+# Regression coverage for the soft-delete of users:
 # once an admin soft-deletes a user, that account must no longer be treated as
 # authenticated on an existing session. AuthConcern#current_user scopes the
 # lookup with `not_deleted`, so a soft-deleted user is dropped and require_auth

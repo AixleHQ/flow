@@ -549,7 +549,7 @@ these when built.
 ## 19. How the build differs
 
 Built 2026-12-01 in #946 with the frontend and the documentation; the
-infrastructure is palad-ai/aixle-infra#188.
+infrastructure lives in a separate repository.
 
 - **The address is random from end to end.** The first build had a readable prefix
   taken from the trigger's name plus 10 random characters; after the staging check

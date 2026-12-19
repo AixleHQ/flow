@@ -10,7 +10,7 @@ so that I can configure all aspects of a workflow from a single, well-organised 
 
 ## Background — GitHub Issue #212
 
-This story implements the full design handoff from issue [#212](https://github.com/palad-ai/palad-app/issues/212) "Workflow page UX and redesign".
+This story implements the full design handoff from the issue "Workflow page UX and redesign".
 
 Designer artefacts (reference HTML) are in `artefacts/` at project root:
 - `artefacts/aixle-workflows-complete_4_3_7.html` — **canonical reference** (latest colours + renamed terminology)
@@ -583,7 +583,6 @@ describe is, so read the components rather than the missing documents.
 ### References
 
 - Designer artefact (canonical): `artefacts/aixle-workflows-complete_4_3_7.html`
-- GitHub issue: https://github.com/palad-ai/palad-app/issues/212
 - Current builder: `app/frontend/pages/Projects/Workflows/BuilderPage.tsx`
 - Triggers drawer: `app/frontend/pages/Projects/Workflows/WorkflowTriggersDrawer.tsx`
 - Mantine docs: https://mantine.dev/core/tabs/

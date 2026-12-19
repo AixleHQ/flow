@@ -1,4 +1,4 @@
-module palad/otlp-ingest
+module github.com/aixlehq/aixle-otlp-ingest
 
 go 1.26.0
 

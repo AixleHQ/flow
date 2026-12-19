@@ -114,7 +114,7 @@ class Web::Company::ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_response :redirect
   end
 
-  # Regression for PALAD-AI-RAILS-2M: bound workflows must not 500 project destroy.
+  # Regression: bound workflows must not 500 project destroy.
   test "destroy succeeds when a project workflow is bound to a board column" do
     project = create(:project, company: @company, owner: @user)
     board = create(:board, project: project)

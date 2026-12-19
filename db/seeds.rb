@@ -7,6 +7,10 @@ unless Rails.env.local?
   return
 end
 
+# The stack logs to stdout at debug level (RAILS_LOG_TO_STDOUT), and the SQL of the
+# thousands of rows below would bury the sign-in details printed at the end.
+Rails.logger.level = :info
+
 # Deployment-scoped auth providers (AD-4). Idempotent, and the same call the
 # backfill migration makes in production, so a freshly seeded dev database and a
 # migrated production database offer exactly the same sign-in methods.
