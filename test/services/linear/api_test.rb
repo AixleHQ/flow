@@ -7,6 +7,17 @@ require "test_helper"
 class Linear::ApiTest < ActiveSupport::TestCase
   GRAPHQL = "https://api.linear.app/graphql"
 
+  test "each call's log line carries the query's complexity and what is left of the hourly limit" do
+    stub_request(:post, GRAPHQL).to_return(status: 200, headers: { "X-Complexity" => "12", "X-RateLimit-Requests-Remaining" => "4990" },
+                                           body: { data: { viewer: { id: "u1" } } }.to_json)
+    log = StringIO.new
+    client = Linear::Client.new(credential: Linear::StaticCredential.api_key("lin_api_key"), retry_delay: 0, logger: Logger.new(log))
+
+    client.query("{ viewer { id } }")
+
+    assert_match(/\[Linear::Client\] POST \/graphql status=200 ms=\d+ complexity=12 remaining=4990/, log.string)
+  end
+
   setup do
     @api = Linear::Api.new(Linear::Client.new(credential: Linear::StaticCredential.api_key("lin_api_key"), retry_delay: 0))
   end

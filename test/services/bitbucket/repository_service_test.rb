@@ -52,6 +52,14 @@ module Bitbucket
                    error.message
     end
 
+    test "a 5xx is told to the picker, but a provider error that is not one is a refusal" do
+      @bitbucket.fail_on(:repositories, Error.new("down", code: "provider_error", status: 503))
+      assert_raises(::RepositoryService::ListingFailed) { @service.list_available }
+
+      @bitbucket.fail_on(:repositories, Error.new("redirected", code: "provider_error", status: 302))
+      assert_empty @service.list_available
+    end
+
     test "a connection Bitbucket refuses is an empty picker, not an error page" do
       @bitbucket.fail_on(:repositories, Error::PermissionDenied.new("no"))
 

@@ -10,8 +10,6 @@ module Bitbucket
   # connection's own workspace.
   class RepositoryService
     MAX_BRANCHES = 1000
-    # Failures that say Bitbucket could not be asked, not that this connection is refused.
-    TRANSIENT = %w[rate_limited timeout provider_error].freeze
 
     def initialize(integration)
       @integration = integration
@@ -21,7 +19,7 @@ module Bitbucket
       api.repositories(workspace).filter_map { |repo| map_repository(repo) if own?(repo) }
     rescue Error => e
       Rails.logger.warn("[Bitbucket::RepositoryService] Failed to list repositories: #{e.code}")
-      raise ::RepositoryService::ListingFailed.unavailable("Bitbucket", rate_limited: e.code == "rate_limited") if TRANSIENT.include?(e.code)
+      raise ::RepositoryService::ListingFailed.unavailable("Bitbucket", rate_limited: e.code == "rate_limited") if transient?(e)
 
       []
     end
@@ -45,7 +43,7 @@ module Bitbucket
       api.branches(*address(ref), limit: MAX_BRANCHES)
     rescue Error => e
       Rails.logger.warn("[Bitbucket::RepositoryService] Failed to list branches of #{ref}: #{e.code}")
-      if TRANSIENT.include?(e.code)
+      if transient?(e)
         raise ::RepositoryService::ListingFailed.unavailable("Bitbucket", rate_limited: e.code == "rate_limited", listing: "branches")
       end
 
@@ -58,6 +56,12 @@ module Bitbucket
     def remove(_repository) = nil
 
     private
+
+    # Bitbucket could not be asked, as against refusing this connection. A `provider_error`
+    # is one only as a 5xx: an unexpected 4xx or a redirect away from the API is a refusal.
+    def transient?(error)
+      %w[rate_limited timeout].include?(error.code) || (error.code == "provider_error" && error.status.to_i.between?(500, 599))
+    end
 
     def api = @api ||= Api.for(@integration)
 

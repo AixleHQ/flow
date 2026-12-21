@@ -48,10 +48,14 @@ write is not started with less than 10 seconds left (`WRITE_FLOOR`, or its own t
 when that is shorter): cut shorter, a write that lands would time out as an unknown
 outcome, and the caller could send it again.
 
+The limit is on the time a call may wait for an answer, not a hard stop: Net::HTTP
+spends the connect and the read timeout one after the other, so a last call can end
+up to one connect timeout (5 seconds by default) past the deadline.
+
 An OAuth token request (Jira, GitLab and Linear refreshes and code exchanges, the Azure
 administrator's sign-in) is never cut: a refresh rotates the refresh token and a code
 is spent on first use, so one that times out after the provider acted loses the
-credential. It keeps its own timeout while any time is left, so it can run past the
+credential, GitHub's single-use code of the App setup redirect included. It keeps its own timeout while any time is left, so it can run past the
 deadline by up to that timeout (`Http::Deadline::Middleware, whole: true`, which cuts
 the same connection's reads as usual).
 
@@ -91,8 +95,5 @@ Decided: an agent's tool call gets the 90-second deadline and no waiting budget.
   reads (`AzureDevops::PullRequestService#confirm_completion`); it runs in agent tools,
   where the deadline bounds the reads but not the sleep.
 - File transfers (`Trackers::FileTransfer`) keep their own timeouts.
-- The gitlab gem's connection adapter does not see the request's method, so every
-  call through the gem keeps the write floor, reads included.
-- Octokit's code exchange when confirming who installed the GitHub App goes through
-  the same middleware as every Octokit call and can be cut; a lost code means
-  installing again.
+- The gitlab gem's adapter is not told the request's method (HTTParty passes it
+  options without one), which is why the write floor applies to its reads too.

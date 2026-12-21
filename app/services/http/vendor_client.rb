@@ -116,8 +116,13 @@ module Http
     def log(label, response, started)
       ms = ((Deadline.now - started) * 1000).round
       request_id = response.headers[request_id_header] if request_id_header
-      @logger.info("[#{self.class.name}] #{label} status=#{response.status} ms=#{ms}#{" request_id=#{request_id}" if request_id}")
+      @logger.info("[#{self.class.name}] #{label} status=#{response.status} ms=#{ms}#{" request_id=#{request_id}" if request_id}" \
+                   "#{log_details(response)}")
     end
+
+    # Extra `key=value` fields for the log line, led by a space: what an operator reads to see
+    # how close a connection is to the provider's limit.
+    def log_details(_response) = nil
 
     def request_id_header = nil
 

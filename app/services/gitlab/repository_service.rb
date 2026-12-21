@@ -12,10 +12,12 @@ module Gitlab
     HOOK_EVENTS = { pipeline_events: true, merge_requests_events: true, note_events: true }.freeze
     # An unreachable GitLab raises network errors the gem does not wrap in ::Gitlab::Error.
     UNREACHABLE = [ ::Gitlab::Error::Error, *Gitlab::TokenService::NETWORK_ERRORS ].freeze
-    # GitLab throttling or not answering, as against refusing the token or the project.
+    # GitLab throttling or not answering, as against refusing the token or the project. A
+    # malformed endpoint or a certificate it fails (URI, HTTParty and SSL errors) will not
+    # pass in a minute, so those are not here.
     TRANSIENT = [
       ::Gitlab::Error::TooManyRequests, ::Gitlab::Error::InternalServerError, ::Gitlab::Error::BadGateway,
-      ::Gitlab::Error::ServiceUnavailable, ::Gitlab::Error::ConnectionTimedOut, *Gitlab::TokenService::NETWORK_ERRORS
+      ::Gitlab::Error::ServiceUnavailable, ::Gitlab::Error::ConnectionTimedOut, Timeout::Error, SystemCallError, IOError, SocketError
     ].freeze
 
     def initialize(integration)

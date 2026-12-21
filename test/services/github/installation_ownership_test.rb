@@ -59,6 +59,18 @@ module Github
       assert InstallationOwnership.new(code: "the-code").includes?("222")
     end
 
+    test "the single-use code is exchanged with whatever time the request has left, and never sent with none" do
+      exchange = stub_code_exchange
+      stub_user_installations([ 111 ])
+      Current.provider_deadline = Http::Deadline.now + 1
+
+      assert InstallationOwnership.new(code: "the-code").includes?(111)
+
+      Current.provider_deadline = Http::Deadline.now - 1
+      assert_not InstallationOwnership.new(code: "the-code").includes?(111)
+      assert_requested exchange, times: 1
+    end
+
     test "refuses an installation the user cannot see" do
       stub_code_exchange
       stub_user_installations([ 111 ])

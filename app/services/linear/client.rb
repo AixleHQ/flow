@@ -42,6 +42,10 @@ module Linear
     end
 
     def vendor = "Linear"
+
+    def log_details(response)
+      " complexity=#{response.headers['x-complexity']} remaining=#{response.headers['x-ratelimit-requests-remaining']}"
+    end
     def timeout_error(message) = Trackers::Error.new(message, code: "timeout")
     def outcome_unknown(message) = Trackers::Error::OutcomeUnknown.new(message)
 

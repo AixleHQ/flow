@@ -58,10 +58,17 @@ module Github
 
     private
 
+    # The code is spent by the first request that reaches GitHub, so it keeps its own
+    # timeout while the request has any time left (Http::Deadline::Middleware, `whole`).
+    def web_flow_client
+      stack = Octokit::Default.middleware.dup.tap { |builder| builder.use Http::Deadline::Middleware, whole: true }
+      Octokit::Client.new(middleware: stack)
+    end
+
     def fetch_installations
       raise Error, "no code" if @code.blank?
 
-      token = Octokit.exchange_code_for_token(@code, Settings.github.client_id, Settings.github.client_secret)
+      token = web_flow_client.exchange_code_for_token(@code, Settings.github.client_id, Settings.github.client_secret)
       access_token = token.respond_to?(:access_token) ? token.access_token : token[:access_token]
       raise Error, "GitHub returned no token for the code" if access_token.blank?
 
