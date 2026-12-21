@@ -305,7 +305,7 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
          params: { organization: @installation.organization_slug }, as: :json
 
     assert_response :unprocessable_content
-    assert_equal [ "rate_limited", "Azure is throttling this connection" ], response.parsed_body.values_at("error", "message")
+    assert_equal [ "rate_limited", "Azure is throttling this connection" ], response.parsed_body.values_at("code", "message")
     assert_requested throttled, times: 1
   end
 
@@ -341,7 +341,7 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
          params: { organization: @installation.organization_slug }, as: :json
 
     assert_response :unprocessable_content
-    assert_equal "timeout", response.parsed_body["error"]
+    assert_equal "timeout", response.parsed_body["code"]
     assert_not_requested :get, %r{/_apis/projects}
   end
 
