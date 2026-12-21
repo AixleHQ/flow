@@ -8,10 +8,6 @@ class TerminalSession < ApplicationRecord
   include CreatedWithinDates
   include RunnerReference
 
-  # The key is derived (MCP::SessionKey). Pods of the previous release still
-  # write the column during a rollout; it is dropped once none remain.
-  self.ignored_columns += %w[mcp_key]
-
   WORKFLOW_TIMEOUT = 86_400 # 24 hours
 
   # What the cancellation path reports for every reason a session can be cancelled
