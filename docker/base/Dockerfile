@@ -230,7 +230,7 @@ ENV AGENT_BROWSERS_GROUP=agent-browsers
 # PLAYWRIGHT_MCP_VERSION in app/services/agents/base_adapter.rb (the runtime MCP
 # command is pinned to the same version so it cannot float off this baked browser).
 # Bump deliberately and rebuild.
-ARG PLAYWRIGHT_MCP_VERSION=0.0.78
+ARG PLAYWRIGHT_MCP_VERSION=0.0.87
 RUN npm install -g @playwright/mcp@${PLAYWRIGHT_MCP_VERSION} && npm cache clean --force
 
 # Browser install, trim and final permissions in ONE layer.

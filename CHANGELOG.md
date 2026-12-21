@@ -23,6 +23,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Connectors**: the Playwright browser in agent images is Chromium 160 (from 151), which closes the Chrome use-after-free and origin-policy CVEs fixed in 159.0.8154.112. Self-hosted installs pick it up with the new agent images.
 - **Docs**: the in-app **Runners** page describes the current **Add machine** dialog: a **Docker** tab with one `docker run` command and a **Linux service** tab with a one-line install.
 - **Templates**: a template that limits the tools of a server not on http (`stdio`, `sse`) is refused, with the server and its transport, as the step editor and the personal MCP server refuse such a limit. It used to install, and a limited `stdio` server was then left out of the step's sessions.
 - **Workflows**: a server that had a tool limit and has since moved off http (to `sse` or `stdio`) is left out of the step's sessions, and its row in the step or the workflow's base resources says agents don't get it, with **Remove limit**. An `sse` server used to keep its limit, on a transport where the limit cannot hold.
