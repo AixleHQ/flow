@@ -75,8 +75,7 @@ module ContainerRuntime
     API_TIMEOUTS = { open: 5 }.freeze
     # A read that starting a session or waiting for a container depends on is
     # repeated on a transient error: one connection lost in the network says
-    # nothing about the object read, and the next attempt gets through
-    # (Sentry PALAD-AI-TEMPORAL-2J).
+    # nothing about the object read, and the next attempt gets through.
     READ_ATTEMPTS = 3
 
     # -- Lifecycle ------------------------------------------------------------
@@ -1533,7 +1532,8 @@ module ContainerRuntime
         "secret #{secret_name}", namespace,
         get: -> { core_client.get_secret(secret_name, namespace) },
         create: lambda {
-          source_secret = read_with_retry { core_client.get_secret(secret_name, runtime_namespace) }
+          # No retry of its own: #ensure_present repeats the whole create.
+          source_secret = core_client.get_secret(secret_name, runtime_namespace)
           payload = {
             apiVersion: "v1",
             kind: "Secret",

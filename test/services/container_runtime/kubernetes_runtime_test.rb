@@ -1489,6 +1489,21 @@ module ContainerRuntime
       assert_requested :post, secrets, times: KubernetesRuntime::CREATE_ATTEMPTS
     end
 
+    test "a bootstrap create whose source cannot be read is tried as often as any create, not once per read attempt" do
+      secrets = "#{KUBE_API}/namespaces/aixle-project-7/secrets"
+      source = "#{KUBE_API}/namespaces/#{@runtime.send(:runtime_namespace)}/secrets/ghcr-pull-secret"
+
+      with_kube_api do
+        stub_request(:get, "#{secrets}/ghcr-pull-secret").to_return(json_response({ kind: "Status", code: 404 }, status: 404))
+        stub_request(:get, source).to_raise(Net::OpenTimeout)
+
+        assert_raises(Kubeclient::HttpError) { @runtime.send(:ensure_image_pull_secret, "aixle-project-7", "ghcr-pull-secret") }
+      end
+
+      assert_requested :get, source, times: KubernetesRuntime::CREATE_ATTEMPTS
+      assert_not_requested :post, secrets
+    end
+
     test "ensure_network_policy raises a create refusal that is not a conflict" do
       policy = @runtime.send(:runtime_network_policies, "aixle-project-7").last
       networking_mock = mock("networking_client")
