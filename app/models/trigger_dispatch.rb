@@ -15,5 +15,7 @@ class TriggerDispatch < ApplicationRecord
   # duplicate launch from at-least-once delivery.
   validates :dedup_key, presence: true
 
-  STATUSES = %w[matched started skipped failed].freeze
+  # "replied": the chat answered the event itself and started nothing
+  # (TriggerEngine.answer_once).
+  STATUSES = %w[matched started skipped failed replied].freeze
 end
