@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildBoardTask } from 'test/factories/boardTask';
 import { renderPage, screen, userEvent } from 'test/renderPage';
 
+import { normalizeTask } from './normalizeTask';
 import { TaskCardUI } from './TaskCardUI';
 import type { Task } from './types';
 
@@ -47,5 +48,16 @@ describe('TaskCardUI queued run', () => {
 
     expect(screen.getByText('Queued · 3rd in line')).toBeInTheDocument();
     expect(screen.getByText('This project runs at most 2 at once')).toBeInTheDocument();
+  });
+});
+
+describe('TaskCardUI tags', () => {
+  it('shows tags that arrived as a string as one tag instead of the error fallback', () => {
+    const task = normalizeTask(buildBoardTask({ title: 'Fix login', tags: 'legacy-tag' as never }));
+
+    renderPage(<TaskCardUI task={task} />);
+
+    expect(screen.getByText('legacy-tag')).toBeInTheDocument();
+    expect(screen.getByText('Fix login')).toBeInTheDocument();
   });
 });

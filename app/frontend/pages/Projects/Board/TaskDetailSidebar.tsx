@@ -125,6 +125,7 @@ import { InlineEditActions } from './InlineEditActions';
 import { InlineTagsEditor } from './InlineTagsEditor';
 import { LatestRunTile } from './LatestRunTile';
 import { notifyMovedOffBoard } from './movedOffBoard';
+import { toTagList } from './normalizeTask';
 import { TaskActivityEntry } from './TaskActivityEntry';
 import { TaskBoardsLine } from './TaskBoardsLine';
 import { TaskBudgetSection } from './TaskBudgetSection';
@@ -213,7 +214,7 @@ function draftFromTask(task: Task): TaskDraft {
     priority: task.priority,
     assigneeKey: assigneeKey(taskAssignee(task)),
     parentTaskId: task.parentTaskId ? String(task.parentTaskId) : null,
-    tags: task.tags ?? [],
+    tags: toTagList(task.tags),
   };
 }
 

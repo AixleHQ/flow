@@ -551,6 +551,34 @@ describe('Projects/Board/BoardPage', () => {
     expect(drawer.getByText('Created')).toBeInTheDocument();
   });
 
+  it('opens the drawer of a task whose tags arrive as a string, showing it as one tag', async () => {
+    const fetchSpy = answerFetch({});
+    renderAuthedPage(<BoardPage />, {
+      props: {
+        ...populatedProps,
+        selectedTask: makeTask({
+          id: 1,
+          title: 'Wire up authentication',
+          boardColumnId: 100,
+          tags: 'legacy-tag' as never,
+        }),
+        taskComments: [],
+        taskAssets: [],
+        taskActivities: [],
+        taskWorkflowRuns: [],
+      },
+    });
+
+    const drawer = within(await screen.findByRole('dialog'));
+    expect(drawer.getAllByText('Wire up authentication')).toHaveLength(1);
+    expect(drawer.getByText('legacy-tag')).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByText(/Discard unsaved changes\?|Save your changes\?/)).not.toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   describe('header title', () => {
     const drawerProps = (task: Partial<BoardTask> = {}) => ({
       ...populatedProps,
