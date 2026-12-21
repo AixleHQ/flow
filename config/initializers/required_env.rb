@@ -39,6 +39,12 @@ unless Rails.env.local?
             "capacity and then has nowhere to pay."
     end
 
+    if Deployment.stripe_without_saas?
+      raise "STRIPE_SECRET_KEY is set but DEPLOYMENT_MODE is self_hosted, which is also what an unset " \
+            "DEPLOYMENT_MODE means. A hosted installation sets DEPLOYMENT_MODE=saas; a self-hosted one " \
+            "bills nobody and needs no Stripe keys."
+    end
+
     # The callback proxy's ports (Settings.runners.proxy). A bad one fails only
     # later, and only some sessions: a span of 0 divides by zero while a
     # `network: host` session's env is built, a base + span past 65535 gives

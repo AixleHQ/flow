@@ -7,7 +7,7 @@ import { hasUnsavedChanges } from 'shared/lib/unsaved-changes/guards';
 
 // After a deploy, hashed Vite chunk filenames change, so an already-loaded SPA
 // client that still holds the old index.html gets a 404 when it lazy-loads a
-// route chunk (Sentry PALAD-AI-FRONTEND-7). Vite emits a `vite:preloadError`
+// route chunk. Vite emits a `vite:preloadError`
 // event on `window` for exactly this failure. We reload into the new version —
 // to the page the user was going to, when a visit was under way — or, with a
 // form holding unsaved changes, ask first.

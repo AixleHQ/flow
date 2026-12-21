@@ -240,6 +240,22 @@ class McpControllerTest < ActionDispatch::IntegrationTest
     assert_match(/workflow context/i, text)
   end
 
+  test "a tool call that fails is flagged isError and keeps the tool's own text" do
+    attach_platform_tool("list_sub_steps")
+
+    result = modern_rpc("tools/call", { name: "list_sub_steps", arguments: {} }, name: "list_sub_steps")["result"]
+
+    assert result["isError"]
+    assert_match(/workflow context/i, result["content"].map { |c| c["text"] }.join("\n"))
+  end
+
+  test "a tool call that succeeds is not flagged isError" do
+    result = modern_rpc("tools/call", { name: "finish_session", arguments: {} }, name: "finish_session")["result"]
+
+    assert_not result["isError"]
+    assert_match(/finished successfully/i, result["content"].map { |c| c["text"] }.join("\n"))
+  end
+
   # ── tool usage counters (docs/design/session-tool-usage-analytics.md) ──
 
   def tool_stat(name)

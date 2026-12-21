@@ -34,7 +34,7 @@ It is the only open platform we know of that combines:
 
 - A **board** with column → workflow bindings (drop a card, trigger a run)
 - A **DAG workflow engine** with retries, approval gates, and parallel steps
-- **Container-isolated** agent execution (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok CLI, Kiro CLI)
+- **Container-isolated** agent execution (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok CLI, Kiro CLI, Copilot CLI, OpenCode)
 - **MCP-native** tool integration
 - **Per-session cost tracking** in tokens and cents
 - **Temporal** under the hood for durable, long-running runs
@@ -55,12 +55,11 @@ Then start everything in one terminal:
 make up       # web, worker, db, redis, traefik, temporal
 ```
 
-Open `http://localhost:4000` and sign in.
+Open `http://localhost:4000` and sign in as `admin@example.com` with the
+`ADMIN_PASSWORD` from `.env.development` (`make setup` generates it).
 
-> **5-minute setup is on the roadmap.** Right now `make setup` builds
-> the web image and downloads the agent images, which takes longer the first time. See
-> [`ROADMAP.md`](ROADMAP.md) for the planned `docker compose up`
-> single-command flow.
+The first `make setup` builds the web image and downloads the agent images, so it takes
+about ten minutes; later starts take seconds.
 
 Need more detail? See [docs/quickstart.md](docs/quickstart.md).
 
@@ -70,15 +69,30 @@ Three tiers, each independently navigable:
 
 | Tier         | For                            | Where                                       |
 | ------------ | ------------------------------ | ------------------------------------------- |
-| **Quickstart** | First-time users, < 5 min    | [docs/quickstart.md](docs/quickstart.md)    |
-| **User Guide** | Common workflows & gotchas   | [docs/user-guide/](docs/user-guide/)        |
-| **Reference**  | Full API / CLI / config surface | [docs/reference/](docs/reference/)       |
+| **Quickstart** | First-time users, ~10 min    | [docs/quickstart.md](docs/quickstart.md)    |
+| **User Guide** | Common workflows & gotchas   | [docs/user-guide/](docs/user-guide/index.md) |
+| **Reference**  | Full API / CLI / config surface | [docs/reference/](docs/reference/index.md) |
 
-## Roadmap
+## Running it in production
 
-What's planned and what's in flight — see [ROADMAP.md](ROADMAP.md).
-Issues tagged [`good first issue`][gfi] are a good place to start
-contributing.
+`make setup` starts a development stack. A production deployment is yours to put
+together from the same parts:
+
+- **Images.** Every release publishes the app image (`flow-web`) and the agent images to
+  `ghcr.io/aixlehq` under its version; [releasing](docs/operations/releasing.md) lists them.
+- **Services.** The web image runs as the web server and as the Temporal worker. They
+  need PostgreSQL, Redis, a Temporal server and S3-compatible storage.
+- **Agent sessions.** On one host, sessions run as Docker containers through the Docker
+  socket. A deployment that serves several companies sets `CONTAINER_RUNTIME=kubernetes`,
+  which gives each project its own namespace.
+- **Configuration.** An installation is self-hosted unless `DEPLOYMENT_MODE` says
+  otherwise: no billing, no worker limits, no terms to accept.
+  [`.env.example`](.env.example) and the
+  [configuration reference](docs/reference/configuration.md) cover every variable.
+
+The hosted version runs on Kubernetes, and its manifests are not in this repository. A
+coding agent with this repository open will get a setup together quickly; ask in
+[Discussions](https://github.com/AixleHQ/flow/discussions) if you get stuck.
 
 [gfi]: https://github.com/AixleHQ/flow/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22
 
@@ -87,7 +101,7 @@ contributing.
 - **Backend** — Ruby on Rails 8, PostgreSQL, Redis, Temporal
 - **Frontend** — React 19, Inertia.js, Mantine 9, Vite, TypeScript
 - **Agents** — Claude Code, Cursor CLI, OpenAI Codex CLI, Gemini CLI, Antigravity CLI,
-  xAI Grok CLI, Kiro CLI (each runs in its own container — Docker locally, Kubernetes in
+  xAI Grok CLI, Kiro CLI, GitHub Copilot CLI, OpenCode (each runs in its own container — Docker locally, Kubernetes in
   production)
 - **Protocols** — MCP for tools, ActionCable for live updates
 - **Dev environment** — Docker Compose, one Makefile
@@ -101,7 +115,7 @@ ecosystem. A few projects shaped how we think:
   code-friendly, and priced per run rather than per step.
 - **[Dify](https://dify.ai)** and **[Langflow](https://www.langflow.org)**
   — visual, open-source orchestration of LLM agents and pipelines.
-- **Paperclip** — treating a roster of agents like an org, with budgets,
+- **[Paperclip](https://paperclip.ing)** — treating a roster of agents like an org, with budgets,
   governance, and per-agent cost as first-class concerns.
 - **[Cursor](https://www.cursor.com)** — background agents that run in
   isolation and are triggered by events, not just a human at a keyboard.
@@ -121,8 +135,9 @@ and the whole team sees the run, the trail, and the cost.
 We welcome PRs, issues, and discussion.
 
 1. Read [CONTRIBUTING.md](CONTRIBUTING.md).
-2. Pick up a [`good first issue`][gfi] or open a discussion before
-   starting on something larger.
+2. Pick up a [`good first issue`][gfi] or open a
+   [discussion](https://github.com/AixleHQ/flow/discussions) before starting on
+   something larger.
 3. Run `docker compose exec -T web make check_all` before opening a PR.
 
 ## License

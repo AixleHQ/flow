@@ -10,8 +10,7 @@ module Api
 
         def create
           if current_project.boards.exists?
-            head :unprocessable_entity
-            return
+            return render_api_error(:unprocessable_content, "board_exists", "This project already has a board")
           end
 
           if params[:board][:preset].present?
@@ -39,7 +38,7 @@ module Api
         def create_from_preset
           preset_key = params[:board][:preset]
           unless BoardPresets.valid?(preset_key)
-            render_api_error(:unprocessable_entity, "invalid_preset", "Invalid preset key")
+            render_api_error(:unprocessable_content, "invalid_preset", "Invalid preset key")
             return
           end
 

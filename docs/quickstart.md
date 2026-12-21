@@ -2,16 +2,19 @@
 
 Get a working Aixle Flow instance on your machine. Plan for **10–15
 minutes** on first run (most of the time is Docker building the web image
-and downloading about 2 GB of agent images); subsequent starts are seconds.
+and pulling the agent images); subsequent starts are seconds.
 
 > **Goal: under 5 minutes.** We're not there yet. The web image build
-> and the agent image download are the slow steps. Tracking it on the public roadmap ([ROADMAP.md](../ROADMAP.md)).
+> and the agent image download are the slow steps.
 
 ## Prerequisites
 
 - **Docker** and **Docker Compose** (Desktop on macOS/Windows, or
   Docker Engine on Linux). 8 GB of RAM allocated to Docker is enough
   for a single developer.
+- **About 25 GB of free disk** for Docker: a fresh install holds about 15 GB of
+  images and 7 GB of build cache. `docker builder prune` frees the cache once
+  `make setup` has finished.
 - **git**, **make** and **jq**. `make setup` pulls the agent images on the
   host, and the script reads the list of runtimes with `jq`.
 - Ruby and Node are *not* required on the host — everything else runs in
@@ -34,10 +37,10 @@ values before the first boot, create the file yourself first:
 cp .env.example .env.development
 ```
 
-`make` generates the password only when `.env.development` does not exist yet,
-so a copied file keeps the example's public placeholder: set `ADMIN_PASSWORD`
-to a password of your own. You can leave most other values as-is to boot the
-app. To enable OAuth sign-in, fill in the matching provider section:
+`make` still replaces the example's placeholder `ADMIN_PASSWORD` in a copied
+file with a random one; a password you set yourself stays. You can leave most
+other values as-is to boot the app. To enable OAuth sign-in, fill in the
+matching provider section:
 
 | Want to enable…                  | Variables to set                                              |
 | -------------------------------- | ------------------------------------------------------------- |

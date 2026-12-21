@@ -169,7 +169,10 @@ module Tools
         result = SessionToolStats::Recorder.track(terminal_session: current_session, tool_name: row.name) do
           CallExecutor.execute(row, arguments.deep_stringify_keys, current_session)
         end
-        MCP::Tool::Response.new(CallExecutor.response_content(result))
+        MCP::Tool::Response.new(
+          CallExecutor.response_content(result),
+          error: (result[:exit_code] || result["exit_code"]) != 0
+        )
       rescue StandardError => e
         Rails.logger.error("[MCP] Tool execution failed: #{e.message}")
         MCP::Tool::Response.new([ { type: "text", text: "Tool execution failed: #{e.message}" } ], error: true)

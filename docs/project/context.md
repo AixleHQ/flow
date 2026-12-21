@@ -444,7 +444,6 @@ docs/                                   # Architecture & design docs (see docs/i
   project/                              # Project overview + this LLM context file
   research/                             # Technical research + design docs
   specs/                                # Feature specs (frozen-intent format)
-  strategy/                             # Business/open-source strategy docs
 ```
 
 ---

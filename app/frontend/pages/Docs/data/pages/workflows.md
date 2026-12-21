@@ -23,7 +23,7 @@ agent session in one container.
 | `config.base_asset_ids`          | Files always pre-loaded into `/workspace/assets/`.                           |
 | `config.base_integration_ids`    | Coder, Slack and Teams integrations every step may act through. Never inherited, see [Integrations of a session](#integrations-of-a-session). |
 | `config.base_tracker_ids`        | Trackers the `tracker_*` tools of every step may work with. Never inherited, see [Trackers of a session](#trackers-of-a-session). |
-| `config.base_page_ids` / `config.base_edit_page_ids` | Pages every step reads, or may publish new versions of, in `/workspace/pages/<id>/content/`: the builder's **Pages to read** and **Pages to edit**. See [Pages as inputs](/docs/pages#pages-as-inputs). |
+| `config.base_page_ids` / `config.base_edit_page_ids` | Pages every step reads, or may publish new versions of, in `/workspace/pages/<id>/content/`: the builder's **Pages** list, each set to **Read** or **Edit**. See [Pages as inputs](/docs/pages#pages-as-inputs). |
 | `config.inherit_all_project_resources` | If true, the project's resources merge in additively; its repositories only when no level names one. |
 
 A workflow has no mode of its own. Each run picks its `mode` when it starts:

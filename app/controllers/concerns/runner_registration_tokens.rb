@@ -9,8 +9,8 @@ module RunnerRegistrationTokens
 
   REFUSAL_STATUS = {
     "runner_revoked" => :conflict,
-    "runner_not_manual" => :unprocessable_entity,
-    "no_runner_release" => :unprocessable_entity
+    "runner_not_manual" => :unprocessable_content,
+    "no_runner_release" => :unprocessable_content
   }.freeze
 
   private

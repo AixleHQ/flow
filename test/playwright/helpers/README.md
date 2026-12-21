@@ -1,6 +1,6 @@
 # Playwright helpers
 
-Helpers for testing the application on staging through the Playwright MCP tool `browser_run_code`
+Helpers for testing a running deployment of the application through the Playwright MCP tool `browser_run_code`
 (`browser_run_code_unsafe` in some MCP builds). They live in one file, [`helpers.js`](helpers.js).
 
 ## Why one plain-JavaScript snippet
@@ -24,15 +24,15 @@ request in these helpers times out after 30 seconds.
 
 Nothing in this repository runs or imports `helpers.js`. It is not a module and `@playwright/test` is not a dependency.
 
-## Staging
+## Target
 
-|                 |                                                                                                      |
-| --------------- | ---------------------------------------------------------------------------------------------------- |
-| URL             | `https://staging.flow.aixle.com` (the default `baseUrl`)                                             |
-| HTTP Basic Auth | Only on staging's public, internet-facing entry. From inside the VPCs or over the VPN there is none. |
-| Viewport for QA | 1920×1080 (`await page.setViewportSize({ width: 1920, height: 1080 })`)                              |
+|                 |                                                                                   |
+| --------------- | --------------------------------------------------------------------------------- |
+| URL             | `env.baseUrl`, from `STAGING_URL` in the asset; `https://staging.flow.aixle.com` when unset |
+| HTTP Basic Auth | Only when the deployment asks for it                                              |
+| Viewport for QA | 1920×1080 (`await page.setViewportSize({ width: 1920, height: 1080 })`)           |
 
-The helpers apply Basic Auth only when `env.httpCredentials` is given. Leave it out when staging does not ask for it.
+The helpers apply Basic Auth only when `env.httpCredentials` is given. Leave it out when the deployment does not ask for it.
 
 ## Credentials
 
@@ -46,7 +46,7 @@ QA agents get credentials from the `STAGING_CREDENTIALS_SECRETS.txt` asset, at
 | `STAGING_COMPANY_ADMIN_CREDENTIALS`    | `email:password` of the CompanyAdmin account                             |
 | `STAGING_COMPANY_EMPLOYEE_CREDENTIALS` | `email:password` of the CompanyEmployee account                          |
 | `STAGING_ADMIN_CREDENTIALS`            | `email:password` of a platform super admin (not in the QA asset today)   |
-| `STAGING_HTTP_CREDENTIALS`             | `user:password` for HTTP Basic Auth (only when the public entry is used) |
+| `STAGING_HTTP_CREDENTIALS`             | `user:password` for HTTP Basic Auth (only when the deployment asks)      |
 
 [`.env.example`](.env.example) shows the same format with empty values.
 
@@ -83,7 +83,7 @@ async (page) => {
   const staging = await loadCredentialsAsset(page);
 
   const signIn = await ensureSignedInAs(page, staging, 'companyAdmin'); // signs in only if needed
-  await goToAgents(page, staging, 3); // project 3 is "QA Test Project" on staging
+  await goToAgents(page, staging, 3); // a project id on the target
 
   return { signIn, url: page.url(), title: await page.title() };
 };
@@ -95,7 +95,7 @@ is signed out or signed in as another account.
 
 ## Sign-in limit
 
-Staging allows **10 sign-ins per hour for one account from one IP** (the `login/combo` throttle in
+The app allows **10 sign-ins per hour for one account from one IP** (the `login/combo` throttle in
 `config/initializers/rack_attack.rb`, counting `POST /login`). Past it, sign-in answers `429` and the round stalls until
 the hour is up.
 
@@ -105,7 +105,7 @@ the hour is up.
 - Use `signOut` only for checks that need a signed-out session.
 - Use `loginAs…` only for a case that needs a fresh sign-in: they always clear the cookies and sign in again.
 
-On the public entry, add Basic Auth to the asset as `STAGING_HTTP_CREDENTIALS`; `loadCredentialsAsset` then returns it
+When the deployment asks for HTTP Basic Auth, add it to the asset as `STAGING_HTTP_CREDENTIALS`; `loadCredentialsAsset` then returns it
 as `staging.httpCredentials`. Do not write it into the snippet: the MCP echoes the code it runs.
 
 ## Helper reference
@@ -330,8 +330,7 @@ Sends `POST /api/v1/terminal_sessions` with the session cookie and the CSRF toke
   `prompt` is required for a `non_interactive` session.
 - Throws with the API's message unless it answers `201`: `422` with validation errors or a preflight failure (no
   credential for the runtime), `403` for a viewer.
-- Staging has no credentials for some runtimes (Gemini, a Codex subscription, xAI, Kiro). Use one that works there, and
-  say which one in the result.
+- The target may have no credentials for some runtimes. Use one that works there, and say which one in the result.
 
 ```js
 const session = await startSession(page, { projectId: 3, agentType: 'claude_code', prompt: 'Reply with OK and stop.' });

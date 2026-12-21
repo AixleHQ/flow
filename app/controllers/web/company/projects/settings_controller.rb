@@ -105,6 +105,8 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
       # Where we host, a project's guarantee and its cap are set apart, with its
       # priority, on the company's Workers page.
       split: Deployment.saas?,
+      # A self-hosted installation sells no workers, so it shows no numbers.
+      billed: Deployment.bills_capacity?,
       worker_priority: current_project.worker_priority,
       queue_order: current_project.queue_order,
       can_set_queue_order: settings_policy.update?,

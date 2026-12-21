@@ -16,9 +16,9 @@ module Api
             render json: { draftId: draft.id, url: draft_company_project_workflow_path(current_project, current_workflow, **page_slug) },
                    status: draft == existing ? :ok : :created
           rescue WorkflowDrafts::Error => e
-            render_api_error(:unprocessable_entity, "draft_refused", e.message)
+            render_api_error(:unprocessable_content, "draft_refused", e.message)
           rescue WorkflowAggregateSave::Invalid => e
-            render_api_error(:unprocessable_entity, "workflow_invalid", e.message)
+            render_api_error(:unprocessable_content, "workflow_invalid", e.message)
           end
 
           # The snapshots are verbatim (snake_case keys), as EntityVersionDetailResource sends them.
@@ -43,7 +43,7 @@ module Api
             render_api_error(:conflict, "live_changed", e.message,
                              details: { baseVersionNumber: e.base_version, liveVersionNumber: e.live_version })
           rescue WorkflowAggregateSave::Invalid => e
-            render_api_error(:unprocessable_entity, "workflow_invalid", e.message)
+            render_api_error(:unprocessable_content, "workflow_invalid", e.message)
           end
 
           def destroy

@@ -8,8 +8,8 @@
  * The sign-in and navigation helpers take `page` and an `env` object:
  *   { baseUrl?: string, httpCredentials?: { username, password } }
  * `baseUrl` defaults to staging. `httpCredentials` is for HTTP Basic Auth and is
- * applied only when it is given (staging's public entry asks for it; from inside
- * the VPCs or over the VPN there is none). `loadCredentialsAsset(page)` returns
+ * applied only when it is given, for a deployment that asks for it.
+ * `loadCredentialsAsset(page)` returns
  * such an object, plus the role credentials, read from the QA credentials asset.
  * appRequest, readInertiaPage, shot, probeRoutes, signOut and the agent-session
  * helpers (startSession, waitForSession, sessionLog, finishSession) take `page`

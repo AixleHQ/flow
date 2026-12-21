@@ -69,7 +69,9 @@ function Capacity({ tenant, breakdown }: { tenant: TenantSummary; breakdown: Com
   const { capacity, workerLimit, projectDefault } = breakdown;
   const limit = (
     <Figure label="Worker limit now" value={formatWorkers(workerLimit ?? Infinity)}>
-      a project without its own limit gets {projectDefault}
+      {projectDefault == null
+        ? 'a project without its own limit has none'
+        : `a project without its own limit gets ${projectDefault}`}
     </Figure>
   );
 
@@ -262,7 +264,9 @@ function Breakdown({ base, tenant, range, breakdown }: BreakdownProps) {
                       {project.name}
                     </th>
                     <td>
-                      {project.limit} {project.reserved ? 'reserved' : 'default'}
+                      {project.limit == null
+                        ? 'No limit'
+                        : `${project.limit} ${project.reserved ? 'reserved' : 'default'}`}
                     </td>
                     <td className={classes.number}>{formatCount(project.sessions)}</td>
                     <td className={classes.number}>{formatCount(project.waited)}</td>

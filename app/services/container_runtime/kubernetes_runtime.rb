@@ -1950,8 +1950,7 @@ module ContainerRuntime
       return if ports.blank? && handle.service_ports.blank?
 
       # The Service is created asynchronously; on the container-startup path the
-      # lookup can hit a transient 404 before it becomes visible
-      # (Sentry PALAD-AI-TEMPORAL-G). Retry within the ready window instead of
+      # lookup can hit a transient 404 before it becomes visible. Retry within the ready window instead of
       # failing the activity on the first miss.
       deadline = Time.current + ready_timeout
       begin

@@ -135,7 +135,8 @@ export interface Capacity {
 export interface ProjectQueue {
   id: number;
   name: string;
-  limit: number;
+  /** Null for a project with no limit (self-hosted, no default configured). */
+  limit: number | null;
   reserved: boolean;
   sessions: number;
   waited: number;
@@ -162,7 +163,8 @@ export interface WaitHour {
 export interface CompanyBreakdown {
   companyId: number;
   workerLimit: number | null;
-  projectDefault: number;
+  /** Null where a project without a limit of its own has none. */
+  projectDefault: number | null;
   capacity: Capacity;
   waits: SessionWaits;
   runs: RunWaits;

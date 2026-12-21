@@ -12,7 +12,6 @@ import type Board from 'types/generated/Board';
 import { ApiError, apiMutate, apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import {
-  apiV1ProjectKeyedBoardPath,
   apiV1ProjectKeyedBoardsPath,
   companyProjectBoardByKeyPath,
   reorderApiV1ProjectColumnsPath,
@@ -30,7 +29,7 @@ interface Chosen {
   name: string;
 }
 
-type Field = 'sole' | 'name' | 'key' | 'columns';
+type Field = 'name' | 'key' | 'columns';
 type FieldErrors = Partial<Record<Field, string>>;
 
 const SUBTITLE =
@@ -64,7 +63,6 @@ export function NewBoardDialog({
   onClose,
   projectId,
   boards,
-  soleBoard,
   currentKey,
   projectColumns,
 }: {
@@ -72,8 +70,6 @@ export function NewBoardDialog({
   onClose: () => void;
   projectId: number;
   boards: BoardLabel[];
-  /** The project's only board, named anew as the second one is created. Null with 2+ boards. */
-  soleBoard: { key: string; name: string; version?: number } | null;
   /** The board open now, which the new board's page then counts as the one opened before it. */
   currentKey?: string;
   projectColumns: ProjectColumn[];
@@ -81,8 +77,6 @@ export function NewBoardDialog({
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
   const [keyEdited, setKeyEdited] = useState(false);
-  const [sole, setSole] = useState(soleBoard);
-  const [soleName, setSoleName] = useState(soleBoard?.name ?? '');
   const [chosen, setChosen] = useState<Chosen[]>([]);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [serverErrors, setServerErrors] = useState<FieldErrors>({});
@@ -94,8 +88,6 @@ export function NewBoardDialog({
     setName('');
     setKey('');
     setKeyEdited(false);
-    setSole(soleBoard);
-    setSoleName(soleBoard?.name ?? '');
     setChosen([]);
     setTouched({});
     setServerErrors({});
@@ -104,24 +96,20 @@ export function NewBoardDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened]);
 
-  const soleKey = sole ? (deriveBoardKey(soleName, []) ?? sole.key) : null;
-  const others: BoardLabel[] = sole && soleKey ? [{ key: soleKey, name: soleName.trim() || sole.name }] : boards;
   const effectiveKey = keyEdited
     ? key
     : (deriveBoardKey(
         name,
-        others.map((b) => b.key),
+        boards.map((b) => b.key),
       ) ?? '');
 
   const errors: FieldErrors = {
-    sole: sole && !soleName.trim() ? 'Name is required.' : undefined,
-    name: boardNameError(name, others) ?? undefined,
-    key: boardKeyError(effectiveKey, others) ?? undefined,
+    name: boardNameError(name, boards) ?? undefined,
+    key: boardKeyError(effectiveKey, boards) ?? undefined,
     columns: chosen.length === 0 ? 'Add at least one column.' : undefined,
   };
-  const valid = !errors.sole && !errors.name && !errors.key && !errors.columns;
+  const valid = !errors.name && !errors.key && !errors.columns;
   const shown: FieldErrors = {
-    sole: serverErrors.sole ?? (touched.sole ? errors.sole : undefined),
     name: serverErrors.name ?? (touched.name ? errors.name : undefined),
     key: serverErrors.key ?? (touched.name || touched.key ? errors.key : undefined),
     columns: serverErrors.columns ?? (touched.name || touched.columns ? errors.columns : undefined),
@@ -132,12 +120,9 @@ export function NewBoardDialog({
     setServerErrors((e) => ({ ...e, [field]: undefined }));
   };
 
-  const boardLabel = (board: BoardLabel) =>
-    sole && board.key === sole.key ? soleName.trim() || sole.name : board.name;
-
   const requestClose = useUnsavedChanges({
     opened,
-    dirty: !!name || keyEdited || chosen.length > 0 || (!!sole && soleName !== sole.name),
+    dirty: !!name || keyEdited || chosen.length > 0,
     saving,
     onClose,
   });
@@ -171,36 +156,9 @@ export function NewBoardDialog({
     );
   };
 
-  const renameSoleBoard = async (): Promise<string | null | false> => {
-    if (!sole || !soleKey) return currentKey ?? null;
-    const wanted = soleName.trim();
-    if (wanted === sole.name && soleKey === sole.key) return sole.key;
-    try {
-      const path = apiV1ProjectKeyedBoardPath(projectId, sole.key);
-      const version = sole.version ?? (await apiRequest<Board>(path)).version;
-      const renamed = await apiRequest<Board>(path, {
-        method: 'PATCH',
-        headers: jsonHeaders,
-        body: JSON.stringify({ version, name: wanted, key: soleKey }),
-      });
-      setSole({ key: renamed.key, name: renamed.name, version: renamed.version });
-      return renamed.key;
-    } catch (error) {
-      if (fieldOf(error)) setServerErrors({ sole: (error as ApiError).message });
-      else notifyApiFailure(error, 'The current board was not renamed');
-      return false;
-    }
-  };
-
   const create = async () => {
     if (!valid || saving) return;
     setSaving(true);
-
-    const leftKey = await renameSoleBoard();
-    if (leftKey === false) {
-      setSaving(false);
-      return;
-    }
 
     let created: Board;
     try {
@@ -237,7 +195,7 @@ export function NewBoardDialog({
     }
 
     notifications.show({ message: `Created ${created.name}.` });
-    if (leftKey) rememberBoardLeft(projectId, leftKey);
+    if (currentKey) rememberBoardLeft(projectId, currentKey);
     onClose();
     router.visit(companyProjectBoardByKeyPath(projectId, created.key));
   };
@@ -245,7 +203,7 @@ export function NewBoardDialog({
   const where = (columnId: number | null) => {
     const column = columnId === null ? null : projectColumns.find((c) => c.id === columnId);
     if (!column) return 'New column';
-    return column.boards.length > 0 ? `on ${column.boards.map(boardLabel).join(', ')}` : 'not on any board';
+    return column.boards.length > 0 ? `on ${column.boards.map((b) => b.name).join(', ')}` : 'not on any board';
   };
 
   return (
@@ -254,19 +212,6 @@ export function NewBoardDialog({
         {SUBTITLE}
       </Text>
       <Stack gap="md">
-        {sole && (
-          <TextInput
-            label="Name the current board"
-            description="Both names show in the board switcher from now on."
-            inputWrapperOrder={['label', 'input', 'description', 'error']}
-            value={soleName}
-            error={shown.sole}
-            onChange={(event) => {
-              setSoleName(event.currentTarget.value);
-              edit('sole');
-            }}
-          />
-        )}
         <Group gap="sm" align="flex-start" wrap="nowrap">
           <TextInput
             label="Name"
@@ -302,7 +247,6 @@ export function NewBoardDialog({
             excludeIds={chosen.flatMap((c) => (c.columnId === null ? [] : [c.columnId]))}
             pendingNames={chosen.filter((c) => c.columnId === null).map((c) => c.name)}
             boardName={name.trim() || 'New'}
-            boardLabel={boardLabel}
             label="Columns"
             onPick={pick}
           />

@@ -6,7 +6,7 @@ module Api
       module Board
         class TasksController < Board::ApplicationController
           rescue_from BoardFields::Filter::Invalid do |e|
-            render_api_error(:unprocessable_entity, "invalid_filter", e.message)
+            render_api_error(:unprocessable_content, "invalid_filter", e.message)
           end
 
           # @summary List board tasks, filtered and paginated
@@ -148,7 +148,7 @@ module Api
             result = TaskService.trigger_workflow(task: task, binding: binding, actor: current_user, **pick)
 
             if result.is_a?(Hash) && result[:error]
-              render_api_error(:unprocessable_entity, "workflow_not_started", result[:error])
+              render_api_error(:unprocessable_content, "workflow_not_started", result[:error])
             else
               render json: WorkflowRunResource.new(result, params: { viewer: current_user }).to_h
             end

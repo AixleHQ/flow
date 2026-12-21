@@ -61,7 +61,7 @@ class Web::Company::Projects::TrackersController < Web::Company::Projects::Appli
     description = tracker.tracker_provider.describe(tracker.external_scope_id)
     render json: { statuses: description[:statuses].map { |s| { name: s.name, category: s.category } } }
   rescue Trackers::Error => e
-    render_api_error(:unprocessable_entity, e.code, e.message)
+    render_api_error(:unprocessable_content, e.code, e.message)
   end
 
   private

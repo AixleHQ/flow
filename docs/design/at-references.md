@@ -1,6 +1,6 @@
 # `@` references and one data-flow check
 
-Flow task #1855 (GitHub palad-ai/palad-app#611). Status: implemented.
+Status: implemented.
 
 A session's instructions can now name an asset, another session, a declared output or an
 MCP server with `@`. The editor stores a token that carries a stable id, shows it as a pill,

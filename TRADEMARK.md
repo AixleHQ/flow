@@ -1,11 +1,10 @@
 # Trademark Policy
 
-The **Aixle**, **Aixle Flow**, and **Palad** names and logos are trademarks of
+The **Aixle** and **Aixle Flow** names and logos are trademarks of
 **Dualboot Partners, LLC** ("the Project Owner"). They are part of the broader
-family of Aixle marks owned by Dualboot Partners, LLC; this repository is
-developed under the **Palad** codename and released as **Aixle Flow**. The
-source code is open source under its [license](LICENSE); **the trademarks are
-not** — this policy explains how you may and may not use them.
+family of Aixle marks owned by Dualboot Partners, LLC. The source code is open
+source under its [license](LICENSE); **the trademarks are not** — this policy
+explains how you may and may not use them.
 
 Formal trademark registration is handled by Dualboot Partners, LLC on the
 US-entity side.
@@ -20,7 +19,7 @@ US-entity side.
 
 ## You may not, without written permission
 
-- Use the Aixle / Palad names or logos as (or as part of) the name of your own
+- Use the Aixle names or logos as (or as part of) the name of your own
   product, company, service, or domain in a way that implies official status,
   endorsement, or affiliation.
 - Use the logos in a modified form, or in a way that suggests your fork or

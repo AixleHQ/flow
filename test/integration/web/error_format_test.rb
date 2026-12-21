@@ -54,7 +54,7 @@ class Web::ErrorFormatTest < ActionDispatch::IntegrationTest
     %w[/agents/credentials /agents/git/credentials /azure/git/credentials /cloud/aws/credentials].each do |path|
       post path, as: :json
 
-      assert_refusal :unauthorized, "unauthorized"
+      assert_refusal :unauthorized, "unauthenticated"
     end
   end
 

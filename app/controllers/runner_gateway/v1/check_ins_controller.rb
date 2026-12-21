@@ -20,7 +20,7 @@ module RunnerGateway
       def create
         body = request.request_parameters
         unless Runners::Interface.valid_protocol?("check_in.request", body)
-          return refuse(:unprocessable_entity, "invalid_check_in",
+          return refuse(:unprocessable_content, "invalid_check_in",
                         "`os` and `arch` must be strings of at most 255 characters and `facts` an object.")
         end
 
@@ -42,7 +42,7 @@ module RunnerGateway
       # refused with the upgrade message, as `register` refuses it.
       def check_check_in_version
         if runner_version.length > RUNNER_VERSION_MAX_LENGTH
-          return refuse(:unprocessable_entity, "invalid_check_in",
+          return refuse(:unprocessable_content, "invalid_check_in",
                         "X-Aixle-Runner-Version must be at most #{RUNNER_VERSION_MAX_LENGTH} characters.")
         end
         return unless Runners::Interface.unsupported_version?(runner_version)

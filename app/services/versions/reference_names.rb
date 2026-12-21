@@ -57,7 +57,7 @@ module Versions
 
     def display_name(record)
       record.try(:picker_name).presence || record.try(:handle).presence || record.try(:display_name).presence ||
-        record.try(:full_name).presence || record.try(:name).to_s
+        record.try(:full_name).presence || record.try(:name).presence || record.try(:title).to_s
     end
 
     def archived?(record)

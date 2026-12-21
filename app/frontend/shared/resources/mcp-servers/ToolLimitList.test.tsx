@@ -10,6 +10,7 @@ import type { LimitableServer, ToolLimits } from './toolLimits';
 
 const tracker: LimitableServer = { id: 7, name: 'Tracker', transport: 'http' };
 const local: LimitableServer = { id: 8, name: 'local', transport: 'stdio' };
+const legacy: LimitableServer = { id: 9, name: 'legacy', transport: 'sse' };
 const catalogPath = '/api/v1/projects/3/mcp_servers/7/tool_catalog';
 
 const catalog = (overrides = {}) => ({
@@ -27,17 +28,28 @@ const catalog = (overrides = {}) => ({
   ...overrides,
 });
 
-function Harness({ initial = {}, ceiling }: { initial?: ToolLimits; ceiling?: ToolLimits }) {
+function Harness({
+  initial = {},
+  ceiling,
+  servers = [tracker, local],
+  readOnly,
+}: {
+  initial?: ToolLimits;
+  ceiling?: ToolLimits;
+  servers?: LimitableServer[];
+  readOnly?: boolean;
+}) {
   const [limits, setLimits] = useState<ToolLimits>(initial);
   return (
     <>
       <ToolLimitList
         projectId={3}
-        servers={[tracker, local]}
+        servers={servers}
         limits={limits}
         onChange={setLimits}
         subject="step"
         ceiling={ceiling}
+        readOnly={readOnly}
       />
       <output aria-label="Saved limits">{JSON.stringify(limits)}</output>
     </>
@@ -134,5 +146,36 @@ describe('ToolLimitList', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save limit' }));
 
     expect(saved()).toBe('{}');
+  });
+
+  it("says agents don't get a limited server that left http, and removes its limit", async () => {
+    renderPage(<Harness servers={[tracker, legacy]} initial={{ '7': ['get_issue'], '9': ['get_issue'] }} />);
+
+    expect(
+      within(row('legacy')).getByText(
+        "Agents don't get this server: it has a tool limit, and a server on the legacy SSE transport can't take one",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove the tool limit of legacy' }));
+
+    expect(saved()).toBe('{"7":["get_issue"]}');
+    expect(within(row('legacy')).getByText("All tools · can't limit")).toBeInTheDocument();
+  });
+
+  it("sends a step to the workflow when the workflow's limit keeps a server from agents", async () => {
+    renderPage(<Harness servers={[legacy]} ceiling={{ '9': [] }} />);
+
+    expect(within(row('legacy')).getByText(/the workflow's limit covers it/)).toBeInTheDocument();
+    expect(within(row('legacy')).queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument();
+    await userEvent.hover(screen.getByRole('button', { name: "Why agents don't get legacy" }));
+
+    expect(await screen.findByText(/Remove the limit from the workflow's base resources/)).toBeInTheDocument();
+  });
+
+  it('offers no removal on a read-only list', () => {
+    renderPage(<Harness servers={[legacy]} initial={{ '9': ['get_issue'] }} readOnly />);
+
+    expect(within(row('legacy')).getByText(/Agents don't get this server/)).toBeInTheDocument();
+    expect(within(row('legacy')).queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument();
   });
 });

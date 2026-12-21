@@ -42,6 +42,7 @@ import {
   IconLayoutGrid,
   IconLayoutKanban,
   IconListDetails,
+  IconPlus,
   IconSearch,
   IconSettings,
   IconSitemap,
@@ -966,6 +967,13 @@ const BoardPage = () => {
           }
           subtitle="Plan manual and agent work side by side — drop a task into an automated column to run its workflow, and track every run's progress, status, and cost right on the card."
           mb={16}
+          actions={
+            canExecute && (
+              <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => setNewBoardOpen(true)}>
+                New board
+              </Button>
+            )
+          }
         />
 
         {/* Filter toolbar. `wrap` matters: with nowrap, nine controls squeezed
@@ -1468,7 +1476,6 @@ const BoardPage = () => {
           onClose={() => setNewBoardOpen(false)}
           projectId={project.id}
           boards={boards}
-          soleBoard={multi ? null : { key: board.key, name: board.name, version: boardVersion }}
           currentKey={board.key}
           projectColumns={projectColumns}
         />

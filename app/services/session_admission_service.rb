@@ -284,7 +284,8 @@ class SessionAdmissionService
     def pool_configuration(_policy, session)
       return [ "user:#{session.user_id}", AUTH_POOL_LIMIT ] if session.project_id.blank?
 
-      [ "project:#{session.project_id}", SessionAdmissionPolicy.project_cap(session.project_id, session.company_id) ]
+      cap = SessionAdmissionPolicy.project_cap(session.project_id, session.company_id)
+      [ "project:#{session.project_id}", cap || SessionAdmissionPool::UNBOUNDED_LIMIT ]
     end
   end
 end

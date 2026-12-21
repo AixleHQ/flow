@@ -126,7 +126,7 @@ class SessionAdmissionForecast
   # where we host) is held back by the company, not by its cap.
   def blocking_cause(budget, room, pool, cap)
     unless room[pool.id].positive?
-      return workers.nil? || cap < workers ? "project_max" : "company_full"
+      return cap && (workers.nil? || cap < workers) ? "project_max" : "company_full"
     end
     return nil if budget.clamp(room[pool.id], pool.key).positive?
 
@@ -141,6 +141,9 @@ class SessionAdmissionForecast
   def open_slots(pools, caps)
     occupied = SessionAdmission.occupied.where(session_admission_pool_id: pools.map(&:id))
                                .group(:session_admission_pool_id).count
-    pools.to_h { |pool| [ pool.id, [ caps[pool.id] - occupied.fetch(pool.id, 0), 0 ].max ] }
+    pools.to_h do |pool|
+      cap = caps[pool.id] || SessionAdmissionPool::UNBOUNDED_LIMIT
+      [ pool.id, [ cap - occupied.fetch(pool.id, 0), 0 ].max ]
+    end
   end
 end

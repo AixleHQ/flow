@@ -385,12 +385,18 @@ license-report: license-report-ruby license-report-js
 default: check
 
 # The seeded super admin's password is generated here rather than copied: the
-# example's placeholder would otherwise be every checkout's admin password.
+# example's placeholder would otherwise be every checkout's admin password. A
+# file copied by hand still holds the placeholder, so it is replaced there too.
 ensure-env:
 	@test -f .env.development || ( \
+	  cp .env.example .env.development && \
+	  echo "Created .env.development from .env.example")
+	@if grep -qx 'ADMIN_PASSWORD=replace_with_strong_password' .env.development; then \
 	  pw=$$(LC_ALL=C tr -dc 'a-f0-9' < /dev/urandom | head -c 32); \
-	  sed "s/^ADMIN_PASSWORD=replace_with_strong_password$$/ADMIN_PASSWORD=$$pw/" .env.example > .env.development && \
-	  echo "Created .env.development from .env.example (ADMIN_PASSWORD generated)")
+	  sed "s/^ADMIN_PASSWORD=replace_with_strong_password$$/ADMIN_PASSWORD=$$pw/" .env.development > .env.development.tmp && \
+	  mv .env.development.tmp .env.development && \
+	  echo "Generated ADMIN_PASSWORD in .env.development"; \
+	fi
 	@# Compose reads `.env` and nothing else. UID/GID are shell variables, so the
 	@# export above reaches compose only through make — a bare `docker compose`,
 	@# which is how AGENTS.md says to run tests and migrations, would fall back to
@@ -408,8 +414,11 @@ git-hooks:
 # First-time setup: build images, install deps, prepare database, pull the agent images
 setup: ensure-env git-hooks
 	$(DOCKER_COMPOSE) build
-	$(DOCKER_COMPOSE) run --rm web echo "Setup complete"
+	$(DOCKER_COMPOSE) run --rm web echo "Database ready"
 	@make pull-agents || { echo "Pulling the agent images failed; building them instead."; make build-agents; }
+	@echo ""
+	@echo "Setup complete. Run 'make up', open http://localhost:4000 and sign in as admin@example.com"
+	@echo "with the ADMIN_PASSWORD from .env.development."
 
 # Start all services
 up: ensure-env

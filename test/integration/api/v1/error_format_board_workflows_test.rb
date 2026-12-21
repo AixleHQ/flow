@@ -239,6 +239,6 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
   test "starting an AWS connection without its URL answers missing_parameter" do
     post api_v1_cloud_aws_connection_path, params: {}, as: :json
 
-    assert_error(:unprocessable_entity, "missing_parameter", "start_url is required")
+    assert_error(:bad_request, "missing_parameter", "start_url is required")
   end
 end

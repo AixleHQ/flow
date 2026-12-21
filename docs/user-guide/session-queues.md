@@ -32,8 +32,9 @@ takes no worker.
 | **Max at once** | an administrator, on the company's **Workers** page | the most this project runs at once |
 
 A project's settings show its three. A project can have a guarantee, a maximum,
-both or neither. This is how it works on flow.aixle.com. A self-hosted or AWS Marketplace installation has one number per
-project instead, described [below](#outside-the-hosted-product-reserved-workers).
+both or neither. This is how it works on flow.aixle.com. An AWS Marketplace installation has one number per
+project instead, described [below](#aws-marketplace-reserved-workers), and a
+self-hosted one has [no worker limits](#self-hosted-no-worker-limits).
 
 ### Projects with nothing set
 
@@ -74,9 +75,9 @@ to its **Max at once**; a project with none runs at most **4** (the deployment
 can change that default). A guarantee set earlier is kept for when the company
 gets a limit, and lowering the maximum below it lowers it too.
 
-### Outside the hosted product: reserved workers
+### AWS Marketplace: reserved workers
 
-A self-hosted or AWS Marketplace installation has one number per project,
+An AWS Marketplace installation has one number per project,
 **Reserved workers**. It is both a guarantee and the project's maximum: a
 project with 3 reserved can always run 3 and runs 3 at most, even when the
 shared workers are free. **Clearing the field** gives the reservation back.
@@ -85,6 +86,14 @@ A project with no reservation runs at most **4** sessions at once, however many
 workers the company has (the deployment can change that default). A company
 whose work all sits in one project should reserve workers for it, or the rest
 can never be used.
+
+### Self-hosted: no worker limits
+
+A self-hosted installation sells no workers, so it has no limits and its settings
+show no worker numbers: every session starts as soon as it is asked for, and
+only the cluster or the runner machines bound how many run at once. An operator
+who wants a bound sets `SESSION_PROJECT_CONCURRENCY_DEFAULT`, the most any
+project runs at once, or gives a company a limit in the admin.
 
 ## Prioritising projects
 
@@ -212,7 +221,7 @@ A session that is not running yet tells you which of these it is waiting for:
 |---|---|
 | **Waiting for a free session slot** | Every worker the project may use is busy. Another session has to finish first. |
 | **Waiting for cluster capacity** | A worker was granted, but the cluster has nowhere to put the container yet. |
-| **Waiting for a free machine** | The project runs on its own [runner](/docs/runners), and every machine of it is busy. |
+| **Waiting for a free machine** | The project runs on its own [runner](runners.md), and every machine of it is busy. |
 | **Starting session…** | A worker is granted and the container is coming up. |
 
 On flow.aixle.com a worker that frees up goes to the project whose turn it is
@@ -305,7 +314,8 @@ Admission is always on and cannot be paused.
 The per-project default is `SESSION_PROJECT_CONCURRENCY_DEFAULT`, read live — a
 config change applies as each pod restarts, with nothing to run afterwards.
 Where we host it applies only to a company with no limit; otherwise a project
-with no maximum of its own may use all of its company's workers.
+with no maximum of its own may use all of its company's workers. Unset, it is 4,
+except in a self-hosted installation, where a project then has no limit.
 
 Where we host, a session counts as waiting too long after 60 minutes, when it
 goes ahead of projects of higher priority and of its own project's queue order.

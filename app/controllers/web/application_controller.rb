@@ -212,8 +212,8 @@ class Web::ApplicationController < ApplicationController
       request.format = :json
     elsif !request.format.html?
       # Bots/scanners hit paths like /login.jpg, which Rails negotiates to a
-      # non-HTML format and Inertia then 500s on (no .jpeg template — Sentry
-      # PALAD-AI-RAILS-1N). Web pages are HTML-only, so coerce to HTML.
+      # non-HTML format and Inertia then 500s on (no .jpeg template).
+      # Web pages are HTML-only, so coerce to HTML.
       request.format = :html
     end
   end

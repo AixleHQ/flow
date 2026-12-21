@@ -19,7 +19,7 @@ module Admin
         redirect_with_invitations(company, notice, fallback: after_resource_updated_path(company),
                                                    alert: overcommitment_alert(company))
       else
-        render :edit, locals: { page: Administrate::Page::Form.new(dashboard, company) }, status: :unprocessable_entity
+        render :edit, locals: { page: Administrate::Page::Form.new(dashboard, company) }, status: :unprocessable_content
       end
     end
 
@@ -28,7 +28,7 @@ module Admin
       apply_billing_terms(company)
 
       unless company.save
-        return render :new, locals: { page: Administrate::Page::Form.new(dashboard, company) }, status: :unprocessable_entity
+        return render :new, locals: { page: Administrate::Page::Form.new(dashboard, company) }, status: :unprocessable_content
       end
 
       acted_on(company)

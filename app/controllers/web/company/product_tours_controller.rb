@@ -8,7 +8,7 @@ class Web::Company::ProductToursController < Web::Company::ApplicationController
 
   def update
     variant = params.require(:variant).to_s
-    return head :unprocessable_entity unless %w[a b].include?(variant)
+    return head :unprocessable_content unless %w[a b].include?(variant)
 
     current_membership.finish_product_tour!(variant)
     head :no_content

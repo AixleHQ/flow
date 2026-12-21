@@ -58,6 +58,6 @@ class AzureGitCredentialsController < ActionController::API
 
   def unauthorized
     Rails.logger.warn("[AzureGitCredentials] rejected an unauthenticated credential request")
-    render_api_error(:unauthorized, "unauthorized", "The session or its key is not valid.")
+    render_api_error(:unauthorized, "unauthenticated", "The session or its key is not valid.")
   end
 end

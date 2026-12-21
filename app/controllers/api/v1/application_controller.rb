@@ -39,6 +39,7 @@ module Api
       # `save!`/`create!` in the tree answers 500 with no hint of which field was rejected.
       rescue_from ActiveRecord::RecordInvalid, with: :record_invalid
       rescue_from ActionController::InvalidAuthenticityToken, with: :invalid_authenticity_token
+      rescue_from ActionController::ParameterMissing, with: :parameter_missing
       rescue_from Versions::StaleVersion, with: :stale_version
       rescue_from Versions::InUse, with: :entity_in_use
       rescue_from Boards::Error, with: :board_refused
@@ -97,6 +98,10 @@ module Api
         backstop_company || current_company
       end
 
+      def authenticate_user!
+        render_api_error(:unauthorized, "unauthenticated", "Sign in to continue") unless signed_in?
+      end
+
       def user_not_authorized
         render_api_error(:forbidden, "not_authorized", "Not authorized")
       end
@@ -107,12 +112,12 @@ module Api
       end
 
       def entity_in_use(error)
-        render_api_error(:unprocessable_entity, "entity_in_use", error.message,
+        render_api_error(:unprocessable_content, "entity_in_use", error.message,
                          details: { usages: error.usages })
       end
 
       def board_refused(error)
-        status = error.is_a?(Boards::BoardConflict) ? :conflict : :unprocessable_entity
+        status = error.is_a?(Boards::BoardConflict) ? :conflict : :unprocessable_content
         render_api_error(status, error.code, error.message)
       end
 
@@ -121,15 +126,18 @@ module Api
       end
 
       def invalid_authenticity_token
-        render_api_error(:unprocessable_entity, "invalid_csrf_token", "Invalid or missing CSRF token")
+        render_api_error(:unprocessable_content, "invalid_csrf_token", "Invalid or missing CSRF token")
+      end
+
+      def parameter_missing(error)
+        render_api_error(:bad_request, "missing_parameter", error.message)
       end
 
       def record_invalid(exception)
-        messages = exception.record ? exception.record.errors.full_messages : []
-        messages = [ exception.message ] if messages.empty?
-        fields = exception.record ? exception.record.errors.to_hash : {}
-        render_api_error(:unprocessable_entity, "validation_failed", messages.to_sentence,
-                         details: { fields: fields })
+        record = exception.record
+        return render_record_errors(record) if record&.errors&.any?
+
+        render_api_error(:unprocessable_content, "validation_failed", exception.message, details: { fields: {} })
       end
     end
   end

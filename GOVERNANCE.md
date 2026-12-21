@@ -3,11 +3,6 @@
 This document describes how the Aixle Flow project is governed: who makes
 decisions, the roles people hold, and how those roles change over time.
 
-> **TODO (product / maintainers):** this is a best-practice starting model
-> (common for early-stage, company-backed open-source projects). Confirm it
-> reflects how the team actually wants to operate, and fill in the maintainer
-> list below before publishing.
-
 ## Overview
 
 Aixle Flow is an open-source project stewarded by **Aixle**
@@ -38,16 +33,9 @@ Maintainers have write access to the repository and are responsible for:
 - upholding code quality, security, and the Code of Conduct;
 - mentoring contributors.
 
-Current maintainers:
-
-> **TODO:** list maintainers and their areas. Suggested starting set based on
-> commit history — confirm before publishing:
->
-> - @Artem-Petrov (or correct GitHub handle) — backend / architecture
-> - @<alexandr-rozhnov-handle> — backend / platform
-> - (add front-end, docs, and other area owners)
->
-> Areas of ownership are also encoded in [`.github/CODEOWNERS`](.github/CODEOWNERS).
+The maintainers are the members of the `@AixleHQ/maintainers` team on GitHub.
+[`.github/CODEOWNERS`](.github/CODEOWNERS) requests their review on every pull
+request.
 
 ## Decision-making
 
@@ -59,8 +47,7 @@ objects within a reasonable review window. For anything substantial:
   cross-cutting changes should be discussed in an issue first.
 - **Architectural or breaking changes** are discussed openly (issue or
   discussion) and decided by maintainer consensus.
-- **Product direction and roadmap** are set by Aixle in consultation with
-  maintainers; the public roadmap lives in [`ROADMAP.md`](ROADMAP.md).
+- **Product direction** is set by Aixle in consultation with maintainers.
 - If consensus cannot be reached, the maintainer group decides by simple
   majority; ties are resolved by the project lead.
 

@@ -76,11 +76,11 @@ module Api
 
         test "create requires a start url and an identity center region" do
           post api_v1_cloud_aws_connection_path, params: { sso_region: "us-west-2" }
-          assert_response :unprocessable_entity
+          assert_response :bad_request
           assert_equal "missing_parameter", response.parsed_body["code"]
 
           post api_v1_cloud_aws_connection_path, params: { start_url: START_URL }
-          assert_response :unprocessable_entity
+          assert_response :bad_request
         end
 
         # The verification URL is passed through verbatim — never constructed. The
@@ -124,7 +124,7 @@ module Api
         test "poll requires a handle" do
           post poll_api_v1_cloud_aws_connection_path
 
-          assert_response :unprocessable_entity
+          assert_response :bad_request
         end
 
         # == complete ==
@@ -162,7 +162,7 @@ module Api
           post complete_api_v1_cloud_aws_connection_path,
                params: { handle: handle, account_id: "111122223333", role_name: "BedrockUser" }
 
-          assert_response :unprocessable_entity
+          assert_response :bad_request
         end
 
         # == health ==
@@ -176,7 +176,7 @@ module Api
           assert_equal "not_connected", body.dig("details", "stage")
         end
 
-        test "health answers bad gateway with the provider message when the probe fails" do
+        test "health answers unprocessable with the provider message when the probe fails" do
           check = mock("health_check")
           check.stubs(:call).returns(CloudAuth::AwsHealthCheck::Result.new(
                                       ok: false, stage: :invoke, model_id: "m",
@@ -187,7 +187,7 @@ module Api
 
           post health_api_v1_cloud_aws_connection_path
 
-          assert_response :bad_gateway
+          assert_response :unprocessable_content
           assert_equal({ "code" => "AccessDeniedException", "message" => "not authorized to perform bedrock:InvokeModel",
                          "details" => { "stage" => "invoke", "modelId" => "m" } }, response.parsed_body)
         end

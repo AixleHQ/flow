@@ -95,17 +95,20 @@ data.
 The HTTP status says whether an answer is an error: any status from 400 up is one,
 and a 2xx answer is never one. Branch on the status first, then read `code`. The
 body has `code` and `message` only when the app itself refused: an error from a
-proxy or from the framework, such as a 502 page, may carry neither.
+proxy, such as a 502 page, or an answer to a body that is not valid JSON may carry
+neither.
 
 These errors come from every `/api/v1` endpoint:
 
 | Status | `code` | When | `details` |
 | ------ | ------ | ---- | --------- |
+| 400 | `missing_parameter` | A required parameter is missing or empty, for example a bulk action's `action_type`. | none |
+| 401 | `unauthenticated` | The request carries no signed-in session. | none |
 | 403 | `not_authorized` | The signed-in person may not do this, or is a viewer making a change. | none |
 | 403 | `step_up_required` | The company asks for a sign-in method this session has not proved. | `stepUpUrl`: where to sign in |
 | 404 | `not_found` | The record does not exist, or is not one this person can reach. | none |
 | 409 | `stale_version` | The change was made on an older version of a versioned item. | `currentVersionNumber` |
-| 422 | `validation_failed` | The record was rejected. `message` joins the reasons. | `fields`: the reasons, by field name |
+| 422 | `validation_failed` | The record was rejected. `message` joins the reasons. | `fields`: the reasons, by field name in camelCase |
 | 422 | `entity_in_use` | An item cannot be archived while workflows use it. | `usages`: the workflows and steps |
 | 422 | `invalid_csrf_token` | A request other than GET came without a valid `X-CSRF-Token`. | none |
 
@@ -113,7 +116,6 @@ Terminal sessions, assets and folders add their own:
 
 | Status | `code` | When | `details` |
 | ------ | ------ | ---- | --------- |
-| 422 | `validation_failed` | A new or restored session was rejected: the same answer as for any record. | `fields` |
 | 422 | `reauth_required` | A connection the session needs must be signed in again. | `connections`: what to connect, each with a `connect_url` |
 | 422 | `unsafe_mcp_url` | A selected MCP server's URL failed the safety check at launch. | none |
 | 422 | `agent_credential_unavailable` | The agent's login is missing, expired or cannot be read. | none |
@@ -121,12 +123,11 @@ Terminal sessions, assets and folders add their own:
 | 403 | `runner_not_available` | The runner chosen for a session is not one this project can use. | none |
 | 400 | `invalid_state` | The session's state does not allow this action, for example finishing one that has failed. | none |
 | 400 | `session_not_deletable` | An active session cannot be deleted. | none |
-| 409 | `conflict` | The session could not be deleted because something still holds it. | none |
-| 409 | `busy`, `idle`, `closed` | A chat session's agent cannot take this message or stop now: it is still working, has nothing to stop, or has stopped. | none |
-| 422 | `invalid`, `unsupported` | A chat message is empty or too long, or the session does not take chat input. | none |
-| 502 | `failed` | The message or the stop did not reach the agent; trying again may work. | none |
-| 400 | `missing_parameter` | A bulk action on assets came without `action_type` or `asset_ids`. | none |
-| 400 | `unknown_action` | The bulk action's `action_type` is not one the endpoint knows. | none |
+| 409 | `session_held` | The session could not be deleted because something still holds it. | none |
+| 409 | `chat_busy`, `chat_idle`, `chat_closed` | A chat session's agent cannot take this message or stop now: it is still working, has nothing to stop, or has stopped. | none |
+| 422 | `chat_invalid`, `chat_unsupported` | A chat message is empty or too long, or the session does not take chat input. | none |
+| 502 | `chat_failed` | The message or the stop did not reach the agent; trying again may work. | none |
+| 400 | `unknown_action` | A bulk action's `action_type` is not one the endpoint knows. | none |
 | 422 | `invalid_parameter` | A task asset's `file` is not an uploaded file. | none |
 | 404 | `file_not_available` | A workflow run asset has no stored file. | none |
 | 422 | `run_not_ended` | A workflow run's files can be deleted once the run has ended. | none |
@@ -134,7 +135,7 @@ Terminal sessions, assets and folders add their own:
 | 422 | `path_taken` | An item with that name already exists at the folder's location. | none |
 | 422 | `folder_not_empty` | The folder holds items and `recursive` was not set. | `itemCount` |
 
-Workflows, the board, tasks and the other endpoints migrated with them add:
+Workflows, boards, tasks and the other project endpoints add:
 
 | Status | `code` | When | `details` |
 | ------ | ------ | ---- | --------- |
@@ -148,32 +149,37 @@ Workflows, the board, tasks and the other endpoints migrated with them add:
 | 422 | `draft_refused` | A draft cannot be opened. | none |
 | 409 | `live_changed` | The workflow changed after the draft was made; apply again with `overwrite`. | `baseVersionNumber`, `liveVersionNumber` |
 | 422 | `invalid_preset` | The board preset key does not exist. | none |
+| 422 | `board_exists` | The project's first board was asked for, and the project already has one. | none |
+| 422 | `no_board`, `board_required`, `unknown_board` | The project has no board, or has several and the request named none, or named one it does not have. | none |
+| 422 | `column_required`, `column_off_board` | The request named no column where one is needed, or a column that is not on the board. | none |
+| 422 | `name_required`, `name_taken`, `invalid_key`, `no_columns` | A board or column was refused: no name, a name already used, a key that is malformed, reserved or taken, or a board with no column. | none |
+| 422 | `last_board` | The last board of a project cannot be deleted. | none |
+| 422 | `column_has_tasks` | A column that holds tasks, archived ones included, cannot be deleted. | none |
+| 409 | `board_conflict` | The board changed since it was loaded; reload and try again. | none |
 | 422 | `invalid_budget` | A column's or task's budget was refused. | none |
-| 422 | `not_destroyed` | A column cannot be deleted, for example because it still holds cards. | `fields` |
-| 400 | `missing_parameter` | A bulk action on tasks came without `action_type`, `task_ids` or `column_id`. | none |
-| 400 | `unknown_action` | The bulk action's `action_type` is not one the endpoint knows. | none |
+| 422 | `not_destroyed` | A column could not be deleted. | `fields` |
+| 422 | `invalid_filter` | A task list's `fields` filter names an unknown field or operator, or a value the field cannot take. | none |
 | 422 | `workflow_not_started` | A task's workflow could not be started. | none |
 | 422 | `comment_has_replies` | A comment with replies cannot be deleted. | none |
 | 422 | `connect_code_refused` | A chat connect code cannot be issued, for example the messenger is not connected. | none |
-| 422 | `missing_parameter` | Starting an AWS connection came without `start_url` or `sso_region`. Unlike the bulk actions above, this one answers 422. | none |
+| 422 | `tool_list_needs_connection`, `tool_list_unauthorized` | An MCP server's tool list cannot be read: nobody connected it, or it refused the connection. | none |
+| 422 | `tool_list_unsupported`, `tool_list_failed` | An MCP server's tool list cannot be read: the server runs inside the agent container, or reading it failed. | none |
 | 422 | `no_company` | The signed-in person acts for no company, so an AWS connection has nowhere to live. | none |
 
 A task's comment or mention that its editor may not change answers `not_authorized`.
 An AWS sign-in that ends badly answers with the name of the failure as `code`,
 for example `denied_error` (403) or `expired_error` (410).
 A failed AWS connection test (`POST /api/v1/cloud/aws_connection/health`) answers
-409 `not_connected` when there is no connection, and 502 when AWS refused, with AWS's
+409 `not_connected` when there is no connection, and 422 when AWS refused, with AWS's
 own code as `code` and its wording as `message`. `details.stage` says where it failed
 (`credentials` or `invoke`), and `details.modelId` names the model it tried.
 
-The app's other JSON endpoints use the same format: the web pages' own requests, the
-internal endpoints (`/api/v1/internal`) and the credential endpoints a session's
-container calls. Four keep the format their clients already parse: `/mcp` (JSON-RPC),
-the MCP OAuth endpoints (the OAuth `error` and `error_description`), and the runner
-gateway (`/runner/v1`) and `/api/client/v1`, which both answer with the code in `error`
-and the text in `message`. An `/api/v1` answer that carries neither `code` nor
-`message` is one the framework itself sent, for example a request missing a required
-parameter.
+The app's other JSON endpoints use the same format: the web pages' own requests and
+the credential endpoints a session's container calls. So do the internal endpoints
+(`/api/v1/internal`), though some of them answer with a status alone. Four keep the
+format their clients already parse: `/mcp` (JSON-RPC), the MCP OAuth endpoints (the
+OAuth `error` and `error_description`), and the runner gateway (`/runner/v1`) and
+`/api/client/v1`, which both answer with the code in `error` and the text in `message`.
 
 ## REST surface — by resource
 
@@ -393,5 +399,4 @@ up.
 
 The API is versioned at the path level (`/api/v1/...`). Breaking
 changes within `v1` are avoided. New major versions will be additive
-(`v2` mounted alongside `v1`). See [ROADMAP.md](../../ROADMAP.md) for
-API stability status.
+(`v2` mounted alongside `v1`).

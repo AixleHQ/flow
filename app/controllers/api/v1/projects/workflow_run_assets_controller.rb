@@ -49,7 +49,7 @@ module Api
           # A running run hands its outputs to the steps after it.
           unless workflow_run.ended?
             message = "Files can be deleted once the run has ended"
-            return render_api_error(:unprocessable_entity, "run_not_ended", message)
+            return render_api_error(:unprocessable_content, "run_not_ended", message)
           end
 
           asset.destroy!

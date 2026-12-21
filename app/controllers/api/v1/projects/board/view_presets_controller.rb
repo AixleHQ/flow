@@ -21,10 +21,8 @@ module Api
 
           def destroy
             preset = current_project.board_view_presets.find(params[:id])
-            unless preset.user_id == current_user.id
-              head :forbidden
-              return
-            end
+            return user_not_authorized unless preset.user_id == current_user.id
+
             preset.destroy!
             head :no_content
           end

@@ -4,12 +4,12 @@ require "test_helper"
 
 # The living docs are read as a description of the code, and nothing else reads them
 # back. Each test pins one kind of claim that has gone stale before to the code or the
-# lockfile that decides it. Research reports, specs and strategy papers record what was
-# true when they were written, so they are not checked.
+# lockfile that decides it. Research reports and specs record what was true when they
+# were written, so they are not checked.
 class DocumentationDriftTest < ActiveSupport::TestCase
-  TOP_LEVEL_DOCS = %w[ARCHITECTURE.md README.md CONTRIBUTING.md ROADMAP.md].freeze
+  TOP_LEVEL_DOCS = %w[ARCHITECTURE.md README.md CONTRIBUTING.md].freeze
   HISTORICAL_DIRS = %w[
-    docs/research docs/implementation-artifacts docs/planning-artifacts docs/strategy docs/specs
+    docs/research docs/implementation-artifacts docs/planning-artifacts docs/specs
   ].freeze
   RUNTIME_GUIDES = %w[docs/user-guide/runtimes.md app/frontend/pages/Docs/data/pages/runtimes.md].freeze
 
@@ -51,7 +51,43 @@ class DocumentationDriftTest < ActiveSupport::TestCase
                         "at Gemfile.lock:\n#{wrong.map { |v, at| "#{at}: Rails #{v}" }.join("\n")}"
   end
 
+  test "the API reference lists every error code /api/v1 answers with" do
+    errors = Rails.root.join("docs/reference/api.md").read[/^## Errors$.*?(?=^## )/m]
+    missing = api_v1_error_codes.reject { |code| errors.include?("`#{code}`") }
+
+    assert_empty missing, "Add these codes to \"Errors\" in docs/reference/api.md and its portal copy " \
+                          "api-guide.md:\n#{missing.join("\n")}"
+  end
+
   private
+
+  # The codes written into the /api/v1 controllers, and the ones they build from a list.
+  # Internal endpoints are for machines and are not listed.
+  def api_v1_error_codes
+    sources = Rails.root.glob("app/controllers/api/v1/**/*.rb").reject { |path| path.to_s.include?("/internal/") } +
+              Rails.root.glob("app/controllers/concerns/*_error_rendering.rb")
+    written = sources.flat_map { |path| literal_error_codes(Prism.parse_file(path.to_s).value) }
+    built = Api::V1::TerminalSessionsController::CHAT_INPUT_STATUSES.keys.map { |status| "chat_#{status}" } +
+            Api::V1::Projects::MCPServers::ToolCatalogsController::REFUSAL_CODES.values +
+            Boards::Error.descendants.map(&:code)
+
+    (written + built + %w[validation_failed]).uniq.sort
+  end
+
+  # The string passed as `render_api_error`'s code, or as `code:` to `render_record_errors`.
+  def literal_error_codes(node)
+    codes = node.compact_child_nodes.flat_map { |child| literal_error_codes(child) }
+    return codes unless node.is_a?(Prism::CallNode)
+
+    arguments = node.arguments&.arguments || []
+    code = case node.name
+    when :render_api_error then arguments[1]
+    when :render_record_errors
+      keywords = arguments.grep(Prism::KeywordHashNode).flat_map(&:elements)
+      keywords.find { |pair| pair.key.is_a?(Prism::SymbolNode) && pair.key.unescaped == "code" }&.value
+    end
+    code.is_a?(Prism::StringNode) ? codes << code.unescaped : codes
+  end
 
   def living_docs
     historical = HISTORICAL_DIRS.map { |dir| "#{Rails.root.join(dir)}/" }

@@ -1073,7 +1073,7 @@ describe('Profile/Show', () => {
         message: 'not authorized to perform bedrock:InvokeModel',
         details: { stage: 'invoke', modelId: 'm' },
       },
-      502,
+      422,
     );
     const profile = buildProfile({ configuredAgents: [], agentCredentials: [] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });

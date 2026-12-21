@@ -102,8 +102,10 @@ What the controllers return — no envelope around the resource:
   a named key because they carry more than one thing (`{ triggers: [...] }`, `{ sessions: [...] }`).
 - **Errors:** `{ code, message, details? }`, rendered by `render_api_error` and
   `render_record_errors` (`app/controllers/concerns/api_error_rendering.rb`): `code` is a stable
-  word to branch on, `message` is for a person, `details` is data. Never `error` or `errors`.
-  The codes are listed in `docs/reference/api.md`, "Errors". The exceptions keep the format their
+  word to branch on, `message` is for a person, `details` is data. Never `error` or `errors`:
+  the `Api/ErrorBodyShape` cop refuses such a body in `app/controllers`. The codes are listed in
+  `docs/reference/api.md`, "Errors", and a code `/api/v1` sends that is missing there fails
+  `DocumentationDriftTest`. The exceptions keep the format their
   clients already parse: `/mcp` (JSON-RPC), the MCP OAuth endpoints (RFC 6749 and 7591), the
   runner gateway `/runner/v1` and `/api/client/v1` (both `{ error: code, message }`).
 - **Keys** are camelCase on the wire: Alba resources camelize their own keys.

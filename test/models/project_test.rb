@@ -226,7 +226,7 @@ class ProjectTest < ActiveSupport::TestCase
                  named_projects.favorites_first_for(@project_owner).order(:name).pluck(:name)
   end
 
-  # Regression for PALAD-AI-RAILS-2T: project-scoped integrations must be
+  # Regression: project-scoped integrations must be
   # destroyed with the project, otherwise the FK on integrations.project_id blocks deletion.
   test "destroy! succeeds when the project has integrations" do
     create(:integration, company: @company, project: @project, connected_by: @project_owner)
@@ -237,7 +237,7 @@ class ProjectTest < ActiveSupport::TestCase
     end
   end
 
-  # Regression for PALAD-AI-RAILS-2M: columns must be destroyed before workflows so
+  # Regression: columns must be destroyed before workflows so
   # ColumnWorkflowBindings (and column_transitions) are cleared first.
   test "destroy! succeeds when a workflow is bound to a column shared by two boards" do
     board = create(:board, project: @project)

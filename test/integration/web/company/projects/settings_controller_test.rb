@@ -286,9 +286,25 @@ class Web::Company::Projects::SettingsControllerTest < ActionDispatch::Integrati
   end
 
   test "outside SaaS the page keeps one number" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::AWS_MARKETPLACE))
     get company_project_settings_path(@project)
 
-    assert_inertia_props { |props| assert_not props[:concurrency][:split] }
+    assert_inertia_props do |props|
+      assert_not props[:concurrency][:split]
+      assert props[:concurrency][:billed]
+    end
+  end
+
+  # Nobody sells its workers, and a project there has no limit unless an operator set one.
+  test "a self-hosted project shows no worker number and no default cap" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SELF_HOSTED))
+    Settings.stubs(:session_admission).returns(Hashie::Mash.new(project_default: nil))
+    get company_project_settings_path(@project)
+
+    assert_inertia_props do |props|
+      assert_not props[:concurrency][:billed]
+      assert_nil props[:concurrency][:defaultCap]
+    end
   end
 
   # == task budgets ==

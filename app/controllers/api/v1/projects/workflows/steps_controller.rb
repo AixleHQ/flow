@@ -53,7 +53,7 @@ module Api
           private
 
           def render_runner_refusal(message)
-            render_api_error(:unprocessable_entity, "runner_refused", message)
+            render_api_error(:unprocessable_content, "runner_refused", message)
           end
 
           # The same check the aggregate save and the MCP step tools make: a runner is

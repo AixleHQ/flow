@@ -18,7 +18,14 @@ export async function uploadImage(url: string, image: File): Promise<string> {
   });
   const body = (await response.json().catch(() => ({}))) as { path?: string };
   if (!response.ok || !body.path) {
-    throw new Error(errorMessage(body) ?? 'The image could not be uploaded to this session');
+    throw new Error(refusalText(body) ?? 'The image could not be uploaded to this session');
   }
   return body.path;
+}
+
+// A running session keeps the upload server of the agent image it started from, and
+// images built before the code/message format put the refusal in `error`.
+function refusalText(body: unknown): string | null {
+  const legacy = (body as { error?: unknown } | null)?.error;
+  return errorMessage(body) ?? (typeof legacy === 'string' && legacy ? legacy : null);
 }

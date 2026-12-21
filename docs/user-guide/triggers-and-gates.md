@@ -45,7 +45,7 @@ triggers it needs auto-run on every step of its workflow.
 Schedule, chat, webhook, tracker, pull request and email events originate **off the board** and must therefore
 answer "what task, if any, is this run about?" — that is [`subject_policy`](#subjectpolicy).
 
-> **tip** A column starts at most one workflow (see [Board](/docs/board)). Every trigger belongs to a workflow, so a workflow declares how it launches — like `on:` in CI.
+> **tip** A column starts at most one workflow (see [Board](board.md)). Every trigger belongs to a workflow, so a workflow declares how it launches — like `on:` in CI.
 
 ## The Triggers page
 
@@ -184,7 +184,7 @@ the event data with an operator — `eq`, `ne`, `contains`, `not_contains`,
 An email trigger's filter sees the email's subject, sender, `+tag` and flags,
 not its text: the fields are listed on [Email triggers](email-triggers.md#filters).
 
-> **info** A chat trigger listens in exactly one channel, chosen from the channels connected to your company, and its filter cannot name a channel or any other place. A channel is connected by posting a one-time code in it. How, and what a text condition is compared with, is on the [Slack](/docs/slack) and [Microsoft Teams](/docs/teams) pages.
+> **info** A chat trigger listens in exactly one channel, chosen from the channels connected to your company, and its filter cannot name a channel or any other place. A channel is connected by posting a one-time code in it. How, and what a text condition is compared with, is on the [Slack](slack.md) and [Microsoft Teams](teams.md) pages.
 
 ## Pull request events
 
@@ -262,7 +262,7 @@ branch. Its replies are Aixle's own, so they start nothing.
 
 | Host | Reviews | Comments | Set up |
 | ---- | ------- | -------- | ------ |
-| GitHub | approve, request changes, comment | conversation and diff comments | the GitHub app's events ([GitHub](/docs/github)) |
+| GitHub | approve, request changes, comment | conversation and diff comments | the GitHub app's events ([GitHub](github.md)) |
 | GitLab | an approval; a review submitted with *Request changes* or *Comment* (GitLab 19.3 and later) | merge request and diff notes | the repository's hook gains the events when the trigger is switched on |
 | Bitbucket | approve, request changes | pull request comments | the Aixle Flow app; token connections send no events |
 | Azure DevOps | a vote: *Approve* and *Approve with suggestions* approve, *Wait for author* and *Reject* request changes | pull request comments | Service Hooks created when the trigger is switched on |
@@ -443,7 +443,7 @@ agent, and `delete_gate` still clears a gate by hand.
 
 The CI webhooks resolve gates on waiting tasks; they do not start runs. To start
 a workflow from a CI or repository event, point the provider's webhook at an
-incoming webhook trigger (below) — see [GitHub](/docs/github) for an example.
+incoming webhook trigger (below) — see [GitHub](github.md) for an example.
 
 > **tip** A card "stuck" in a bound column almost always has a pending gate. Open it: the CI gates panel names the run it is waiting on and how long it has been waiting, and **Waiting for review** names the page. Removing the gate lets the task go on, as [Where the task goes next](#where-the-task-goes-next) describes. A gate marked **CI stale** has already stopped blocking the column — read its reason before re-running anything.
 
@@ -546,4 +546,4 @@ recovers from a crash, so a restart never drops a trigger.
 
 The pipeline is unified; the storage is not. Board bindings and gates keep
 their own tables and semantics — the engine just reads them through the same
-match-and-dispatch path. See the [domain model reference](/docs/reference).
+match-and-dispatch path. See the [domain model reference](../reference/index.md).

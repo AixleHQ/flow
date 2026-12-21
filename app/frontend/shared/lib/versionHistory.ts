@@ -31,6 +31,8 @@ const REFERENCE_KEYS: [string, string][] = [
   ['azure_role_ids', 'AzureRole'],
   ['integration_ids', 'Integration'],
   ['tracker_ids', 'ProjectTracker'],
+  ['page_ids', 'Page'],
+  ['edit_page_ids', 'Page'],
 ];
 
 /** [model, id] for every resource a workflow snapshot names. */

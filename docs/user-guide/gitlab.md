@@ -135,12 +135,12 @@ GitLab project.
 You can also attach a public project on gitlab.com without any connection: pick
 **Public repository** and paste its URL. Flow clones it anonymously, so agents
 can read it but cannot push, and it gets no hook. See
-[Repositories](/docs/repositories).
+[Repositories](../../app/frontend/pages/Docs/data/pages/repositories.md).
 
 ## In a session
 
 A session gets a repository when its step lists one
-([Repositories](/docs/repositories)).
+([Repositories](../../app/frontend/pages/Docs/data/pages/repositories.md)).
 
 - Flow clones the source branch with every branch and the full commit history.
   File contents from other revisions download the first time they are used.
@@ -201,8 +201,8 @@ Otherwise the call is refused with the same message as the token tools, and noth
 By default an agent's commits are authored by the GitLab connection's account, and
 its merge requests and comments are that account's too. To have work in your own
 name, connect your own GitLab account and let agents use it. (GitHub has the same:
-[Acting as yourself](/docs/github#acting-as-yourself); so does
-[Bitbucket](/docs/bitbucket#acting-as-yourself).)
+[Acting as yourself](github.md#acting-as-yourself); so does
+[Bitbucket](bitbucket.md#acting-as-yourself).)
 
 **Connect.** Open **Profile → Connected accounts** and press **Connect GitLab**.
 GitLab asks you to authorize Flow's application; Flow keeps the connection fresh
@@ -275,7 +275,7 @@ curl -sS -H "Authorization: Bearer $TOKEN" -X POST "$API_URL/projects/$ID/merge_
 ## CI gates
 
 A **gate** holds a board task until CI finishes (see
-[Triggers and gates](/docs/triggers-and-gates)). For GitLab, an agent in a
+[Triggers and gates](triggers-and-gates.md)). For GitLab, an agent in a
 workflow step calls `board_create_gate` with:
 
 - `gate_type`: `gitlab_pipeline_completed`
@@ -289,7 +289,7 @@ workflow step calls `board_create_gate` with:
 - `on_pass` / `on_fail` (optional): the board columns the task moves to when the
   pipeline passes, or when it fails or the gate goes stale. Without them the
   column's workflow runs again once the gate ends (see
-  [Where the task goes next](/docs/triggers-and-gates#where-the-task-goes-next)).
+  [Where the task goes next](triggers-and-gates.md#where-the-task-goes-next)).
 
 ### The pipeline hook
 
@@ -297,7 +297,7 @@ When you add a GitLab repository, Flow gives the GitLab project a hook at
 `<PROTOCOL>://<DOMAIN>/webhooks/gitlab`, or under `GITLAB_WEBHOOK_BASE_URL`
 when the operator sets it. The hook carries **Pipeline events**, for CI gates,
 and **Merge request events** and **Comments**, for
-[pull request triggers](/docs/triggers-and-gates#pull-request-events), and has
+[pull request triggers](triggers-and-gates.md#pull-request-events), and has
 its own secret token. A hook added before pull request triggers existed carries
 pipeline events only; switching on a pull request trigger registers it again
 with all three. Each repository owns its hook: when several Flow
@@ -327,7 +327,7 @@ warning. Gates still resolve, but later, through the reconciliation sweep:
 
 Pipeline events only resolve gates. Workflows start from the hook's merge
 request reviews and comments, through
-[pull request triggers](/docs/triggers-and-gates#pull-request-events), and from
+[pull request triggers](triggers-and-gates.md#pull-request-events), and from
 issue events in a tracked project (see
 [GitLab issues as a tracker](#gitlab-issues-as-a-tracker)).
 
@@ -364,7 +364,7 @@ hooks.
 
 Any GitLab connection can make its projects' issues a tracker, like a Jira
 project. What trackers are and how their triggers work is on
-[Trackers](/docs/trackers).
+[Trackers](trackers.md).
 
 1. On the connection's row on the **Integrations** page select **Issue boards**
    (the board icon). It also opens right after a sign-in.
@@ -438,7 +438,7 @@ GITLAB_ENDPOINT=https://gitlab.example.com/api/v4
 Sessions get the token from Flow's credential endpoint, `GIT_CREDENTIALS_URL`,
 which by default is on the internal network. Never point it at a public host,
 because each request carries a key for that session. See
-[Configuration](/docs/configuration).
+[Configuration](configuration.md).
 
 ## Limits
 

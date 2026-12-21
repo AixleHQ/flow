@@ -35,7 +35,6 @@ describe('NewBoardDialog', () => {
           { key: 'DEV', name: 'Dev' },
           { key: 'QA', name: 'QA' },
         ]}
-        soleBoard={null}
         currentKey="DEV"
         projectColumns={projectColumns}
       />,
@@ -96,9 +95,8 @@ describe('NewBoardDialog', () => {
     expect(await screen.findByRole('option', { name: 'Create column "Ops backlog"' })).toBeInTheDocument();
   });
 
-  it('names the only board, then creates the second and opens it', async () => {
+  it('creates a second board beside the only one and leaves the current board as it is', async () => {
     const fetchSpy = answerFetch({
-      'PATCH /api/v1/projects/7/boards/DEF': buildBoard({ key: 'DEV', name: 'Dev', version: 4 }),
       'POST /api/v1/projects/7/boards': jsonResponse(
         buildBoard({
           id: 12,
@@ -119,35 +117,25 @@ describe('NewBoardDialog', () => {
         onClose={onClose}
         projectId={7}
         boards={[{ key: 'DEF', name: 'Default' }]}
-        soleBoard={{ key: 'DEF', name: 'Default', version: 3 }}
         currentKey="DEF"
         projectColumns={projectColumns}
       />,
     );
 
-    expect(field('Name the current board')).toHaveValue('Default');
-    expect(within(dialog()).getByText('Both names show in the board switcher from now on.')).toBeInTheDocument();
-
-    await userEvent.clear(field('Name the current board'));
-    await userEvent.type(field('Name the current board'), 'Dev');
     await userEvent.type(field('Name'), 'QA');
-    await addColumn('Backlog', /^Backlog · on Dev/);
+    await addColumn('Backlog', /^Backlog · on Default/);
     await addColumn('Testing', 'Create column "Testing"');
     await userEvent.click(within(dialog()).getByRole('button', { name: 'Create board' }));
 
     await waitFor(() => expect(router.visit).toHaveBeenCalledWith('/company/projects/7/board/QA'));
     expect(fetchSpy.mock.calls.map(([url, init]) => `${init?.method} ${String(url)}`)).toEqual([
-      'PATCH /api/v1/projects/7/boards/DEF',
       'POST /api/v1/projects/7/boards',
-    ]);
-    expect(sentBodies(fetchSpy, 'PATCH /api/v1/projects/7/boards/DEF')).toEqual([
-      { version: 3, name: 'Dev', key: 'DEV' },
     ]);
     expect(sentBodies(fetchSpy, 'POST /api/v1/projects/7/boards')).toEqual([
       { name: 'QA', key: 'QA', columnIds: [100], newColumns: [{ name: 'Testing' }] },
     ]);
     expect(await screen.findByText('Created QA.')).toBeInTheDocument();
     expect(onClose).toHaveBeenCalled();
-    expect(sessionStorage.getItem('board-history:7')).toBe(JSON.stringify(['DEV']));
+    expect(sessionStorage.getItem('board-history:7')).toBe(JSON.stringify(['DEF']));
   });
 });
