@@ -60,20 +60,20 @@ describe('CardErrorBoundary', () => {
   });
 
   it('tries a still broken new task object once and keeps the fallback with its new title', () => {
-    let renders = 0;
+    let attempts = 0;
     function CountingCard({ task }: { task: Task }) {
-      renders += 1;
+      attempts += 1;
       return <TaskCardUI task={task} />;
     }
     const broken = brokenTask();
     const { rerender } = renderPage(column([broken], CountingCard));
-    const rendersBefore = renders;
+    const attemptsBefore = attempts;
 
     rerender(column([{ ...broken, title: 'Still broken' }], CountingCard));
 
     expect(fallbackLink('Still broken')).toBeInTheDocument();
-    expect(renders - rendersBefore).toBeGreaterThan(0);
-    expect(renders - rendersBefore).toBeLessThanOrEqual(rendersBefore);
+    expect(attempts - attemptsBefore).toBeGreaterThan(0);
+    expect(attempts - attemptsBefore).toBeLessThanOrEqual(attemptsBefore);
   });
 
   it('keeps the fallback while the same task object is re-rendered', () => {
