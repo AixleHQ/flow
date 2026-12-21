@@ -112,12 +112,21 @@ interface MarketplaceProposal {
   canDecide: boolean;
 }
 
+interface MarketplaceLinks {
+  subscriptionsUrl: string;
+  /** My Account in AWS Marketplace Express Checkout. Null where the listing is not sold that way. */
+  expressAccountUrl: string | null;
+  /** The listing's checkout in Express Checkout, for a buyer with no AWS account. Null as above. */
+  expressCheckoutUrl: string | null;
+}
+
 interface Props {
   company: { name: string };
   billing: Billing;
   subscriptions: { active: Subscription | null; previous: Subscription[] };
   /** The listing's page in AWS Marketplace, where a subscription is taken out. Null where none is configured. */
   listingUrl: string | null;
+  marketplaceLinks: MarketplaceLinks;
   checkoutResult: 'done' | 'cancelled' | null;
   marketplaceProposal: MarketplaceProposal | null;
   /** Optional: a page served by an older pod does not send it. */
@@ -154,8 +163,6 @@ const REASON_LABELS: Record<string, string> = {
 const COMMENT_MAX = 1000;
 
 const SETTLING_POLL_MS = 5000;
-
-const AWS_SUBSCRIPTIONS_URL = 'https://aws.amazon.com/marketplace/library';
 
 const formatMoney = (cents: number, currency: string) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100);
@@ -416,6 +423,29 @@ function InvoicesButton({ href }: { href: string }) {
   );
 }
 
+function ExpressAccountNote({ href, ended = false }: { href: string; ended?: boolean }) {
+  const account = (
+    <Anchor href={href} target="_blank" rel="noopener noreferrer" size="sm">
+      My Account
+    </Anchor>
+  );
+
+  return (
+    <Text size="sm" c="dimmed">
+      Bought with AWS Marketplace Express Checkout, with an email or social login and a card?{' '}
+      {ended ? (
+        <>
+          Its invoices are in {account}, under <b>Account settings</b>.
+        </>
+      ) : (
+        <>
+          Manage the subscription and the card in {account}. Invoices are there too, under <b>Account settings</b>.
+        </>
+      )}
+    </Text>
+  );
+}
+
 function PayViaMarketplaceButton({ href }: { href: string }) {
   return (
     <Button
@@ -427,6 +457,21 @@ function PayViaMarketplaceButton({ href }: { href: string }) {
       leftSection={<IconBrandAws size={16} />}
     >
       Pay via AWS Marketplace
+    </Button>
+  );
+}
+
+function PayViaExpressCheckoutButton({ href }: { href: string }) {
+  return (
+    <Button
+      component="a"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      variant="default"
+      leftSection={<IconBrandAws size={16} />}
+    >
+      Pay via Express Checkout
     </Button>
   );
 }
@@ -542,10 +587,12 @@ function RunningCard({
   subscription,
   billing,
   listingUrl,
+  expressCheckoutUrl,
 }: {
   subscription: Subscription;
   billing: Billing;
   listingUrl: string | null;
+  expressCheckoutUrl: string | null;
 }) {
   const canManage = usePage<Props>().props.permissions?.canManageBilling ?? false;
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -642,6 +689,14 @@ function RunningCard({
                   <Anchor href={listingUrl} target="_blank" rel="noopener noreferrer" size="sm">
                     Pay via AWS Marketplace
                   </Anchor>
+                  {expressCheckoutUrl && (
+                    <>
+                      , or with no AWS account through{' '}
+                      <Anchor href={expressCheckoutUrl} target="_blank" rel="noopener noreferrer" size="sm">
+                        Express Checkout
+                      </Anchor>
+                    </>
+                  )}
                   . The card is stopped once the subscription is applied to this workspace, with a final invoice for the
                   usage it has not been billed for yet.
                 </Text>
@@ -656,7 +711,7 @@ function RunningCard({
 }
 
 /** The AWS Marketplace subscription paying now. Nothing here is ours to change: the subscription is managed in AWS. */
-function RunningLicense({ subscription }: { subscription: Subscription }) {
+function RunningLicense({ subscription, links }: { subscription: Subscription; links: MarketplaceLinks }) {
   return (
     <SubscriptionPanel
       kind="aws_marketplace"
@@ -666,7 +721,7 @@ function RunningLicense({ subscription }: { subscription: Subscription }) {
           {subscription.invoicesUrl && <InvoicesButton href={subscription.invoicesUrl} />}
           <Button
             component="a"
-            href={AWS_SUBSCRIPTIONS_URL}
+            href={links.subscriptionsUrl}
             target="_blank"
             rel="noopener noreferrer"
             variant="default"
@@ -697,12 +752,13 @@ function RunningLicense({ subscription }: { subscription: Subscription }) {
           />
         )
       }
+      footer={links.expressAccountUrl && <ExpressAccountNote href={links.expressAccountUrl} />}
     />
   );
 }
 
 /** A subscription that ended: what it was, when, and what its last bill covered. */
-function StoppedSubscription({ subscription }: { subscription: Subscription }) {
+function StoppedSubscription({ subscription, links }: { subscription: Subscription; links: MarketplaceLinks }) {
   const usage = subscription.usage;
   const window = usage ? formatDateRange(usage.since, usage.until) : '';
   const note =
@@ -729,6 +785,10 @@ function StoppedSubscription({ subscription }: { subscription: Subscription }) {
           <Note>{note}</Note>
         )
       }
+      footer={
+        subscription.kind === 'aws_marketplace' &&
+        links.expressAccountUrl && <ExpressAccountNote href={links.expressAccountUrl} ended />
+      }
     />
   );
 }
@@ -737,7 +797,15 @@ function StoppedSubscription({ subscription }: { subscription: Subscription }) {
  * The Active subscription section when nothing pays: the trial, a stopped
  * workspace, or one that never had a card. The ways to pay are offered here.
  */
-function NoSubscription({ billing, listingUrl }: { billing: Billing; listingUrl: string | null }) {
+function NoSubscription({
+  billing,
+  listingUrl,
+  expressCheckoutUrl,
+}: {
+  billing: Billing;
+  listingUrl: string | null;
+  expressCheckoutUrl: string | null;
+}) {
   const [busy, setBusy] = useState(false);
   const post = (path: string) => {
     setBusy(true);
@@ -836,6 +904,9 @@ function NoSubscription({ billing, listingUrl }: { billing: Billing; listingUrl:
             </Button>
           )}
           {offerPayment && listingUrl && <PayViaMarketplaceButton href={listingUrl} />}
+          {offerPayment && listingUrl && expressCheckoutUrl && (
+            <PayViaExpressCheckoutButton href={expressCheckoutUrl} />
+          )}
         </Group>
       </Stack>
     </Card>
@@ -973,8 +1044,17 @@ function OwnersNote({ owners, companyName }: { owners: { name: string; email: st
 }
 
 const BillingPage = () => {
-  const { company, billing, subscriptions, listingUrl, checkoutResult, marketplaceProposal, owners, permissions } =
-    usePage<Props>().props;
+  const {
+    company,
+    billing,
+    subscriptions,
+    listingUrl,
+    marketplaceLinks,
+    checkoutResult,
+    marketplaceProposal,
+    owners,
+    permissions,
+  } = usePage<Props>().props;
   const active = subscriptions.active;
   const price = quotedPrice(active, billing);
   useRefreshWhileSettling(subscriptions.previous.some((entry) => settlingState(entry.finalInvoice)));
@@ -1010,9 +1090,22 @@ const BillingPage = () => {
 
           <Stack gap="md">
             <SectionHeader title="Active subscription" />
-            {active?.kind === 'card' && <RunningCard subscription={active} billing={billing} listingUrl={listingUrl} />}
-            {active?.kind === 'aws_marketplace' && <RunningLicense subscription={active} />}
-            {!active && <NoSubscription billing={billing} listingUrl={listingUrl} />}
+            {active?.kind === 'card' && (
+              <RunningCard
+                subscription={active}
+                billing={billing}
+                listingUrl={listingUrl}
+                expressCheckoutUrl={marketplaceLinks.expressCheckoutUrl}
+              />
+            )}
+            {active?.kind === 'aws_marketplace' && <RunningLicense subscription={active} links={marketplaceLinks} />}
+            {!active && (
+              <NoSubscription
+                billing={billing}
+                listingUrl={listingUrl}
+                expressCheckoutUrl={marketplaceLinks.expressCheckoutUrl}
+              />
+            )}
           </Stack>
 
           {subscriptions.previous.length > 0 && (
@@ -1022,6 +1115,7 @@ const BillingPage = () => {
                 <StoppedSubscription
                   key={`${entry.kind}-${entry.cancelledAt}-${entry.periodStartsAt}`}
                   subscription={entry}
+                  links={marketplaceLinks}
                 />
               ))}
             </Stack>

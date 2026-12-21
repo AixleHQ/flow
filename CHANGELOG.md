@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Company settings**: where the AWS Marketplace listing is also sold through Express Checkout (an email or social login and a card, no AWS account), **Settings → Billing**, the banner of an ended subscription and the registration screens offer that way beside the AWS account's. For operators, `AWS_MARKETPLACE_SAAS_EXPRESS_CHECKOUT_URL` holds the listing's checkout link; unset, nothing changes.
+
 ### Changed
 
 - **Company settings**: a self-hosted installation has no worker limits: sessions start when they are asked for instead of four at a time per project. Company settings no longer show **Workers**, and project settings no longer show **Reserved workers**. `SESSION_PROJECT_CONCURRENCY_DEFAULT` still caps every project when an operator sets it.
@@ -20,6 +24,7 @@ governance, community health — carry none.
 - Local setup: `make setup` no longer prints every SQL statement while it seeds the database, and it ends with where to sign in.
 - TRADEMARK.md no longer names the project's former codename.
 - `/api/v1` and the web app's other JSON requests answer an error with `code`, `message` and, when it carries data, `details`, instead of `error` or `errors`. "Errors" in the API reference lists the codes.
+- **Company settings**: the banner of a workspace whose AWS Marketplace subscription has ended has shorter buttons: **Subscribe again** and **Pay by card**.
 
 ### Fixed
 
