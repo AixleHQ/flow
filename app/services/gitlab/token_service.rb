@@ -40,6 +40,9 @@ module Gitlab
       raise AuthenticationError, "GitLab refused this token. Create one with the api scope."
     rescue ::Gitlab::Error::TooManyRequests
       raise ConnectionError, "GitLab is rate limiting this connection. Try again in a minute."
+    rescue ::Gitlab::Error::InternalServerError, ::Gitlab::Error::BadGateway, ::Gitlab::Error::ServiceUnavailable,
+           ::Gitlab::Error::ConnectionTimedOut
+      raise ConnectionError, "GitLab did not answer. Try again in a minute."
     rescue ::Gitlab::Error::Error
       raise ConnectionError, "#{gitlab_endpoint} did not answer as a GitLab API. " \
                              "The operator should check GITLAB_ENDPOINT, which ends in /api/v4."

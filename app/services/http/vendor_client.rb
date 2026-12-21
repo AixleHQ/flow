@@ -61,7 +61,10 @@ module Http
           attempt += 1
         when :server_error
           raise outcome_unknown("#{vendor} returned #{response.status} on a write") if write
-          raise error_for(response) unless attempt < MAX_RETRIES && wait((@retry_delay * (2**attempt)) + rand(0.0..(@retry_delay / 2)))
+          unless retry_server_error?(response) && attempt < MAX_RETRIES &&
+                 wait((@retry_delay * (2**attempt)) + rand(0.0..(@retry_delay / 2)))
+            raise error_for(response)
+          end
 
           attempt += 1
         else raise error_for(response)
@@ -103,6 +106,9 @@ module Http
     # Seconds to wait before retrying a throttled read, or nil to give up. The provider's
     # Retry-After, kept between half a second and 30 seconds.
     def throttle_wait(retry_after) = retry_after.clamp(0.5, 30)
+
+    # Whether a read that met this 5xx is worth sending again.
+    def retry_server_error?(_response) = true
 
     # Gets a fresh credential after a 401; true when there is one to retry with.
     def reauthorize = false

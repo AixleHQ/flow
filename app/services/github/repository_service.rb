@@ -93,12 +93,13 @@ module Github
     # GitHub answers a rate limit with a 403 (TooManyRequests) or a 429, which Octokit
     # leaves a plain ClientError.
     def rate_limited?(error)
-      error.is_a?(Octokit::TooManyRequests) || (error.is_a?(Octokit::ClientError) && error.response_status == 429)
+      error.is_a?(Octokit::TooManyRequests) || error.is_a?(Octokit::AbuseDetected) ||
+        (error.is_a?(Octokit::ClientError) && error.response_status == 429)
     end
 
-    # TooManyRequests is a Forbidden too: a rate limit says nothing about access.
+    # TooManyRequests and AbuseDetected are Forbidden too: a rate limit says nothing about access.
     def refused?(error)
-      error.is_a?(Octokit::NotFound) || (error.is_a?(Octokit::Forbidden) && !error.is_a?(Octokit::TooManyRequests))
+      error.is_a?(Octokit::NotFound) || (error.is_a?(Octokit::Forbidden) && !rate_limited?(error))
     end
 
     # Octokit's message wraps GitHub's sentence in the request line and a docs link.

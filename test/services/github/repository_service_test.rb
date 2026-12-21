@@ -91,6 +91,20 @@ module Github
       assert_equal [ "org/app" ], error.partial.pluck(:full_name)
     end
 
+    test "GitHub's abuse detection is a rate limit, for the listing and for the branches" do
+      abuse = { message: "You have triggered an abuse detection mechanism. Please wait a few minutes before you try again." }.to_json
+      stub_request(:get, "https://api.github.com/installation/repositories").with(query: { per_page: 100 })
+        .to_return(status: 403, headers: { "Content-Type" => "application/json" }, body: abuse)
+      stub_request(:get, "https://api.github.com/repos/org/app/branches?per_page=100")
+        .to_return(status: 403, headers: { "Content-Type" => "application/json" }, body: abuse)
+
+      listing = assert_raises(::RepositoryService::ListingFailed) { Github::RepositoryService.new(@integration).list_available }
+      branches = assert_raises(::RepositoryService::ListingFailed) { Github::RepositoryService.new(@integration).list_branches("org/app") }
+
+      assert_match(/is rate limiting this connection/, listing.message)
+      assert_match(/is rate limiting this connection, so no branches could be listed/, branches.message)
+    end
+
     test "list_available says GitHub did not answer instead of listing nothing" do
       stub_request(:get, "https://api.github.com/installation/repositories").with(query: { per_page: 100 }).to_timeout
 

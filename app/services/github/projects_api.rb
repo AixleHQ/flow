@@ -340,7 +340,7 @@ module Github
 
     def request(method, path, body, write:)
       response = call("#{method.to_s.upcase} #{path}", write: write) do
-        connection.run_request(method, path, body&.to_json, headers)
+        connection.run_request(method, path, body&.to_json, headers) { |req| req.options.context = { read: !write } }
       end
       parse(response)
     end

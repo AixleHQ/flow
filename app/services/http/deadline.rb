@@ -54,6 +54,9 @@ module Http
     # credential. Such a write keeps its own timeout while any time is left, and may run
     # past the deadline by up to that timeout; the connection's reads are cut as usual.
     #
+    # A client marks a call it knows is a read although it is sent as a POST (a GraphQL
+    # query) with `request.options.context = { read: true }`; it gets no write floor.
+    #
     # A retry middleware before this one sends the same env again. A write it already sent
     # once may have landed, so running out of time on its retry is a plain timeout, which
     # the clients report as an unknown outcome, not Expired.
@@ -64,7 +67,7 @@ module Http
         return if Current.provider_deadline.nil?
 
         request = env.request
-        write = READS.exclude?(env.method)
+        write = READS.exclude?(env.method) && !request.context&.dig(:read)
         sent_before = env[:deadline_sent]
         if options[:whole] && write
           raise Expired if Deadline.left <= 0

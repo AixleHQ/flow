@@ -8,7 +8,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   AZURE_ACTIVITY_LIMIT = 20
 
   connect_deadline only: %i[create update test_connection azure_devops_inspect azure_devops_connect
-                            azure_devops_federated_inspect azure_devops_federated_connect]
+                            azure_devops_federated_inspect azure_devops_federated_connect jira_inspect jira_projects]
 
   PROVIDER_ASSOCIATIONS = {
     [ { azure_devops_installation: :approved_by }, :azure_devops_subscriptions ] => :azure_devops?,

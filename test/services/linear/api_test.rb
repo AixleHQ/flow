@@ -7,6 +7,19 @@ require "test_helper"
 class Linear::ApiTest < ActiveSupport::TestCase
   GRAPHQL = "https://api.linear.app/graphql"
 
+  test "a query is sent with little time left, though it is a POST, and a mutation is not" do
+    query = stub_request(:post, GRAPHQL).to_return(status: 200, body: { data: { viewer: { id: "u1" } } }.to_json)
+    client = Linear::Client.new(credential: Linear::StaticCredential.api_key("lin_api_key"), retry_delay: 0)
+    Current.provider_deadline = Http::Deadline.now + (Http::Deadline::WRITE_FLOOR / 2)
+
+    assert_equal({ "viewer" => { "id" => "u1" } }, client.query("{ viewer { id } }"))
+    assert_requested query, times: 1
+
+    error = assert_raises(Trackers::Error) { client.mutate("mutation { issueCreate }") }
+    assert_equal "timeout", error.code
+    assert_requested query, times: 1
+  end
+
   test "each call's log line carries the query's complexity and what is left of the hourly limit" do
     stub_request(:post, GRAPHQL).to_return(status: 200, headers: { "X-Complexity" => "12", "X-RateLimit-Requests-Remaining" => "4990" },
                                            body: { data: { viewer: { id: "u1" } } }.to_json)

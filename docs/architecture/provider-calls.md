@@ -15,7 +15,8 @@ The REST and GraphQL clients (`jira/client.rb`, `azure_devops/client.rb`,
 - **What is retried.** Only a read. A throttled read (429) is retried after the
   provider's `Retry-After`, kept between 0.5 and 30 seconds; Jira only up to 10
   seconds, and Linear, GitHub and YouTrack do not wait out a rate limit at all. A
-  read that met a server error is retried with a growing delay. Two retries at most.
+  read that met a server error is retried with a growing delay (YouTrack only for a 502,
+  503 or 504). Two retries at most.
 - **A write whose outcome is unknown.** A write that timed out or met a server error
   may have landed, so it raises the client's `OutcomeUnknown`; the caller recovers
   with a read, never by sending it again.
@@ -46,7 +47,9 @@ again after it stops partway: the projects are approved only at its end. Each ca
 left it is not sent and fails as a timeout, a write included, since it never left. A
 write is not started with less than 10 seconds left (`WRITE_FLOOR`, or its own timeout
 when that is shorter): cut shorter, a write that lands would time out as an unknown
-outcome, and the caller could send it again.
+outcome, and the caller could send it again. A GraphQL query goes out as a POST but is a
+read: Linear's and GitHub Projects' clients mark it (`request.options.context[:read]`) and it
+gets no floor.
 
 The limit is on the time a call may wait for an answer, not a hard stop: Net::HTTP
 spends the connect and the read timeout one after the other, so a last call can end

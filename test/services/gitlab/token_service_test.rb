@@ -102,6 +102,13 @@ module Gitlab
       assert_match(/api scope/, error.message)
     end
 
+    test "a GitLab that answers 503 is not blamed on the endpoint setting" do
+      stub_request(:get, "#{GITLAB_API}/user").to_return(status: 503, body: "")
+
+      error = assert_raises(Gitlab::TokenService::ConnectionError) { Gitlab::TokenService.new(@integration).verify_token }
+      assert_equal "GitLab did not answer. Try again in a minute.", error.message
+    end
+
     test "raises ConnectionError when GitLab cannot be reached" do
       stub_request(:get, "#{GITLAB_API}/user").to_raise(SocketError.new("getaddrinfo: Name or service not known"))
 

@@ -36,7 +36,9 @@ module Linear
 
     def request(document, variables, write:)
       response = call("POST /graphql", write: write) do
-        connection.post("/graphql", { query: document, variables: variables.compact }.to_json, headers)
+        connection.post("/graphql", { query: document, variables: variables.compact }.to_json, headers) do |req|
+          req.options.context = { read: !write }
+        end
       end
       parse(response)["data"].to_h
     end

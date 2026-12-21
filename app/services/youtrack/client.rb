@@ -11,6 +11,7 @@ module Youtrack
   # are not followed (one would resend the token); the body is bounded.
   class Client < Http::VendorClient
     MAX_BYTES = 4.megabytes
+    RETRYABLE = [ 502, 503, 504 ].freeze
     UNSENT_ERRORS = [ Net::OpenTimeout, SocketError, Errno::ECONNREFUSED, Errno::EHOSTUNREACH ].freeze
     TRANSPORT_ERRORS = [ Net::ReadTimeout, Errno::ECONNRESET, EOFError, OpenSSL::SSL::SSLError ].freeze
 
@@ -54,6 +55,9 @@ module Youtrack
     end
 
     def vendor = "YouTrack"
+
+    # A 500 is YouTrack's own failure on this request and meets the same one again.
+    def retry_server_error?(response) = RETRYABLE.include?(response.status)
     def unsent_errors = UNSENT_ERRORS
     def transport_errors = TRANSPORT_ERRORS
     def timeout_error(message) = Trackers::Error.new(message, code: "timeout")
