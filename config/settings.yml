@@ -317,6 +317,19 @@ gitlab:
   oauth_client_id: "<%= ENV['GITLAB_OAUTH_CLIENT_ID'] %>"
   oauth_client_secret: "<%= ENV['GITLAB_OAUTH_CLIENT_SECRET'] %>"
 
+# Calls to code hosts and trackers made while a request is served
+# (Http::Deadline): seconds they may take in all, so a slow or silent provider
+# cannot hold one of the server's threads for minutes. Jobs have no limit.
+# An agent's tool call (the MCP server) may wait between retries as long as the
+# provider asks, but stops before the agent's MCP client gives up on the call
+# (about two minutes), when a write it retried could land twice.
+# Connecting an Azure DevOps organization makes a long chain of calls and gets
+# connect_limit instead of web_limit.
+provider_calls:
+  web_limit: 30
+  mcp_limit: 90
+  connect_limit: 90
+
 # Bitbucket Cloud (docs/design/bitbucket-integration.md). App mode is offered
 # exactly when the three forge values are set; token mode needs nothing here.
 bitbucket:

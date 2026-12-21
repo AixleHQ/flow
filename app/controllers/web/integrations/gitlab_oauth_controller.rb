@@ -7,6 +7,7 @@
 # they pick the group for the service account.
 class Web::Integrations::GitlabOauthController < Web::ApplicationController
   before_action :require_auth
+  connect_deadline only: :callback
   skip_before_action :redirect_super_admin_to_admin_panel, raise: false
 
   def callback

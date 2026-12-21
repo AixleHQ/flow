@@ -12,6 +12,13 @@ module Gitlab
     HOOK_EVENTS = { pipeline_events: true, merge_requests_events: true, note_events: true }.freeze
     # An unreachable GitLab raises network errors the gem does not wrap in ::Gitlab::Error.
     UNREACHABLE = [ ::Gitlab::Error::Error, *Gitlab::TokenService::NETWORK_ERRORS ].freeze
+    # GitLab throttling or not answering, as against refusing the token or the project. A
+    # malformed endpoint or a certificate it fails (URI, HTTParty and SSL errors) will not
+    # pass in a minute, so those are not here.
+    TRANSIENT = [
+      ::Gitlab::Error::TooManyRequests, ::Gitlab::Error::InternalServerError, ::Gitlab::Error::BadGateway,
+      ::Gitlab::Error::ServiceUnavailable, ::Gitlab::Error::ConnectionTimedOut, Timeout::Error, SystemCallError, IOError, SocketError
+    ].freeze
 
     def initialize(integration)
       @integration = integration
@@ -21,6 +28,9 @@ module Gitlab
       client = token_service.client
       projects = client.projects(membership: true, per_page: 100).paginate_with_limit(MAX_PROJECTS)
       projects.map { |proj| map_project(proj) }
+    rescue *TRANSIENT => e
+      Rails.logger.warn("[Gitlab::RepositoryService] Failed to list repos: #{e.message}")
+      raise ::RepositoryService::ListingFailed.unavailable("GitLab", rate_limited: e.is_a?(::Gitlab::Error::TooManyRequests))
     rescue *UNREACHABLE => e
       Rails.logger.warn("[Gitlab::RepositoryService] Failed to list repos: #{e.message}")
       []
@@ -38,6 +48,10 @@ module Gitlab
     def list_branches(full_name)
       client = token_service.client
       client.branches(full_name, per_page: 100).paginate_with_limit(MAX_BRANCHES).map(&:name)
+    rescue *TRANSIENT => e
+      Rails.logger.warn("[Gitlab::RepositoryService] Failed to list branches for #{full_name}: #{e.message}")
+      raise ::RepositoryService::ListingFailed.unavailable("GitLab", rate_limited: e.is_a?(::Gitlab::Error::TooManyRequests),
+                                                                     listing: "branches")
     rescue *UNREACHABLE => e
       Rails.logger.warn("[Gitlab::RepositoryService] Failed to list branches for #{full_name}: #{e.message}")
       []

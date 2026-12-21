@@ -351,6 +351,36 @@ module PullRequests
         assert result.merged
       end
 
+      test "a merge that timed out and had no time left to retry may have landed" do
+        stub_request(:get, "#{REPO}/pulls/7").to_return(json(pr(7)))
+        merge = stub_request(:put, "#{REPO}/pulls/7/merge").to_return(lambda { |_request|
+          Current.provider_deadline = Http::Deadline.now - 1
+          raise Net::ReadTimeout
+        })
+        Http::Deadline.start!(Http::Deadline.mcp_limit)
+
+        error = assert_raises(PullRequests::Error) do
+          @provider.merge(@repository, 7, expected_head_sha: HEAD, strategy: nil, delete_source_branch: false, message: nil)
+        end
+
+        assert_equal "outcome_unknown", error.code
+        assert_requested merge, times: 1
+      end
+
+      test "a merge the request had no time left to send was never sent, even though a PUT is retried" do
+        stub_request(:get, "#{REPO}/pulls/7").to_return(json(pr(7)))
+        merge = stub_request(:put, "#{REPO}/pulls/7/merge")
+        @provider.get(@repository, 7)
+        Current.provider_deadline = Http::Deadline.now + (Http::Deadline::WRITE_FLOOR / 2)
+
+        error = assert_raises(PullRequests::Error) do
+          @provider.merge(@repository, 7, expected_head_sha: HEAD, strategy: nil, delete_source_branch: false, message: nil)
+        end
+
+        assert_equal "provider_error", error.code
+        assert_not_requested merge
+      end
+
       test "GitHub's own head guard firing is a conflict" do
         stub_request(:get, "#{REPO}/pulls/7").to_return(json(pr(7)))
         stub_request(:put, "#{REPO}/pulls/7/merge")
@@ -388,6 +418,18 @@ module PullRequests
         end
 
         assert_equal "outcome_unknown", error.code
+      end
+
+      test "a write the request had no time left to send was never sent, so its outcome is known" do
+        created = stub_request(:post, "#{REPO}/pulls")
+        Current.provider_deadline = Http::Deadline.now + (Http::Deadline::WRITE_FLOOR / 2)
+
+        error = assert_raises(PullRequests::Error) do
+          @provider.create(@repository, source_branch: "feature/login", target_branch: "main", title: "x", draft: true)
+        end
+
+        assert_equal "provider_error", error.code
+        assert_not_requested created
       end
 
       test "a rate limit is reported as such" do

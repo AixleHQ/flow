@@ -9,18 +9,16 @@ module Youtrack
   # request goes through SafeHttp: the host is resolved once, refused when it is
   # private, and dialed at the address that was checked. Only https; redirects
   # are not followed (one would resend the token); the body is bounded.
-  #
-  # Only a read is retried: a write that failed on the server may have landed.
-  class Client
+  class Client < Http::VendorClient
     MAX_BYTES = 4.megabytes
-    MAX_RETRIES = 2
     RETRYABLE = [ 502, 503, 504 ].freeze
+    UNSENT_ERRORS = [ Net::OpenTimeout, SocketError, Errno::ECONNREFUSED, Errno::EHOSTUNREACH ].freeze
+    TRANSPORT_ERRORS = [ Net::ReadTimeout, Errno::ECONNRESET, EOFError, OpenSSL::SSL::SSLError ].freeze
 
-    def initialize(base_url:, token:, retry_delay: 0.3, logger: Rails.logger)
+    def initialize(base_url:, token:, retry_delay: 0.3, sleeper: Kernel.method(:sleep), logger: Rails.logger)
+      super(retry_delay: retry_delay, sleeper: sleeper, logger: logger)
       @base_url = base_url.to_s.chomp("/")
       @token = token.to_s
-      @retry_delay = retry_delay
-      @logger = logger
     end
 
     def get(path, params = {}) = request(:get, path, params: params)
@@ -47,26 +45,39 @@ module Youtrack
 
     private
 
-    def request(method, path, params: {}, body: nil, attempt: 0)
+    # Ids and statuses only in the log; a query string carries issue text and logins.
+    def request(method, path, params: {}, body: nil)
       uri = uri_for(path, params)
-      response, text = perform(method, uri, body)
-      log(method, uri, response)
-      status = response.code.to_i
-      return parse(text) if status.between?(200, 299)
-
-      if method == :get && RETRYABLE.include?(status) && attempt < MAX_RETRIES
-        sleep(@retry_delay * (2**attempt))
-        return request(method, path, params: params, body: body, attempt: attempt + 1)
-      end
-      raise error_for(method, status, text)
-    rescue Net::OpenTimeout, SocketError, Errno::ECONNREFUSED, Errno::EHOSTUNREACH => e
-      raise Trackers::Error.new("YouTrack could not be reached (#{e.class.name.demodulize})", code: "timeout")
-    rescue Net::ReadTimeout, Errno::ECONNRESET, EOFError, OpenSSL::SSL::SSLError => e
-      raise Trackers::Error::OutcomeUnknown, "YouTrack did not answer (#{e.class.name.demodulize})" unless method == :get
-
-      raise Trackers::Error.new("YouTrack did not answer (#{e.class.name.demodulize})", code: "timeout")
+      response = call("#{method.upcase} #{uri.path}", write: method != :get) { perform(method, uri, body) }
+      parse(response.body)
     rescue SafeHttp::UnsafeUrl => e
       raise Trackers::Error.new("The YouTrack URL #{e.message}", code: "validation_failed")
+    end
+
+    def vendor = "YouTrack"
+
+    # A 500 is YouTrack's own failure on this request and meets the same one again.
+    def retry_server_error?(response) = RETRYABLE.include?(response.status)
+    def unsent_errors = UNSENT_ERRORS
+    def transport_errors = TRANSPORT_ERRORS
+    def timeout_error(message) = Trackers::Error.new(message, code: "timeout")
+    def outcome_unknown(message) = Trackers::Error::OutcomeUnknown.new(message)
+
+    def throttle_wait(_retry_after) = nil
+
+    def error_for(response)
+      message = provider_message(response.body)
+      case response.status
+      when 300..399
+        Trackers::Error.new("YouTrack redirected the request; enter the instance's final URL", code: "validation_failed")
+      when 401 then Trackers::Error.new("YouTrack rejected the Aixle Flow app's token", code: "not_authorized")
+      when 403 then Trackers::Error.new(message || "The token's account may not do this in YouTrack", code: "permission_denied")
+      when 404 then Trackers::Error.new(message || "YouTrack has no such entity, or the token cannot see it", code: "not_found")
+      when 409 then Trackers::Error::Conflict.new(message || "YouTrack refused a conflicting change")
+      when 429 then Trackers::Error.new("YouTrack is rate limiting this connection", code: "rate_limited")
+      when 400..499 then Trackers::Error.new(message || "YouTrack refused the request (#{response.status})", code: "validation_failed")
+      else Trackers::Error.new("YouTrack failed (#{response.status})", code: "provider_error")
+      end
     end
 
     def files
@@ -87,7 +98,9 @@ module Youtrack
     end
 
     def perform(method, uri, body)
-      http = SafeHttp.http_for(uri, open_timeout: Config.open_timeout, read_timeout: Config.read_timeout,
+      write = method != :get
+      http = SafeHttp.http_for(uri, open_timeout: Http::Deadline.timeout(Config.open_timeout, write: write),
+                                    read_timeout: Http::Deadline.timeout(Config.read_timeout, write: write),
                                     trusted_hosts: Config.trusted_hosts)
       http.verify_mode = OpenSSL::SSL::VERIFY_PEER
       text = +""
@@ -99,7 +112,7 @@ module Youtrack
           end
         end
       end
-      [ response, text ]
+      Response.new(status: response.code.to_i, headers: response.to_hash.transform_values(&:first), body: text)
     end
 
     def build(method, uri, body)
@@ -120,35 +133,12 @@ module Youtrack
                                 code: "provider_error")
     end
 
-    def error_for(method, status, text)
-      message = provider_message(text)
-      case status
-      when 300..399
-        Trackers::Error.new("YouTrack redirected the request; enter the instance's final URL", code: "validation_failed")
-      when 401 then Trackers::Error.new("YouTrack rejected the Aixle Flow app's token", code: "not_authorized")
-      when 403 then Trackers::Error.new(message || "The token's account may not do this in YouTrack", code: "permission_denied")
-      when 404 then Trackers::Error.new(message || "YouTrack has no such entity, or the token cannot see it", code: "not_found")
-      when 409 then Trackers::Error::Conflict.new(message || "YouTrack refused a conflicting change")
-      when 429 then Trackers::Error.new("YouTrack is rate limiting this connection", code: "rate_limited")
-      when 400..499 then Trackers::Error.new(message || "YouTrack refused the request (#{status})", code: "validation_failed")
-      else
-        return Trackers::Error::OutcomeUnknown.new("YouTrack failed (#{status}) on a write") unless method == :get
-
-        Trackers::Error.new("YouTrack failed (#{status})", code: "provider_error")
-      end
-    end
-
     def provider_message(text)
       body = JSON.parse(text.to_s)
       message = body["error_description"].presence || body["error"].presence if body.is_a?(Hash)
       message&.to_s&.truncate(300)
     rescue JSON::ParserError
       nil
-    end
-
-    # Ids and statuses only; a query string carries issue text and logins.
-    def log(method, uri, response)
-      @logger.info("[Youtrack::Client] #{method.upcase} #{uri.path} status=#{response.code}")
     end
   end
 end

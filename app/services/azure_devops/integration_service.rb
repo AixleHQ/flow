@@ -156,7 +156,7 @@ module AzureDevops
         message: message,
         warning: (hooks.present? && hooks[:undelivered] != []) || (permissions.present? && !permissions.ok?) }
     rescue Error => e
-      record_error(integration, e.code)
+      record_error(integration, e.code) unless e.transient?
       # The message goes to the caller, which puts it in a flash — not into
       # `settings`, which reaches every viewer of the integrations page.
       { status: :error, error: e.code, message: e.message }
