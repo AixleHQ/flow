@@ -34,12 +34,14 @@ const startVisit = (method: string, path: string) => {
   });
 };
 
-// A real client whose beforeSend keeps each event and drops it, so nothing is sent.
+// A real client whose beforeSend keeps each event and drops it. Client reports are off too,
+// or the SDK would send one about the dropped events.
 const captureSentryEvents = () => {
   const events: Sentry.Event[] = [];
   Sentry.init({
     dsn: 'https://public@o1.ingest.sentry.io/1',
     defaultIntegrations: false,
+    sendClientReports: false,
     beforeSend: (event) => {
       events.push(event);
       return null;
