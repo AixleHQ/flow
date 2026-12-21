@@ -1563,12 +1563,13 @@ module ContainerRuntime
     # sessions starting together both find a bootstrap object missing and both
     # create it. The one that gets 409 has what it wanted: the object exists.
     # Only a 404 counts as missing; any other read error is raised, a transient
-    # one once its retries are used.
+    # one once its retries are used. The create is repeated like the read: one
+    # that was applied but whose answer was lost gets that same 409.
     def ensure_present(description, namespace, get:, create:)
       read_with_retry(&get)
     rescue Kubeclient::ResourceNotFoundError
       begin
-        create.call
+        retry_transient(CREATE_ATTEMPTS, &create)
       rescue Kubeclient::HttpError => e
         raise unless e.error_code.to_i == 409
 

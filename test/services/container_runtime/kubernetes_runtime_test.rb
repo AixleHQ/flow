@@ -1453,6 +1453,42 @@ module ContainerRuntime
       assert_not_requested :post, secrets
     end
 
+    test "a bootstrap create whose answer was lost is repeated, and the conflict it then gets is success" do
+      secrets = "#{KUBE_API}/namespaces/aixle-project-7/secrets"
+
+      with_kube_api do
+        stub_source_pull_secret
+        stub_request(:get, "#{secrets}/ghcr-pull-secret")
+          .to_return(json_response({ kind: "Status", code: 404 }, status: 404))
+          .then.to_return(json_response({ kind: "Secret", apiVersion: "v1", metadata: { name: "ghcr-pull-secret" } }))
+        stub_request(:post, secrets)
+          .to_raise(Net::OpenTimeout)
+          .then.to_return(json_response({ kind: "Status", code: 409 }, status: 409))
+
+        assert_nil @runtime.send(:ensure_image_pull_secret, "aixle-project-7", "ghcr-pull-secret")
+      end
+
+      assert_requested :post, secrets, times: 2
+      assert_requested :get, "#{secrets}/ghcr-pull-secret", times: 2
+    end
+
+    test "a bootstrap create gives up once the API stays unreachable" do
+      secrets = "#{KUBE_API}/namespaces/aixle-project-7/secrets"
+
+      with_kube_api do
+        stub_source_pull_secret
+        stub_request(:get, "#{secrets}/ghcr-pull-secret").to_return(json_response({ kind: "Status", code: 404 }, status: 404))
+        stub_request(:post, secrets).to_raise(Net::OpenTimeout)
+
+        error = assert_raises(Kubeclient::HttpError) do
+          @runtime.send(:ensure_image_pull_secret, "aixle-project-7", "ghcr-pull-secret")
+        end
+        assert_match(/Timed out connecting to server/, error.message)
+      end
+
+      assert_requested :post, secrets, times: KubernetesRuntime::CREATE_ATTEMPTS
+    end
+
     test "ensure_network_policy raises a create refusal that is not a conflict" do
       policy = @runtime.send(:runtime_network_policies, "aixle-project-7").last
       networking_mock = mock("networking_client")
@@ -1765,6 +1801,12 @@ module ContainerRuntime
         ]
       }))
       with_kubeconfig("http://kube.test", &)
+    end
+
+    def stub_source_pull_secret
+      stub_request(:get, "#{KUBE_API}/namespaces/#{@runtime.send(:runtime_namespace)}/secrets/ghcr-pull-secret")
+        .to_return(json_response({ kind: "Secret", apiVersion: "v1", type: "kubernetes.io/dockerconfigjson",
+                                   data: { ".dockerconfigjson" => "ZXhhbXBsZQ==" } }))
     end
 
     def service_handle
