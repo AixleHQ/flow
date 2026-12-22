@@ -91,6 +91,16 @@ class RepositoryTest < ActiveSupport::TestCase
     assert { matching.valid? }
   end
 
+  test "a connection narrowed to some repositories cannot have another of the installation's attached" do
+    @integration.update!(settings: { "account_login" => "acme", "repository_scope" => [ { "id" => 7, "name" => "web" } ] })
+
+    outside = build(:repository, full_name: "acme/payroll", scope: @project, integration: @integration)
+    assert { !outside.valid? }
+    assert_match(/not one of the repositories/, outside.errors[:full_name].to_sentence)
+
+    assert { build(:repository, full_name: "acme/Web", scope: @project, integration: @integration).valid? }
+  end
+
   test "owner is not checked against installations that never recorded an account" do
     repo = build(:repository, full_name: "any-org/app", scope: @project, integration: @integration)
     assert { repo.valid? }

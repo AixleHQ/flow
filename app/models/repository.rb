@@ -61,6 +61,8 @@ class Repository < ApplicationRecord
                              if: -> { integration_id.present? && (new_record? || will_save_change_to_integration_id?) }
   validate :public_clone_url_is_anonymous, if: -> { public_source? && clone_url.present? && full_name.present? }
   validate :owner_matches_installation_account, if: -> { integration.present? && integration.github_app? }
+  validate :within_github_repository_scope,
+           if: -> { integration.present? && (new_record? || will_save_change_to_full_name? || will_save_change_to_integration_id?) }
   validate :azure_identity_is_complete, if: :azure_devops?
   validate :bitbucket_identity_is_complete, if: :bitbucket?
 
@@ -262,5 +264,16 @@ class Repository < ApplicationRecord
     return if owner_name.casecmp?(account)
 
     errors.add(:full_name, "must belong to the #{account} GitHub installation")
+  end
+
+  # Github::TokenService refuses a token outside the scope too; this keeps such a
+  # repository from being attached, and from its webhooks reaching the project.
+  def within_github_repository_scope
+    return if errors.key?(:integration)
+
+    scope = integration.github_repository_scope
+    return if scope.nil? || scope.any? { |entry| entry["name"].to_s.casecmp?(repo_name.to_s) }
+
+    errors.add(:full_name, "is not one of the repositories this GitHub connection covers")
   end
 end

@@ -93,13 +93,16 @@ module Github
     end
 
     def narrow_to(*repositories)
-      @integration.update!(settings: @integration.settings.to_h.merge("repository_scope" => repositories))
+      @integration.update!(settings: @integration.settings.to_h.merge(
+        "repository_scope" => repositories,
+        "app_permissions" => { "contents" => "write", "issues" => "write", "organization_projects" => "write", "members" => "read" }
+      ))
     end
 
     test "a connection linked for part of the installation gets its whole-installation token for that part only" do
       narrow_to({ "id" => 7, "name" => "web" }, { "id" => 9, "name" => "docs" })
       narrowed = stub_request(:post, "https://api.github.com/app/installations/12345/access_tokens")
-        .with(body: { "repository_ids" => [ 7, 9 ] })
+        .with(body: { "repository_ids" => [ 7, 9 ], "permissions" => { "contents" => "write", "issues" => "write" } })
         .to_return(status: 201, headers: { "Content-Type" => "application/json" },
                    body: { token: "ghs_narrow_token", repository_selection: "selected" }.to_json)
 
@@ -110,12 +113,12 @@ module Github
     test "a connection linked for part of the installation gets no token for a repository outside it" do
       narrow_to({ "id" => 7, "name" => "web" })
       inside = stub_request(:post, "https://api.github.com/app/installations/12345/access_tokens")
-        .with(body: { "repositories" => %w[web] })
+        .with(body: { "repositories" => %w[Web], "permissions" => { "contents" => "write", "issues" => "write" } })
         .to_return(status: 201, headers: { "Content-Type" => "application/json" },
                    body: { token: "ghs_web_token", repository_selection: "selected" }.to_json)
       service = Github::TokenService.new(@integration)
 
-      assert_equal "ghs_web_token", service.generate_installation_token(repositories: %w[web])
+      assert_equal "ghs_web_token", service.generate_installation_token(repositories: %w[Web])
       error = assert_raises(Github::TokenService::AuthenticationError) do
         service.generate_installation_token(repositories: %w[web payroll])
       end
