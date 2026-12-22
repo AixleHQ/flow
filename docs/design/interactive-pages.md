@@ -1541,10 +1541,11 @@ the sections above:
   made by the page's shell, names the password version it was made under and is
   refused once the password changed; its cookie lives 12 hours. A member's entry
   URL, made by Flow, gives a cookie of one hour: the cookie does not name the
-  member, so nothing else ends it when they leave the project. An open WebSocket
-  is checked every 15 seconds and closed when its cookie no longer opens the app
-  (a new password, the page switched off or gone, the cookie's own expiry). The
-  app cookie is
+  member, so nothing else ends it when they leave the project. An open upgraded
+  connection (a WebSocket) is checked every 15 seconds and closed when its cookie
+  no longer opens the app (a new password, the page switched off or gone, the
+  cookie's own expiry). While Flow does not answer the check, the connection is
+  kept: an unanswered check says nothing about the access. The app cookie is
   `SameSite=None; Partitioned`, since a Lax cookie is not sent inside a
   cross-site frame. The proxy strips the app's own `frame-ancestors`,
   `X-Frame-Options` and COOP and sets its own, and drops any `Set-Cookie` with

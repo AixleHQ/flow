@@ -102,7 +102,8 @@ lowercase letters, digits and underscores. It runs in a container, receives
 your parameters, and its output becomes a tool result the agent reads back
 with `read_tool_result`.
 
-A tool receives the parameters its input schema declares, and no others:
+A tool receives the parameters its input schema lists under `properties`, and
+no others:
 `repository_id` and `BRANCH`, which Flow resolves itself, are the only ones it
 gets undeclared. Each arrives as an environment variable named after it in upper
 case (`range` is `$RANGE`), and `{{range}}` in the command stands for the same
