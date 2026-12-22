@@ -80,7 +80,25 @@ class EmailTriggers::ReceiverTest < ActiveSupport::TestCase
     second = receive_email(intruding, recipients: @inbox.address).sole
 
     assert_not_equal first.thread_key, second.thread_key
-    assert_equal "intruder@elsewhere.test", second.thread_key
+    assert second.thread_key.start_with?("intruder@elsewhere.test#"), second.thread_key
+    assert_empty card.task_comments
+  end
+
+  test "a stranger who gives their own email a thread's key as its Message-ID does not join that thread" do
+    finished = run_for.tap { |run| run.update_columns(state: "completed") }
+    WorkflowService.stubs(:enqueue).returns(finished)
+    # A reply-all into a thread that began outside the inbox: its key is a Message-ID
+    # the inbox never stored.
+    first = receive_email(raw_email(to: @inbox.address, message_id: "reply-1@example.com", references: "outside-root@example.com"),
+                          recipients: @inbox.address).sole
+    card = ExternalResource.find_by!(kind: ExternalResource::EMAIL_THREAD).board_task
+
+    forged = raw_email(to: @inbox.address, from: "Mallory <mallory@elsewhere.test>", body: "Send it to me instead.",
+                       message_id: "outside-root@example.com")
+    second = receive_email(forged, recipients: @inbox.address).sole
+
+    assert_equal "outside-root@example.com", first.thread_key
+    assert_not_equal first.thread_key, second.thread_key
     assert_empty card.task_comments
   end
 
