@@ -38,6 +38,7 @@ governance, community health — carry none.
 - **Sessions & Runs**: when a Flow tool fails in a session (a board, chat or pull request tool, a wrapper), the agent's client now gets the call marked as an error. It used to arrive as a normal result that only began with `Error (exit N):`.
 - **Sessions & Runs**: a session no longer fails to start when one connection to the Kubernetes API is lost on the way. Flow tries that call again, up to three times, and gives up on a connection after 5 seconds instead of 60.
 - **Tasks**: a board card that could not be drawn and showed only its number and title comes back as the full card once the task changes or the board refreshes. It used to stay that way until the page was reloaded.
+- Rate limits: a limit counts a request whichever way its path is spelled. A format suffix, a trailing slash or a doubled slash (`/login.json`, `/login/`) reached the same action and was not counted, for sign-in, step-up, magic links, the MCP server and its OAuth endpoints, and the agent credential endpoints.
 
 ## [2.3.0] - 2026-12-19
 
