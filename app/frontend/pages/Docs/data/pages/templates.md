@@ -63,10 +63,6 @@ are not). Then:
   (`install_template`) is asked the same: until it passes the answers in
   `boards` and `workflow_choice`, the tool installs nothing and lists what is
   still open.
-- **Pages.** A template whose steps publish [pages](/docs/pages) (they list
-  a page tool, such as `page_create`, `request_review` or `page_chat_enable`) turns **Allow pages in
-  this project** on in the new project it creates. Installed into a project
-  where pages are off, it leaves a checklist item instead.
 
 Installing the same template twice with nothing changed reuses what is already
 there instead of duplicating it.
@@ -82,9 +78,6 @@ own:
 - **Repositories** — pick one of the project's repositories to attach.
 - **Sign-ins** — MCP servers that use OAuth need one sign-in from the project's
   MCP servers page.
-- **Pages** — press **Turn on** to allow pages in the project. It takes someone
-  who can change the project's settings; turning pages on in the project's
-  **Settings** ticks the item off too.
 - **Triggers** — every trigger is installed **inactive**, so nothing fires
   before the setup is done. Press **Activate** when you are ready. A trigger that
   runs unattended (schedule, Slack, webhook, email) still needs auto-run enabled on

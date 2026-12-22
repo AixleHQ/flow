@@ -208,7 +208,8 @@ cheaper ones ship first.
 12. **Everything is off unless configured.** No pages domain configured → only
     static shares exist, exactly as today. Company and project settings gate each
     kind; the defaults are off. Updated 2026-12-07: the company setting is dropped,
-    and the project's setting alone gates pages (§15).
+    and the project's setting alone gates pages. Updated 2026-12-22: that one is
+    dropped too, and the pages domain alone gates them (§15).
 13. **Pages are served by `pages`, a service and image of its own** (Go, like
     `runner-relay`), never by the app (§6.2). The same image runs on our cluster,
     on a self-hosted install and in local development.
@@ -291,7 +292,7 @@ not; another site that tries to frame or call a page.
 | T13 | Canvas script attacks the chat (posts messages as the visitor, reads the transcript) | chat | Canvas on an origin of its own (`<id>-c.aixle.page`), reached by signed per-version URLs; `connect-src 'none'`; the chat's origin serves only Flow's code |
 | T14 | A visitor reads what others asked, or steers the answers they get | chat | Accepted (decision 5) with a warning on the enable screen; only password holders reach the page; Reset starts a clean conversation |
 | T15 | Editing a workflow changes what a page agent reaches without its owner noticing | chat | Accepted: the setup comes from the step, by design. The page's list of what visitors can reach is worked out from the step whenever it is shown, and workflow changes are in the workflow's history |
-| T16 | An injected agent publishes a malicious interactive page | interactive | Interactive publishing needs the project setting; password; origin isolated; CSP; TTL; takedown; every page records the session that published it (as shares already do) |
+| T16 | An injected agent publishes a malicious interactive page | interactive | Interactive publishing needs a page tool on the step; password; origin isolated; CSP; TTL; takedown; every page records the session that published it (as shares already do) |
 | T17 | What visitors type sits in Flow indefinitely | chat | Retention clock (§6.11); what to tell visitors is for legal to assess |
 | T18 | A page's content submits a review by itself | review | The canvas, on its own origin, only proposes notes over `postMessage` to the review panel (on the page) or to Flow's review screen (in Flow), which checks the sender's window and exact origin; both are Flow's own code, and nothing is sent until the reviewer presses Submit |
 | T19 | A live container app exposes an unauthenticated server (Plannotator remote mode binds `0.0.0.0` with no auth) | live app | Only reachable through Traefik's ForwardAuth gate (`Api::V1::Internal::WsAuthController`), never a public port |
@@ -478,7 +479,7 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
   input at `/workspace/pages/<id>/content/`, and `page_publish` sends later
   versions. It needs the pages domain, the company setting "Interactive pages"
   and the project setting of the same name, all off by default (as built, the
-  project setting alone: §15).
+  pages domain alone: §15).
 - `share_asset` stays as it is, for static shares.
 - A session with both `page_create` and `request_review` can open a review on
   the page it made (§6.9).
@@ -1501,11 +1502,11 @@ the sections above:
   longer starts the agent only to move the card. A review closed without a
   verdict names no outcome and runs the column again. A gate set by a draft's
   test run moves the card without starting a workflow.
-- **One switch, the project's** (decision 12, amended 2026-12-07). The company's
-  "Interactive pages" setting is gone (`companies.interactive_pages_enabled`
-  dropped); `Pages::Availability` asks only for the pages domain and the
-  project's **Allow pages in this project**, which anyone who may change the
-  project's settings turns on.
+- **No switch, only the pages domain** (decision 12, amended twice). The company's
+  "Interactive pages" setting went first, then the project's **Allow pages in this
+  project**: `Pages::Availability` asks only for the pages domain, so every project
+  has pages. Pages of projects that had the switch off were disabled when it went,
+  so none came back at an old link.
 - **The page agent and the run's task** (§6.5). A page agent whose page belongs
   to a task starts with the task in its context, as a workflow step does: board,
   number, title, column, priority, tags, assignee and the description (whole up

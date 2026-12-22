@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_063345) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_154825) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1851,7 +1851,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_063345) do
     t.datetime "updated_at", null: false
     t.string "worker_priority", default: "normal", null: false
     t.string "queue_order", default: "arrival", null: false
-    t.boolean "interactive_pages_enabled", default: false, null: false
     t.string "visibility", default: "company_admins", null: false
     t.integer "last_task_number", default: 0, null: false
     t.index ["company_id", "name"], name: "index_projects_on_company_id_and_name", unique: true

@@ -8,7 +8,7 @@ class Web::PageLinksTest < ActionDispatch::IntegrationTest
     @company = create(:company)
     @owner = create(:user, :employee, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
     @colleague = create(:user, :employee, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
-    @project = create(:project, company: @company, owner: @owner, interactive_pages_enabled: true)
+    @project = create(:project, company: @company, owner: @owner)
     @page = create(:page, :published, project: @project, password_access: false)
   end
 

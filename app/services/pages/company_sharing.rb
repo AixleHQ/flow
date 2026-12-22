@@ -8,7 +8,7 @@ module Pages
     module_function
 
     def unavailable_reason(page)
-      return "Pages are off in its project" unless Availability.enabled_for?(page.project)
+      return Availability::REFUSAL unless Urls.enabled?
       return "Taken down" if page.taken_down?
       return "Disabled" if page.off?
       return "Expired" if page.expired?

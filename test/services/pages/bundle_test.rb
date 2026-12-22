@@ -9,7 +9,7 @@ module Pages
     setup do
       company = create(:company)
       owner = create(:user, company: company)
-      project = create(:project, company: company, owner: owner, interactive_pages_enabled: true)
+      project = create(:project, company: company, owner: owner)
       @page = create(:page, project: project, owner: owner)
     end
 

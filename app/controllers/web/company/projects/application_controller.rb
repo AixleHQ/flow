@@ -77,7 +77,7 @@ class Web::Company::Projects::ApplicationController < Web::Company::ApplicationC
   # The sidebar's Pages and Reviews entries, with the count of open reviews
   # (docs/design/interactive-pages.md §6.9).
   def project_pages_props
-    return { available: false, openReviews: 0 } unless Pages::Availability.enabled_for?(current_project)
+    return { available: false, openReviews: 0 } unless Pages::Urls.enabled?
 
     { available: true, openReviews: PageReview.where(project: current_project, state: "open").count }
   rescue ActiveRecord::RecordNotFound

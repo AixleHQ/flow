@@ -8,7 +8,7 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
   setup do
     @company = create(:company)
     @user = create(:user, :admin, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD, name: "Dana Kim")
-    @project = create(:project, company: @company, owner: @user, interactive_pages_enabled: true)
+    @project = create(:project, company: @company, owner: @user)
     @step = create(:step, workflow: create(:workflow, scope: @project), name: "Draft plan")
     @page = create(:page, :published, project: @project, owner: @user, title: "Launch plan")
     Bullet.enable = false
@@ -30,14 +30,14 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_not_includes response.body, @page.password
   end
 
-  test "index says why pages are unavailable while the project has them off" do
-    @project.update!(interactive_pages_enabled: false)
+  test "index says why pages are unavailable without a pages domain" do
+    Settings.pages.stubs(:domain).returns("")
 
     get company_project_pages_path(@project)
 
     assert_inertia_props do |props|
       assert_equal false, props[:available] # rubocop:disable Minitest/RefuteFalse
-      assert_match(/off for this project/, props[:unavailableReason])
+      assert_match(/no pages domain/, props[:unavailableReason])
     end
   end
 
@@ -91,14 +91,14 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_equal [ true, "person", @step ], [ quote.chat_enabled?, quote.chat_enabled_via, quote.setup_step ]
   end
 
-  test "create is refused while pages are off for the project" do
-    @project.update!(interactive_pages_enabled: false)
+  test "create is refused without a pages domain" do
+    Settings.pages.stubs(:domain).returns("")
 
     assert_no_difference -> { Page.count } do
       post company_project_pages_path(@project), params: { title: "Pricing" }
     end
     assert_redirected_to company_project_pages_path(@project)
-    assert_match(/off for this project/, flash[:alert])
+    assert_match(/no pages domain/, flash[:alert])
   end
 
   test "update changes the settings, and turning a page off stops its agent" do

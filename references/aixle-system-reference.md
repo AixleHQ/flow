@@ -390,7 +390,7 @@ task, so tagged comments carry structured hand-offs.
   `board_create_gate` (`on_pass` / `on_fail` name the columns the task moves to),
   `board_list_gates`
 - Files: `promote_asset`, `share_asset`
-- Pages (when the project allows pages): `page_create`
+- Pages (when the installation has a pages domain): `page_create`
   (a page from a workspace folder, or with no canvas, expiring in 30 days unless
   `expires_at` says another day or `never`; brings `page_publish`, which
   publishes the next version of a page the session may edit), `page_chat_enable`

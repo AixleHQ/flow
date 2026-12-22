@@ -9,7 +9,7 @@ class PersonalMCPPagesTest < ActionDispatch::IntegrationTest
   setup do
     @user = create(:user, :with_company)
     @company = @user.companies.first
-    @project = create(:project, company: @company, owner: @user, interactive_pages_enabled: true)
+    @project = create(:project, company: @company, owner: @user)
     @step = create(:step, workflow: create(:workflow, scope: @project, name: "Support"), name: "Answer")
     @token = @user.regenerate_mcp_token!
   end
@@ -75,7 +75,7 @@ class PersonalMCPPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "an upload_id is spent only in its project, by its user" do
-    other = create(:project, company: @company, owner: @user, interactive_pages_enabled: true)
+    other = create(:project, company: @company, owner: @user)
     upload = payload(call_tool("create_page_upload", project_id: other.id))
     put_bytes(upload["upload_url"], Pages::Bundle.from_files("index.html" => "<p/>"))
 
@@ -148,7 +148,7 @@ class PersonalMCPPagesTest < ActionDispatch::IntegrationTest
     assert_equal [ page.id, page.password, page.link_with_password ], row.values_at("id", "password", "link_with_password")
   end
 
-  test "a viewer cannot make or change pages, nor read a password; pages off for the project refuse" do
+  test "a viewer cannot make or change pages, nor read a password; no pages domain refuses" do
     viewer = create(:user, :viewer, :onboarding_completed, company: @company,
                                                            email: "client-#{SecureRandom.hex(3)}@external.com")
     @project.add_collaborator(viewer)
@@ -160,9 +160,9 @@ class PersonalMCPPagesTest < ActionDispatch::IntegrationTest
       assert_match(/Not allowed/, text(body), tool)
     end
 
-    @project.update!(interactive_pages_enabled: false)
+    Settings.pages.stubs(:domain).returns("")
     off = call_tool("create_page", project_id: @project.id, title: "X")
-    assert_match(/off for this project/, text(off))
+    assert_match(/no pages domain/, text(off))
   end
 
   test "a page of another project, or a step of another project, is not found" do
