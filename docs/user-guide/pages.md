@@ -392,6 +392,12 @@ Each message is marked as sent from the canvas and reaches the page agent like a
 other. They need the chat on. Call them on a visitor's click or change, never on
 load or in a loop: each call is a message.
 
+### Links to other sites
+
+A link on the canvas to Flow opens in a new tab. A link to any other site first
+shows its whole address and asks; **Open in a new tab** opens it. This works the
+same on the page itself, on its screen in Flow and on the review screen.
+
 ### Documents
 
 When the work is a file (a report in Word, a sheet, a PDF, a chart), the agent puts

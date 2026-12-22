@@ -73,7 +73,7 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request, name string) {
 // ---- the page ---------------------------------------------------------------------------
 
 type shellData struct {
-	ID, Title, CanvasOrigin, AppOrigin, ReportHref string
+	ID, Title, CanvasOrigin, AppOrigin, FlowOrigin, ReportHref string
 }
 
 type unlockData struct {
@@ -112,6 +112,7 @@ func (s *Server) shellIndex(w http.ResponseWriter, r *http.Request, id string) {
 		Title:        title,
 		CanvasOrigin: s.origin(id, host.Canvas),
 		AppOrigin:    s.origin(id, host.App),
+		FlowOrigin:   s.opt.AppOrigin,
 		ReportHref:   s.reportHref(id),
 	})
 }

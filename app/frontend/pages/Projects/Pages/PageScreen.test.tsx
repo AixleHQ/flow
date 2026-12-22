@@ -492,4 +492,23 @@ describe('Projects/Pages/PageScreen', () => {
     expect(within(feedback).getByText('Keep (1)')).toBeInTheDocument();
     expect(within(feedback).getByText('Bigger price')).toBeInTheDocument();
   });
+
+  it('opens a link to Flow at once and a link to another site after the person confirms it', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderScreen();
+
+    fromCanvas({ type: 'flow:canvas', kind: 'open', url: `${window.location.origin}/legal` });
+    expect(open).toHaveBeenCalledWith(`${window.location.origin}/legal`, '_blank', 'noopener,noreferrer');
+    open.mockClear();
+
+    fromCanvas({ type: 'flow:canvas', kind: 'open', url: 'https://example.com/first' });
+    fromCanvas({ type: 'flow:canvas', kind: 'open', url: 'https://example.com/second' });
+    const dialog = await screen.findByRole('dialog', { name: 'Open this link?' });
+    expect(dialog).toHaveTextContent('https://example.com/first');
+    expect(open).not.toHaveBeenCalled();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Open in a new tab' }));
+    expect(open).toHaveBeenCalledExactlyOnceWith('https://example.com/first', '_blank', 'noopener,noreferrer');
+    open.mockRestore();
+  });
 });
