@@ -443,6 +443,18 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
   cannot close the page to visitors who have not failed. Past a ceiling five times
   that, every address is refused: it bounds guessing from a pool of addresses, and
   closing the page takes hundreds of them. The page's admins see the failures.
+- **Off, page by page.** `pages.password_access`, *Open with a password* in the
+  page's settings and `password_access` on `update_page`, on by default. Sharing a
+  page with the company or not (§6.13) never touched the password, so a page meant
+  for its project alone stayed open to every holder of a link. Off, the app refuses
+  every unlock and gives the page a new password nobody sees, so links, access
+  cookies and app cookies end, and an open event stream is closed; turning it on
+  later revives none of them. The page's address answers with *Open in Flow*, a link
+  to `/pages/<public id>` in the app: it names no company or project to a stranger,
+  signs the person in, and goes to the page's screen, or to the shared canvas for a
+  member of a company the page is shared with. The pages domain gets no sign-in of
+  its own. A signed canvas address already handed out lives its 4 hours. A list of
+  named people was left out: project membership is that list.
 - **What it does not do.** It is one password, not a list of people: nobody is
   named in the logs, and the only revocation is a new password. In the chat a
   visitor may type a display name, shown as unverified.
@@ -472,8 +484,11 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
   the page it made (§6.9).
 - The page gets its password at creation (§6.3); the agent receives the page's
   URL without the key, and a person hands out the link.
-- Interactive pages expire (default 30 days, renewable by a person). Static
-  shares keep today's no-expiry behaviour.
+- Interactive pages expire (default 30 days). As built, a person or an agent sets
+  another day or "never": in New page and the page's settings, and as `expires_at`
+  on `page_create`, `create_page` and `update_page`. There is no upper bound. A step's
+  agent sets it only when it makes the page. Static shares keep today's no-expiry
+  behaviour.
 - A super admin can take any page down from `/admin`; every page carries a
   "Report this page" link.
 - A person can turn chat on for any page, and a step given `page_chat_enable`
@@ -1168,11 +1183,15 @@ copy of it in HTML.
   places apart. `pages` refuses a note whose file is not a document of the page;
   clicking a note's place opens its document first.
 - **Links out of the frame.** The canvas sandbox allows neither popups nor
-  leaving the frame. A frame that shows documents says so with `flow:documents`
-  (the list of files, and `open` on Flow's own screens). The toolkit then turns a
-  click on a link to one of those files into `show`, and, where `open` is set, a
-  click on a link to Flow into `open`, which the frame opens in a new tab. Without
-  that message links behave as before.
+  leaving the frame. The frame (the shell and Flow's own screens) sends
+  `flow:documents`: the list of files, and `open`. The toolkit then turns a click on
+  a link to one of those files into `show`, and a click on a web link to another
+  origin into `open`. The frame opens a link to Flow in a new tab at once; for any
+  other site it first shows the whole address and asks. The canvas's script can post
+  `open` without a click, and an address can carry what the visitor typed, so
+  opening it unasked would be a way around `connect-src 'none'` (T3). While the
+  question is open, further `open` messages are ignored. Without `flow:documents`
+  links behave as before.
 - **Annotations.** The agent may mark notes for reviewers with
   `data-flow-annotation`. Flow's screens and the page's shell show them by default,
   with an **Annotations** switch that hides them to show the page as its readers

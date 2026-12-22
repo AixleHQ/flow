@@ -82,15 +82,15 @@ export const anchorLabel = (anchor: CanvasAnchor) => {
 
 export type FrameEvent =
   | { kind: 'info'; annotations: boolean; revealed: boolean }
-  | { kind: 'open'; url: string }
+  | { kind: 'open'; url: string; external: boolean }
   | { kind: 'show'; file: string };
 
 /**
  * What the canvas toolkit tells its frame besides notes: whether the page marks annotations
  * (`data-flow-annotation`), a link the person followed that the sandboxed frame cannot open, and
- * one of the page's documents to show. A link is only taken to `allowedOrigin` (Flow itself).
+ * one of the page's documents to show. A web link anywhere but `flowOrigin` is `external`.
  */
-export function frameEventFrom(data: unknown, allowedOrigin: string): FrameEvent | null {
+export function frameEventFrom(data: unknown, flowOrigin: string): FrameEvent | null {
   if (!isRecord(data) || data.type !== 'flow:canvas') return null;
   if (data.kind === 'info') {
     return { kind: 'info', annotations: data.annotations === true, revealed: data.revealed === true };
@@ -102,7 +102,8 @@ export function frameEventFrom(data: unknown, allowedOrigin: string): FrameEvent
   if (data.kind !== 'open' || typeof data.url !== 'string') return null;
   try {
     const url = new URL(data.url);
-    return url.origin === allowedOrigin ? { kind: 'open', url: url.href } : null;
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return { kind: 'open', url: url.href, external: url.origin !== flowOrigin };
   } catch {
     return null;
   }

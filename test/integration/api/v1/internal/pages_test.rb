@@ -97,6 +97,19 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "a page that takes no password unlocks for nobody and says where it opens in Flow, naming no company" do
+    get api_v1_internal_page_path(@page.public_id), headers: auth
+    assert_nil response.parsed_body["flow_url"]
+
+    @page.update!(password_access: false)
+    post unlock_api_v1_internal_page_path(@page.public_id), params: { password: @page.password, ip: "203.0.113.7" }, headers: auth
+    assert_response :forbidden
+
+    get api_v1_internal_page_path(@page.public_id), headers: auth
+    assert_equal "/pages/#{@page.public_id}", URI(response.parsed_body["flow_url"]).path
+    assert_not_includes response.body, @project.company.slug
+  end
+
   test "a visitor's message is queued for the page agent as unverified, and delivery starts" do
     chat_on!
 

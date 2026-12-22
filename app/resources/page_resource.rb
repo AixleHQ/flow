@@ -4,14 +4,14 @@
 # settings ask for it on demand (Projects::PagesController#password).
 class PageResource < ApplicationResource
   attributes :id, :public_id, :title, :state, :chat_enabled, :brief, :suspend_after_minutes, :latest_version,
-             :conversation_number, :setup_step_id, :shared_with_company
+             :conversation_number, :setup_step_id, :shared_with_company, :password_access
 
   typelize :string
   attribute :url, &:url
 
-  typelize :string
+  typelize "string | null"
   attribute :expires_at do |page|
-    page.expires_at.iso8601
+    page.expires_at&.iso8601
   end
 
   typelize "string | null"

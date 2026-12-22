@@ -474,6 +474,7 @@ module Templates
       workflow_ids = @keys["workflows"].keys
       column_triggers = ColumnWorkflowBinding.joins(:board_column)
                                              .where(board_columns: { project_id: @project.id }, workflow_id: workflow_ids)
+                                             .order(:id)
       bindings = TriggerBinding.where(project: @project, workflow_id: workflow_ids).order(:id)
       exported, left_out = column_triggers.partition { |binding| @keys["columns"].key?(binding.board_column_id) }
       triggers = exported.map do |binding|

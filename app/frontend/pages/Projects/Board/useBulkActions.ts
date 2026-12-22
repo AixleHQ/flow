@@ -20,6 +20,8 @@ function actionLabel(action: BulkAction): string {
       return 'Deleted';
     case 'archive':
       return 'Archived';
+    case 'unarchive':
+      return 'Unarchived';
     case 'move_to_column':
       return 'Moved';
     case 'set_priority':

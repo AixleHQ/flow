@@ -376,7 +376,7 @@ module Agents
     # docker/base/Dockerfile. The Rails app runs on the host, not inside the agent
     # container, so the version cannot be read from the image here — it is a constant.
     PLAYWRIGHT_MCP_PACKAGE = "@playwright/mcp"
-    PLAYWRIGHT_MCP_VERSION = "0.0.87"
+    PLAYWRIGHT_MCP_VERSION = "0.0.88"
 
     # A STDIO server's command args with the Playwright MCP package spec pinned to
     # PLAYWRIGHT_MCP_VERSION, so the launched MCP cannot float independently of the
