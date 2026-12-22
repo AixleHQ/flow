@@ -356,6 +356,8 @@
     .cancel { border: 1px solid #d0d7de; background: #fff; color: #1f2328; }
     .add { border: 1px solid #f97316; background: #f97316; color: #fff; }
     .add:disabled { opacity: .5; cursor: not-allowed; }
+    /* iOS zooms the whole page in on a focused field whose text is smaller than 16px. */
+    @media (pointer: coarse) { textarea { font-size: 16px; } }
   `;
 
   function ensureUI() {
