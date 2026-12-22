@@ -1631,6 +1631,9 @@ the sections above:
   Flow validates them as review notes (`PageNote`) and writes them into the
   message's body (`Pages::Comments`), so the transcript and the agent read the
   same list. A review's open panel still takes comments as review notes.
+  **Send now** on a comment sends it as a message of its own, for a question about
+  one place; the other comments and the text in the composer stay. The line by the
+  composer says what the agent is doing, in the shell and in Flow.
 - **The `flow-canvas` skill** is in the repository (`skills/flow-canvas/`) and
   is written into every session that has `page_create`, an edit input, or is a
   page agent.

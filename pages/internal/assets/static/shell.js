@@ -750,6 +750,8 @@
       line = "The agent is asleep. Your message wakes it.";
     } else if (st === "none") {
       line = "Your first message starts the agent.";
+    } else if (st === "ready" && state.waiting > 0) {
+      line = "The agent is about to read your message…";
     }
     el.chatStatus.textContent = line;
     el.chatText.disabled = disabled;
@@ -938,10 +940,10 @@
     el.reviewSubmit.textContent = n ? "Submit review (" + plural(n, "note") + ")" : "Submit review";
   }
 
-  function renderNote(note, onRemove, withLabel) {
+  function renderNote(note, onRemove, onSend) {
     const li = document.createElement("li");
     li.className = "note";
-    if (withLabel) {
+    if (onSend) {
       const label = document.createElement("p");
       label.className = "note-label";
       label.textContent = LABELS[note.label].emoji + " " + LABELS[note.label].text;
@@ -971,6 +973,19 @@
     remove.textContent = "Remove";
     remove.setAttribute("aria-label", "Remove this note");
     remove.addEventListener("click", onRemove);
+    if (onSend) {
+      const send = document.createElement("button");
+      send.type = "button";
+      send.className = "link";
+      send.textContent = "Send now";
+      send.title = "Send this comment alone; the others stay here";
+      send.setAttribute("aria-label", "Send this comment now");
+      send.addEventListener("click", () => {
+        send.disabled = true;
+        onSend().finally(() => { send.disabled = false; });
+      });
+      row.append(send);
+    }
     row.append(remove);
     li.append(row);
     return li;
@@ -1014,11 +1029,24 @@
           chatNotes.splice(index, 1);
           saveChatDraft();
           renderChatNotes();
-        }, true));
+        }, () => sendChatNote(note)));
       });
       box.append(heading, list);
     }
     el.chatSend.textContent = chatNotes.length ? "Send (" + plural(chatNotes.length, "comment") + ")" : "Send";
+  }
+
+  async function sendChatNote(note) {
+    el.chatError.hidden = true;
+    try {
+      await sendMessage("", "page", [note]);
+      chatNotes = chatNotes.filter((n) => n !== note);
+      saveChatDraft();
+      renderChatNotes();
+    } catch (e) {
+      el.chatError.textContent = e.message;
+      el.chatError.hidden = false;
+    }
   }
 
   async function submitReview() {
