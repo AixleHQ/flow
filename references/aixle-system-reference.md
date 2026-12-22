@@ -405,8 +405,8 @@ task, so tagged comments carry structured hand-offs.
   `chat_delete_message` (Slack or Teams),
   `azure_devops_*`, `coder_*`, `refresh_github_token`
 - Email (attached to the step; only in a run an email started): `email_reply`
-  (`text` sent as plain text, `files`, `reply_all`; only to the thread's
-  participants, only when the sender is authenticated; at most 5 per run, 10 an
+  (`text` in Markdown, sent formatted with a plain-text part; `files`,
+  `reply_all`; only to the thread's participants, only when the sender is authenticated; at most 5 per run, 10 an
   hour per recipient, 500 a day per address; known secrets masked),
   `email_read_thread` (the thread's messages, oldest first, 30 by default, 50
   at most)

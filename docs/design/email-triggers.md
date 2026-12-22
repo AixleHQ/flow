@@ -258,7 +258,8 @@ A platform tool in `InternalTools`, tags `:messaging, :email`. Attached to a ste
 explicitly, like the chat tools. Nothing is sent unless a workflow author gave the
 step this tool.
 
-Arguments: `text` (required; Markdown, sent as plain text in phase 1), `files`
+Arguments: `text` (required; Markdown, sent as an HTML part rendered from it and,
+as written, as the plain-text part), `files`
 (the `ToolFiles` shape: `content`, `file_path` or `asset_id`), `reply_all`
 (default false).
 
@@ -518,9 +519,8 @@ these when built.
    `email.json` and attachments, `email_reply`, `email_read_thread`, the reply
    mailer on `us-east-2`, bounce and complaint handling, the breakers, failure
    emails, Recent emails, retention, docs.
-2. **Later, each on demand:** several triggers on one address; HTML replies
-   rendered from Markdown; quoted-reply stripping in `text`; an acknowledgement
-   email (`lifecycle`); a customer's own domain (their subdomain's MX pointed at
+2. **Later, each on demand:** several triggers on one address; quoted-reply
+   stripping in `text`; an acknowledgement email (`lifecycle`); a customer's own domain (their subdomain's MX pointed at
    Flow, proven through the company's DNS verification).
 
 ## 17. Questions settled in review
@@ -629,3 +629,11 @@ After the production check of 2026-12-04:
   the address then has to come off the us-east-2 suppression list
   (`aws sesv2 delete-suppressed-destination --region us-east-2`).
 
+After the first customer trial:
+
+- **A reply is sent as HTML rendered from its Markdown** (`EmailTriggers::ReplyHtml`),
+  with the Markdown itself as the plain-text part. The tool takes no raw HTML. The
+  agent works on mail from outside, and HTML would let an injected instruction hide
+  text or load a tracking image from Flow's domain, and would let tags split a secret
+  the redactor looks for. So tags are escaped, only `http(s)` and `mailto` links stay
+  links, and an image becomes a link.
