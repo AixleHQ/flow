@@ -2,6 +2,10 @@
 
 module Github
   class IntegrationService
+    # An installation token is narrowed to at most this many repositories.
+    MAX_SCOPED_REPOSITORIES = 500
+    ScopeRefused = Class.new(StandardError)
+
     class ConfigurationError < StandardError; end
     class AuthenticationError < StandardError; end
 
@@ -28,6 +32,7 @@ module Github
       )
       integration.status = :inactive
       integration.credentials_data = { installation_id: installation_id.to_s }
+      previous_scope = integration.github_repository_scope
 
       begin
         info = Github::TokenService.new(integration).verify_installation
@@ -42,7 +47,13 @@ module Github
           target_type: info[:target_type],
           app_permissions: info[:permissions]
         ).stringify_keys
+        scope = repository_scope(integration, ownership, installation_id)
+        integration.settings = integration.settings.merge("repository_scope" => scope) if scope
         integration.status = :active
+      rescue ScopeRefused => e
+        return refused(e.message)
+      rescue Github::InstallationOwnership::Error
+        return refused("Could not confirm which repositories of this GitHub installation you can reach")
       rescue Github::TokenService::ConfigurationError, Github::TokenService::AuthenticationError => e
         # GitHub not answering says nothing about a connection that already works: the
         # row keeps its status and settings, and only the record handed back says why.
@@ -55,7 +66,9 @@ module Github
 
         integration.name = "GitHub (unverified)" if integration.name.blank?
         integration.status = :error
-        integration.settings = { auth_mode: "app", error: e.message }
+        # The scope outlives a failed re-link: #test repairs this row in place,
+        # and would otherwise bring it back covering the whole installation.
+        integration.settings = { auth_mode: "app", error: e.message, repository_scope: previous_scope }.compact
       end
 
       integration.save
@@ -206,6 +219,32 @@ module Github
         "account_login" => info[:account_login], "account_type" => info[:account_type],
         "target_type" => info[:target_type], "token_scopes" => info[:scopes], "app_permissions" => info[:permissions]
       ).compact
+    end
+
+    # Seeing an installation proves the person can reach something in it, not
+    # all of it. Someone who reaches only part of it links a connection that
+    # covers that part; nil when they reach every repository, so that
+    # repositories added to the installation later are covered too.
+    def repository_scope(integration, ownership, installation_id)
+      return nil unless Github::InstallationOwnership.enforced?
+
+      reachable = ownership.repositories(installation_id)
+      return nil if reachable.size >= installation_repository_count(integration)
+      raise ScopeRefused, "You cannot reach any repository of this GitHub installation" if reachable.empty?
+      if reachable.size > MAX_SCOPED_REPOSITORIES
+        raise ScopeRefused, "You reach only part of this GitHub installation, and more than #{MAX_SCOPED_REPOSITORIES} " \
+                            "repositories of it. Ask an owner of the GitHub organization to link it"
+      end
+
+      reachable
+    end
+
+    # Refused, not saved as a connection in error: #test would repair that one
+    # later with no scope at all.
+    def installation_repository_count(integration)
+      Github::TokenService.new(integration).installation_repository_count
+    rescue Github::TokenService::ConfigurationError, Github::TokenService::AuthenticationError
+      raise ScopeRefused, "Could not confirm which repositories of this GitHub installation you can reach"
     end
 
     def refused(message)

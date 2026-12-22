@@ -58,11 +58,32 @@ module Github
     #   IGNORED in PAT mode — a personal access token carries its owner's whole
     #   account and cannot be narrowed per call. Callers pass it for the App
     #   case and do not have to branch.
+    #
+    # A connection linked by someone who reaches only part of the installation
+    # keeps that part as its scope (Github::IntegrationService#create): it gets
+    # no token for a repository outside it, and its "all repositories" token
+    # covers the scope and nothing else.
     def generate_installation_token(repositories: [])
       return personal_access_token if pat_mode?
 
-      key = "#{installation_id}:#{repositories.map(&:to_s).sort.join(',')}"
-      TOKENS.read(key) || mint_installation_token(key, repositories)
+      names = repositories.map(&:to_s)
+      scope = integration.github_repository_scope
+      if scope && (names - scope.pluck("name")).any?
+        raise AuthenticationError, "This GitHub connection does not cover #{(names - scope.pluck('name')).to_sentence}: " \
+                                   "it was linked by someone who cannot reach it on GitHub"
+      end
+      return scope_token(scope) if scope && names.empty?
+
+      key = "#{installation_id}:#{names.sort.join(',')}"
+      TOKENS.read(key) || mint_installation_token(key, repositories: names)
+    end
+
+    # How many repositories the installation covers, whatever the connection's scope.
+    def installation_repository_count
+      token = TOKENS.read("#{installation_id}:") || mint_installation_token("#{installation_id}:")
+      Octokit::Client.new(access_token: token).get("installation/repositories", per_page: 1)[:total_count].to_i
+    rescue Octokit::Error => e
+      raise AuthenticationError, "Failed to count the installation's repositories: #{e.message}"
     end
 
     def verify_installation
@@ -119,9 +140,15 @@ module Github
 
     private
 
-    def mint_installation_token(key, repositories)
+    def scope_token(scope)
+      ids = scope.pluck("id").sort
+      key = "#{installation_id}:scope:#{Digest::SHA256.hexdigest(ids.join(','))[0, 16]}"
+      TOKENS.read(key) || mint_installation_token(key, repository_ids: ids)
+    end
+
+    def mint_installation_token(key, **narrowed_to)
       client = Octokit::Client.new(bearer_token: generate_jwt)
-      options = repositories.present? ? { repositories: repositories } : {}
+      options = narrowed_to.select { |_, value| value.present? }
       token = client.create_app_installation_access_token(installation_id, options)
       expires_at = token.expires_at.presence && (Time.zone.parse(token.expires_at.to_s) - TOKEN_MARGIN)
       TOKENS.write(key, token.token, expires_at: expires_at) if expires_at&.future?

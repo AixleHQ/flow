@@ -88,6 +88,31 @@ module Github
       ], InstallationOwnership.new(code: "the-code").installations
     end
 
+    test "lists the repositories of an installation the person can reach, across pages" do
+      stub_code_exchange
+      stub_user_installations([ 111 ])
+      page = "https://api.github.com/user/installations/111/repositories"
+      stub_request(:get, "#{page}?per_page=100")
+        .with(headers: { "Authorization" => "token ghu_user_token" })
+        .to_return(status: 200, body: { total_count: 2, repositories: [ { id: 7, name: "web", full_name: "acme-111/web" } ] }.to_json,
+                   headers: { "Content-Type" => "application/json", "Link" => %(<#{page}?per_page=100&page=2>; rel="next") })
+      stub_request(:get, "#{page}?per_page=100&page=2")
+        .to_return(status: 200, body: { total_count: 2, repositories: [ { id: 9, name: "docs", full_name: "acme-111/docs" } ] }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+      ownership = InstallationOwnership.new(code: "the-code")
+
+      assert_equal [ { "id" => 7, "name" => "web" }, { "id" => 9, "name" => "docs" } ], ownership.repositories(111)
+      assert_equal [ [ { "id" => 7, "name" => "web" }, { "id" => 9, "name" => "docs" } ] ],
+                   ownership.installations_with_repositories.pluck("repositories")
+    end
+
+    test "repositories kept with a given list are the ones answered, and without them GitHub cannot be asked" do
+      kept = InstallationOwnership.new(installations: [ { "id" => 111, "repositories" => [ { "id" => 7, "name" => "web" } ] } ])
+
+      assert_equal [ { "id" => 7, "name" => "web" } ], kept.repositories("111")
+      assert_raises(InstallationOwnership::Error) { InstallationOwnership.new(installations: [ { "id" => 111 } ]).repositories(111) }
+    end
+
     test "a list given instead of a code is the one checked, without asking GitHub" do
       ownership = InstallationOwnership.new(installations: [ { "id" => 111, "account_login" => "acme" } ])
 

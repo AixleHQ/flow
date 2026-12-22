@@ -38,7 +38,13 @@ class Web::Company::Integrations::GithubSetupControllerTest < ActionDispatch::In
   end
 
   def installation(id, login)
-    { "id" => id, "account_login" => login, "account_type" => "Organization", "repository_selection" => "all" }
+    { "id" => id, "account_login" => login, "account_type" => "Organization", "repository_selection" => "all",
+      "repositories" => every_repository }
+  end
+
+  # As many as FakeGithub::TokenService says the installation covers: the person reaches all of it.
+  def every_repository
+    %w[api web docs].each_with_index.map { |name, index| { "id" => index + 1, "name" => name } }
   end
 
   def stub_token_service
@@ -58,6 +64,7 @@ class Web::Company::Integrations::GithubSetupControllerTest < ActionDispatch::In
   def confirm_installation(installation_id, code:)
     ownership = mock("ownership")
     ownership.stubs(:includes?).with(installation_id).returns(true)
+    ownership.stubs(:repositories).with(installation_id).returns(every_repository)
     Github::InstallationOwnership.stubs(:new).with(code: code).returns(ownership)
   end
 
