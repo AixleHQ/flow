@@ -570,6 +570,55 @@ class CompanyMembershipTest < ActiveSupport::TestCase
     assert_not sandbox.accessible_by?(owner)
   end
 
+  test "a project open to the company's owners goes to another owner, not to a more senior admin" do
+    senior_admin = create(:user, :admin, company: @company)
+    senior_admin.company_memberships.sole.update!(accepted_at: 3.days.ago)
+    company_owner = create(:user, :owner, company: @company)
+    company_owner.company_memberships.sole.update!(accepted_at: 1.hour.ago)
+    member = create(:user, :employee, company: @company)
+    hidden = create(:project, company: @company, owner: member, visibility: "company_owners")
+    open_project = create(:project, company: @company, owner: member)
+
+    membership = member.company_memberships.sole
+    membership.aasm(:state).fire(:revoke)
+    assert membership.save, membership.errors.full_messages.to_sentence
+
+    assert_equal company_owner, hidden.reload.owner
+    assert_equal senior_admin, open_project.reload.owner
+    assert_not hidden.accessible_by?(senior_admin)
+  end
+
+  test "with no other owner in the company, a project open to its owners stays with the member who leaves" do
+    admin = create(:user, :admin, company: @company)
+    member = create(:user, :employee, company: @company)
+    hidden = create(:project, company: @company, owner: member, visibility: "company_owners")
+    workflow = create(:workflow, scope: hidden)
+    trigger = create(:trigger_binding, project: hidden, workflow: workflow, created_by: member, event_type: "webhook.received")
+
+    membership = member.company_memberships.sole
+    membership.aasm(:state).fire(:revoke)
+    assert membership.save, membership.errors.full_messages.to_sentence
+
+    assert_equal member, hidden.reload.owner
+    assert_not trigger.reload.enabled?
+    assert_not hidden.accessible_by?(admin)
+    assert_not hidden.accessible_by?(member)
+  end
+
+  test "revoke_with_handover lets nobody choose who takes a project open to the company's owners" do
+    admin = create(:user, :admin, company: @company)
+    create(:user, :owner, company: @company)
+    member = create(:user, :employee, company: @company)
+    hidden = create(:project, company: @company, owner: member, visibility: "company_owners", name: "Board pack")
+
+    membership = member.company_memberships.sole
+    assert_equal false, membership.revoke_with_handover(hidden.id => admin.id) # rubocop:disable Minitest/RefuteFalse
+
+    assert membership.reload.active?
+    assert_equal member, hidden.reload.owner
+    assert_no_match(/Board pack/, membership.errors.full_messages.to_sentence)
+  end
+
   test "revoke_with_handover never hands a private project over, whoever asks" do
     create(:user, :admin, company: @company)
     owner = create(:user, :employee, company: @company)

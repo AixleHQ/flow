@@ -99,6 +99,21 @@ A private project has nobody to hand it to, so it is not handed over:
   still go to the heir.
 - Handover dialogs (`ProjectHandover`, Profile → leave company) leave private
   projects out.
+
+A `company_owners` project goes only to someone its visibility already lets in:
+
+- on revocation it goes to the company's most senior other owner
+  (`CompanyMembership.heir_for(owners_only: true)`), never to an admin who is
+  not an owner;
+- `revoke_with_handover` takes a chosen heir for `company_admins` projects only.
+  Whoever removes a member cannot name who takes a hidden project, and the
+  dialogs do not list one, so they name no project their reader may not see;
+- while the company has no other owner, the project stays with the member who
+  leaves and is shelved like a private one. A later owner of the company reaches
+  it through their role and can take it over;
+- permanent deletion of the user, an operator's action, still has to give the
+  project an owner: another company owner when there is one, otherwise the
+  admin heir.
 - `ProjectMove::Mover` refuses to give a private project a new owner: it moves
   with its owner or not at all.
 
