@@ -55,9 +55,8 @@ module InternalTools
       done(page, review)
     end
 
-    # A person's word on this review: written by them, after it opened. What the
-    # canvas sends goes into the chat under the name of whoever has the page open,
-    # at once and unread, so a page could otherwise approve itself.
+    # What the canvas sends goes into the chat under the name of whoever has the page
+    # open, at once and unread, so a page could otherwise approve itself.
     def closing_messages(page, review)
       page.messages.where.not(role: "agent").where.not(via: "canvas").where(created_at: review.created_at..)
     end

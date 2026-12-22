@@ -371,11 +371,12 @@ we write what we rotate, the database is the file both sides share, and its row 
 
 **A container's copy is taken only when its tokens name their account.** A write-back is
 a rotation only if it is the same account's, and the container is what may be compromised.
-Codex, Copilot, Cursor, Kiro and OpenCode tokens say whose they are. Claude Code's are
-opaque and Antigravity keeps no id token, so for those two a container's copy is never
-stored: the broker and the renewal sweep keep the stored login current. The cost is the
-broker's fail-open path: a Claude refresh that reaches the vendor directly spends the
-stored refresh token, and that login has to be made again.
+Codex, Cursor, OpenCode and Kiro tokens say whose they are. Claude Code's are opaque and
+Antigravity keeps no id token, so for those two a container's copy is never stored: the
+broker and the renewal sweep keep the stored login current. The same holds for a Kiro
+login through IAM Identity Center stored before a profile was chosen, which names no
+profile yet. The cost is the broker's fail-open path: a Claude refresh that reaches the
+vendor directly spends the stored refresh token, and that login has to be made again.
 
 ### Layer 3 — remove the second holder (measured, optional)
 

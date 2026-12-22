@@ -34,9 +34,10 @@ module Auth
           # Entra sends NO `email_verified` claim, and — unlike Google Workspace —
           # a tenant admin can set an arbitrary `mail`/`preferred_username` without
           # proving they own that address's domain, on a tenant anyone can create
-          # for free. So this is never evidence the person controls the address,
-          # and a Microsoft sign-in can create an account but never attach itself
-          # to one that already exists (AD-3).
+          # for free. So this is never evidence the person controls the address: a
+          # Microsoft sign-in creates an account only when the tenant shows it owns
+          # the domain (email_domain_verified), and never attaches itself to one that
+          # already exists (AD-3).
           email_verified: false,
           email_domain_verified: domain_owned_by_tenant?(raw, email, tenant),
           name: info["name"].presence || raw["name"]
