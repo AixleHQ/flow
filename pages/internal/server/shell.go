@@ -80,6 +80,10 @@ type unlockData struct {
 	Error, ReportHref string
 }
 
+type membersData struct {
+	FlowURL, ReportHref string
+}
+
 func (s *Server) shellIndex(w http.ResponseWriter, r *http.Request, id string) {
 	page, err := s.opt.Pages.Get(r.Context(), id, rails.PageTTL)
 	if err != nil {
@@ -94,6 +98,9 @@ func (s *Server) shellIndex(w http.ResponseWriter, r *http.Request, id string) {
 	case err != nil:
 		s.upstreamFailed(id, "unlock", err)
 		s.message(w, http.StatusBadGateway, "Flow is not answering", "Try again in a moment.")
+		return
+	case !ok && page.FlowURL != "":
+		s.render(w, http.StatusForbidden, "members.html", membersData{FlowURL: page.FlowURL, ReportHref: s.reportHref(id)})
 		return
 	case !ok:
 		status := http.StatusOK
@@ -299,6 +306,7 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request, id string) {
 	if err != nil {
 		s.callFailed(w, id, "unlock", err, map[int]string{
 			http.StatusUnauthorized:    "That password is not right.",
+			http.StatusForbidden:       "This page opens in Flow only. Reload it.",
 			http.StatusTooManyRequests: "Too many attempts, try later.",
 		})
 		return

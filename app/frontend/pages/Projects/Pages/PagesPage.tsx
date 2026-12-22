@@ -150,7 +150,7 @@ const PagesPage = () => {
       <Box>
         <PageHeader
           title="Pages"
-          subtitle="HTML pages served on the pages domain behind a password. With chat on, a page agent answers visitors and redraws the page."
+          subtitle="HTML pages served on the pages domain, behind a password or in Flow only. With chat on, a page agent answers visitors and redraws the page."
           actions={
             canExecute && (
               <Button leftSection={<IconPlus size={16} />} onClick={() => setCreating(true)} disabled={!available}>
@@ -213,6 +213,11 @@ const PagesPage = () => {
                           {page.setupStepName && (
                             <Text size="xs" c="dimmed">
                               {page.setupStepName}
+                            </Text>
+                          )}
+                          {!page.passwordAccess && (
+                            <Text size="xs" c="dimmed">
+                              Opens in Flow only
                             </Text>
                           )}
                           {page.sharedWithCompany && (

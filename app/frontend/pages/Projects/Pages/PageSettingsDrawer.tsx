@@ -85,6 +85,41 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function PasswordSection({ projectId, page }: { projectId: number; page: Page }) {
+  const setAccess = (passwordAccess: boolean) =>
+    router.patch(companyProjectPagePath(projectId, page.id), { password_access: passwordAccess }, visit);
+
+  const closeAccess = () =>
+    modals.openConfirmModal({
+      title: 'Stop opening with a password',
+      children: (
+        <Text size="sm">
+          The password, every link with it and every browser that used it lose access for good. The page opens in Flow
+          only. A tab already open can keep the page for up to 4 hours.
+        </Text>
+      ),
+      labels: { confirm: 'Turn off', cancel: 'Cancel' },
+      confirmProps: { color: 'red' },
+      onConfirm: () => setAccess(false),
+    });
+
+  return (
+    <Section title="Password">
+      <Text size="sm" c="dimmed">
+        {page.passwordAccess
+          ? 'Visitors open the page with its password. Project members open it here without one.'
+          : 'The page opens in Flow only, for people signed in who can open this project. If it is shown to the company, its members can read it too.'}
+      </Text>
+      <Switch
+        label="Open with a password"
+        checked={page.passwordAccess}
+        onChange={(event) => (event.currentTarget.checked ? setAccess(true) : closeAccess())}
+      />
+      {page.passwordAccess && <PasswordControls projectId={projectId} page={page} />}
+    </Section>
+  );
+}
+
+function PasswordControls({ projectId, page }: { projectId: number; page: Page }) {
   const [secret, setSecret] = useState<PagePassword | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -120,10 +155,7 @@ function PasswordSection({ projectId, page }: { projectId: number; page: Page })
   const tooShort = newPassword.length > 0 && newPassword.length < MIN_PASSWORD_LENGTH;
 
   return (
-    <Section title="Password">
-      <Text size="sm" c="dimmed">
-        Visitors open the page with its password. Project members open it here without one.
-      </Text>
+    <>
       {secret && (
         <Stack gap="xs">
           <Group gap="xs" wrap="nowrap">
@@ -181,11 +213,11 @@ function PasswordSection({ projectId, page }: { projectId: number; page: Page })
           {error}
         </Text>
       )}
-    </Section>
+    </>
   );
 }
 
-function ReachSection({ reach }: { reach: PageReach | null }) {
+function ReachSection({ reach, passwordAccess }: { reach: PageReach | null; passwordAccess: boolean }) {
   const groups = reach ? REACH_GROUPS.filter(([key]) => reach[key].length > 0) : [];
   return (
     <Section title="What visitors can reach">
@@ -196,7 +228,8 @@ function ReachSection({ reach }: { reach: PageReach | null }) {
       ) : (
         <>
           <Text size="sm">
-            Everyone with the password can get anything these can read, and can make the agent use anything that writes.
+            {passwordAccess ? 'Everyone with the password' : 'Every member who writes in the chat'} can get anything
+            these can read, and can make the agent use anything that writes.
           </Text>
           {groups.length === 0 ? (
             <Text size="sm" c="dimmed">
@@ -374,8 +407,9 @@ export function PageSettingsDrawer({
                 holds one of your workers. It suspends after 23 hours, or sooner if you set it.
               </Text>
               <Text size="sm">
-                Chat is shared memory: everyone with the password sees the whole conversation, and the agent remembers
-                what earlier visitors said. Reset starts a clean conversation.
+                Chat is shared memory: everyone{' '}
+                {page.passwordAccess ? 'with the password' : 'who can open the page in Flow'} sees the whole
+                conversation, and the agent remembers what was said earlier. Reset starts a clean conversation.
               </Text>
             </Stack>
           </Alert>
@@ -391,7 +425,7 @@ export function PageSettingsDrawer({
 
         <Divider />
 
-        <ReachSection reach={reach} />
+        <ReachSection reach={reach} passwordAccess={page.passwordAccess} />
 
         {canEdit && (
           <>

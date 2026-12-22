@@ -86,18 +86,26 @@ func (s *Signer) VerifyCanvas(id string, version int, token string) error {
 
 // AccessCookie is the access cookie's value for page id at password version pwver.
 func (s *Signer) AccessCookie(id string, pwver int, exp time.Time) string {
-	p, e := strconv.Itoa(pwver), unix(exp)
-	return p + "." + e + "." + s.sign("cookie", id, p, e)
+	return s.versioned("cookie", id, pwver, exp)
 }
 
 // VerifyAccessCookie checks an access cookie of page id. It is valid only for the
 // page's current password version: a new password kills every remembered browser.
 func (s *Signer) VerifyAccessCookie(id string, value string, currentPwver int) error {
+	return s.verifyVersioned("cookie", id, value, currentPwver)
+}
+
+func (s *Signer) versioned(kind, id string, pwver int, exp time.Time) string {
+	p, e := strconv.Itoa(pwver), unix(exp)
+	return p + "." + e + "." + s.sign(kind, id, p, e)
+}
+
+func (s *Signer) verifyVersioned(kind, id, value string, currentPwver int) error {
 	parts := strings.Split(value, ".")
 	if len(parts) != 3 || !number.MatchString(parts[0]) {
 		return ErrInvalid
 	}
-	if !s.check(parts[2], "cookie", id, parts[0], parts[1]) || !s.parseExp(parts[1]) {
+	if !s.check(parts[2], kind, id, parts[0], parts[1]) || !s.parseExp(parts[1]) {
 		return ErrInvalid
 	}
 	if parts[0] != strconv.Itoa(currentPwver) {
@@ -121,17 +129,14 @@ func (s *Signer) VerifyAppEntry(id, token string) error {
 	return nil
 }
 
-// AppCookie is the value of the live app origin's own cookie for page id.
-func (s *Signer) AppCookie(id string, exp time.Time) string {
-	e := unix(exp)
-	return e + "." + s.sign("appcookie", id, e)
+// AppCookie is the value of the live app origin's own cookie for page id at password
+// version pwver.
+func (s *Signer) AppCookie(id string, pwver int, exp time.Time) string {
+	return s.versioned("appcookie", id, pwver, exp)
 }
 
-// VerifyAppCookie checks an app cookie of page id.
-func (s *Signer) VerifyAppCookie(id, value string) error {
-	e, sig, ok := strings.Cut(value, ".")
-	if !ok || !s.check(sig, "appcookie", id, e) || !s.parseExp(e) {
-		return ErrInvalid
-	}
-	return nil
+// VerifyAppCookie checks an app cookie of page id. A new password kills it, as it does the
+// access cookie: a visitor shut out of the page would otherwise keep its app.
+func (s *Signer) VerifyAppCookie(id, value string, currentPwver int) error {
+	return s.verifyVersioned("appcookie", id, value, currentPwver)
 }
