@@ -6,6 +6,7 @@ module Github
     # whole listing for any real account, but never an unbounded walk inside a
     # web request — Octokit's own auto_paginate has no limit.
     MAX_PAGES = 10
+    UNANSWERED = [ Octokit::ServerError, Github::TokenService::UnavailableError, *Github::TokenService::UNANSWERED ].freeze
 
     def initialize(integration)
       @integration = integration
@@ -20,22 +21,24 @@ module Github
     # token with 403 "Resource not accessible by personal access token", so PAT
     # mode asks `/user/repos` instead.
     def list_available
-      repos =
-        if pat_mode?
-          paged { |c| c.repos(nil, affiliation: "owner,collaborator,organization_member", per_page: 100) }
-        else
-          paged(within: :repositories) { |c| c.list_app_installation_repositories(per_page: 100) }
-        end
-
+      repos = []
+      if pat_mode?
+        paged(into: repos) { |c| c.repos(nil, affiliation: "owner,collaborator,organization_member", per_page: 100) }
+      else
+        paged(within: :repositories, into: repos) { |c| c.list_app_installation_repositories(per_page: 100) }
+      end
       repos.map { |repo| map_repo(repo) }
-    rescue Octokit::Error => e
-      Rails.logger.warn("[Github::RepositoryService] Failed to list repos: #{e.message}")
-      []
+    rescue Octokit::Error, *UNANSWERED => e
+      Rails.logger.warn("[Github::RepositoryService] Failed to list repos: #{e.class}: #{e.message}")
+      return [] unless rate_limited?(e) || UNANSWERED.any? { |klass| e.is_a?(klass) }
+
+      raise ::RepositoryService::ListingFailed.unavailable("GitHub", rate_limited: rate_limited?(e),
+                                                                     partial: repos.map { |repo| map_repo(repo) })
     end
 
     def find_repo(full_name)
       map_repo(client.repository(full_name))
-    rescue Octokit::Error => e
+    rescue Octokit::Error, *UNANSWERED => e
       Rails.logger.warn("[Github::RepositoryService] Failed to find repo #{full_name}: #{e.message}")
       nil
     end
@@ -49,7 +52,7 @@ module Github
       nil
     rescue Octokit::Conflict
       nil # an empty repository: there is nothing to read yet, and nothing was refused
-    rescue Octokit::Error => e
+    rescue Octokit::Error, *UNANSWERED => e
       return github_reason(e) if refused?(e)
 
       Rails.logger.warn("[Github::RepositoryService] Could not check access to #{full_name}: #{e.message}")
@@ -58,10 +61,14 @@ module Github
 
     def list_branches(full_name)
       paged { |c| c.branches(full_name, per_page: 100) }.map(&:name)
-    rescue Octokit::Error => e
+    rescue Octokit::Error, *UNANSWERED => e
       raise ::RepositoryService::AccessRefused, "GitHub refused access to #{full_name}: #{github_reason(e)}" if refused?(e)
 
       Rails.logger.warn("[Github::RepositoryService] Failed to list branches for #{full_name}: #{e.message}")
+      if rate_limited?(e) || UNANSWERED.any? { |klass| e.is_a?(klass) }
+        raise ::RepositoryService::ListingFailed.unavailable("GitHub", rate_limited: rate_limited?(e), listing: "branches")
+      end
+
       []
     end
 
@@ -83,9 +90,16 @@ module Github
       @integration.github_pat?
     end
 
-    # TooManyRequests is a Forbidden too: a rate limit says nothing about access.
+    # GitHub answers a rate limit with a 403 (TooManyRequests) or a 429, which Octokit
+    # leaves a plain ClientError.
+    def rate_limited?(error)
+      error.is_a?(Octokit::TooManyRequests) || error.is_a?(Octokit::AbuseDetected) ||
+        (error.is_a?(Octokit::ClientError) && error.response_status == 429)
+    end
+
+    # TooManyRequests and AbuseDetected are Forbidden too: a rate limit says nothing about access.
     def refused?(error)
-      error.is_a?(Octokit::NotFound) || (error.is_a?(Octokit::Forbidden) && !error.is_a?(Octokit::TooManyRequests))
+      error.is_a?(Octokit::NotFound) || (error.is_a?(Octokit::Forbidden) && !rate_limited?(error))
     end
 
     # Octokit's message wraps GitHub's sentence in the request line and a docs link.
@@ -101,10 +115,11 @@ module Github
     end
 
     # The first page comes from the block; later ones follow the Link header.
-    # `within` names the key that holds the rows when a page wraps them.
-    def paged(within: nil)
+    # `within` names the key that holds the rows when a page wraps them; `into`
+    # collects them, so a caller still has the pages read before a failure.
+    def paged(within: nil, into: [])
       github = client
-      rows = rows_of(yield(github), within)
+      rows = into.concat(rows_of(yield(github), within))
       response = github.last_response
       (MAX_PAGES - 1).times do
         link = response&.rels&.[](:next)

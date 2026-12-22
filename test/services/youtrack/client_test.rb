@@ -59,6 +59,13 @@ class Youtrack::ClientTest < ActiveSupport::TestCase
     assert_raises(Trackers::Error::OutcomeUnknown) { @client.post("/api/z", { text: "x" }) }
   end
 
+  test "a plain 500 is not sent again, since it meets the same failure" do
+    failing = stub_request(:get, "#{BASE}/api/x").to_return(status: 500)
+
+    assert_equal "provider_error", assert_raises(Trackers::Error) { @client.get("/api/x") }.code
+    assert_requested failing, times: 1
+  end
+
   test "an answer larger than the bound is refused, and one that is not JSON names the likely cause" do
     stub_request(:get, "#{BASE}/api/big").to_return(status: 200, body: "x" * (Youtrack::Client::MAX_BYTES + 1))
     stub_request(:get, "#{BASE}/api/html").to_return(status: 200, body: "<html>login</html>")

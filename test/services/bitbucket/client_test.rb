@@ -116,6 +116,17 @@ module Bitbucket
       assert_in_delta(3.0, error.retry_after)
     end
 
+    test "a throttled read is not waited for once the web request has no budget for it" do
+      stub = stub_request(:get, "#{BITBUCKET_API}/user").to_return(json({}, status: 429, headers: { "Retry-After" => "3" }))
+      Current.retry_wait_left = 2.0
+
+      error = assert_raises(Error::RateLimited) { @client.get("user") }
+
+      assert_in_delta(3.0, error.retry_after)
+      assert_empty @slept
+      assert_requested stub, times: 1
+    end
+
     test "a 5xx on a write is an unknown outcome, never a failure" do
       stub_request(:post, "#{BITBUCKET_API}/repositories/acme/api/pullrequests").to_return(status: 502)
 

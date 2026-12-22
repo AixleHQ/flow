@@ -290,6 +290,20 @@ module Github
       assert integration.reload.active?
     end
 
+    test "a GitHub that does not answer while an installation is set up again leaves the working connection as it was" do
+      stub_token_service
+      integration = service.create(installation_id: "12345")
+      settings = integration.reload.settings
+      stub_token_service(verify_error: Github::TokenService::UnavailableError.new("GitHub did not answer: timeout"))
+
+      result = service.create(installation_id: "12345")
+
+      assert_equal "GitHub did not answer: timeout", result.settings["error"]
+      assert_not result.active?
+      assert integration.reload.active?
+      assert_equal settings, integration.settings
+    end
+
     test "test checks a token connection's token" do
       fake = stub_token_service
       integration = service.create_with_pat(personal_access_token: "ghp_developer_token")

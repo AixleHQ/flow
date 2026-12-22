@@ -41,8 +41,27 @@ module Bitbucket
       assert_equal FakeBitbucket::Api::REPOSITORY_UUID, @bitbucket.calls_to(:branches).last[:repository]
     end
 
-    test "a failed listing is an empty picker, not an error page" do
+    test "a Bitbucket that does not answer or is throttling is told to the picker, not shown as no repositories" do
       @bitbucket.fail_on(:repositories, Error.new("down", code: "timeout"))
+      error = assert_raises(::RepositoryService::ListingFailed) { @service.list_available }
+      assert_equal "Bitbucket did not answer, so no repositories could be listed. Try again in a minute.", error.message
+
+      @bitbucket.fail_on(:repositories, Error::RateLimited.new("slow down"))
+      error = assert_raises(::RepositoryService::ListingFailed) { @service.list_available }
+      assert_equal "Bitbucket is rate limiting this connection, so no repositories could be listed. Try again in a minute.",
+                   error.message
+    end
+
+    test "a 5xx is told to the picker, but a provider error that is not one is a refusal" do
+      @bitbucket.fail_on(:repositories, Error.new("down", code: "provider_error", status: 503))
+      assert_raises(::RepositoryService::ListingFailed) { @service.list_available }
+
+      @bitbucket.fail_on(:repositories, Error.new("redirected", code: "provider_error", status: 302))
+      assert_empty @service.list_available
+    end
+
+    test "a connection Bitbucket refuses is an empty picker, not an error page" do
+      @bitbucket.fail_on(:repositories, Error::PermissionDenied.new("no"))
 
       assert_empty @service.list_available
     end

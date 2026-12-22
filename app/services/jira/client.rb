@@ -7,20 +7,19 @@ module Jira
   #
   # Callers pass path SEGMENTS, each encoded on its own, so an issue key or a
   # user-supplied id cannot add a path separator or a query string.
-  class Client
-    MAX_RETRIES = 2
+  class Client < Http::VendorClient
     MAX_THROTTLE_WAIT = 10
 
     # `pool` names the rate-limit pool the requests draw on, when known
     # (Trackers::Jira::Budget).
-    def initialize(cloud_id:, credential:, retry_delay: 0.3, logger: Rails.logger, pool: nil)
+    def initialize(cloud_id:, credential:, retry_delay: 0.3, logger: Rails.logger, pool: nil,
+                   sleeper: Kernel.method(:sleep))
       raise Error.new("This connection has no Jira site", code: "not_configured") if cloud_id.blank?
 
+      super(retry_delay: retry_delay, sleeper: sleeper, logger: logger)
       @cloud_id = cloud_id
       @credential = credential
       @pool = pool
-      @retry_delay = retry_delay
-      @logger = logger
     end
 
     def get(*segments, params: {}) = request(:get, segments, params: params)
@@ -48,61 +47,44 @@ module Jira
 
     private
 
-    def request(method, segments, params:, body: nil, attempt: 0)
+    def request(method, segments, params:, body: nil)
       path = build_path(segments)
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      response = connection.run_request(method, path, body&.to_json, headers(body)) do |req|
-        req.params.update(params.compact.transform_keys(&:to_s))
+      response = call("#{method.to_s.upcase} #{path}", write: method != :get) do
+        connection.run_request(method, path, body&.to_json, headers(body)) do |req|
+          req.params.update(params.compact.transform_keys(&:to_s))
+        end.tap { |answer| Trackers::Jira::Budget.observe(@pool, answer.headers) if @pool }
       end
-      log(method, path, response, started)
-      Trackers::Jira::Budget.observe(@pool, response.headers) if @pool
-
-      case response.status
-      when 200..299 then parse(response)
-      when 401 then unauthorized(method, segments, params, body, attempt)
-      when 403 then raise Error.new(message(response, "Jira denied this operation"), code: "permission_denied", status: 403)
-      when 404
-        raise Error.new(message(response, "Jira has no such resource, or this connection cannot see it"), code: "not_found", status: 404)
-      when 409 then raise Error.new(message(response), code: "conflict", status: 409)
-      when 400, 422
-        raise Error.new(message(response), code: "validation_failed", status: response.status, details: field_errors(response))
-      when 429 then throttled(response, method, segments, params, body, attempt)
-      when 500..599 then server_error(response, method, segments, params, body, attempt)
-      else raise Error.new(message(response), code: "provider_error", status: response.status)
-      end
-    rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
-      # The transport cannot say which side of "sent" a write failed on, and
-      # calling a write failed when it landed is how duplicates get filed.
-      raise Error::OutcomeUnknown, "Jira did not answer (#{e.class})" unless method == :get
-
-      raise Error.new("Jira did not answer (#{e.class})", code: "timeout")
+      parse(response)
     end
 
-    def unauthorized(method, segments, params, body, attempt)
-      raise Error.new("Jira rejected this connection's credential", code: "not_authorized", status: 401) if attempt.positive?
+    def vendor = "Jira"
+    def request_id_header = "atl-traceid"
+    def timeout_error(message) = Error.new(message, code: "timeout")
+    def outcome_unknown(message) = Error::OutcomeUnknown.new(message)
 
+    def reauthorize
       @credential.invalidate!
-      request(method, segments, params: params, body: body, attempt: attempt + 1)
+      true
     end
 
-    # Only a read is retried: a write that was throttled may still have landed.
-    def throttled(response, method, segments, params, body, attempt)
-      wait = response.headers["retry-after"].to_f
-      if method != :get || attempt >= MAX_RETRIES || wait > MAX_THROTTLE_WAIT
-        raise Error.new("Jira is rate limiting this connection", code: "rate_limited", status: 429,
-                                                                  details: { retry_after: wait })
+    # Jira names waits of minutes when a pool is spent; waiting those out is not worth it.
+    def throttle_wait(retry_after)
+      retry_after if retry_after <= MAX_THROTTLE_WAIT
+    end
+
+    def error_for(response)
+      status = response.status
+      case status
+      when 401 then Error.new("Jira rejected this connection's credential", code: "not_authorized", status: 401)
+      when 403 then Error.new(message(response, "Jira denied this operation"), code: "permission_denied", status: 403)
+      when 404 then Error.new(message(response, "Jira has no such resource, or this connection cannot see it"), code: "not_found", status: 404)
+      when 409 then Error.new(message(response), code: "conflict", status: 409)
+      when 400, 422 then Error.new(message(response), code: "validation_failed", status: status, details: field_errors(response))
+      when 429
+        Error.new("Jira is rate limiting this connection", code: "rate_limited", status: 429, details: { retry_after: retry_after(response) })
+      when 500..599 then Error.new("Jira returned #{status}", code: "provider_error", status: status)
+      else Error.new(message(response), code: "provider_error", status: status)
       end
-
-      sleep(wait)
-      request(method, segments, params: params, body: body, attempt: attempt + 1)
-    end
-
-    def server_error(response, method, segments, params, body, attempt)
-      raise Error::OutcomeUnknown, "Jira returned #{response.status} on a write" if method != :get
-      raise Error.new("Jira returned #{response.status}", code: "provider_error", status: response.status) if attempt >= MAX_RETRIES
-
-      sleep(@retry_delay * (2**attempt))
-      request(method, segments, params: params, body: body, attempt: attempt + 1)
     end
 
     def files
@@ -159,18 +141,8 @@ module Jira
     end
 
     def connection
-      @connection ||= Faraday.new(url: AppConfig::API_HOST) do |f|
-        f.options.open_timeout = AppConfig.open_timeout
-        f.options.timeout = AppConfig.read_timeout
-        # No redirect middleware: a followed redirect would resend the token.
-        f.adapter Faraday.default_adapter
-      end
-    end
-
-    def log(method, path, response, started)
-      ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round
-      @logger.info("[Jira::Client] #{method.to_s.upcase} #{path} status=#{response.status} ms=#{ms} " \
-                   "request_id=#{response.headers['atl-traceid']}")
+      @connection ||= self.class.connection(url: AppConfig::API_HOST, open_timeout: AppConfig.open_timeout,
+                                            timeout: AppConfig.read_timeout)
     end
   end
 end

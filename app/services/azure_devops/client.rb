@@ -8,7 +8,7 @@ module AzureDevops
   # separately, the api-version is chosen per endpoint family, and no
   # provider-supplied URL is ever fetched. Callers pass path SEGMENTS, never a
   # path string.
-  class Client
+  class Client < Http::VendorClient
     # A single global api-version does not exist for this API. Git and Work Item
     # cores are GA at 7.1; work item comments are still only published under a
     # preview version. Appending one number to everything silently 404s or, worse,
@@ -31,12 +31,10 @@ module AzureDevops
       location: "7.1-preview.1"
     }.freeze
 
-    MAX_RETRIES = 2
-
-    def initialize(credential:, organization:, logger: Rails.logger)
+    def initialize(credential:, organization:, logger: Rails.logger, sleeper: Kernel.method(:sleep))
+      super(sleeper: sleeper, logger: logger)
       @credential = credential
       @organization = organization
-      @logger = logger
     end
 
     attr_reader :credential, :organization
@@ -91,71 +89,44 @@ module AzureDevops
 
     private
 
-    def request(method, segments, params:, family:, project:, body: nil, content_type: nil, raw: false, attempt: 0)
+    def request(method, segments, params:, family:, project:, body: nil, content_type: nil, raw: false)
       url = build_url(segments, project: project)
       query = params.compact.merge("api-version" => API_VERSIONS.fetch(family, API_VERSIONS[:default]))
 
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      response = connection.run_request(method, url, serialize(body, content_type), request_headers(content_type)) do |req|
-        req.params.update(query.transform_keys(&:to_s))
+      response = call("#{method.to_s.upcase} #{url}", write: method != :get) do
+        connection.run_request(method, url, serialize(body, content_type), request_headers(content_type)) do |req|
+          req.params.update(query.transform_keys(&:to_s))
+        end
       end
-      log(method, url, response, started)
-
-      case response.status
-      when 200..299 then raw ? response : parse_body(response)
-      when 401 then handle_unauthorized(method, segments, params, family, project, body, content_type, raw, attempt)
-      when 403 then raise PermissionDenied, "Azure denied this operation"
-      when 404 then raise NotFound, "Azure has no such resource, or this identity cannot see it"
-      when 409, 412 then raise Conflict, azure_message(response)
-      when 429 then handle_throttled(response, method, segments, params, family, project, body, content_type, raw, attempt)
-      when 400, 422 then raise ValidationFailed.new(azure_message(response), details: azure_details(response))
-      when 500..599 then retry_or_raise(response, method, segments, params, family, project, body, content_type, raw, attempt)
-      else raise Error.new(azure_message(response), code: "azure_error", status: response.status)
-      end
-    rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
-      # Both are rescued, and both are `unknown` for a write. Faraday reports a
-      # read timeout as TimeoutError and a connect-phase failure as
-      # ConnectionFailed, but the transport does not reliably tell us which side
-      # of "the request was sent" we are on — and calling a write "failed" when
-      # it may have landed is how duplicate pull requests and comments get made.
-      # A read has nothing to duplicate, so it is reported as what it is.
-      raise OutcomeUnknown, "Azure did not answer (#{e.class})" unless method == :get
-
-      raise Error.new("Azure request failed to complete (#{e.class})", code: "timeout")
+      raw ? response : parse_body(response)
     end
+
+    def vendor = "Azure"
+    def request_id_header = "x-vss-e2eid"
+    def timeout_error(message) = Error.new(message, code: "timeout")
+    def outcome_unknown(message) = OutcomeUnknown.new(message)
 
     # Exactly one reacquisition and one retry. The token provider authenticates
     # the app; a second 401 means Azure is refusing the identity, not the token.
-    def handle_unauthorized(method, segments, params, family, project, body, content_type, raw, attempt)
-      raise NotAuthorized, "Azure rejected the credential for this connection" if attempt.positive?
-
+    def reauthorize
       credential.invalidate!
-      request(method, segments, params: params, family: family, project: project,
-                                body: body, content_type: content_type, raw: raw, attempt: attempt + 1)
+      true
     end
 
     # Azure publishes a delay rather than a fixed requests-per-minute quota, and
-    # can attach one to a SUCCESSFUL response too. Only the 429 is retried here;
-    # a successful write carrying Retry-After must never be replayed.
-    def handle_throttled(response, method, segments, params, family, project, body, content_type, raw, attempt)
-      retry_after = response.headers["retry-after"].to_f
-      raise RateLimited.new("Azure is throttling this connection", retry_after: retry_after) if attempt >= MAX_RETRIES
-      raise RateLimited.new("Azure is throttling this connection", retry_after: retry_after) unless method == :get
-
-      sleep([ retry_after, 30 ].min.clamp(0.5, 30))
-      request(method, segments, params: params, family: family, project: project,
-                                body: body, content_type: content_type, raw: raw, attempt: attempt + 1)
-    end
-
-    # Only safe (GET) requests are retried on a 5xx. A POST that got a 500 may
-    # have been applied.
-    def retry_or_raise(response, method, segments, params, family, project, body, content_type, raw, attempt)
-      raise OutcomeUnknown, "Azure returned #{response.status} on a write" if method != :get
-      raise Error.new("Azure returned #{response.status}", code: "provider_error", status: response.status) if attempt >= MAX_RETRIES
-
-      sleep((0.3 * (2**attempt)) + rand(0.0..0.2))
-      request(method, segments, params: params, family: family, project: project,
-                                body: body, content_type: content_type, raw: raw, attempt: attempt + 1)
+    # can attach one to a SUCCESSFUL response too. Only the 429 is retried; a
+    # successful write carrying Retry-After must never be replayed.
+    def error_for(response)
+      case response.status
+      when 401 then NotAuthorized.new("Azure rejected the credential for this connection")
+      when 403 then PermissionDenied.new("Azure denied this operation")
+      when 404 then NotFound.new("Azure has no such resource, or this identity cannot see it")
+      when 409, 412 then Conflict.new(azure_message(response))
+      when 429 then RateLimited.new("Azure is throttling this connection", retry_after: retry_after(response))
+      when 400, 422 then ValidationFailed.new(azure_message(response), details: azure_details(response))
+      when 500..599 then Error.new("Azure returned #{response.status}", code: "provider_error", status: response.status)
+      else Error.new(azure_message(response), code: "azure_error", status: response.status)
+      end
     end
 
     # Every segment is encoded on its own, so an Azure project literally named
@@ -210,23 +181,8 @@ module AzureDevops
     end
 
     def connection
-      @connection ||= Faraday.new(url: AppConfig.api_host) do |f|
-        f.options.open_timeout = AppConfig.open_timeout
-        f.options.timeout = AppConfig.read_timeout
-        # No redirect middleware on purpose: a followed redirect would resend the
-        # Authorization header to whatever host Azure named.
-        f.adapter Faraday.default_adapter
-      end
-    end
-
-    # Endpoint family, status, duration and Azure's own request id — never the
-    # Authorization header, never the body.
-    def log(method, url, response, started)
-      ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round
-      @logger.info(
-        "[AzureDevops::Client] #{method.to_s.upcase} #{url.split('?').first} " \
-        "status=#{response.status} ms=#{ms} request_id=#{response.headers['x-vss-e2eid']}"
-      )
+      @connection ||= self.class.connection(url: AppConfig.api_host, open_timeout: AppConfig.open_timeout,
+                                            timeout: AppConfig.read_timeout)
     end
   end
 end

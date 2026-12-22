@@ -170,6 +170,7 @@ module MCP
       end
 
       def get_json(uri, timeout:)
+        timeout = Http::Deadline.timeout(timeout)
         response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https",
                                                        open_timeout: timeout, read_timeout: timeout) do |http|
           http.get(uri.request_uri, "Accept" => "application/json")
