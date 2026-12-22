@@ -102,6 +102,12 @@ lowercase letters, digits and underscores. It runs in a container, receives
 your parameters, and its output becomes a tool result the agent reads back
 with `read_tool_result`.
 
+A tool receives the parameters its input schema declares, and no others: each
+arrives as an environment variable named after it in upper case (`range` is
+`$RANGE`), and `{{range}}` in the command stands for the same value. A value is
+always data to the shell: write `"{{range}}"` to keep one with spaces as a
+single argument. An argument the schema does not declare is dropped.
+
 The result is what the container prints to stdout, and when that is valid JSON
 the agent also gets it parsed (`result_data_url`). Where Aixle runs containers
 on Kubernetes, as a deployment serving several companies does, the container's
