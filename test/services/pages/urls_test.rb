@@ -36,15 +36,7 @@ module Pages
       Settings.pages.stubs(:domain).returns("")
       assert_not Urls.enabled?
       assert_empty Urls.frame_src
-      assert_equal "Pages are not configured on this installation (no pages domain).", Availability.refusal(@page.project)
-      assert_not Availability.enabled_for?(@page.project)
-    end
-
-    test "availability needs the project's switch" do
-      assert_match(/off for this project/, Availability.refusal(@page.project))
-      @page.project.update!(interactive_pages_enabled: true)
-      assert_nil Availability.refusal(@page.project)
-      assert Availability.enabled_for?(@page.project)
+      assert_equal "Pages are not configured on this installation (no pages domain).", Availability.refusal
     end
   end
 end

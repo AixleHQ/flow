@@ -10,7 +10,7 @@ module Pages
     setup do
       @company = create(:company)
       @owner = create(:user, company: @company)
-      @project = create(:project, company: @company, owner: @owner, interactive_pages_enabled: true)
+      @project = create(:project, company: @company, owner: @owner)
       @step = create(:step, workflow: create(:workflow, scope: @project))
       @page = create(:page, :published, project: @project, owner: @owner, chat_enabled: true, setup_step: @step)
     end
@@ -32,8 +32,8 @@ module Pages
       assert_equal "Chat is off on this page", refusal
 
       @page.update!(chat_enabled: true)
-      @project.update!(interactive_pages_enabled: false)
-      assert_match(/off for this project/, refusal)
+      Settings.pages.stubs(:domain).returns("")
+      assert_match(/no pages domain/, refusal)
       assert_equal "enabled", @page.reload.state
     end
 

@@ -10,7 +10,7 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
   setup do
     company = create(:company)
     @owner = create(:user, company: company)
-    @project = create(:project, company: company, owner: @owner, interactive_pages_enabled: true)
+    @project = create(:project, company: company, owner: @owner)
     @step = create(:step, workflow: create(:workflow, scope: @project))
     @page = create(:page, :published, project: @project, owner: @owner, title: "Launch plan")
   end
@@ -71,8 +71,8 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
                  response.parsed_body["review"])
   end
 
-  test "a page of a project with pages off is gone" do
-    @project.update!(interactive_pages_enabled: false)
+  test "a page is gone once the installation has no pages domain" do
+    Settings.pages.stubs(:domain).returns("")
 
     get api_v1_internal_page_path(@page.public_id), headers: auth
 

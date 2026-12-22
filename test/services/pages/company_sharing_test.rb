@@ -4,7 +4,7 @@ require "test_helper"
 
 class Pages::CompanySharingTest < ActiveSupport::TestCase
   setup do
-    @project = create(:project, :standalone, interactive_pages_enabled: true)
+    @project = create(:project, :standalone)
   end
 
   test "a published page the pages domain serves can be opened, through a signed address of its latest version" do
@@ -27,7 +27,7 @@ class Pages::CompanySharingTest < ActiveSupport::TestCase
     paused = create(:page, :published, :paused, project: @project)
     assert_nil Pages::CompanySharing.unavailable_reason(paused), "a paused page is still served"
 
-    @project.update!(interactive_pages_enabled: false)
-    assert_equal "Pages are off in its project", Pages::CompanySharing.unavailable_reason(paused.reload)
+    Settings.pages.stubs(:domain).returns("")
+    assert_equal Pages::Availability::REFUSAL, Pages::CompanySharing.unavailable_reason(paused.reload)
   end
 end

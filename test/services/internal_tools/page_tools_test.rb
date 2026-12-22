@@ -11,7 +11,7 @@ module InternalTools
       @runtime = stub_container_runtime
       @company = create(:company)
       @owner = create(:user, company: @company, name: "Dana Kim")
-      @project = create(:project, company: @company, owner: @owner, interactive_pages_enabled: true)
+      @project = create(:project, company: @company, owner: @owner)
       board = create(:board, project: @project)
       @task = create(:board_task, board: board, board_column: create(:board_column, board: board))
       @workflow = create(:workflow, scope: @project)
@@ -112,12 +112,12 @@ module InternalTools
       assert_equal 0, Page.count
     end
 
-    test "page_create is refused while pages are off for the project, and needs a title" do
+    test "page_create is refused without a pages domain, and needs a title" do
       assert_equal "title is required", call(PageCreate, title: " ", folder: "outputs")[:stderr]
 
-      @project.update!(interactive_pages_enabled: false)
+      Settings.pages.stubs(:domain).returns("")
 
-      assert_equal "Interactive pages are off for this project (Project settings).",
+      assert_equal Pages::Availability::REFUSAL,
                    call(PageCreate, title: "Plan", folder: "outputs")[:stderr]
     end
 

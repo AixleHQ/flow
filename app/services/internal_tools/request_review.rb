@@ -17,8 +17,8 @@ module InternalTools
                   "project member closes the review, and the next run finds the feedback beside the page. A page " \
                   "has at most one open review."
       tags :pages
-      availability ->(ctx) { ctx.project.present? && Pages::Availability.enabled_for?(ctx.project) }
-      unavailable_message "Interactive pages are off for this project."
+      availability ->(ctx) { ctx.project.present? && Pages::Urls.enabled? }
+      unavailable_message Pages::Availability::REFUSAL
       param :page_id, type: :string, required: true, description: PAGE_ID_PARAM
       param :note, type: :string, description: "What reviewers should look at."
       param :on_pass, type: :string, description: "#{Gates::Route::PARAMS[:on_pass]} Automatic steps only: the " \

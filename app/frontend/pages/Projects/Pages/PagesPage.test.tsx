@@ -56,11 +56,11 @@ describe('Projects/Pages/PagesPage', () => {
   it('says why pages are unavailable and disables New page', () => {
     renderPages({
       available: false,
-      unavailableReason: 'Interactive pages are off for this project (Project settings).',
+      unavailableReason: 'Pages are not configured on this installation (no pages domain).',
     });
 
     expect(screen.getByText('Pages are not available')).toBeInTheDocument();
-    expect(screen.getByText('Interactive pages are off for this project (Project settings).')).toBeInTheDocument();
+    expect(screen.getByText('Pages are not configured on this installation (no pages domain).')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New page' })).toBeDisabled();
   });
 

@@ -118,11 +118,6 @@ function ItemActions({ item, props }: { item: SetupItem; props: Props }) {
           </Button>
         </>
       )}
-      {item.kind === 'pages' && (
-        <Button size="xs" onClick={() => act('enable_pages')}>
-          Turn on
-        </Button>
-      )}
       {item.kind === 'trigger' && !item.detail.missing && (
         <Button size="xs" onClick={() => act('activate')} data-tour="setup-trigger-activate">
           Activate
