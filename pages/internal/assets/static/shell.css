@@ -116,7 +116,7 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
                text-align: left; color: var(--muted); font-size: 12px; cursor: pointer; }
 .note-anchor:hover { border-left-color: var(--accent); color: var(--text); }
 .note-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.note-row { display: flex; justify-content: flex-end; margin-top: 4px; }
+.note-row { display: flex; justify-content: flex-end; gap: 12px; margin-top: 4px; }
 .note-label { margin: 0 0 2px; font-size: 12px; color: var(--muted); }
 .chat-notes { max-height: 40vh; overflow: auto; padding-bottom: 4px; }
 .verdict { display: flex; gap: 16px; flex-wrap: wrap; margin: 0; padding: 8px 10px; border: 1px solid var(--border-soft); border-radius: var(--radius); }

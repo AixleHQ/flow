@@ -30,6 +30,37 @@ class EmailInboxTest < ActiveSupport::TestCase
     assert_nil EmailInbox.find_by_address(old)
   end
 
+  test "an address can start with a chosen name, which a change keeps, replaces or drops" do
+    inbox = create(:email_inbox, project: @project, address_name: " Deck-Review ")
+    assert_match(/\Adeck-review-[a-z2-7]{10}@in\.flow\.test\z/, inbox.address)
+    assert_equal inbox, EmailInbox.find_by_address(inbox.address)
+
+    inbox = EmailInbox.find(inbox.id)
+    old = inbox.address
+    inbox.rotate_address!
+    assert_match(/\Adeck-review-[a-z2-7]{10}@/, inbox.address)
+    assert_not_equal old, inbox.address
+
+    inbox.rotate_address!(name: "deals")
+    assert_match(/\Adeals-[a-z2-7]{10}@/, inbox.address)
+    inbox.rotate_address!(name: "")
+    assert_match(/\A[a-z2-7]{16}@/, inbox.address)
+    assert_nil EmailInbox.find(inbox.id).address_name
+  end
+
+  test "two inboxes can have the same name" do
+    first, second = create_list(:email_inbox, 2, project: @project, address_name: "deals")
+
+    assert_not_equal first.address, second.address
+  end
+
+  test "a name an address can't hold is refused" do
+    [ "deck review", "deck--review", "-deck", "deck+a", "a@b", "дек", "a" * 41 ].each do |name|
+      assert_not build(:email_inbox, project: @project, address_name: name).valid?, name
+    end
+    assert build(:email_inbox, project: @project, address_name: "a" * 40).valid?
+  end
+
   test "a sender list takes addresses and @domains, and must name someone" do
     inbox = build(:email_inbox, project: @project, sender_policy: "list", allowed_senders: [ " Ada@Example.com ", "@example.org" ])
     assert inbox.valid?, inbox.errors.full_messages.to_sentence

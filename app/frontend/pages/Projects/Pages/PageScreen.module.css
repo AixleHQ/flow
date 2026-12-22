@@ -133,6 +133,10 @@
   }
 }
 
+.activity:empty {
+  display: none;
+}
+
 .pendingComments {
   max-height: 40vh;
   overflow-y: auto;

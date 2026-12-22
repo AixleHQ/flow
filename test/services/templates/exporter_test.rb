@@ -412,7 +412,7 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     refute_includes result.package.definition.to_json, coder.name
   end
 
-  test "page tools travel and turn pages on where they install; tools sessions get on their own and pages stay" do
+  test "page tools travel; tools sessions get on their own and pages stay" do
     page_create = create(:tool, :system, name: "page_create")
     page_publish = create(:tool, :system, name: "page_publish", user_attachable: false)
     step = @source.workflows.sole.steps.order(:position).first
@@ -424,7 +424,6 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     assert_equal %w[board_add_comment page_create], result.package.section("tools").filter_map { |tool| tool["platform"] }.sort
     assert_includes result.notes, "Workflow Delivery has pages attached, which are not exported: a page belongs to this " \
                                   "project, so steps that read or edit one start without it."
-    assert install(result.package).project.interactive_pages_enabled?
   end
 
   test "a pull request tool and a Slack button trigger export to a package that validates" do

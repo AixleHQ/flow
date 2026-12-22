@@ -135,7 +135,7 @@ module Agents
 
     # Follow the browser terminal, which reports the app's light/dark theme
     # (LiveTerminal.tsx); a fixed theme stays dark on a light terminal. Set for the
-    # login container too, so its first-run wizard starts in the right colours.
+    # login container too, so its terminal starts in the right colours.
     THEME_SETTINGS = { "theme" => "auto" }.freeze
 
     # The wizard runs credential_process during Bedrock verification and the helper waits
@@ -145,8 +145,20 @@ module Agents
       settings = THEME_SETTINGS.merge(
         "env" => { "CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS" => BEDROCK_CHAIN_RESOLVE_TIMEOUT_MS.to_s }
       )
-      { "#{home_dir}/.claude/settings.json" => settings.to_json }
+      {
+        "#{home_dir}/.claude/settings.json" => settings.to_json,
+        "#{home_dir}/.claude.json" => LOGIN_STATE.to_json
+      }
     end
+
+    # Without these the first-run wizard opens on a theme picker, ignoring the seeded
+    # theme, and then a folder-trust question that defaults to "No, exit". The auto-mode
+    # notice puts a documentation link above the sign-in link the user has to click.
+    LOGIN_STATE = {
+      "hasCompletedOnboarding" => true,
+      "hasSeenAutoDefaultNotice" => true,
+      "projects" => { "/workspace" => { "hasTrustDialogAccepted" => true } }
+    }.freeze
 
     # Seed the user's existing base login (minus any designOauth) so the CLI starts
     # authenticated; the session then only adds the fresh designOauth block. Stripping
@@ -174,11 +186,13 @@ module Agents
       parse_json(config_content).dig("designOauth", "accessToken").present?
     end
 
-    # Launch the CLI already running /design-login (the prompt is passed on the command
-    # line as ONE command, so there's no delay before it appears). The CLI is already
-    # logged in via the seeded creds; the user just approves in the browser.
+    # Launch the CLI already on its sign-in screen (the prompt is passed on the command
+    # line as ONE command, so there's no delay before it appears). Sent after the setup
+    # files are written: started by the entrypoint, `claude` can win the race against
+    # LOGIN_STATE and show the first-run wizard. For design the CLI is already logged in
+    # via the seeded creds; the user just approves in the browser.
     def auth_launch_commands_for(kind)
-      kind == DESIGN_KIND ? [ "claude /design-login" ] : super
+      [ kind == DESIGN_KIND ? "claude /design-login" : "claude /login" ]
     end
 
     # Design only ADDS the freshly-minted designOauth to the existing credential. It

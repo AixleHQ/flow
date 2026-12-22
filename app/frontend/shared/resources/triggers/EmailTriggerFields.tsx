@@ -1,6 +1,7 @@
 import { Checkbox, Radio, Select, Stack, TagsInput, TextInput } from '@mantine/core';
 import type { ReactNode } from 'react';
 
+import { AddressNameInput } from './AddressNameInput';
 import { allowedSendersError, EMAIL_CARD_OPTIONS, SENDER_POLICY_OPTIONS, type EmailTriggerValue } from './emailTrigger';
 import type { EmailSenderPolicy } from './types';
 
@@ -30,7 +31,7 @@ interface Props {
   isEdit: boolean;
   submitted: boolean;
   projectName?: string | null;
-  // The saved address and what can be done with it, shown in place of the prefix once the trigger exists.
+  // The saved address and what can be done with it, shown in place of its name once the trigger exists.
   address: ReactNode;
 }
 
@@ -57,7 +58,7 @@ export function EmailTriggerFields({ value, onChange, columns, isEdit, submitted
         address
       ) : (
         <div style={{ marginBottom: 12 }}>
-          <Hint>Flow generates the address when the trigger is saved: random, so nobody can guess it.</Hint>
+          <AddressNameInput value={value.addressName} onChange={(addressName) => set({ addressName })} />
         </div>
       )}
 

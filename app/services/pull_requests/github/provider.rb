@@ -385,6 +385,8 @@ module PullRequests
         when Octokit::Conflict then raise Error::Conflict, github_message(error)
         when Octokit::MethodNotAllowed then raise Error.new(github_message(error), code: "not_mergeable")
         when Octokit::UnprocessableEntity, Octokit::BadRequest then raise Error.new(github_message(error), code: "validation_failed")
+        when Http::Deadline::Expired
+          raise Error.new("GitHub was not asked: this request ran out of time for calls to it", code: "provider_error")
         when Octokit::ServerError, Faraday::ConnectionFailed, Faraday::TimeoutError
           # A write with no answer may have landed; reissuing it is how duplicates get made.
           raise Error::OutcomeUnknown, "GitHub did not confirm the request (#{error.class.name.demodulize})" if write

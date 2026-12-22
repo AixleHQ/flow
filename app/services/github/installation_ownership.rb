@@ -24,6 +24,10 @@ module Github
   # by whoever forges the setup callback first.
   class InstallationOwnership
     AUTHORIZE_URL = "https://github.com/login/oauth/authorize"
+    # One installation token can be narrowed to at most this many repositories, so a
+    # longer list of what the person reaches is never needed, only its length.
+    MAX_LISTED = 500
+    PAGE = 100
 
     def self.enforced?
       Settings.github.verify_installation_owner == true && Settings.github.client_id.present? && Settings.github.client_secret.present?
@@ -56,30 +60,42 @@ module Github
       @installations ||= fetch_installations
     end
 
-    # The repositories of one installation the person can reach, as
-    # [ { "id", "name" } ]. Seeing an installation does not mean reaching all of
-    # it: a collaborator on one repository of an organization sees the
-    # organization's installation too.
-    def repositories(installation_id)
+    # What the person reaches of one installation: { "total" => n, "repositories" =>
+    # [ { "id", "name" } ] }, the list nil past MAX_LISTED. Seeing an installation does
+    # not mean reaching all of it: a collaborator on one repository of an organization
+    # sees the organization's installation too.
+    def reach(installation_id)
       listed = installations.find { |installation| installation["id"] == installation_id.to_i }
-      return listed["repositories"] if listed&.key?("repositories")
+      return listed["reach"] || raise(Error, "unlisted") if listed&.key?("reach")
 
-      fetch_repositories(installation_id.to_i)
+      fetch_reach(installation_id.to_i)
     end
 
-    # #installations with each one's #repositories, for a list that is kept
-    # after the code is spent (Github::InstallationChoices).
-    def installations_with_repositories
-      installations.map { |installation| installation.merge("repositories" => repositories(installation["id"])) }
+    # #installations, each with its #reach, for a list kept after the code is spent
+    # (Github::InstallationChoices). One that GitHub would not list is kept without it,
+    # and refused only if it is the one picked.
+    def installations_with_reach
+      installations.map do |installation|
+        installation.merge("reach" => reach(installation["id"]))
+      rescue Error
+        installation.merge("reach" => nil)
+      end
     end
 
     private
+
+    # The code is spent by the first request that reaches GitHub, so it keeps its own
+    # timeout while the request has any time left (Http::Deadline::Middleware, `whole`).
+    def web_flow_client
+      stack = Octokit::Default.middleware.dup.tap { |builder| builder.use Http::Deadline::Middleware, whole: true }
+      Octokit::Client.new(middleware: stack)
+    end
 
     def access_token
       @access_token ||= begin
         raise Error, "no code" if @code.blank?
 
-        token = Octokit.exchange_code_for_token(@code, Settings.github.client_id, Settings.github.client_secret)
+        token = web_flow_client.exchange_code_for_token(@code, Settings.github.client_id, Settings.github.client_secret)
         value = token.respond_to?(:access_token) ? token.access_token : token[:access_token]
         raise Error, "GitHub returned no token for the code" if value.blank?
 
@@ -90,17 +106,25 @@ module Github
       raise Error, e.class.name
     end
 
-    def fetch_repositories(installation_id)
-      client = Octokit::Client.new(access_token: access_token, auto_paginate: true)
-      response = client.find_installation_repositories_for_user(installation_id, per_page: 100)
-      Array(response[:repositories]).map { |repository| { "id" => repository[:id].to_i, "name" => repository[:name].to_s } }
+    def user_client = @user_client ||= Octokit::Client.new(access_token: access_token)
+
+    def fetch_reach(installation_id)
+      first = user_client.find_installation_repositories_for_user(installation_id, per_page: PAGE, page: 1)
+      total = first[:total_count].to_i
+      return { "total" => total, "repositories" => nil } if total > MAX_LISTED
+
+      rows = Array(first[:repositories])
+      (2..(total.to_f / PAGE).ceil).each do |page|
+        rows += Array(user_client.find_installation_repositories_for_user(installation_id, per_page: PAGE, page: page)[:repositories])
+      end
+      { "total" => total, "repositories" => rows.map { |repository| { "id" => repository[:id].to_i, "name" => repository[:name].to_s } } }
     rescue Octokit::Error, Faraday::Error => e
       Rails.logger.warn("[Github::InstallationOwnership] listing repositories failed: #{e.class}")
       raise Error, e.class.name
     end
 
     def fetch_installations
-      response = Octokit::Client.new(access_token: access_token).find_user_installations(per_page: 100)
+      response = user_client.find_user_installations(per_page: 100)
       Array(response[:installations]).map do |installation|
         { "id" => installation[:id].to_i, "account_login" => installation.dig(:account, :login).to_s,
           "account_type" => installation.dig(:account, :type).to_s,

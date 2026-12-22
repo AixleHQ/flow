@@ -14,8 +14,8 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
                 .order(updated_at: :desc)
     render inertia: "Projects/Pages/PagesPage", props: {
       pages: pages.map { |page| PageResource.new(page).to_h },
-      available: Pages::Availability.enabled_for?(current_project),
-      unavailable_reason: Pages::Availability.refusal(current_project),
+      available: Pages::Urls.enabled?,
+      unavailable_reason: Pages::Availability.refusal,
       steps: -> { setup_steps },
       expiry_days: Settings.pages.expiry_days.to_i
     }
@@ -164,7 +164,7 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   end
 
   def require_pages_available
-    refusal = Pages::Availability.refusal(current_project)
+    refusal = Pages::Availability.refusal
     redirect_to company_project_pages_path(current_project), alert: refusal if refusal
   end
 

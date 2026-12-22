@@ -180,7 +180,7 @@ const PagesPage = () => {
 
         {!available && (
           <Alert icon={<IconAlertCircle size={16} />} color="yellow" title="Pages are not available" mb="md">
-            {unavailableReason ?? 'Pages are off for this project.'}
+            {unavailableReason ?? 'Pages are off on this installation.'}
           </Alert>
         )}
 

@@ -1,4 +1,4 @@
-import { ActionIcon, Group, NativeSelect, Stack, Text, Textarea, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Button, Group, NativeSelect, Stack, Text, Textarea, UnstyledButton } from '@mantine/core';
 import { IconX } from '@tabler/icons-react';
 
 import { anchorLabel, type CanvasAnchor, type CanvasNote, needsText } from './canvasMessages';
@@ -15,6 +15,8 @@ export function PendingNotes({
   onChange,
   onRemove,
   onHighlight,
+  onSend,
+  sending = false,
 }: {
   notes: PendingNote[];
   noun: 'note' | 'comment';
@@ -22,6 +24,9 @@ export function PendingNotes({
   onChange: (key: number, change: Partial<CanvasNote>) => void;
   onRemove: (key: number) => void;
   onHighlight: (anchor: CanvasAnchor) => void;
+  /** Sends one note on its own; the others stay. */
+  onSend?: (note: PendingNote) => void;
+  sending?: boolean;
 }) {
   const Noun = noun === 'note' ? 'Note' : 'Comment';
 
@@ -77,6 +82,20 @@ export function PendingNotes({
               error={missingText ? 'Say what to change or ask' : undefined}
               onChange={(event) => onChange(note.key, { text: event.currentTarget.value })}
             />
+            {onSend && (
+              <Group justify="flex-end" mt={4}>
+                <Button
+                  variant="subtle"
+                  size="compact-xs"
+                  aria-label={`Send ${noun} ${index + 1} now`}
+                  title={`Send this ${noun} alone; the others stay here`}
+                  disabled={missingText || sending}
+                  onClick={() => onSend(note)}
+                >
+                  Send now
+                </Button>
+              </Group>
+            )}
           </div>
         );
       })}

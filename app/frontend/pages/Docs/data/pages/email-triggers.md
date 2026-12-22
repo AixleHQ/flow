@@ -24,7 +24,8 @@ receive email. Its operator turns it on: see
 
 1. On the workflow's **Triggers** tab, or on the project's **Triggers** page,
    add a trigger and choose **Email** under **Trigger type**.
-2. Name the trigger. Flow generates the address itself when you save.
+2. Name the trigger, and give its address a name if you want a recognizable one
+   (see [The address](#the-address)). Flow generates the rest when you save.
 3. Choose **Who can send**. **Anyone** is the default.
 4. Add a filter if only some emails should start a run (see [Filters](#filters)).
 5. Under **Card**, choose **One card per email thread** (the default), with its
@@ -48,18 +49,29 @@ k7f3q9m2xa4tb8wd@in.flow.aixle.com
 
 - `k7f3q9m2xa4tb8wd` is 16 random characters that Flow generates and that no
   other trigger has. Nobody can guess them, so the address works like a key.
-  You can't choose them.
 - `in.flow.aixle.com` is the domain of Aixle's hosted service. Another
   installation uses the domain its operator set up.
 
 Upper and lower case make no difference.
 
+**Address name.** To make the address recognizable, fill in **Address name** when you
+add the trigger. The name comes first and 10 random characters follow, so the
+address still cannot be guessed:
+
+```
+deck-review-k7f3q9m2xa@in.flow.aixle.com
+```
+
+A name holds letters a-z, digits and hyphens, 40 characters at most. Two triggers can
+have the same one. To name the address of an existing trigger, use **Change
+address**.
+
 **Tags.** Anything after a `+` reaches the same trigger and is passed on as
 `email.tag`: `k7f3q9m2xa4tb8wd+urgent@in.flow.aixle.com` has the tag
 `urgent`. One address can then feed different filters.
 
-**Change address** gives the trigger a new random address. The old address stops
-at once, with no grace period: emails to it, replies in old threads included,
+**Change address** gives the trigger a new address, with the same name, another one
+or none. The old address stops at once, with no grace period: emails to it, replies in old threads included,
 are dropped and reach no trigger. Use it when the address has leaked, and give
 the new one to the people who send. Deleting the trigger removes its address
 too.
@@ -184,7 +196,7 @@ problems."*
 
 | Tool | What it does |
 | --- | --- |
-| `email_reply` | Replies in the thread of the email that started the run. `text` (required) is Markdown and is sent as plain text. `files` attaches files, each from inline `content`, a `file_path` in the agent's container, or a project `asset_id`. `reply_all: true` also writes to the email's To and Cc. Returns the reply's `message_id`. |
+| `email_reply` | Replies in the thread of the email that started the run. `text` (required) is Markdown (see [Formatting](#formatting)). `files` attaches files, each from inline `content`, a `file_path` in the agent's container, or a project `asset_id`. `reply_all: true` also writes to the email's To and Cc. Returns the reply's `message_id`. |
 | `email_read_thread` | Reads the thread's messages, received and sent, oldest first: 30 by default, 50 at most, with long texts cut short. With no arguments it reads the run's own thread. |
 
 Neither tool is added on its own. Attach them to the step in the workflow
@@ -199,6 +211,20 @@ builder, as you attach the chat tools: nothing is sent unless a step has
 - a limit is reached: 5 replies per run, 10 an hour to one recipient from one
   address, 500 a day from one address;
 - replies from the address are paused (see [Replies paused](#replies-paused)).
+
+### Formatting
+
+The agent writes Markdown, and the reply arrives formatted: headings, lists,
+tables, quotes, code, bold, italics and links. A line break stays a line break. To
+keep a long URL out of sight, have the step write it as a link:
+`[Deck](https://…)`. A mail program that shows only plain text gets the Markdown
+as the agent wrote it.
+
+HTML tags are not interpreted: they appear as typed. An image becomes a link to
+it, so opening a reply loads nothing from elsewhere; to send a picture, attach it
+with `files`.
+
+### Who a reply reaches
 
 There is no address argument. A reply goes to the sender; with `reply_all`,
 also to that email's To and Cc, leaving out Flow's own addresses. It cannot

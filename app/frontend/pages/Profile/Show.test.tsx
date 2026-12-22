@@ -931,7 +931,7 @@ describe('Profile/Show', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
 
-    // Modal launches `claude` directly — the login method is chosen inside Claude's own TUI.
+    // Modal launches `claude /login` — the login method is chosen inside Claude's own TUI.
     expect(await screen.findByText('Authenticate Claude Code')).toBeInTheDocument();
     expect(screen.getByText('Starting authentication session...')).toBeInTheDocument();
     await waitFor(() =>

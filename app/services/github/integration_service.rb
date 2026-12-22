@@ -55,6 +55,15 @@ module Github
       rescue Github::InstallationOwnership::Error
         return refused("Could not confirm which repositories of this GitHub installation you can reach")
       rescue Github::TokenService::ConfigurationError, Github::TokenService::AuthenticationError => e
+        # GitHub not answering says nothing about a connection that already works: the
+        # row keeps its status and settings, and only the record handed back says why.
+        if e.is_a?(Github::TokenService::UnavailableError) && integration.persisted?
+          integration.reload
+          integration.status = :error
+          integration.settings = integration.settings.to_h.merge("error" => e.message)
+          return integration
+        end
+
         integration.name = "GitHub (unverified)" if integration.name.blank?
         integration.status = :error
         # The scope outlives a failed re-link: #test repairs this row in place,

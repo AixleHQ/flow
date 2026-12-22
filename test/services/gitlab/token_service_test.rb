@@ -52,7 +52,24 @@ module Gitlab
 
     test "client bounds connecting and reading with the GitLab timeouts" do
       assert_equal({ open_timeout: Gitlab::AppConfig.open_timeout, read_timeout: Gitlab::AppConfig.read_timeout },
-                   Gitlab::TokenService.new(@integration).client.httparty)
+                   Gitlab::TokenService.new(@integration).client.httparty.slice(:open_timeout, :read_timeout))
+    end
+
+    test "nothing is sent through the gitlab gem with less time left than a write needs" do
+      stub_request(:get, "#{GITLAB_API}/user").to_return(status: 200, body: "{}")
+      Current.provider_deadline = Http::Deadline.now + (Http::Deadline::WRITE_FLOOR / 2)
+
+      assert_raises(Gitlab::TokenService::ConnectionError) { Gitlab::TokenService.new(@integration).verify_token }
+      assert_not_requested :get, "#{GITLAB_API}/user"
+    end
+
+    test "nothing is sent to GitLab once the web request has run out of time" do
+      stub_request(:get, "#{GITLAB_API}/user").to_return(status: 200, body: "{}")
+      Current.provider_deadline = Http::Deadline.now - 1
+
+      error = assert_raises(Gitlab::TokenService::ConnectionError) { Gitlab::TokenService.new(@integration).verify_token }
+      assert_match(/Could not reach GitLab/, error.message)
+      assert_not_requested :get, "#{GITLAB_API}/user"
     end
 
     test "raises ConfigurationError when personal_access_token is blank" do
@@ -83,6 +100,13 @@ module Gitlab
         Gitlab::TokenService.new(@integration).verify_token
       end
       assert_match(/api scope/, error.message)
+    end
+
+    test "a GitLab that answers 503 is not blamed on the endpoint setting" do
+      stub_request(:get, "#{GITLAB_API}/user").to_return(status: 503, body: "")
+
+      error = assert_raises(Gitlab::TokenService::ConnectionError) { Gitlab::TokenService.new(@integration).verify_token }
+      assert_equal "GitLab did not answer. Try again in a minute.", error.message
     end
 
     test "raises ConnectionError when GitLab cannot be reached" do

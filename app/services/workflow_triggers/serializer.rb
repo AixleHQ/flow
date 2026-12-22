@@ -95,7 +95,7 @@ module WorkflowTriggers
     def email_inbox(inbox)
       return nil unless inbox
 
-      { id: inbox.id, address: inbox.address, sender_policy: inbox.sender_policy.to_s,
+      { id: inbox.id, address: inbox.address, address_name: inbox.address_name, sender_policy: inbox.sender_policy.to_s,
         allowed_senders: Array(inbox.allowed_senders), sender_name: inbox.sender_name,
         replies_paused: inbox.replies_paused? }
     end

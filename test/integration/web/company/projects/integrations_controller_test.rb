@@ -579,6 +579,17 @@ class Web::Company::Projects::IntegrationsControllerTest < ActionDispatch::Integ
     assert integration.reload.error?
   end
 
+  test "test_connection reports a throttling GitLab without a wait and leaves the connection working" do
+    integration = create(:integration, :gitlab, :active, company: @company, project: @project, name: "alice")
+    throttled = stub_request(:get, "https://gitlab.com/api/v4/user").to_return(status: 429, headers: { "Retry-After" => "60" })
+
+    post test_connection_company_project_integration_path(@project, integration)
+
+    assert_equal "Connection failed: GitLab is rate limiting this connection. Try again in a minute.", flash[:alert]
+    assert_requested throttled, times: 1
+    assert integration.reload.active?
+  end
+
   # ====== Bitbucket (token mode) ======
 
   test "index offers the Bitbucket app only when the deployment registered one" do
@@ -644,6 +655,18 @@ class Web::Company::Projects::IntegrationsControllerTest < ActionDispatch::Integ
 
     assert_equal "Connection failed: Bitbucket rejected this connection's credential", flash[:alert]
     assert integration.reload.error?
+  end
+
+  test "test_connection reports a throttling Bitbucket and leaves the connection working" do
+    with_bitbucket_settings
+    bitbucket = stub_bitbucket!
+    integration = create(:integration, :bitbucket, :active, company: @company, project: @project)
+    bitbucket.fail_on(:first_repository, Bitbucket::Error::RateLimited.new("Bitbucket is rate-limiting this connection"))
+
+    post test_connection_company_project_integration_path(@project, integration)
+
+    assert_equal "Connection failed: Bitbucket is rate-limiting this connection", flash[:alert]
+    assert integration.reload.active?
   end
 
   test "test_connection verifies a coder connection" do

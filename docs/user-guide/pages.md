@@ -36,9 +36,11 @@ it with `share_asset`.
 
 ## Turning pages on
 
-Pages are off until both of these hold.
+Every project has pages once the installation has a pages domain; there is nothing to
+turn on in a project. Without the domain no page is served, no new page can be made,
+and the page tools refuse with that reason.
 
-**The installation has a pages domain.** Pages run JavaScript, so they are never
+Pages run JavaScript, so they are never
 served from the app's own domain. An operator runs the `pages` service on a
 registrable domain of its own (for example `acme-pages.com` for an app at
 `flow.acme.com`), with a wildcard DNS record and certificate for `*.<domain>`, and:
@@ -57,17 +59,10 @@ service's own variables are listed, are in
 `docker compose --profile pages up -d pages` serves `*.pages.localhost:4006` with
 the app's defaults.
 
-**The project allows pages.** Anyone who can change the project's settings turns
-on **Allow pages in this project** under **Interactive pages** in the project's
-**Settings**. With it off, no page of the project is served, no new page can be
-made, and the page tools refuse with that reason. On an installation without a
-pages domain the switch is greyed out.
-
 ## Who can do what
 
 | What | Who |
 | --- | --- |
-| Turn on **Allow pages in this project** | Anyone who can change the project's settings (not viewers) |
 | See **Pages** and **Reviews**; open a page's screen, its versions, chat and reviews | Every member of the project, viewers included |
 | **New page**; write in the chat and **Comment**; **Start**, **Wake** and **Suspend** the page agent; open the **App** tab in Flow; submit a review in Flow, or **Accept verdict** on a visitor's feedback; **Open again** on a closed review | Members who can write in the project: employees and admins on it, not viewers |
 | **Settings**: title, brief, setup step and **Suspend after**; the chat switch; **Show to everyone in the company**; **Open with a password**, the password and **Copy link with password**; when the page expires; **Reset conversation**, **Disable** and **Turn back on** | Members who can write in the project, on every page of it, not only the pages they made |
@@ -340,6 +335,9 @@ leaves unanswered for 20 minutes stops holding the others back.
 pick **Keep this**, **Change this**, **Explain** or **Remove**, and write a note.
 Comments wait above the composer, where you can edit or remove them, and go with
 your next message, all at once, so the agent redraws once for the whole round.
+**Send now** on a comment sends that one alone, to ask about one place while the
+others wait. The line above the composer says what the agent is doing: starting,
+working, asleep.
 They are kept in your browser until you send them. The agent's own buttons on the
 canvas (a choice, a slider) still send at once.
 

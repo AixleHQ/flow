@@ -10,7 +10,6 @@ class Web::Company::Projects::PagesAuthorizationTest < ActionDispatch::Integrati
 
   setup do
     setup_project_authz_personas
-    @project.update!(interactive_pages_enabled: true)
     @page = create(:page, :published, project: @project, chat_enabled: true,
                                       setup_step: create(:step, workflow: create(:workflow, scope: @project)))
   end

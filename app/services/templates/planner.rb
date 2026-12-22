@@ -27,7 +27,7 @@ module Templates
     # board, see BoardPlanner) | skip (boards not writable) | none (no board in the template).
     Plan = Struct.new(:catalog_template, :package, :target_kind, :company, :project, :project_name, :inputs,
                       :items, :board_action, :boards, :project_boards, :column_map, :workflow_conflicts, :warnings,
-                      :checklist, :platform_tools, :internal_servers, :pages, keyword_init: true) do
+                      :checklist, :platform_tools, :internal_servers, keyword_init: true) do
       def conflicts = items.select { |item| item.action == "conflict" }
       def resolved? = conflicts.empty?
       def item(section, key) = items.find { |i| i.section == section && i.key == key }
@@ -43,7 +43,6 @@ module Templates
         decisions = [ catalog_template.package_digest, target_kind, project&.id,
                       items.map(&:to_h), board_action, column_map.sort ]
         decisions << workflow_conflicts.map { |c| [ c.column, c.project_workflow.id ] } if workflow_conflicts.any?
-        decisions << pages if pages
         Digest::SHA256.hexdigest(decisions.to_json)
       end
     end
@@ -97,7 +96,7 @@ module Templates
       plan = Plan.new(
         catalog_template: @catalog_template, package: package, target_kind: target_kind,
         company: company, project: project, project_name: new_project_name(company),
-        inputs: resolve_inputs!(package), items: [], warnings: [], checklist: [], column_map: {}, pages: nil,
+        inputs: resolve_inputs!(package), items: [], warnings: [], checklist: [], column_map: {},
         boards: [], project_boards: [], workflow_conflicts: [],
         platform_tools: resolve_platform_tools!(package), internal_servers: resolve_internal_servers!(package)
       )
@@ -340,19 +339,12 @@ module Templates
       end
     end
 
-    # Steps that list a pages tool need the project's pages switch, which a new project
-    # gets on; an existing one gets a checklist item, since turning it on is a settings
-    # change. Without a pages domain the tools stay out of the sessions.
+    # Without a pages domain the page tools stay out of the sessions.
     def plan_pages(plan)
+      return if Pages::Urls.enabled?
       return unless plan.platform_tools.keys.any? { |name| Tools::Registry.fetch(name)&.tags&.include?(:pages) }
 
-      unless Pages::Urls.enabled?
-        plan.warnings << "This installation has no pages domain, so the steps that publish pages run without the page tools."
-        return
-      end
-      plan.pages = if plan.project.nil? then "enable"
-      elsif !plan.project.interactive_pages_enabled? then "checklist"
-      end
+      plan.warnings << "This installation has no pages domain, so the steps that publish pages run without the page tools."
     end
 
     # ---- checklist --------------------------------------------------------
@@ -371,7 +363,6 @@ module Templates
 
         plan.checklist << { kind: "integration", ref: "integration:#{provider}", detail: { "provider" => provider } }
       end
-      plan.checklist << { kind: "pages", ref: "pages", detail: {} } if plan.pages == "checklist"
       Array(plan.package.requires["repositories"]).each do |repo|
         plan.checklist << { kind: "repository", ref: "repository:#{repo['key']}", detail: repo.slice("key", "purpose") }
       end

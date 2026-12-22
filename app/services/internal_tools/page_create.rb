@@ -17,9 +17,8 @@ module InternalTools
                   "its page agent serves (page_chat_enable turns the chat on). Returns the page's id and address " \
                   "(never the password). Only use this tool when your instructions ask you to publish a page."
       tags :pages
-      availability ->(ctx) { ctx.project.present? && Pages::Availability.enabled_for?(ctx.project) }
-      unavailable_message "Interactive pages are off for this project: anyone who can change the project's " \
-                          "settings turns them on there, on an installation with a pages domain."
+      availability ->(ctx) { ctx.project.present? && Pages::Urls.enabled? }
+      unavailable_message Pages::Availability::REFUSAL
       param :title, type: :string, required: true, description: "The page's title, shown to its visitors."
       param :folder, type: :string,
                      description: "The folder to publish as the canvas, inside /workspace (e.g. " \
@@ -32,7 +31,7 @@ module InternalTools
     end
 
     def execute
-      refusal = project ? Pages::Availability.refusal(project) : "No project in the current context"
+      refusal = project ? Pages::Availability.refusal : "No project in the current context"
       return error(refusal) if refusal
       return error("title is required") if params[:title].to_s.strip.blank?
 

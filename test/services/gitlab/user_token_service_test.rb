@@ -43,6 +43,24 @@ class Gitlab::UserTokenServiceTest < ActiveSupport::TestCase
     assert_nil @service.user(TOKEN)[:commit_email]
   end
 
+  test "a GitLab 429 is not waited out inside a web request" do
+    Current.retry_wait_left = 5.0
+    throttled = stub_request(:get, "#{API}/user").to_return(status: 429, headers: { "Retry-After" => "60" })
+
+    assert_raises(Gitlab::UserTokenService::Unavailable) { @service.user(TOKEN) }
+
+    assert_requested throttled, times: 1
+  end
+
+  test "a GitLab 429 is not waited out inside an agent's tool call, which has a deadline and no waiting budget" do
+    Http::Deadline.start!(Http::Deadline.mcp_limit)
+    throttled = stub_request(:get, "#{API}/user").to_return(status: 429, headers: { "Retry-After" => "60" })
+
+    assert_raises(Gitlab::UserTokenService::Unavailable) { @service.user(TOKEN) }
+
+    assert_requested throttled, times: 1
+  end
+
   test "project_access is the larger of project and group access" do
     stub_request(:get, "#{API}/projects/group%2Fsub%2Fapp").to_return(json(
       id: 9, permissions: { project_access: { access_level: 20 }, group_access: { access_level: 40 } }

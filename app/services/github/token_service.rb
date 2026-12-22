@@ -17,6 +17,10 @@ module Github
     # GitHub answered with a server error: says nothing about the credential.
     class UnavailableError < AuthenticationError; end
 
+    # The transport's own failures: the 5 s connect timeout, a cut read, or a request
+    # with no time left for it (Http::Deadline).
+    UNANSWERED = [ Faraday::TimeoutError, Faraday::ConnectionFailed ].freeze
+
     # Either one lets the token read repositories; `repo` additionally covers
     # private ones. Anything narrower cannot clone.
     REPO_SCOPES = %w[repo public_repo].freeze
@@ -97,7 +101,7 @@ module Github
       }
     rescue Octokit::NotFound
       raise AuthenticationError, "GitHub has no installation #{installation_id} of this app — it was uninstalled"
-    rescue Octokit::ServerError => e
+    rescue Octokit::ServerError, *UNANSWERED => e
       raise UnavailableError, "GitHub did not answer: #{e.message}"
     rescue Octokit::Error => e
       raise AuthenticationError, "Failed to verify installation: #{e.message}"
@@ -128,7 +132,7 @@ module Github
       { id: user.id, account_login: user.login, account_type: user.type, scopes: scopes }
     rescue Octokit::Unauthorized
       raise AuthenticationError, "GitHub rejected this token — it is invalid, revoked or expired."
-    rescue Octokit::ServerError => e
+    rescue Octokit::ServerError, *UNANSWERED => e
       raise UnavailableError, "GitHub did not answer: #{e.message}"
     rescue Octokit::Error => e
       raise AuthenticationError, "GitHub token verification failed: #{e.message}"
@@ -149,6 +153,8 @@ module Github
       expires_at = token.expires_at.presence && (Time.zone.parse(token.expires_at.to_s) - TOKEN_MARGIN)
       TOKENS.write(key, token.token, expires_at: expires_at) if expires_at&.future?
       token.token
+    rescue Octokit::ServerError, *UNANSWERED => e
+      raise UnavailableError, "GitHub did not answer: #{e.message}"
     rescue Octokit::Error => e
       raise AuthenticationError, "Failed to generate installation token: #{e.message}"
     end

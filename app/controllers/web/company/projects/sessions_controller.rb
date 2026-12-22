@@ -157,7 +157,7 @@ class Web::Company::Projects::SessionsController < Web::Company::Projects::Appli
   end
 
   def page_options
-    return [] unless Pages::Availability.enabled_for?(current_project)
+    return [] unless Pages::Urls.enabled?
 
     Page.live.where(project: current_project).order(:title).map { |page| { id: page.id, name: page.title } }
   end

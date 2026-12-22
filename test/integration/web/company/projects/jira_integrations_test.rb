@@ -30,6 +30,19 @@ class Web::Company::Projects::JiraIntegrationsTest < ActionDispatch::Integration
     assert_inertia_props { |props| assert props["jira"]["oauthEnabled"] }
   end
 
+  test "inspecting a service account gets the connect limit for its chain of Jira calls" do
+    stub_service_account
+    left = nil
+    record = ->(*) { left = Http::Deadline.left }
+
+    ActiveSupport::Notifications.subscribed(record, "process_action.action_controller") do
+      post jira_inspect_company_project_integrations_path(@project),
+           params: { site_url: "acme.atlassian.net", client_id: "sa", client_secret: "secret" }, as: :json
+    end
+
+    assert_operator left, :>, Http::Deadline.web_limit
+  end
+
   test "a service account is checked, then connected to the projects picked" do
     stub_service_account
 
@@ -115,5 +128,15 @@ class Web::Company::Projects::JiraIntegrationsTest < ActionDispatch::Integration
 
     assert_equal "Connection verified", flash[:notice]
     assert @jira.called?(:myself)
+  end
+
+  test "testing a Jira connection while Jira is throttling leaves it working" do
+    integration = create(:integration, :jira, :active, project: @project, company: @company)
+    @jira.fail_next(:myself, Jira::Error.new("Jira is rate limiting this connection", code: "rate_limited"))
+
+    post test_connection_company_project_integration_path(@project, integration)
+
+    assert_equal "Connection failed: Jira is rate limiting this connection", flash[:alert]
+    assert integration.reload.active?
   end
 end

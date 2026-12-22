@@ -103,7 +103,7 @@ module Api
         def load_page
           @page = Page.find_by(public_id: params[:public_id].to_s.downcase)
           return head :not_found unless @page
-          head :gone unless @page.served? && Pages::Availability.enabled_for?(@page.project)
+          head :gone unless @page.served? && Pages::Urls.enabled?
         end
       end
     end

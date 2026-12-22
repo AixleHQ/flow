@@ -458,7 +458,7 @@ const PageScreen = () => {
               <Tabs value={tab} onChange={setTab} classNames={{ root: classes.sideTabs, panel: classes.sidePanel }}>
                 <Tabs.List>
                   <Tabs.Tab value="chat">Chat</Tabs.Tab>
-                  {openReview && <Tabs.Tab value="review">Review ({openReview.submissions.length})</Tabs.Tab>}
+                  {openReview && <Tabs.Tab value="review">Review</Tabs.Tab>}
                 </Tabs.List>
                 <Tabs.Panel value="chat">
                   <PageChat

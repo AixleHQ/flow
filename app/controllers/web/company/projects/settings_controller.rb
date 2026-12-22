@@ -38,7 +38,7 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
   # Where we host, anyone who may change the project's settings sets the order
   # its own sessions get its workers in.
   def project_params
-    permitted = %i[name description preferred_artifacts_language state interactive_pages_enabled]
+    permitted = %i[name description preferred_artifacts_language state]
     permitted << :queue_order if Deployment.saas?
     permitted << :visibility if settings_policy.change_visibility?
     params.fetch(:project, {}).permit(*permitted)
@@ -140,8 +140,6 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
       owner_name: project.owner.name,
       owner_email: project.owner.email,
       can_delete: project.admin?(current_user) || current_project_membership&.admin? || false,
-      interactive_pages_enabled: project.interactive_pages_enabled,
-      interactive_pages_available: Pages::Urls.enabled?,
       visibility: project.visibility,
       can_change_visibility: settings_policy.change_visibility?,
       has_members: project.project_collaborators.exists?

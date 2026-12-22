@@ -93,7 +93,9 @@ class Web::Company::Projects::AixleBuilderControllerTest < ActionDispatch::Integ
     # SELECT, once per request.
     # 26 -> 27 with the Inbox: the shared `inbox` prop counts unread notifications in one
     # query, once per request.
-    assert_operator query_count, :<=, 27, "Expected bounded content query count, got #{query_count}"
+    # 27 -> 28 with pages in every project: the shared `project_pages` prop counts the
+    # project's open reviews in one query, once per request.
+    assert_operator query_count, :<=, 28, "Expected bounded content query count, got #{query_count}"
   end
 
   # ── start ─────────────────────────────────────────

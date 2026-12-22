@@ -9,6 +9,9 @@ class MCPController < ActionController::API
   # The values come from the client and land unescaped in a key=value log line.
   LOGGABLE_NAME = %r{\A[\w./-]{1,128}\z}
 
+  # No Http::RetryWait budget: a tool waits as long as the provider asks, within the deadline.
+  before_action { Http::Deadline.start!(Http::Deadline.mcp_limit) }
+
   def handle
     handler = resolve_handler
     return unauthorized_response if handler.nil?
