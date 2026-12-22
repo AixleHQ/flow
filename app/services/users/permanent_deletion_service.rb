@@ -97,8 +97,10 @@ module Users
     def transfer_owned_projects!
       companies_with_owned_projects.each do |company|
         heir = heir_membership_for(company)
+        owner_heir = CompanyMembership.heir_for(company, excluding_user: @user, owners_only: true)
         company.projects.where(owner_id: @user.id).without_visibility(:private).find_each do |project|
-          project.update!(owner_id: heir.user_id)
+          taker = project.visibility_company_owners? && owner_heir ? owner_heir : heir
+          project.update!(owner_id: taker.user_id)
         end
       end
     end
