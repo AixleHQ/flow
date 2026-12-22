@@ -3,6 +3,8 @@
 require "test_helper"
 
 class WorkflowServiceTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     @user = create(:user, :with_company)
     @company = @user.companies.first
@@ -239,6 +241,22 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     activity = BoardActivity.by_event_type(:workflow_cancelled).sole
     assert_equal [ task.id, @project.id ], [ activity.board_task_id, activity.project_id ]
     assert_equal run.id, activity.metadata["workflow_run_id"]
+  end
+
+  test "cancel of a run that has already completed records nothing and tells no one" do
+    TemporalService.stubs(:send_signal).returns(ok: true)
+    board = create(:board, project: @project)
+    task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user, board_task: task)
+    stale = WorkflowRun.find(run.id)
+    run.complete!
+    other_user = create(:user, company: @company)
+
+    assert_no_difference("BoardActivity.count") do
+      assert_no_enqueued_jobs(only: Notifications::FanOutJob) { WorkflowService.cancel(run: stale, by: other_user) }
+    end
+
+    assert_equal "completed", run.reload.state
   end
 
   # == task budgets ==

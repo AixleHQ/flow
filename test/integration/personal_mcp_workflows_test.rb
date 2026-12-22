@@ -623,7 +623,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
 
   test "list_workflow_runs sums a run's step sessions" do
     step = create(:step, workflow: @workflow, name: "Build", position: 1)
-    run = @workflow.runs.create!(project: @project, user: @user, state: "failed")
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "failed")
     session = create(:terminal_session, :failed, user: @user, project: @project, session_type: "workflow_step")
     create(:step_run, workflow_run: run, step: step, state: "failed", terminal_session: session)
 
@@ -634,7 +634,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
   end
 
   test "trigger_workflow starts a run and list/get_workflow_run report it" do
-    run_obj = @workflow.runs.create!(project: @project, user: @user, state: "pending")
+    run_obj = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "pending")
     WorkflowService.stubs(:start).returns(run_obj)
 
     body = call_tool("trigger_workflow", { project_id: @project.id, workflow_id: @workflow.id })
@@ -778,7 +778,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
   test "delete_sub_step soft-deletes a sub-step that already ran, keeping run history" do
     step = @workflow.steps.create!(name: "S", position: 1)
     sub = create(:sub_step, step: step)
-    run = @workflow.runs.create!(project: @project, user: @user, state: "running")
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
     ssr = create(:sub_step_run, sub_step: sub, step_run: create(:step_run, workflow_run: run, step: step, state: "running"))
 
     body = payload(call_tool("delete_sub_step",
@@ -819,7 +819,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
   end
 
   test "cancel_workflow_run delegates to WorkflowService.cancel" do
-    run = @workflow.runs.create!(project: @project, user: @user, state: "running")
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
     WorkflowService.expects(:cancel).with(run: run, by: @user)
 
     body = call_tool("cancel_workflow_run", { project_id: @project.id, run_id: run.id })
@@ -827,7 +827,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
   end
 
   test "skip_step_run skips the running step, not a later one the run has not reached" do
-    run = @workflow.runs.create!(project: @project, user: @user, state: "running")
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
     created_at = 1.minute.ago
     running = create(:step_run, :running, workflow_run: run, step: @workflow.steps.create!(name: "A", position: 1),
                                           created_at: created_at)
@@ -842,7 +842,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
   end
 
   test "skip_step_run picks no step among parallel ones unless step_run_id names it" do
-    run = @workflow.runs.create!(project: @project, user: @user, state: "running")
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
     a = create(:step_run, :running, workflow_run: run, step: @workflow.steps.create!(name: "A", position: 1))
     b = create(:step_run, :running, workflow_run: run, step: @workflow.steps.create!(name: "B", position: 2))
     TemporalService.stubs(:send_signal).returns({ ok: true })
@@ -855,7 +855,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
   test "retry_step_run starts the failed step again on its open run" do
     TemporalService.stubs(:workflow_open?).returns(true)
     TemporalService.stubs(:send_signal).returns({ ok: true })
-    run = @workflow.runs.create!(project: @project, user: @user, state: "running")
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
     step = @workflow.steps.create!(name: "S", position: 1)
     failed = create(:step_run, workflow_run: run, step: step, state: "failed")
     create(:step_run, workflow_run: run, step: @workflow.steps.create!(name: "Next", position: 2))

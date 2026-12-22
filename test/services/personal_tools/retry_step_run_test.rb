@@ -69,7 +69,7 @@ module PersonalTools
       TemporalService.stubs(:workflow_open?).returns(false)
       TemporalWorkflowRegistry.stubs(:start_workflow_execution).returns(ok: true)
       create(:agent_credential, user: @user, company: @company)
-      @run.update!(state: "failed")
+      @run.update_columns(state: "failed")
       failed_step_run = create(:step_run, :failed, workflow_run: @run, step: @step)
 
       result = nil

@@ -6,7 +6,7 @@ module WorkflowRunStateMachine
   included do
     include AASM
 
-    aasm column: :state do
+    aasm column: :state, whiny_persistence: true, no_direct_assignment: true do
       state :pending, initial: true
       state :running
       state :paused
@@ -42,6 +42,26 @@ module WorkflowRunStateMachine
 
       event :cancel, after: :record_budget_spend do
         transitions from: %i[pending running paused], to: :cancelled, after: %i[on_cancelled announce_cancelled resolve_open_actions]
+      end
+    end
+
+    prepend LockedEvents
+  end
+
+  # A run that has ended keeps the outcome it got first: a cancel that loaded the run
+  # before it completed must not overwrite it. The row lock rereads the state, so a
+  # late event returns false and runs none of its callbacks; a move the table lacks on a
+  # run that has not ended is a bug and still raises AASM::InvalidTransition.
+  module LockedEvents
+    %i[start pause resume complete fail fail_before_start cancel].each do |event|
+      define_method(:"#{event}!") do |*args, **kwargs|
+        with_lock do
+          if ended? && !aasm.may_fire_event?(event)
+            false
+          else
+            super(*args, **kwargs)
+          end
+        end
       end
     end
   end

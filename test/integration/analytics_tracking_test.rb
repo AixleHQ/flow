@@ -43,13 +43,13 @@ class AnalyticsTrackingTest < ActionDispatch::IntegrationTest
   test "a run reports its start and, on failure, why, charged to whoever started it" do
     workflow = create(:workflow, scope: @project)
     step = create(:step, workflow: workflow, position: 3)
-    run = create(:workflow_run, workflow: workflow, project: @project, user: @user, source: "web")
+    run = create(:workflow_run, :running, workflow: workflow, project: @project, user: @user, source: "web")
 
     started = analytics_event("workflow_run_started")
     assert_equal({ "trigger" => "manual", "is_first" => true }, started["properties"].slice("trigger", "is_first"))
 
     create(:step_run, workflow_run: run, step: step, state: "failed", error_category: "quota_exceeded")
-    run.update!(state: "failed", completed_at: Time.current)
+    run.fail!
 
     assert_equal "failed", analytics_event("workflow_run_finished")["properties"]["status"]
     assert_equal({ "failed_step_index" => 3, "reason" => "provider_quota" },
@@ -68,10 +68,10 @@ class AnalyticsTrackingTest < ActionDispatch::IntegrationTest
     workflow = create(:workflow, scope: @project)
     binding = create(:trigger_binding, project: @project, workflow: workflow, created_by: @user)
     finish_triggered_run = lambda do
-      run = create(:workflow_run, workflow: workflow, project: @project, user: nil, source: "trigger")
+      run = create(:workflow_run, :running, workflow: workflow, project: @project, user: nil, source: "trigger")
       TriggerDispatch.create!(trigger_event: create(:trigger_event), trigger_binding: binding, workflow_run: run,
                               dedup_key: SecureRandom.hex, status: "started")
-      run.update!(state: "completed", completed_at: Time.current)
+      run.complete!
     end
 
     finish_triggered_run.call

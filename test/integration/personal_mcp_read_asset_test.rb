@@ -11,7 +11,7 @@ class PersonalMCPReadAssetTest < ActionDispatch::IntegrationTest
     @company = @user.companies.first
     @project = create(:project, company: @company, owner: @user)
     @workflow = create(:workflow, scope: @project)
-    @run = @workflow.runs.create!(project: @project, user: @user, state: "completed")
+    @run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "completed")
     @token = @user.regenerate_mcp_token!
   end
 
@@ -76,8 +76,7 @@ class PersonalMCPReadAssetTest < ActionDispatch::IntegrationTest
 
   test "read_asset does not reach another project's run output" do
     other_project = create(:project, company: @company, owner: @user)
-    other_run = create(:workflow, scope: other_project).runs.create!(project: other_project, user: @user,
-                                                                      state: "completed")
+    other_run = create(:workflow_run, :completed, workflow: create(:workflow, scope: other_project), project: other_project, user: @user)
     foreign = run_output("secret.md", "not yours", run: other_run)
 
     body = call_tool("read_asset", { project_id: @project.id, source: "run", run_id: other_run.id,

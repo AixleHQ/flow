@@ -11,7 +11,7 @@ class PersonalMCPStepRunsTest < ActionDispatch::IntegrationTest
     @project = create(:project, company: @company, owner: @user)
     @workflow = create(:workflow, scope: @project)
     @step = create(:step, workflow: @workflow, name: "Install BMAD", position: 2)
-    @run = @workflow.runs.create!(project: @project, user: @user, state: "running")
+    @run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
     @token = @user.regenerate_mcp_token!
   end
 
@@ -112,7 +112,7 @@ class PersonalMCPStepRunsTest < ActionDispatch::IntegrationTest
     other = create(:user, :with_company)
     other_project = create(:project, company: other.companies.first, owner: other)
     other_workflow = create(:workflow, scope: other_project)
-    other_run = other_workflow.runs.create!(project: other_project, user: other, state: "running")
+    other_run = create(:workflow_run, workflow: other_workflow, project: other_project, user: other, state: "running")
     other_step_run = create(:step_run, workflow_run: other_run, step: create(:step, workflow: other_workflow), state: "failed",
                                                  error_message: "not yours")
 

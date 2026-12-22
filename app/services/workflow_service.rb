@@ -192,7 +192,7 @@ class WorkflowService
       send_signal(run, "workflow_cancelled")
       cancel_active_step_runs(run)
       cancelled = run.may_cancel? && run.cancel!
-      record_activity(run, :workflow_cancelled)
+      record_activity(run, :workflow_cancelled) if cancelled
       broadcast_task_updated(run)
       Notifications.publish("run.cancelled", subject: run, project: run.project, actor: by) if cancelled && by
     end

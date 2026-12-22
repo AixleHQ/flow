@@ -248,6 +248,7 @@ class WorkflowRun < ApplicationRecord
 
   # state: managed by AASM state machine (WorkflowRunStateMachine)
   #   pending → running → (paused ↔ running) → completed / failed / cancelled
+  #   Its events take the row lock; an ended run keeps its first outcome, and a late event returns false.
   # mode: enum (interactive, non_interactive, mixed)
   #   interactive      — all steps wait for user input/approval
   #   non_interactive  — all steps auto-proceed (only if can_run_non_interactive?)
