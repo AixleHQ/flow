@@ -99,6 +99,8 @@ A private project has nobody to hand it to, so it is not handed over:
   still go to the heir.
 - Handover dialogs (`ProjectHandover`, Profile → leave company) leave private
   projects out.
+- `ProjectMove::Mover` refuses to give a private project a new owner: it moves
+  with its owner or not at all.
 
 A `company_owners` project goes only to someone its visibility already lets in:
 
@@ -114,8 +116,6 @@ A `company_owners` project goes only to someone its visibility already lets in:
 - permanent deletion of the user, an operator's action, still has to give the
   project an owner: another company owner when there is one, otherwise the
   admin heir.
-- `ProjectMove::Mover` refuses to give a private project a new owner: it moves
-  with its owner or not at all.
 
 ## 5. Company-wide surfaces
 

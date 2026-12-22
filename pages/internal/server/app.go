@@ -194,9 +194,8 @@ func (s *Server) appTarget(r *http.Request, id string) (rails.AppTarget, error) 
 	return target, err
 }
 
-// appAccessEnded says whether the request's app cookie stopped opening the page's app
-// since the connection began: the page is gone, has no app, or the cookie no longer
-// verifies (a new password, or its own expiry).
+// A failed read of the page keeps the connection: Flow not answering says nothing about
+// the access.
 func (s *Server) appAccessEnded(r *http.Request, id string) bool {
 	page, err := s.opt.Pages.Get(r.Context(), id, stateMaxAge)
 	if errors.Is(err, rails.ErrGone) || errors.Is(err, rails.ErrNotFound) {
@@ -210,7 +209,7 @@ func (s *Server) appAccessEnded(r *http.Request, id string) bool {
 // open after a new password or the page being switched off; the proxy closes the
 // connection when the context ends.
 func (s *Server) whileAccessLasts(r *http.Request, id string) (*http.Request, context.CancelFunc) {
-	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+	if r.Header.Get("Upgrade") == "" {
 		return r, func() {}
 	}
 	ctx, cancel := context.WithCancel(r.Context())
