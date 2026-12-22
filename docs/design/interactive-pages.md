@@ -1168,11 +1168,15 @@ copy of it in HTML.
   places apart. `pages` refuses a note whose file is not a document of the page;
   clicking a note's place opens its document first.
 - **Links out of the frame.** The canvas sandbox allows neither popups nor
-  leaving the frame. A frame that shows documents says so with `flow:documents`
-  (the list of files, and `open` on Flow's own screens). The toolkit then turns a
-  click on a link to one of those files into `show`, and, where `open` is set, a
-  click on a link to Flow into `open`, which the frame opens in a new tab. Without
-  that message links behave as before.
+  leaving the frame. The frame (the shell and Flow's own screens) sends
+  `flow:documents`: the list of files, and `open`. The toolkit then turns a click on
+  a link to one of those files into `show`, and a click on a web link to another
+  origin into `open`. The frame opens a link to Flow in a new tab at once; for any
+  other site it first shows the whole address and asks. The canvas's script can post
+  `open` without a click, and an address can carry what the visitor typed, so
+  opening it unasked would be a way around `connect-src 'none'` (T3). While the
+  question is open, further `open` messages are ignored. Without `flow:documents`
+  links behave as before.
 - **Annotations.** The agent may mark notes for reviewers with
   `data-flow-annotation`. Flow's screens and the page's shell show them by default,
   with an **Annotations** switch that hides them to show the page as its readers
