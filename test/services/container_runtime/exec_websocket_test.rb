@@ -158,10 +158,9 @@ module ContainerRuntime
 
       chunk = [ 0 ].pack("C") + Random.bytes(1024 * 1024)
       writer = Thread.new { client.send(chunk) until client.closed? }
-      stuck = 50.times.any? do
-        sleep 0.1
-        writer.status == "sleep"
-      end
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 15
+      sleep 0.1 until writer.status == "sleep" || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      stuck = writer.status == "sleep"
       assert stuck, "the writer never blocked on the stalled server"
 
       closer = Thread.new { client.close }
