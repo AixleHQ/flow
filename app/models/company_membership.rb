@@ -59,6 +59,7 @@ class CompanyMembership < ApplicationRecord
   # way in (sign-in methods, identity providers, SCIM, the domain), and decides who
   # else is an owner. Every admin right is an owner's too.
   ADMINISTERING_ROLES = %w[admin owner].freeze
+  OWNERSHIP_CANDIDATE_ROLES = %w[employee admin owner].freeze
   LAST_OWNER = "Cannot demote or remove the last owner. Make someone else an owner first."
 
   # Per-company role lives ONLY here (platform-level super_admin is users.super_admin)
