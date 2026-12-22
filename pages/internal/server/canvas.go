@@ -39,6 +39,13 @@ func (s *Server) serveCanvas(w http.ResponseWriter, r *http.Request, id string) 
 		plain(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
+	// A browser fetches a service worker's script with this header, which a page's own
+	// fetch can neither set nor drop. A worker registered on this origin would answer
+	// the canvas's navigations itself, with a response that carries no policy.
+	if r.Header.Get("Service-Worker") != "" {
+		plain(w, http.StatusForbidden, "A page cannot register a service worker")
+		return
+	}
 	if r.URL.Path == "/_flow/canvas.js" {
 		allowed := []string{s.origin(id, host.Shell)}
 		if s.opt.AppOrigin != "" {
