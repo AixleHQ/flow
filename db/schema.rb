@@ -2938,9 +2938,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_063345) do
     t.string "dedup_key"
     t.datetime "dispatched_at"
     t.string "event_type", null: false
+    t.datetime "next_attempt_at"
     t.datetime "occurred_at"
     t.bigint "project_id"
     t.integer "relay_attempts", default: 0, null: false
+    t.datetime "relay_claimed_at"
     t.string "relay_error"
     t.string "relay_state", default: "dispatched", null: false
     t.string "source"
