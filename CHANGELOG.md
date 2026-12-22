@@ -44,6 +44,7 @@ governance, community health — carry none.
 - **Wrappers**: a custom tool receives only the arguments its input schema declares, and an argument can no longer change the command it is placed in. An argument the schema did not name became an environment variable of the tool all the same, and a `{{placeholder}}` pasted its value into the shell command as written. A tool that relied on an undeclared argument needs it added to its schema.
 - **Pages**: a page's content can no longer register a service worker. A worker could answer the page's own requests with a response that lacks the page's content security policy, and so send what a visitor sees or types to another server.
 - **Agents**: a session's container can no longer replace a stored Claude Code or Antigravity login with another account's. Flow no longer takes tokens back from the container for these two agents, whose tokens do not say which account they belong to; it renews the stored login itself. If a container's refresh reaches Anthropic without going through Flow, the stored Claude Code login stops working and has to be connected again.
+- **Triggers & gates**: an email whose DMARC check failed no longer counts as from an authenticated sender because of a passing DKIM signature, and a result written inside a quoted envelope sender or a comment of the mail server's `Authentication-Results` header is no longer read as the server's own.
 
 ## [2.3.0] - 2026-12-19
 
