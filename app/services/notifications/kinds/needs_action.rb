@@ -20,7 +20,7 @@ module Notifications
 
         def relevant?(event)
           step_run = event.subject
-          step_run.state.to_s.in?(%w[pending running waiting_input]) && step_run.workflow_run.state.in?(%w[running paused])
+          step_run.state.to_s.in?(%w[pending running]) && step_run.workflow_run.state.in?(%w[running paused])
         end
 
         def group_key(event) = "step:#{event.subject.id}"

@@ -99,7 +99,7 @@ pool's cap (`SessionConcurrencyLimit`, default 4) and the company's budget
 session waits and the run shows `queued`.
 
 **Human approval.** `WorkflowService.approve_step` completes the current step and
-signals the run. `StepRun` has a `waiting_input` state that nothing sets today.
+signals the run. `StepRun` has no state for a step that waits on a person: `waiting_input`, which nothing ever set, was removed.
 
 **Session surfaces.** The terminal, IDE and file server of a running session are
 proxied by Traefik on a container host of their own (`TRAEFIK_HTTP_BASE`), behind

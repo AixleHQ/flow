@@ -7,7 +7,6 @@ import {
   IconGauge,
   IconHourglass,
   IconKey,
-  IconMessageQuestion,
   IconX,
 } from '@tabler/icons-react';
 import { formatDistanceToNowStrict } from 'date-fns';
@@ -21,8 +20,7 @@ import { PageHeader } from 'shared/ui/PageHeader';
 
 import classes from './Index.module.css';
 
-type AttentionKind =
-  'failed_run' | 'waiting_step' | 'quota_stop' | 'agent_login' | 'billing_blocked' | 'trial_over' | 'trial_ending';
+type AttentionKind = 'failed_run' | 'quota_stop' | 'agent_login' | 'billing_blocked' | 'trial_over' | 'trial_ending';
 
 interface AttentionItem {
   kind: AttentionKind;
@@ -42,12 +40,6 @@ interface PageProps {
 
 const KINDS: Record<AttentionKind, { one: string; many: string; icon: ReactNode; tone: string }> = {
   failed_run: { one: 'failed run', many: 'failed runs', icon: <IconX size={16} />, tone: classes.toneDanger },
-  waiting_step: {
-    one: 'step waiting',
-    many: 'steps waiting',
-    icon: <IconMessageQuestion size={16} />,
-    tone: classes.toneAction,
-  },
   quota_stop: { one: 'quota stop', many: 'quota stops', icon: <IconGauge size={16} />, tone: classes.toneAction },
   agent_login: { one: 'agent sign-in', many: 'agent sign-ins', icon: <IconKey size={16} />, tone: classes.toneAction },
   billing_blocked: {

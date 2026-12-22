@@ -158,7 +158,7 @@ class Web::Company::Projects::WorkflowRunsControllerTest < ActionDispatch::Integ
     step_b = create(:step, workflow: @workflow, position: 2)
     run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
     create(:step_run, workflow_run: run, step: step_a, state: "running")
-    second_step_run = create(:step_run, workflow_run: run, step: step_b, state: "waiting_input")
+    second_step_run = create(:step_run, workflow_run: run, step: step_b, state: "running")
 
     WorkflowService.expects(:approve_step).with(step_run: second_step_run, by: @user)
 
@@ -171,7 +171,7 @@ class Web::Company::Projects::WorkflowRunsControllerTest < ActionDispatch::Integ
     step_b = create(:step, workflow: @workflow, position: 2)
     run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
     create(:step_run, workflow_run: run, step: step_a, state: "running")
-    second_step_run = create(:step_run, workflow_run: run, step: step_b, state: "waiting_input")
+    second_step_run = create(:step_run, workflow_run: run, step: step_b, state: "running")
 
     WorkflowService.expects(:skip_step).with(step_run: second_step_run, reason: "not needed", by: @user)
 

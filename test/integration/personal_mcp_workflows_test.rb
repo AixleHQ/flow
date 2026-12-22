@@ -830,7 +830,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     run = @workflow.runs.create!(project: @project, user: @user, state: "running")
     sr = run.step_runs.create!(step: @workflow.steps.create!(name: "S", position: 1), state: "pending")
     # sr is the run's only pending step_run, so the real WorkflowRun#current_step_run
-    # (state IN pending/running/waiting_input, newest) resolves to it on the reloaded
+    # (state IN pending/running/suspended, newest) resolves to it on the reloaded
     # run the tool looks up — no stubbing of the class under test needed (R5/R6).
 
     WorkflowService.expects(:approve_step).with(step_run: sr, by: @user)

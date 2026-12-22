@@ -15,7 +15,7 @@ class StepRun < ApplicationRecord
   has_many :produced_workflow_run_assets, class_name: "WorkflowRunAsset", foreign_key: :produced_by_step_run_id,
                                          dependent: :nullify, inverse_of: :produced_by_step_run
 
-  enumerize :state, in: %i[pending running waiting_input suspended completed failed skipped cancelled], default: :pending,
+  enumerize :state, in: %i[pending running suspended completed failed skipped cancelled], default: :pending,
                     predicates: true, scope: true
 
   broadcasts_to :workflow_run, on: :update
@@ -23,9 +23,8 @@ class StepRun < ApplicationRecord
 
   scope :ordered, -> { joins(:step).order("steps.position ASC") }
 
-  # A step that has not ended: waiting to start, running, waiting for input, or
-  # suspended with its session until someone restores it (Sessions::Suspension).
-  UNFINISHED_STATES = %w[pending running waiting_input suspended].freeze
+  # A step that has not ended: waiting to start, running, or suspended with its session until someone restores it (Sessions::Suspension).
+  UNFINISHED_STATES = %w[pending running suspended].freeze
   scope :unfinished, -> { where(state: UNFINISHED_STATES) }
   ENDED_STATES = %w[completed failed skipped cancelled].freeze
   # Completed or skipped: nothing left for the agent to do on it.
@@ -89,10 +88,6 @@ class StepRun < ApplicationRecord
 
   def mark_running!
     update!(state: :running, started_at: Time.current, error_message: nil)
-  end
-
-  def mark_waiting!
-    update!(state: :waiting_input)
   end
 
   def mark_suspended!

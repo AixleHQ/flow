@@ -247,8 +247,7 @@ class WorkflowService
     end
 
     # Retrying a step while its run's Temporal workflow execution is still open
-    # (e.g. the "Retry" action on a waiting_input step) signals the live
-    # execution. Once the execution has closed (the run itself is failed —
+    # signals the live execution. Once the execution has closed (the run itself is failed —
     # the common case, since the "Retry session" action only appears then),
     # signals go nowhere, so — same as the board card's "Retry" action
     # (TaskService.trigger_workflow) — a brand-new WorkflowRun is started

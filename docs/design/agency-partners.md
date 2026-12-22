@@ -433,6 +433,8 @@ Built on 2026-12-08 in #1049, phases 1 to 3 together. The user-facing descriptio
   workspace still stores a request, with no company, that reaches nobody and expires; the console lists each address
   once until a client admin answers, and withdrawing it withdraws it from every workspace it reached. Otherwise the
   list would tell the agency who administers what.
+- **Needs attention lists no steps waiting for a person** (§6.5). The item read the step state
+  `waiting_input`, which nothing ever set, so it never showed; it was removed with that state.
 - **Templates** (§6.5). An agency template is a `catalog_templates` row with `agency_id`, seen by the agency's staff
   only (not by the clients' own people, who never install one themselves), under the namespace `agency--<slug>`; the
   package inside carries `agency-<slug>`, since the package schema forbids `--`. Publishing again bumps the version.

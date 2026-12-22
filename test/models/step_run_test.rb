@@ -60,18 +60,18 @@ class StepRunTest < ActiveSupport::TestCase
     assert_nil @step_run.error_category
   end
 
-  test "unfinished covers pending, running and waiting_input steps only" do
+  test "unfinished covers pending, running and suspended steps only" do
     run = create(:workflow_run)
-    steps = %w[pending running waiting_input completed failed skipped cancelled].index_with do |state|
+    steps = %w[pending running suspended completed failed skipped cancelled].index_with do |state|
       create(:step_run, workflow_run: run).tap { |step_run| step_run.update_columns(state: state) }
     end
 
-    assert_equal %w[pending running waiting_input].map { |s| steps[s].id }.sort, run.step_runs.unfinished.pluck(:id).sort
+    assert_equal %w[pending running suspended].map { |s| steps[s].id }.sort, run.step_runs.unfinished.pluck(:id).sort
   end
 
   test "done covers completed and skipped steps only" do
     run = create(:workflow_run)
-    steps = %w[pending running waiting_input completed failed skipped cancelled].index_with do |state|
+    steps = %w[pending running suspended completed failed skipped cancelled].index_with do |state|
       create(:step_run, workflow_run: run).tap { |step_run| step_run.update_columns(state: state) }
     end
 
