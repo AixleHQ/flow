@@ -8,12 +8,13 @@ import type { Page, PageMessage } from '@/types/generated';
 import { formatTime } from 'shared/lib/formatDate';
 import { MarkdownPreview } from 'shared/resources/assets/MarkdownPreview';
 import { type CanvasAnchor, needsText } from 'shared/resources/reviews/canvasMessages';
-import type { useNoteDraft } from 'shared/resources/reviews/noteDraft';
+import type { PendingNote, useNoteDraft } from 'shared/resources/reviews/noteDraft';
 import { PendingNotes } from 'shared/resources/reviews/PendingNotes';
 import { plural } from 'shared/resources/reviews/reviewNotes';
 import { messagesCompanyProjectPagePath } from 'shared/routes';
 
 import classes from './PageScreen.module.css';
+import { chatActivity } from './pageStatus';
 
 function MessageItem({ message, onShowVersion }: { message: PageMessage; onShowVersion: (n: number) => void }) {
   const isAgent = message.role === 'agent';
@@ -95,14 +96,13 @@ export function PageChat({
   const incomplete = notes.some((n) => needsText(n.label) && !n.text.trim());
   const canSend = chatOpen && (text.trim() !== '' || notes.length > 0) && !incomplete;
 
-  const send = () => {
-    if (!canSend) return;
+  const post = (body: string, comments: PendingNote[], onSent: () => void) => {
     setSending(true);
     router.post(
       messagesCompanyProjectPagePath(projectId, page.id),
       {
-        text: text.trim(),
-        notes: notes.map(({ label, text: noteText, anchor }) => ({ label, text: noteText.trim(), anchor })),
+        text: body,
+        notes: comments.map(({ label, text: noteText, anchor }) => ({ label, text: noteText.trim(), anchor })),
         canvas_version: canvasVersion,
       },
       {
@@ -111,12 +111,19 @@ export function PageChat({
         // A refusal (chat turned off meanwhile, too long) is a redirect with an alert: the draft stays.
         onSuccess: (visit) => {
           const flash = (visit.props as { flash?: { alert?: unknown } }).flash;
-          if (typeof flash?.alert !== 'string') clear();
+          if (typeof flash?.alert !== 'string') onSent();
         },
         onFinish: () => setSending(false),
       },
     );
   };
+
+  const send = () => {
+    if (canSend) post(text.trim(), notes, clear);
+  };
+  const sendAlone = (comment: PendingNote) => post('', [comment], () => removeNote(comment.key));
+
+  const activity = canWrite ? chatActivity(page) : null;
 
   let hint: string | null = null;
   if (!page.live) hint = 'This page is not live, so its chat is closed.';
@@ -136,6 +143,9 @@ export function PageChat({
       {canWrite && (
         <div className={classes.composer}>
           <Stack gap={6}>
+            <Text size="xs" c="dimmed" role="status" className={classes.activity}>
+              {activity}
+            </Text>
             {notes.length > 0 && (
               <Stack gap={4}>
                 <Text size="xs" fw={600}>
@@ -149,6 +159,8 @@ export function PageChat({
                     onChange={changeNote}
                     onRemove={removeNote}
                     onHighlight={onHighlight}
+                    onSend={chatOpen ? sendAlone : undefined}
+                    sending={sending}
                   />
                 </div>
               </Stack>

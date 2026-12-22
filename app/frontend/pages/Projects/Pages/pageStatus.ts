@@ -1,5 +1,6 @@
 import type { Page } from '@/types/generated';
 
+import { plural } from 'shared/resources/reviews/reviewNotes';
 import type { StatusTone } from 'shared/ui/StatusBadge';
 
 import { isExpired } from './pageExpiry';
@@ -26,6 +27,30 @@ export function chatStatus(page: Page): { label: string; tone: StatusTone } {
   if (!page.chatEnabled) return { label: 'Chat off', tone: 'neutral' };
   const status = CHAT_STATUS[page.chatStatus] ?? CHAT_STATUS.none;
   return page.waiting > 0 ? { ...status, label: `${status.label} · ${page.waiting} waiting` } : status;
+}
+
+// What the agent is doing about the conversation, in the words the page's own chat uses
+// (`renderChatAvailability` in pages/internal/assets/static/shell.js).
+export function chatActivity(page: Page): string | null {
+  if (!page.live || !page.chatEnabled) return null;
+  switch (page.chatStatus) {
+    case 'none':
+      return 'Your first message starts the agent.';
+    case 'starting':
+      return 'The agent is starting…';
+    case 'waking':
+      return 'The agent is waking up…';
+    case 'suspended':
+      return 'The agent is asleep. Your message wakes it.';
+    case 'working':
+      return page.waiting > 0
+        ? `The agent is working… ${plural(page.waiting, 'message')} waiting.`
+        : 'The agent is working…';
+    case 'ready':
+      return page.waiting > 0 ? 'The agent is about to read your message…' : null;
+    default:
+      return null;
+  }
 }
 
 export function pageState(page: Page, now: Date = new Date()): { label: string; tone: StatusTone } {

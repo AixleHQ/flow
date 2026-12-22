@@ -340,6 +340,9 @@ leaves unanswered for 20 minutes stops holding the others back.
 pick **Keep this**, **Change this**, **Explain** or **Remove**, and write a note.
 Comments wait above the composer, where you can edit or remove them, and go with
 your next message, all at once, so the agent redraws once for the whole round.
+**Send now** on a comment sends that one alone, to ask about one place while the
+others wait. The line above the composer says what the agent is doing: starting,
+working, asleep.
 They are kept in your browser until you send them. The agent's own buttons on the
 canvas (a choice, a slider) still send at once.
 

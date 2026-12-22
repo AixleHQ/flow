@@ -18,6 +18,7 @@ governance, community health — carry none.
 - **Pages**: choose the day a page expires, or that it never does, when you make it and at any time later. The date is in **New page** and in **Page settings**, where it replaces **Renew**; agents set it with `expires_at` on `page_create`, `create_page` and `update_page`. A page made without one still expires after `PAGES_EXPIRY_DAYS` (30 days).
 - **Tasks**: several archived tasks can be unarchived at once: show **Archived** on the board, select them in **Bulk** and press **Unarchive**.
 - **Pages**: a page can open in Flow only, for people signed in who can open its project: turn **Open with a password** off in the page's settings. Its password and every link with it stop working, and its address offers **Open in Flow** instead. Personal MCP clients set it with `password_access` on `update_page`.
+- **Pages**: **Send now** on a comment sends it to the page agent alone, to ask about one place while the other comments wait. The page's chat in Flow also says what the agent is doing (starting, working, asleep), as the page itself does.
 
 ### Changed
 
@@ -29,6 +30,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Pages**: the **Review** tab on a page's screen no longer shows "(0)" while a review is open: the number counted responses, not reviews.
 - **Connectors**: the Playwright browser in agent images is Chromium 160 (from 151), which closes the Chrome use-after-free and origin-policy CVEs fixed in 159.0.8154.112. Self-hosted installs pick it up with the new agent images.
 - **Companies & projects**: when part of any page still fails to load after the automatic reload, the notice says so, stays open and has a **Reload** button. It used to say "Failed to load page" even when only the styles were missing, and closed after a few seconds with no way to retry.
 - **Pages**: a link on a page to another site opens in a new tab, after the visitor sees its address and confirms; a link to Flow opens at once. Such a link used to replace the page with a browser error.

@@ -13,7 +13,7 @@ import {
 import { buildProject } from 'test/factories/project';
 import { answerFetch } from 'test/fetchStub';
 import { inertiaState } from 'test/inertiaMock';
-import { fireEvent, renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
+import { act, fireEvent, renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
 import PageScreen from './PageScreen';
 
@@ -210,6 +210,45 @@ describe('Projects/Pages/PageScreen', () => {
       },
       expect.anything(),
     );
+  });
+
+  it('sends one comment alone and keeps the others and the message', async () => {
+    renderScreen();
+    fromCanvas(comment);
+    fromCanvas({ ...comment, label: 'question', text: 'Why this price?', anchor: { flow_id: 'faq' } });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'Tighter, please');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send comment 2 now' }));
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31/messages',
+      {
+        text: '',
+        notes: [{ label: 'question', text: 'Why this price?', anchor: { flow_id: 'faq' } }],
+        canvas_version: 2,
+      },
+      expect.anything(),
+    );
+    const options = vi.mocked(router.post).mock.calls[0][2];
+    act(() => {
+      void options?.onSuccess?.({ props: {} } as never);
+      options?.onFinish?.({} as never);
+    });
+
+    expect(screen.queryByDisplayValue('Why this price?')).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue('Make the price bigger')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Tighter, please');
+  });
+
+  it.each([
+    ['none', 0, 'Your first message starts the agent.'],
+    ['suspended', 0, 'The agent is asleep. Your message wakes it.'],
+    ['ready', 1, 'The agent is about to read your message…'],
+    ['working', 2, 'The agent is working… 2 messages waiting.'],
+  ] as const)('says by the composer what an agent that is %s does (%i waiting)', (chatStatus, waiting, line) => {
+    renderScreen({ page: buildPage({ chatStatus, waiting }) });
+
+    expect(screen.getByText(line)).toBeInTheDocument();
   });
 
   it('keeps unsent comments through a reload', () => {
@@ -571,7 +610,7 @@ describe('Projects/Pages/PageScreen', () => {
       },
     });
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Review (1)' }));
+    await userEvent.click(screen.getByRole('tab', { name: 'Review' }));
     const feedback = screen.getByRole('listitem', { name: 'Feedback from Visitor Bob' });
 
     expect(within(feedback).getByText('unverified')).toBeInTheDocument();
