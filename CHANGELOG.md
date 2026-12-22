@@ -64,6 +64,7 @@ governance, community health — carry none.
 - **Tasks**: a board card that could not be drawn and showed only its number and title comes back as the full card once the task changes or the board refreshes. It used to stay that way until the page was reloaded.
 - **Triggers & gates**: during an outage, triggers that keep failing no longer hold up newer ones: a failing trigger event is retried after 1, 2, 4 … minutes, at most an hour apart, and given up about a day after its first failure, while newer events go first. Before, up to 50 failing events took every retry pass until each had failed 1,000 times. Two overlapping retry passes no longer route the same event, and a chat message retried after a crash is not answered a second time.
 - Rate limits: a limit counts a request whichever way its path is spelled. A format suffix, a trailing slash or a doubled slash (`/login.json`, `/login/`) reached the same action and was not counted, for sign-in, step-up, magic links, the MCP server and its OAuth endpoints, and the agent credential endpoints.
+- **Sign-in & onboarding**: a first sign-in through Google, Microsoft or a workspace's own connection creates an account only for an address the provider proved, or one at a domain the Microsoft tenant owns. An unproved address used to get an account with no workspace, still linked to whoever claimed it when the address's owner was later invited. Such a sign-in is now told that no workspace matches the address.
 
 ## [2.3.0] - 2026-12-19
 
