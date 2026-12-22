@@ -92,6 +92,49 @@ module Github
       assert_requested scoped
     end
 
+    def narrow_to(*repositories)
+      @integration.update!(settings: @integration.settings.to_h.merge("repository_scope" => repositories))
+    end
+
+    test "a connection linked for part of the installation gets its whole-installation token for that part only" do
+      narrow_to({ "id" => 7, "name" => "web" }, { "id" => 9, "name" => "docs" })
+      narrowed = stub_request(:post, "https://api.github.com/app/installations/12345/access_tokens")
+        .with(body: { "repository_ids" => [ 7, 9 ] })
+        .to_return(status: 201, headers: { "Content-Type" => "application/json" },
+                   body: { token: "ghs_narrow_token", repository_selection: "selected" }.to_json)
+
+      assert_equal "ghs_narrow_token", Github::TokenService.new(@integration).generate_installation_token
+      assert_requested narrowed
+    end
+
+    test "a connection linked for part of the installation gets no token for a repository outside it" do
+      narrow_to({ "id" => 7, "name" => "web" })
+      inside = stub_request(:post, "https://api.github.com/app/installations/12345/access_tokens")
+        .with(body: { "repositories" => %w[web] })
+        .to_return(status: 201, headers: { "Content-Type" => "application/json" },
+                   body: { token: "ghs_web_token", repository_selection: "selected" }.to_json)
+      service = Github::TokenService.new(@integration)
+
+      assert_equal "ghs_web_token", service.generate_installation_token(repositories: %w[web])
+      error = assert_raises(Github::TokenService::AuthenticationError) do
+        service.generate_installation_token(repositories: %w[web payroll])
+      end
+      assert_match(/does not cover payroll/, error.message)
+      assert_requested inside, times: 1
+    end
+
+    test "installation_repository_count asks GitHub how many repositories the installation covers" do
+      stub_request(:post, "https://api.github.com/app/installations/12345/access_tokens")
+        .to_return(status: 201, headers: { "Content-Type" => "application/json" },
+                   body: { token: "ghs_test_token", repository_selection: "all" }.to_json)
+      stub_request(:get, "https://api.github.com/installation/repositories?per_page=1")
+        .with(headers: { "Authorization" => "token ghs_test_token" })
+        .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                   body: { total_count: 42, repository_selection: "all", repositories: [ { id: 1, name: "api" } ] }.to_json)
+
+      assert_equal 42, Github::TokenService.new(@integration).installation_repository_count
+    end
+
     test "verify_installation returns the parsed installation info" do
       stub_request(:get, "https://api.github.com/app/installations/12345")
         .to_return(

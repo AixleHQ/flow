@@ -274,6 +274,13 @@ class Integration < ApplicationRecord
     settings&.dig("account_login")
   end
 
+  # The repositories an App connection is narrowed to, as [ { "id", "name" } ],
+  # when the person who linked it reaches only part of the installation
+  # (Github::IntegrationService#create). nil: the whole installation.
+  def github_repository_scope
+    Array(settings&.dig("repository_scope")).presence
+  end
+
   def github_personal_access_token
     credentials_data["personal_access_token"]
   end

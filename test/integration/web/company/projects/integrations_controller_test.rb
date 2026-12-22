@@ -324,7 +324,8 @@ class Web::Company::Projects::IntegrationsControllerTest < ActionDispatch::Integ
   end
 
   def github_choice(id, login)
-    { "id" => id, "account_login" => login, "account_type" => "Organization", "repository_selection" => "all" }
+    { "id" => id, "account_login" => login, "account_type" => "Organization", "repository_selection" => "all",
+      "repositories" => %w[api web docs].each_with_index.map { |name, index| { "id" => index + 1, "name" => name } } }
   end
 
   test "github_app_link sends the person to GitHub's authorization with a signed link state" do
@@ -370,6 +371,7 @@ class Web::Company::Projects::IntegrationsControllerTest < ActionDispatch::Integ
 
     get company_project_integrations_path(@project, github_link: "choose")
     assert_inertia_props { |props| props[:github][:linkChoices].map { |choice| choice[:accountLogin] } == %w[acme globex] }
+    assert_inertia_props { |props| props[:github][:linkChoices].none? { |choice| choice.key?(:repositories) } }
   end
 
   test "github_app_link_pick connects the installation picked from the ones GitHub listed" do

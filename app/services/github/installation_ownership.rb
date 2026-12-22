@@ -56,15 +56,50 @@ module Github
       @installations ||= fetch_installations
     end
 
+    # The repositories of one installation the person can reach, as
+    # [ { "id", "name" } ]. Seeing an installation does not mean reaching all of
+    # it: a collaborator on one repository of an organization sees the
+    # organization's installation too.
+    def repositories(installation_id)
+      listed = installations.find { |installation| installation["id"] == installation_id.to_i }
+      return listed["repositories"] if listed&.key?("repositories")
+
+      fetch_repositories(installation_id.to_i)
+    end
+
+    # #installations with each one's #repositories, for a list that is kept
+    # after the code is spent (Github::InstallationChoices).
+    def installations_with_repositories
+      installations.map { |installation| installation.merge("repositories" => repositories(installation["id"])) }
+    end
+
     private
 
+    def access_token
+      @access_token ||= begin
+        raise Error, "no code" if @code.blank?
+
+        token = Octokit.exchange_code_for_token(@code, Settings.github.client_id, Settings.github.client_secret)
+        value = token.respond_to?(:access_token) ? token.access_token : token[:access_token]
+        raise Error, "GitHub returned no token for the code" if value.blank?
+
+        value
+      end
+    rescue Octokit::Error, Faraday::Error => e
+      Rails.logger.warn("[Github::InstallationOwnership] verification failed: #{e.class}")
+      raise Error, e.class.name
+    end
+
+    def fetch_repositories(installation_id)
+      client = Octokit::Client.new(access_token: access_token, auto_paginate: true)
+      response = client.find_installation_repositories_for_user(installation_id, per_page: 100)
+      Array(response[:repositories]).map { |repository| { "id" => repository[:id].to_i, "name" => repository[:name].to_s } }
+    rescue Octokit::Error, Faraday::Error => e
+      Rails.logger.warn("[Github::InstallationOwnership] listing repositories failed: #{e.class}")
+      raise Error, e.class.name
+    end
+
     def fetch_installations
-      raise Error, "no code" if @code.blank?
-
-      token = Octokit.exchange_code_for_token(@code, Settings.github.client_id, Settings.github.client_secret)
-      access_token = token.respond_to?(:access_token) ? token.access_token : token[:access_token]
-      raise Error, "GitHub returned no token for the code" if access_token.blank?
-
       response = Octokit::Client.new(access_token: access_token).find_user_installations(per_page: 100)
       Array(response[:installations]).map do |installation|
         { "id" => installation[:id].to_i, "account_login" => installation.dig(:account, :login).to_s,
