@@ -7,6 +7,7 @@
   const $ = (id) => document.getElementById(id);
   const canvasOrigin = document.body.dataset.canvasOrigin;
   const appOrigin = document.body.dataset.appOrigin;
+  const flowOrigin = document.body.dataset.flowOrigin;
 
   // A browser already let in opens a link with password straight on the shell, with the
   // password still in `#key=`: take it out, as unlock.js does, before the address is
@@ -26,6 +27,7 @@
     reviewVerdictHint: $("review-verdict-hint"),
     chat: $("chat"), transcript: $("transcript"), chatStatus: $("chat-status"), chatName: $("chat-name"), chatText: $("chat-text"),
     chatSend: $("chat-send"), chatError: $("chat-error"), chatNotes: $("chat-notes"), toast: $("toast"),
+    leave: $("leave"), leaveUrl: $("leave-url"), leaveCancel: $("leave-cancel"), leaveOpen: $("leave-open"),
   };
 
   const LABELS = {
@@ -542,11 +544,27 @@
     }
   }
 
+  // The canvas's own script can post this without a click, and an address can carry what
+  // the visitor typed: only Flow opens at once, any other site after the visitor has seen
+  // the whole address. An open dialog keeps its address, so it cannot change under a click.
+  function openLink(href) {
+    const a = link(href);
+    if (!a || el.leave.open) return;
+    if (flowOrigin && a.origin === flowOrigin) {
+      window.open(a.href, "_blank", "noopener,noreferrer");
+      return;
+    }
+    el.leaveUrl.textContent = a.href;
+    el.leaveOpen.href = a.href;
+    el.leave.showModal();
+  }
+
   window.addEventListener("message", (event) => {
     if (event.source !== el.canvas.contentWindow || event.origin !== canvasOrigin) return;
     const d = event.data;
     if (!d || typeof d !== "object" || d.type !== "flow:canvas") return;
     if (d.kind === "show") return showDocument(typeof d.file === "string" ? d.file : null);
+    if (d.kind === "open") return openLink(typeof d.url === "string" ? d.url : "");
     if (d.kind === "info") return showAnnotationsToggle(d.annotations === true, d.revealed === true);
     fromCanvas(d);
   });
@@ -555,8 +573,7 @@
     el.annotationsToggle.hidden = true;
     if (commentMode) postToCanvas({ type: "flow:comment-mode", on: true });
     if (cleanView) postToCanvas({ type: "flow:view", view: "clean" });
-    const files = documentsOf(shownVersion);
-    if (files.length) postToCanvas({ type: "flow:documents", files });
+    postToCanvas({ type: "flow:documents", files: documentsOf(shownVersion), open: true });
     if (pendingHighlight) {
       postToCanvas({ type: "flow:highlight", anchor: pendingHighlight });
       pendingHighlight = null;
@@ -1179,6 +1196,8 @@
   el.chatName.addEventListener("input", () => syncName(el.chatName));
   el.reviewName.addEventListener("input", () => syncName(el.reviewName));
   el.reviewSubmit.addEventListener("click", submitReview);
+  el.leaveCancel.addEventListener("click", () => el.leave.close());
+  el.leaveOpen.addEventListener("click", () => el.leave.close());
 
   el.chatName.value = el.reviewName.value = storedName();
   renderReviewNotes();

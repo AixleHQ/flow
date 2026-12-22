@@ -19,6 +19,7 @@ export const buildPage = (overrides: Partial<Page> = {}): Page => ({
   conversationNumber: 1,
   setupStepId: 501,
   sharedWithCompany: false,
+  passwordAccess: true,
   url: 'https://abc123def456.pages.test/',
   expiresAt: '2099-01-01T00:00:00Z',
   takenDownAt: null,

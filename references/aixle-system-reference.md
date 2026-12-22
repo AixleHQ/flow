@@ -389,7 +389,8 @@ task, so tagged comments carry structured hand-offs.
   `board_list_gates`
 - Files: `promote_asset`, `share_asset`
 - Pages (when the project allows pages): `page_create`
-  (a page from a workspace folder, or with no canvas; brings `page_publish`, which
+  (a page from a workspace folder, or with no canvas, expiring in 30 days unless
+  `expires_at` says another day or `never`; brings `page_publish`, which
   publishes the next version of a page the session may edit), `page_chat_enable`
   (turns a page's chat on, its page agent set up from this step), `request_review`
   (opens a review of a page; in an automatic step whose run has a board task it

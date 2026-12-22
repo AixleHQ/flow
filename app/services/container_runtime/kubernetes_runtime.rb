@@ -1617,7 +1617,9 @@ module ContainerRuntime
       end
       if existing.nil?
         begin
-          return traefik_client.create_entity("Middleware", "middlewares", build_terminal_auth_middleware(namespace))
+          return retry_transient(CREATE_ATTEMPTS) do
+            traefik_client.create_entity("Middleware", "middlewares", build_terminal_auth_middleware(namespace))
+          end
         rescue Kubeclient::HttpError => e
           raise unless e.error_code.to_i == 409
 

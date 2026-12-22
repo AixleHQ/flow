@@ -1527,6 +1527,19 @@ module ContainerRuntime
       assert_equal current, @runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
     end
 
+    test "ensure_terminal_auth_middleware repeats a create whose answer was lost, and takes the conflict as success" do
+      Settings.kubernetes.stubs(:ready_interval).returns(0)
+      current = current_terminal_auth_middleware
+      traefik_mock = mock("traefik_client")
+      traefik_mock.stubs(:get_entity).raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil)).then.returns(current)
+      traefik_mock.expects(:create_entity).twice
+                  .raises(Kubeclient::HttpError.new(nil, "Timed out connecting to server", nil))
+                  .then.raises(Kubeclient::HttpError.new(409, "already exists", nil))
+      @runtime.stubs(:traefik_client).returns(traefik_mock)
+
+      assert_equal current, @runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
+    end
+
     test "ensure_terminal_auth_middleware repairs a middleware that still forwards the browser's cookies" do
       stale = Kubeclient::Resource.new(spec: { forwardAuth: { authResponseHeadersRegex: "^X-" } })
       traefik_mock = mock("traefik_client")
