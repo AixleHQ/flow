@@ -185,16 +185,20 @@ class WorkflowService
 
     # `by` is the person who cancelled, told to the run's owner when it is someone else.
     def cancel(run:, by: nil)
-      SessionAdmissionService.transaction do
+      first = SessionAdmissionService.transaction do
         run.lock!
+        stop_was_requested = run.stop_requested?
         run.update!(stop_requested_at: run.stop_requested_at || Time.current)
+        !stop_was_requested
       end
       send_signal(run, "workflow_cancelled")
       cancel_active_step_runs(run)
       cancelled = run.may_cancel? && run.cancel!
       record_activity(run, :workflow_cancelled) if cancelled
       broadcast_task_updated(run)
-      Notifications.publish("run.cancelled", subject: run, project: run.project, actor: by) if cancelled && by
+      # The workflow answers the signal by cancelling the run itself, often before this
+      # call gets there: who asked first is who cancelled.
+      Notifications.publish("run.cancelled", subject: run, project: run.project, actor: by) if first && by && run.reload.cancelled?
     end
 
     # Cancellation fan-out that crashed halfway leaves a run carrying a stop
@@ -206,13 +210,14 @@ class WorkflowService
     end
 
     def complete(run:)
-      run.complete! if run.may_complete?
-      record_activity(run, :workflow_completed)
+      completed = run.may_complete? && run.complete!
+      record_activity(run, :workflow_completed) if completed
       broadcast_task_updated(run)
     end
 
-    def fail(run:)
-      run.fail! if run.may_fail?
+    def fail(run:, reason: nil)
+      return broadcast_task_updated(run) unless run.fail_with_reason!(reason)
+
       # A run fails when its Temporal execution crashes (e.g. an activity errored
       # before it could mark its own step). Without this, the step that was in
       # flight keeps its `running`/`pending` state forever while the run reads

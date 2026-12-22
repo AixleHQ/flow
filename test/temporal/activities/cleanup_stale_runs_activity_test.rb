@@ -92,6 +92,19 @@ module Activities
         assert_equal 1, [ good_run, bad_run ].count { |r| r.reload.state == "failed" }
       end
 
+      test "a run that completes while it is being reaped is neither failed nor counted" do
+        run = started_run
+        execution(run, :closed)
+        SessionAdmissionService.stubs(:transaction).with { WorkflowRun.find(run.id).complete!; true }.yields
+
+        result = run_activity(CleanupStaleRunsActivity)
+
+        assert_equal 0, result[:cleaned_running]
+        run.reload
+        assert_equal "completed", run.state
+        assert_nil run.failure_reason
+      end
+
       test "returns counts of cleaned runs" do
         TemporalService.stubs(:execution_state).returns(:closed)
         started_run

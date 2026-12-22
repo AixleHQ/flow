@@ -259,6 +259,48 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     assert_equal "completed", run.reload.state
   end
 
+  test "complete of a run a cancel already ended records nothing" do
+    board = create(:board, project: @project)
+    task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user, board_task: task)
+    stale = WorkflowRun.find(run.id)
+    WorkflowRun.find(run.id).cancel!
+
+    assert_no_difference("BoardActivity.where(event_type: :workflow_completed).count") do
+      WorkflowService.complete(run: stale)
+    end
+
+    assert_equal "cancelled", run.reload.state
+  end
+
+  test "fail of a run a cancel already ended leaves no reason and fails no step" do
+    board = create(:board, project: @project)
+    task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user, board_task: task)
+    step_run = create(:step_run, :running, workflow_run: run, step: @step1)
+    stale = WorkflowRun.find(run.id)
+    WorkflowRun.find(run.id).cancel!
+
+    assert_no_difference("BoardActivity.where(event_type: :workflow_failed).count") do
+      WorkflowService.fail(run: stale, reason: "step_failed")
+    end
+
+    run.reload
+    assert_equal "cancelled", run.state
+    assert_nil run.failure_reason
+    assert_equal "running", step_run.reload.state
+  end
+
+  test "fail records the reason on the run it fails" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
+
+    WorkflowService.fail(run: run, reason: "step_failed")
+
+    run.reload
+    assert_equal "failed", run.state
+    assert_equal "step_failed", run.failure_reason
+  end
+
   # == task budgets ==
 
   def budget_task

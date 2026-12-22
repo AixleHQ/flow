@@ -81,8 +81,8 @@ module WorkflowRunStateMachine
   end
 
   # On the transition rather than in WorkflowService.fail, because that is not
-  # the only way a run ends up failed — the stale-run sweeper calls `fail!`
-  # straight on the record, and a run reaped as stale is precisely the kind of
+  # the only way a run ends up failed — the stale-run sweeper fails the record straight
+  # (`WorkflowRun#fail_with_reason!`), and a run reaped as stale is precisely the kind of
   # failure nobody is watching for.
   def announce_running = announce_transition("running")
   def announce_completed = announce_transition("completed")

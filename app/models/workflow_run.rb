@@ -275,6 +275,17 @@ class WorkflowRun < ApplicationRecord
     step_runs.started.order(:started_at, :id).last
   end
 
+  # The reason belongs to the failure that ends the run: one that ended another way
+  # meanwhile keeps none.
+  def fail_with_reason!(reason)
+    with_lock do
+      next false unless may_fail?
+
+      update!(failure_reason: reason) if reason.present? && failure_reason.blank?
+      fail!
+    end
+  end
+
   # Latest failed step the user may retry via API (current_step_run excludes failed — that caused 404 on retry).
   def latest_failed_step_run
     step_runs.where(state: :failed).order(updated_at: :desc).first

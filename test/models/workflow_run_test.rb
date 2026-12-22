@@ -359,6 +359,18 @@ class WorkflowRunTest < ActiveSupport::TestCase
     assert_equal completed_at, run.completed_at
   end
 
+  test "a failure reason is written only by the failure that ends the run" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @admin)
+    stale = WorkflowRun.find(run.id)
+    WorkflowRun.find(run.id).complete!
+
+    assert_equal false, stale.fail_with_reason!("stale_run") # rubocop:disable Minitest/RefuteFalse
+
+    run.reload
+    assert_equal "completed", run.state
+    assert_nil run.failure_reason
+  end
+
   test "the stale-run sweeper does not fail a run that completed" do
     run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @admin)
     stale = WorkflowRun.find(run.id)

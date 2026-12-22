@@ -21,8 +21,7 @@ module Activities
       private
 
       def fail_run(workflow_run, reason)
-        workflow_run.update!(failure_reason: reason) if reason.present? && workflow_run.failure_reason.blank?
-        WorkflowService.fail(run: workflow_run)
+        WorkflowService.fail(run: workflow_run, reason: reason)
       end
     end
   end
