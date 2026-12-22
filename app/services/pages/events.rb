@@ -10,7 +10,9 @@ module Pages
     def channel(page) = "pages:events:#{page.public_id}"
 
     def message(message)
-      publish(message.page, "message", message: Pages::Serialize.message(message))
+      page = message.page
+      publish(page, "message", message: Pages::Serialize.message(message), status: page.chat_status,
+                               waiting: page.waiting_count)
     end
 
     def version(page, version)
