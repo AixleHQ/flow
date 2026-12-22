@@ -51,52 +51,38 @@ module StepRunStateMachine
     end
   end
 
-  # An ended step keeps the verdict it got first: a run cancelled while its step was
-  # being completed stays cancelled. Each mark_* returns false and changes nothing on
-  # one, and raises AASM::InvalidTransition for a move the table above does not have.
   def ended?
     state.to_s.in?(StepRun::ENDED_STATES)
   end
 
+  # A retried PrepareStepActivity finds its step already running.
   def mark_running!
-    return false if ended?
-
-    self.started_at = Time.current
-    self.error_message = nil
-    start!
+    locked_transition(:start, unless_in: :running) do
+      self.started_at = Time.current
+      self.error_message = nil
+    end
   end
 
   def mark_suspended!
-    return false if ended?
-
-    suspend!
+    locked_transition(:suspend)
   end
 
   def mark_resumed!
-    return false if ended?
-
-    resume!
+    locked_transition(:resume)
   end
 
   def mark_completed!
-    return false if ended?
-
-    self.completed_at = Time.current
-    complete!
+    locked_transition(:complete) { self.completed_at = Time.current }
   end
 
   def mark_failed!(message = nil, error_category: nil)
-    return false if ended?
-
-    assign_attributes(completed_at: Time.current, error_message: message, error_category: error_category&.to_s)
-    fail!
+    locked_transition(:fail) do
+      assign_attributes(completed_at: Time.current, error_message: message, error_category: error_category&.to_s)
+    end
   end
 
   def mark_skipped!(reason = nil)
-    return false if ended? && !failed?
-
-    assign_attributes(completed_at: Time.current, skip_reason: reason)
-    skip!
+    locked_transition(:skip) { assign_attributes(completed_at: Time.current, skip_reason: reason) }
   end
 
   # `reason` is what the session died of, when something diagnosed it — a spend
@@ -104,9 +90,24 @@ module StepRunStateMachine
   # clicked cancel", which is exactly the wrong thing to tell a user whose account is
   # out of credit.
   def mark_cancelled!(reason = nil)
-    return false if ended?
+    locked_transition(:cancel) { assign_attributes(completed_at: Time.current, error_message: reason.presence || error_message) }
+  end
 
-    assign_attributes(completed_at: Time.current, error_message: reason.presence || error_message)
-    cancel!
+  private
+
+  # An ended step keeps the verdict it got first: a run cancelled while its step was
+  # being completed stays cancelled. The state is read under the row lock, so a caller
+  # holding a copy loaded before the other verdict still sees it. A mark that comes too
+  # late returns false and changes nothing; a move the table lacks on a step that has
+  # not ended is a bug and raises AASM::InvalidTransition.
+  def locked_transition(event, unless_in: nil)
+    with_lock do
+      if aasm.current_state == unless_in || (ended? && !aasm.may_fire_event?(event))
+        false
+      else
+        yield if block_given? && aasm.may_fire_event?(event)
+        aasm.fire!(event)
+      end
+    end
   end
 end

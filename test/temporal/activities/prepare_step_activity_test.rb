@@ -17,6 +17,17 @@ module Activities
         Rails.logger.stubs(:error)
       end
 
+      test "a retry that finds its step already running prepares it again" do
+        step = create(:step, workflow: @workflow)
+        step_run = create(:step_run, workflow_run: @run, step: step)
+        run_activity(PrepareStepActivity, { "step_run_id" => step_run.id })
+
+        result = run_activity(PrepareStepActivity, { "step_run_id" => step_run.id }, attempt: 2)
+
+        refute result["failed"]
+        assert_equal "running", step_run.reload.state
+      end
+
       test "a step asset satisfies a required input_asset_spec" do
         asset = create(:asset, scope: @project, created_by: @user, name: "brief.md")
         step = create(:step, workflow: @workflow,

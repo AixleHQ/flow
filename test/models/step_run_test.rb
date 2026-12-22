@@ -119,6 +119,32 @@ class StepRunTest < ActiveSupport::TestCase
     assert_not_nil @step_run.completed_at
   end
 
+  test "a completion read before the step was cancelled leaves it cancelled" do
+    @step_run.mark_running!
+    stale = StepRun.find(@step_run.id)
+    StepRun.find(@step_run.id).mark_cancelled!("Cancelled by user")
+
+    assert_equal false, stale.mark_completed! # rubocop:disable Minitest/RefuteFalse
+    assert_equal [ "cancelled", "Cancelled by user" ], [ @step_run.reload.state, @step_run.error_message ]
+  end
+
+  test "a cancel read before the step was completed leaves it completed" do
+    @step_run.mark_running!
+    stale = StepRun.find(@step_run.id)
+    StepRun.find(@step_run.id).mark_completed!
+
+    assert_equal false, stale.mark_cancelled! # rubocop:disable Minitest/RefuteFalse
+    assert_equal [ "completed", nil ], [ @step_run.reload.state, @step_run.error_message ]
+  end
+
+  test "starting a step that is already running changes nothing" do
+    @step_run.mark_running!
+    started_at = @step_run.reload.started_at
+
+    assert_equal false, @step_run.mark_running! # rubocop:disable Minitest/RefuteFalse
+    assert_equal [ "running", started_at ], [ @step_run.reload.state, @step_run.started_at ]
+  end
+
   test "the state is not written directly" do
     assert_raises(AASM::NoDirectAssignmentError) { @step_run.update!(state: "completed") }
   end
