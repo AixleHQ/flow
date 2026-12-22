@@ -204,8 +204,10 @@ scrapes the auth files and saves a sliced `AgentCredential`.
 | **Vertex** | GCP ADC via **env** | **not modeled** (deferred) | — |
 
 The interactive `claude` login already covers **both** claude.ai and platform.claude.com (the user chooses
-inside Claude Code's own TUI), so the profile's **Authenticate** button simply launches `claude` — we do
-NOT present our own method chooser. The login method (and, in Claude's native menu, the 3rd-party/Bedrock
+inside Claude Code's own TUI), so the profile's **Authenticate** button simply launches `claude /login` — we do
+NOT present our own method chooser. `auth_setup_files` marks the first-run wizard done and `/workspace` trusted,
+so the terminal opens on the login method instead of a theme picker; as with design (below), the command is sent
+after those files are written. The login method (and, in Claude's native menu, the 3rd-party/Bedrock
 option) is picked inside the terminal.
 
 Only the OAuth blocks (`claudeAiOauth`, `platformOauth`, `designOauth`) expire and refresh — `token_expires_at` reads only

@@ -33,7 +33,7 @@ import {
 } from 'shared/routes';
 import { PageShell, type AgentType, type SharedProps } from 'shared/ui';
 import { AGENT_RUNTIMES, AGENT_TYPES } from 'shared/ui/agentRuntimes';
-import { AgentLogo, LiveTerminal } from 'shared/ui/sessions';
+import { AgentLogo, LiveTerminal, LoginGuideLink } from 'shared/ui/sessions';
 
 import classes from './OnboardingPage.module.css';
 
@@ -453,8 +453,13 @@ function ConnectAgentsStep({
                 </Group>
 
                 {isExpanded && !isConfigured && (
+                  <Box mt="xs">
+                    <LoginGuideLink agentType={agent.type} />
+                  </Box>
+                )}
+                {isExpanded && !isConfigured && (
                   <Box
-                    mt="sm"
+                    mt="xs"
                     style={{
                       // Auth output (e.g. Cursor CLI's QR code) can run ~35 lines; 280px
                       // only fit ~16 and clipped the QR under the footer (issue #630).

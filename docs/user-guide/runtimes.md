@@ -36,6 +36,7 @@ page (admins can inspect them under **Admin → Agent Credentials**). The
 connection opens a terminal in the page and runs the CLI's own login;
 the credential file the CLI writes is captured, stored encrypted, and
 injected only at container start — it never lives in the image.
+[Connecting an agent](connecting-agents.md) has the steps for each one.
 
 | Runtime           | What you sign in with                                                                  |
 | ----------------- | -------------------------------------------------------------------------------------- |

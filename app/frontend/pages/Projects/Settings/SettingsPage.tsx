@@ -11,7 +11,6 @@ import {
   NumberInput,
   Select,
   Stack,
-  Switch,
   Text,
   TextInput,
   Textarea,
@@ -30,7 +29,6 @@ import {
   IconInfoCircle,
   IconLock,
   IconTrash,
-  IconWorldWww,
 } from '@tabler/icons-react';
 import { zod4Resolver as zodResolver } from 'mantine-form-zod-resolver';
 import { useState } from 'react';
@@ -101,8 +99,6 @@ interface ProjectSettings {
   ownerName: string;
   ownerEmail: string;
   canDelete: boolean;
-  interactivePagesEnabled: boolean;
-  interactivePagesAvailable: boolean;
   visibility: ProjectVisibility;
   canChangeVisibility: boolean;
   hasMembers: boolean;
@@ -532,30 +528,6 @@ const SettingsPage = () => {
             canChange={project.canChangeVisibility}
             hasMembers={project.hasMembers}
           />
-
-          <Card p={22} withBorder radius={8}>
-            <div className={classes.secLabel}>
-              <IconWorldWww size={14} className={classes.secLabelIcon} />
-              Interactive pages
-            </div>
-            <Switch
-              label="Allow pages in this project"
-              description={
-                project.interactivePagesAvailable
-                  ? 'Steps and people can publish pages behind a password, with chat and reviews.'
-                  : 'This installation has no pages domain, so pages stay off.'
-              }
-              checked={project.interactivePagesEnabled}
-              disabled={!project.interactivePagesAvailable && !project.interactivePagesEnabled}
-              onChange={(event) =>
-                router.patch(
-                  companyProjectSettingsPath(project.id),
-                  { project: { interactive_pages_enabled: event.currentTarget.checked } },
-                  { preserveScroll: true },
-                )
-              }
-            />
-          </Card>
 
           {/* Danger Zone */}
           <Card p={22} className={classes.dangerCard}>

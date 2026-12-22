@@ -13,25 +13,64 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Triggers & gates**: an email trigger's address can start with a name you choose, such as `deck-review-k7f3q9m2xa@in.flow.aixle.com`. Ten random characters still follow it, so nobody can guess the address. Set **Address name** when you add the trigger, or in **Change address** on an existing one; personal MCP clients pass `address_name` in `email`. Without a name the address is random, as before.
+- **Pages**: choose the day a page expires, or that it never does, when you make it and at any time later. The date is in **New page** and in **Page settings**, where it replaces **Renew**; agents set it with `expires_at` on `page_create`, `create_page` and `update_page`. A page made without one still expires after `PAGES_EXPIRY_DAYS` (30 days).
+- **Tasks**: several archived tasks can be unarchived at once: show **Archived** on the board, select them in **Bulk** and press **Unarchive**.
+- **Pages**: a page can open in Flow only, for people signed in who can open its project: turn **Open with a password** off in the page's settings. Its password and every link with it stop working, and its address offers **Open in Flow** instead. Personal MCP clients set it with `password_access` on `update_page`.
+- **Reviews**: ask about a place while you review: **Question** goes to the page's agent at once, its answer comes under your question, and **Make it a change** turns it into a note. Places with comments are marked on the page. When a page's chat is off, Flow asks before it turns it on.
+- **Pages**: **Send now** on a comment sends it to the page agent alone, to ask about one place while the other comments wait. The page's chat in Flow also says what the agent is doing (starting, working, asleep), as the page itself does.
+- **Sign-in & onboarding**: a guide to connecting each agent, step by step, for people new to a terminal: **Connecting an agent** in the docs. The login terminal links to the section for its agent, during onboarding and in **Profile**.
+
 ### Changed
 
+- **Sign-in & onboarding**: connecting Claude Code opens its terminal on the choice of account, during onboarding and in **Profile**. It used to ask for a color theme first.
+- **Triggers & gates**: `email_reply` sends formatted email. The agent's Markdown arrives with its headings, lists, tables and links, where it used to arrive as typed; a long URL can now sit behind a link's title. Mail programs that show plain text still get the Markdown.
+- **Pages**: every project has pages, with nothing to turn on: **Allow pages in this project** is gone from project settings, and so is the **Turn on** item of a template's setup checklist. An installation still needs a pages domain. Pages of projects that had the switch off are now **Disabled**; turn one back on in its settings.
+- **Reviews**: a review happens on the page itself, in Flow and on the page's own address: comment, ask, then **Finish review** sends your notes and verdict together. The **Reviews** section is gone; **Pages** has **Needs review** and **Reviewed** tabs, and old review links open the page. Notes you had not submitted before the upgrade are not carried over.
+- **Pages**: messages, answers, reviews and versions of a page are in one **Discussion**. A new version no longer replaces the page while you have notes you have not sent: it offers **Show version 3** or **Stay on 2**.
 - **Company settings**: a self-hosted installation has no worker limits: sessions start when they are asked for instead of four at a time per project. Company settings no longer show **Workers**, and project settings no longer show **Reserved workers**. `SESSION_PROJECT_CONCURRENCY_DEFAULT` still caps every project when an operator sets it.
 - `DEPLOYMENT_MODE` left unset now means `self_hosted` rather than `saas`. A hosted installation must set `DEPLOYMENT_MODE=saas`; one that sets `STRIPE_SECRET_KEY` without it refuses to boot.
 - Local setup: `make setup` no longer prints every SQL statement while it seeds the database, and it ends with where to sign in.
 - TRADEMARK.md no longer names the project's former codename.
 - `/api/v1` and the web app's other JSON requests answer an error with `code`, `message` and, when it carries data, `details`, instead of `error` or `errors`. "Errors" in the API reference lists the codes.
-- Sentry receives less from the Rails app and the Temporal worker: no Rails log lines, no values written into SQL statements, no query strings, and `[token]` in place of a path segment that works as a credential (sign-in, reset, invitation, share and chat account links, webhook addresses). For operators: Sentry Logs keep one entry per web request, so a search or alert built there on Rails log lines has to move to the application logs.
 - **Sessions & Runs**: the key a session's agent uses to reach Flow's own tools is no longer stored in the database. It is worked out when needed, and the stored copies are cleared on upgrade.
 - **Integrations**: the secret of a GitLab webhook that Flow registers on a repository is now stored encrypted, like the other integration credentials. Existing hooks keep working; the plaintext copy of their secrets stays for this release, so that a rolling upgrade loses no delivery, and the next release removes it.
+- Sentry receives less from the Rails app and the Temporal worker: no Rails log lines, no values written into SQL statements, no query strings, and `[token]` in place of a path segment that works as a credential (sign-in, reset, invitation, share and chat account links, webhook addresses). For operators: Sentry Logs keep one entry per web request, so a search or alert built there on Rails log lines has to move to the application logs.
+- **Wrappers**: a custom tool receives only the arguments its input schema declares, plus `repository_id` and `BRANCH`. In a command with a here-document, `$(…)` or backticks, a `{{placeholder}}` takes only a plain word: quote the parameter's variable there instead (`"$RANGE"`).
 
 ### Fixed
 
+- **Pages**: on a phone, a page with no chat and no review fills the screen, where the lower third used to stay empty. An iPhone no longer zooms in when you tap a field.
+- **Pages**: the **Review** tab on a page's screen no longer shows "(0)" while a review is open: the number counted responses, not reviews.
+- **Pages**: a page's own chat shows at once that a message waits for the agent and that the agent has finished. It used to keep saying "The agent is working…" for a while after the reply.
+- **Connectors**: the Playwright browser in agent images is Chromium 160 (from 151), which closes the Chrome use-after-free and origin-policy CVEs fixed in 159.0.8154.112. Self-hosted installs pick it up with the new agent images.
+- **Companies & projects**: when part of any page still fails to load after the automatic reload, the notice says so, stays open and has a **Reload** button. It used to say "Failed to load page" even when only the styles were missing, and closed after a few seconds with no way to retry.
+- **Pages**: a link on a page to another site opens in a new tab, after the visitor sees its address and confirms; a link to Flow opens at once. Such a link used to replace the page with a browser error.
 - **Docs**: the in-app **Runners** page describes the current **Add machine** dialog: a **Docker** tab with one `docker run` command and a **Linux service** tab with a one-line install.
 - **Templates**: a template that limits the tools of a server not on http (`stdio`, `sse`) is refused, with the server and its transport, as the step editor and the personal MCP server refuse such a limit. It used to install, and a limited `stdio` server was then left out of the step's sessions.
 - **Workflows**: a server that had a tool limit and has since moved off http (to `sse` or `stdio`) is left out of the step's sessions, and its row in the step or the workflow's base resources says agents don't get it, with **Remove limit**. An `sse` server used to keep its limit, on a transport where the limit cannot hold.
 - **Sessions & Runs**: when a Flow tool fails in a session (a board, chat or pull request tool, a wrapper), the agent's client now gets the call marked as an error. It used to arrive as a normal result that only began with `Error (exit N):`.
 - **Integrations**: a Jira, Azure DevOps, Bitbucket or GitLab that is throttling or not answering no longer holds a page for minutes. A web request now waits at most 5 seconds in all between retries of a provider call, and a GitLab 429 is not waited out on a page; **Test connection** and the **Repository** picker report the failure instead. The **Repository** picker says "… is rate limiting this connection" or "… did not answer" where it used to show an empty list; for GitHub and Azure DevOps it keeps the repositories it had read, and for Azure DevOps it stops at the first project that fails instead of trying every one. **Test connection** no longer marks an Azure DevOps connection as failed because Azure was throttling or not answering, and names a GitLab rate limit instead of blaming `GITLAB_ENDPOINT`. Connecting an Azure DevOps organization the company already uses says when Azure is throttling or not answering instead of offering no projects. Background work waits as before.
 - **Integrations**: a page that calls a code host or tracker now spends about 30 seconds in all on those calls, so a slow or silent GitHub, GitLab, Azure DevOps, Bitbucket, Jira or Linear cannot hold it for minutes; what is left after that fails as the provider not answering. The **Repository** picker says when GitHub is rate limiting or did not answer instead of showing an empty list, and **Source branch** of the add dialog says so for every code host instead of offering no branches. An agent's tool call, connecting, editing or testing a connection, and inspecting an Azure DevOps organization get 90 seconds in all for their provider calls, so a tool call ends before the agent's MCP client gives up on it. A token refresh is never cut short, so a Jira, GitLab or Linear connection does not lose its rotated refresh token.
+- **Sessions & Runs**: a session no longer fails to start when one connection to the Kubernetes API is lost on the way. Flow tries that call again, up to three times, and gives up on a connection after 5 seconds instead of 60.
+- **Tasks**: a board card that could not be drawn and showed only its number and title comes back as the full card once the task changes or the board refreshes. It used to stay that way until the page was reloaded.
+- **Sign-in & onboarding**: rate limits on sign-in and on Flow's other endpoints count a request however its address is written.
+- **Sign-in & onboarding**: a first sign-in creates an account only for an email address its provider proved, or one at a domain the Microsoft tenant owns.
+- **Sessions & Runs**: someone a session is shared with read-only can no longer open its terminal, IDE or upload on Kubernetes.
+- **Pages**: a page's content can no longer register a service worker.
+- **Agents**: Flow no longer stores the Claude Code or Antigravity tokens a session's container reports, and renews those logins itself. If a container refreshes a Claude Code login without going through Flow, that login has to be connected again.
+- **Triggers & gates**: an email whose DMARC check failed no longer counts as coming from an authenticated sender.
+- **Company members**: when a member is removed or leaves, a project open only to the company's owners goes to another owner. While the company has no other owner, it stays with the person who left, with its triggers off and its runs cancelled.
+- **Pages**: a page's live app no longer opens for a link or a connection from before its password changed or password access was switched off. Opened from Flow, it now lasts an hour, after which **Reload app** opens it again.
+- **Integrations**: a GitHub App connection covers only the repositories the person who linked it can reach on GitHub, where the deployment checks who connects an installation (`GITHUB_APP_VERIFY_INSTALLATION_OWNER`). Such a connection cannot use GitHub Projects; connections made before are unchanged.
+- **Triggers & gates**: an email that names an existing thread joins it only when its sender wrote in that thread or was written to in it.
+- **Reviews**: a page's review is closed from its chat only on a message a person typed after the review opened.
+- **Pages**: wrong page passwords are counted per IPv6 /64.
+- **Templates**: publishing a template that names another project's tool, MCP server or file no longer shows that resource's name.
+- **Company settings**: the notice after saving a project's workers no longer shows the real name of a project hidden from you.
+- **Sessions & Runs**: a session's terminal, IDE, file panel and read-only view can no longer register a service worker in the viewer's browser.
 
 ## [2.3.0] - 2026-12-19
 

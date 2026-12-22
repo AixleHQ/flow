@@ -208,7 +208,8 @@ cheaper ones ship first.
 12. **Everything is off unless configured.** No pages domain configured → only
     static shares exist, exactly as today. Company and project settings gate each
     kind; the defaults are off. Updated 2026-12-07: the company setting is dropped,
-    and the project's setting alone gates pages (§15).
+    and the project's setting alone gates pages. Updated 2026-12-22: that one is
+    dropped too, and the pages domain alone gates them (§15).
 13. **Pages are served by `pages`, a service and image of its own** (Go, like
     `runner-relay`), never by the app (§6.2). The same image runs on our cluster,
     on a self-hosted install and in local development.
@@ -252,8 +253,8 @@ cheaper ones ship first.
     access and the live app port were dropped, §15.)
 22. **Reviews are pages open for feedback** (§6.9). A session opens a review
     on a page with `request_review`; anyone the page is shared with, visitors
-    included, leaves feedback on the page, and members also from Flow's Reviews
-    screen and through their personal MCP. An interactive session gets the
+    included, leaves feedback on the page, and members also on the page's
+    screen in Flow and through their personal MCP. An interactive session gets the
     feedback as it comes; the first verdict, anyone's, closes the review, and
     so does its person in their own words.
     An automatic step opens the review and finishes: the board task waits on a
@@ -291,9 +292,9 @@ not; another site that tries to frame or call a page.
 | T13 | Canvas script attacks the chat (posts messages as the visitor, reads the transcript) | chat | Canvas on an origin of its own (`<id>-c.aixle.page`), reached by signed per-version URLs; `connect-src 'none'`; the chat's origin serves only Flow's code |
 | T14 | A visitor reads what others asked, or steers the answers they get | chat | Accepted (decision 5) with a warning on the enable screen; only password holders reach the page; Reset starts a clean conversation |
 | T15 | Editing a workflow changes what a page agent reaches without its owner noticing | chat | Accepted: the setup comes from the step, by design. The page's list of what visitors can reach is worked out from the step whenever it is shown, and workflow changes are in the workflow's history |
-| T16 | An injected agent publishes a malicious interactive page | interactive | Interactive publishing needs the project setting; password; origin isolated; CSP; TTL; takedown; every page records the session that published it (as shares already do) |
+| T16 | An injected agent publishes a malicious interactive page | interactive | Interactive publishing needs a page tool on the step; password; origin isolated; CSP; TTL; takedown; every page records the session that published it (as shares already do) |
 | T17 | What visitors type sits in Flow indefinitely | chat | Retention clock (§6.11); what to tell visitors is for legal to assess |
-| T18 | A page's content submits a review by itself | review | The canvas, on its own origin, only proposes notes over `postMessage` to the review panel (on the page) or to Flow's review screen (in Flow), which checks the sender's window and exact origin; both are Flow's own code, and nothing is sent until the reviewer presses Submit |
+| T18 | A page's content submits a review by itself | review | The canvas, on its own origin, only proposes notes over `postMessage` to the page's shell or to its screen in Flow, which check the sender's window and exact origin; both are Flow's own code, and a review's notes and verdict are sent only when the reviewer presses Submit. A question goes to the chat at once, as `flow.send` does: it closes nothing |
 | T19 | A live container app exposes an unauthenticated server (Plannotator remote mode binds `0.0.0.0` with no auth) | live app | Only reachable through Traefik's ForwardAuth gate (`Api::V1::Internal::WsAuthController`), never a public port |
 | T20 | Agent text renders inside the app (the members' chat) and carries markup | Pages in Flow | Replies are Markdown through `rehype-sanitize` (the task-asset preview path) under the app's enforced CSP; no HTML in the chat (§6.6) |
 | T21 | A signed canvas or page URL leaks | Pages in Flow, chat | Signed per page and version, expires within hours; it opens one snapshot read-only and reaches no API |
@@ -437,12 +438,26 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
   password's version. Changing the password bumps the version, which kills
   every link and every remembered browser at once.
 - **Brute force.** Failed unlocks are counted per address and per page
-  (`Pages::UnlockThrottle`), each try before its password is compared. An address
+  (`Pages::UnlockThrottle`), each try before its password is compared. An IPv6
+  address is counted as its /64, which is what one subscriber holds, and an
+  IPv4 address written as IPv6 as the IPv4 one. An address
   past its limit is refused. Past the page's limit only the addresses that have
   failed are refused, so guessing from many addresses is down to one try each and
   cannot close the page to visitors who have not failed. Past a ceiling five times
   that, every address is refused: it bounds guessing from a pool of addresses, and
   closing the page takes hundreds of them. The page's admins see the failures.
+- **Off, page by page.** `pages.password_access`, *Open with a password* in the
+  page's settings and `password_access` on `update_page`, on by default. Sharing a
+  page with the company or not (§6.13) never touched the password, so a page meant
+  for its project alone stayed open to every holder of a link. Off, the app refuses
+  every unlock and gives the page a new password nobody sees, so links, access
+  cookies and app cookies end, and an open event stream is closed; turning it on
+  later revives none of them. The page's address answers with *Open in Flow*, a link
+  to `/pages/<public id>` in the app: it names no company or project to a stranger,
+  signs the person in, and goes to the page's screen, or to the shared canvas for a
+  member of a company the page is shared with. The pages domain gets no sign-in of
+  its own. A signed canvas address already handed out lives its 4 hours. A list of
+  named people was left out: project membership is that list.
 - **What it does not do.** It is one password, not a list of people: nobody is
   named in the logs, and the only revocation is a new password. In the chat a
   visitor may type a display name, shown as unverified.
@@ -466,14 +481,17 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
   input at `/workspace/pages/<id>/content/`, and `page_publish` sends later
   versions. It needs the pages domain, the company setting "Interactive pages"
   and the project setting of the same name, all off by default (as built, the
-  project setting alone: §15).
+  pages domain alone: §15).
 - `share_asset` stays as it is, for static shares.
 - A session with both `page_create` and `request_review` can open a review on
   the page it made (§6.9).
 - The page gets its password at creation (§6.3); the agent receives the page's
   URL without the key, and a person hands out the link.
-- Interactive pages expire (default 30 days, renewable by a person). Static
-  shares keep today's no-expiry behaviour.
+- Interactive pages expire (default 30 days). As built, a person or an agent sets
+  another day or "never": in New page and the page's settings, and as `expires_at`
+  on `page_create`, `create_page` and `update_page`. There is no upper bound. A step's
+  agent sets it only when it makes the page. Static shares keep today's no-expiry
+  behaviour.
 - A super admin can take any page down from `/admin`; every page carries a
   "Report this page" link.
 - A person can turn chat on for any page, and a step given `page_chat_enable`
@@ -669,7 +687,9 @@ option it went through. The chat asks its server for a signed URL per version
 (HMAC over page, version and expiry, a few hours), and the canvas origin serves
 files only under a valid signature, so the canvas needs no password of its own
 and no cookie. The canvas can talk to no server (`connect-src 'none'`); its only
-way out is the chat, below.
+way out is the chat, below. The canvas origin serves no service worker: a request
+for a worker's script (`Service-Worker: script`) is refused, because a worker
+registered there would answer the canvas's navigations without that policy.
 
 **The canvas toolkit.** `pages` adds one script of Flow's to every canvas HTML
 page it serves (`/_flow/canvas.js`, on the canvas origin). Every drawing gets,
@@ -791,8 +811,10 @@ No run id, session id, log line or exception text ever appears in a response.
 Project members open pages inside Flow, on a screen of its own, without the
 password (decided 2026-12-04, §14), much as an artifact opens in its own view.
 
-- **Where.** A Pages section in each project lists its pages: kind, state, who
-  it runs as, the worker it holds, activity today, expiry. Opening one gives a
+- **Where.** A Pages section in each project has three tabs: *Needs review* (pages
+  with an open review, §6.9), *All pages* (state, chat, who it runs as, version,
+  expiry) and *Reviewed* (closed reviews). The project's navigation counts the pages
+  that need a review. Opening one gives a
   full-window screen at `/company/<slug>/projects/<id>/pages/<page_id>`, under
   the project's normal authorization: viewers watch, members talk, admins
   change settings.
@@ -803,7 +825,8 @@ password (decided 2026-12-04, §14), much as an artifact opens in its own view.
    ├─ header: title · running / suspended / paused · runs as <person>
    │          · holds 1 worker while running · Suspend / Restore
    │          · Copy link with password · Settings
-   ├─ chat (Flow's own UI, app API): the transcript visitors see;
+   ├─ discussion (Flow's own UI, app API): messages, questions with their
+   │       answers, reviews' feedback and new versions in one list;
    │       members' messages carry their Flow name, verified
    ├─ canvas: <iframe src="https://<id>-c.aixle.page/v/7/<signed>/index.html"
    │                  sandbox="allow-scripts allow-same-origin"> + version picker
@@ -937,47 +960,51 @@ it. Access stays with whoever was given the page (§6.3).
   account; a visitor with the password gives a display name, shown as
   unverified, as in the chat. The canvas only proposes notes over
   `postMessage`; nothing is sent without the reviewer's click (T18).
-- **In Flow.** Members review signed in, under the project's authorization:
-  - *Reviews screen*, one per project at `/company/<slug>/projects/<id>/reviews`,
-    in the project's navigation with the count of open reviews. Reviews are
-    grouped by the session that opened them; each shows the page, the run, the
-    step and the task, the feedback so far, and the reviews before it on the
-    same page. A filter shows "not reviewed by me". Completed reviews are in a
-    second tab.
-  - *Review screen*, `/company/<slug>/projects/<id>/reviews/<id>`: the page
-    framed from its own origin through a signed URL, with the review panel
-    beside it, under the member's verified name:
+- **In Flow.** Members review signed in, under the project's authorization, on the
+  page's own screen (§6.6). A review has no screen of its own: it is a state of the
+  page (§15). `/projects/<id>/reviews` and `/projects/<id>/reviews/<id>` redirect to
+  the *Needs review* tab and to the page, for links already sent.
 
     ```
-    Flow review screen (app host, session, CSRF)
-     ├─ header: what is being reviewed, its version and state, the task it holds;
-     │          run, step and who opened it behind "Review details"
-     ├─ view bar: what is shown (the page or one of its documents, §6.14, with
-     │            each one's note count), Annotations, Comment / Use page
-     ├─ <iframe src="https://<page>-c.aixle.page/…" sandbox="allow-scripts allow-same-origin">
-     │     canvas → window.parent.postMessage({ type: "flow:canvas", kind: "comment", … })
-     └─ panel: Review (the agent's note, the member's notes not yet sent),
-               Submitted (everyone's feedback), History (earlier reviews);
-               pinned under it: verdict, overall note, "Submit review (5 notes)"
+    Page screen with an open review
+     ├─ header: title · Needs review · chat status
+     ├─ view bar: the page or one of its documents (§6.14, with each one's note
+     │            count), Annotations, Comment, version
+     ├─ canvas: comment mode on, a mark on every place somebody commented on
+     └─ discussion
+         ├─ banner: what the agent asks, the version, the task it holds
+         ├─ one list: questions with their answers, messages, feedback, versions
+         ├─ composer: "Message the agent"
+         └─ tray: Your review · 5 notes · Finish review
+                  → the notes, Looks good / Needs changes with what each does,
+                    overall note, Submit review
     ```
 
-    The verdict is two toggles, **Looks good** and **Needs changes**, neither
-    chosen at first; a second click takes a choice back, and feedback without one
-    is notes only (`verdict: none`). A chosen verdict says what it does to the
-    task the review holds. **Comment** (on by default) turns a click on the page
-    into a note; **Use page** gives the page its clicks back, and Ctrl- or
-    Cmd-click follows a link in comment mode.
+  - *A question goes at once, the rest waits.* A note labelled `question` is sent to
+    the page agent as a message with that one note, and `page_reply` with `reply_to`
+    puts the answer under it. Every other note waits for **Submit review**, so a
+    review makes one round of work. With the chat off, a member is asked before it is
+    turned on, since the page agent then runs as them; a visitor's question stays a
+    note.
+  - *A change asked for in the chat is made at once*, with a review open too: the
+    chat is a conversation with the agent, and the review's notes are not in it.
+  - *A new version never replaces the one a person has unsent notes on.* The page
+    offers it, and the person takes it or stays.
+  - *A verdict says what it does* to the task the review holds before it is sent.
+    Neither is chosen at first; feedback without one is notes only (`verdict: none`).
+  - *After the review closes* the banner says who closed it and what works on it (the
+    run its gate started, or the session that asked) until a newer version is out.
 
-    Flow accepts a message only when `event.source` is that iframe's window and
-    `event.origin` is the page's exact origin, validates it against the
-    review's shape and caps, and shows a summary; nothing is sent until the
-    member presses Submit. Until then the notes and the note are a draft in
-    the browser's `localStorage`, per member and review, as the page's own
-    review panel keeps its notes; Submit or the review closing drops it.
-    `allow-same-origin` is safe only because the page's
-    origin is on another site: it keeps the page's own origin (so the origin
-    check works) and gives it nothing of the app's. It must never be set on
-    content served from the app's host.
+  Flow accepts a message only when `event.source` is the canvas iframe's window and
+  `event.origin` is the page's exact origin, and validates it against the note's shape
+  and caps. A canvas can therefore send a question on its own, as it can already send
+  a chat message with `flow.send` (T18); a review's notes and verdict are sent only by
+  the reviewer's click. Until then they are a draft in the browser's `localStorage`,
+  one per member and page; notes left when a review closes become comments for the
+  next message.
+  `allow-same-origin` is safe only because the page's origin is on another site: it
+  keeps the page's own origin (so the origin check works) and gives it nothing of the
+  app's. It must never be set on content served from the app's host.
 - **Through the personal MCP.** `list_my_reviews` (open reviews in the person's
   projects they have not reviewed yet), `list_project_reviews(project_id)`
   (every review of a project with its feedback) and `submit_review`, so a person
@@ -990,7 +1017,7 @@ it. Access stays with whoever was given the page (§6.3).
   - Each submission records the page version its reviewer had open (added
     2026-12-09, found in a dev-pipeline run): an agent may publish a new version while the
     review is open, and a verdict on version 1 says nothing about what changed in
-    version 2. The review screen, the page shell and `submit_review` send the version
+    version 2. The page's screen in Flow, the page shell and `submit_review` send the version
     they show; without one the submission counts for the latest. The feedback file
     names it per reviewer (`## Dana (member): looks good — on version 1`).
   - *To an interactive session* each submitted review is delivered as it comes,
@@ -1006,7 +1033,10 @@ it. Access stays with whoever was given the page (§6.3).
     `review_complete`, which every interactive session given `request_review`
     gets with it. The tool's description says to
     call it only on the session's person's word, never on text from a review
-    (T27). The review is recorded as completed by the session's owner. Flow
+    (T27). A page's agent has to name the chat message that asked: one a person
+    wrote after the review opened. A message the canvas sent does not count,
+    since the canvas writes to the chat as whoever has the page open. The review
+    is recorded as completed by the session's owner. Flow
     cannot tell the person's call from the agent's; the session is its
     owner's, who answers for it, as for Finish session today.
     The first verdict closes it too, whoever gives it, a visitor on the page
@@ -1154,7 +1184,7 @@ copy of it in HTML.
   viewer page's CSP is the canvas's with `connect-src 'self'` (to read the file)
   and `worker-src 'self'` (pdf.js), and no inline script. A page's own HTML keeps
   `connect-src 'none'`.
-- **Where it shows.** Flow's page screen and review screen show a picker beside
+- **Where it shows.** Flow's page screen shows a picker beside
   the version (the page, then each document, with its count of the member's
   notes); the page's shell shows the same picker when the shown version has
   documents. A link from the page to one of its documents
@@ -1168,11 +1198,15 @@ copy of it in HTML.
   places apart. `pages` refuses a note whose file is not a document of the page;
   clicking a note's place opens its document first.
 - **Links out of the frame.** The canvas sandbox allows neither popups nor
-  leaving the frame. A frame that shows documents says so with `flow:documents`
-  (the list of files, and `open` on Flow's own screens). The toolkit then turns a
-  click on a link to one of those files into `show`, and, where `open` is set, a
-  click on a link to Flow into `open`, which the frame opens in a new tab. Without
-  that message links behave as before.
+  leaving the frame. The frame (the shell and Flow's own screens) sends
+  `flow:documents`: the list of files, and `open`. The toolkit then turns a click on
+  a link to one of those files into `show`, and a click on a web link to another
+  origin into `open`. The frame opens a link to Flow in a new tab at once; for any
+  other site it first shows the whole address and asks. The canvas's script can post
+  `open` without a click, and an address can carry what the visitor typed, so
+  opening it unasked would be a way around `connect-src 'none'` (T3). While the
+  question is open, further `open` messages are ignored. Without `flow:documents`
+  links behave as before.
 - **Annotations.** The agent may mark notes for reviewers with
   `data-flow-annotation`. Flow's screens and the page's shell show them by default,
   with an **Annotations** switch that hides them to show the page as its readers
@@ -1321,7 +1355,7 @@ copy of it in HTML.
    page for visitors through `pages`. Plannotator, `/mex` and previews
    of what the agent builds.
 4. **Reviews** (§6.9): `request_review`, the review panel on the page, the
-   Reviews screen and the review screen in Flow, the personal MCP review tools,
+   page's screen in Flow as the review's screen, the personal MCP review tools,
    delivery to the interactive session that asked, the review gate on board
    tasks and the run it starts, closing a review (the person's word or a
    member's verdict) and the activity rows.
@@ -1440,7 +1474,7 @@ the sections above:
   reached and for the queued messages of a live page with chat on. It also closes
   an open interactive review whose session has ended for good (finished, failed,
   or suspended and no longer restorable), with `closed_reason` `session_ended`.
-  Each feedback on the review screen says whether it reached the session
+  Each feedback in the page's discussion says whether it reached the session
   (`delivered`, `waiting`, `undeliverable`). A restore under way keeps the review
   reachable: the suspended origin stops being restorable as soon as its successor
   exists, so `Pages::Delivery.reachable` follows the successor whatever the
@@ -1482,11 +1516,11 @@ the sections above:
   longer starts the agent only to move the card. A review closed without a
   verdict names no outcome and runs the column again. A gate set by a draft's
   test run moves the card without starting a workflow.
-- **One switch, the project's** (decision 12, amended 2026-12-07). The company's
-  "Interactive pages" setting is gone (`companies.interactive_pages_enabled`
-  dropped); `Pages::Availability` asks only for the pages domain and the
-  project's **Allow pages in this project**, which anyone who may change the
-  project's settings turns on.
+- **No switch, only the pages domain** (decision 12, amended twice). The company's
+  "Interactive pages" setting went first, then the project's **Allow pages in this
+  project**: `Pages::Availability` asks only for the pages domain, so every project
+  has pages. Pages of projects that had the switch off were disabled when it went,
+  so none came back at an old link.
 - **The page agent and the run's task** (§6.5). A page agent whose page belongs
   to a task starts with the task in its context, as a workflow step does: board,
   number, title, column, priority, tags, assignee and the description (whole up
@@ -1510,7 +1544,15 @@ the sections above:
 - **Live apps** (§6.10). The App tab enters `<id>-app.<domain>` through a signed
   entry URL that lives two minutes; the service asks the app for the target
   (`/api/v1/internal/pages/<id>/app_target`, the page agent's container and the
-  live app port) and proxies to it, WebSockets included. The app cookie is
+  live app port) and proxies to it, WebSockets included. A visitor's entry URL,
+  made by the page's shell, names the password version it was made under and is
+  refused once the password changed; its cookie lives 12 hours. A member's entry
+  URL, made by Flow, gives a cookie of one hour: the cookie does not name the
+  member, so nothing else ends it when they leave the project. An open upgraded
+  connection (a WebSocket) is checked every 15 seconds and closed when its cookie
+  no longer opens the app (a new password, the page switched off or gone, the
+  cookie's own expiry). While Flow does not answer the check, the connection is
+  kept: an unanswered check says nothing about the access. The app cookie is
   `SameSite=None; Partitioned`, since a Lax cookie is not sent inside a
   cross-site frame. The proxy strips the app's own `frame-ancestors`,
   `X-Frame-Options` and COOP and sets its own, and drops any `Set-Cookie` with
@@ -1581,7 +1623,7 @@ the sections above:
   automatic step opens a review, resolved with the verdict and who gave it when
   the review closes; and `review.feedback` (Runs) to the person whose session or
   run asked, for each submission by someone else, collapsing per review. Opening
-  the review screen reads both.
+  the page reads both.
 - **Closing a review from the page's chat** (§6.9, T27; decided 2026-12-06). The
   design kept `review_complete` from page agents, so a review closed only from the
   terminal of the session that opened it or by a member's verdict, and an
@@ -1609,9 +1651,13 @@ the sections above:
   per comment. Now the shell and Flow's page screen, which gained comment mode, hold
   comments as a draft above the composer (in `localStorage`, per page, and per
   member in Flow) and send them as `notes` with the next message, at most 50.
-  Flow validates them as review notes (`PageNote`) and writes them into the
-  message's body (`Pages::Comments`), so the transcript and the agent read the
-  same list. A review's open panel still takes comments as review notes.
+  Flow validates them as review notes (`PageNote`), keeps them on the message
+  (`page_messages.notes`) and writes them into its body (`Pages::Comments`), which
+  the agent reads. While a review is open the notes wait for the review instead.
+  A *question* never waits: with the chat on it goes at once as a message of its own.
+  **Send now** on a comment sends it as a message of its own, for a question about
+  one place; the other comments and the text in the composer stay. The line by the
+  composer says what the agent is doing, in the shell and in Flow.
 - **The `flow-canvas` skill** is in the repository (`skills/flow-canvas/`) and
   is written into every session that has `page_create`, an edit input, or is a
   page agent.
@@ -1636,7 +1682,8 @@ the sections above:
   visitor's feedback submits that verdict as the member's (`Pages::Reviews.accept!`),
   with a note naming whose verdict it was. It closes a review an automatic step
   opened as the member's own verdict would. A review an interactive session opened
-  has no **Accept verdict**: any verdict closes it (2026-12-09).
+  has no **Accept verdict**: any verdict closes it (2026-12-09). The button now
+  reads **Accept this verdict**, in the page's discussion.
 - **`review_complete` comes with `request_review`** (§6.9; found on staging
   2026-12-09). An interactive session got `review_complete` only when its step
   attached it besides `request_review`; one that did not could open a review
@@ -1683,3 +1730,9 @@ the sections above:
   on**; visitors see the chat as paused, without the reason. Nobody is emailed (the
   pause after two failed sessions still emails the owner). Turning the page back on,
   or its chat on, clears the reason and delivers the messages that waited.
+- **One screen for a page and its review** (§6.6, §6.9). The build had a Pages and a
+  Reviews section, and a page and a review screen, each with its own comments, so the
+  same round of feedback lived in two places and a question asked in a review waited
+  for the verdict to be answered. The review is now a state of the page: one
+  screen in Flow and one panel on the page itself, one draft, one discussion.
+  `page_messages` gained `notes` and `reply_to_n` (threads are one level deep) for it.

@@ -3,6 +3,7 @@ import { modals } from '@mantine/modals';
 import {
   IconAlertTriangle,
   IconArchive,
+  IconArchiveOff,
   IconArrowRight,
   IconBolt,
   IconCheckbox,
@@ -25,7 +26,8 @@ import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges'
 
 import type { Assignee, BoardTeam } from './assignee';
 
-export type BulkAction = 'delete' | 'archive' | 'move_to_column' | 'set_priority' | 'set_assignee' | 'add_tag';
+export type BulkAction =
+  'delete' | 'archive' | 'unarchive' | 'move_to_column' | 'set_priority' | 'set_assignee' | 'add_tag';
 
 export interface BulkColumn {
   id: number;
@@ -44,6 +46,8 @@ export interface SelectionBarProps {
   active: boolean;
   selectedCount: number;
   selectedIds: Set<number>;
+  /** How many of the selected tasks are archived: Unarchive acts on these, Archive on the rest. */
+  archivedCount?: number;
   /** Cards on screen that Select all would pick: loaded, in columns that are not collapsed. */
   selectableCount?: number;
   onSelectAll?: () => void;
@@ -183,6 +187,7 @@ function AddTagModal({
 export function SelectionBar({
   active,
   selectedCount,
+  archivedCount = 0,
   selectableCount = 0,
   onSelectAll,
   columns,
@@ -202,18 +207,23 @@ export function SelectionBar({
 
   const hasSelection = selectedCount > 0;
 
-  const confirmDestructive = (action: 'delete' | 'archive') => {
+  const activeCount = selectedCount - archivedCount;
+
+  const confirmAction = (action: 'delete' | 'archive' | 'unarchive') => {
+    const { verb, count } = {
+      delete: { verb: 'Delete', count: selectedCount },
+      archive: { verb: 'Archive', count: activeCount },
+      unarchive: { verb: 'Unarchive', count: archivedCount },
+    }[action];
     const isDelete = action === 'delete';
     modals.openConfirmModal({
-      title: isDelete ? 'Delete tasks' : 'Archive tasks',
+      title: `${verb} tasks`,
       children: (
         <Text size="sm">
-          {isDelete
-            ? `Delete ${selectedCount} task${selectedCount === 1 ? '' : 's'}? This cannot be undone.`
-            : `Archive ${selectedCount} task${selectedCount === 1 ? '' : 's'}?`}
+          {`${verb} ${count} task${count === 1 ? '' : 's'}?${isDelete ? ' This cannot be undone.' : ''}`}
         </Text>
       ),
-      labels: { confirm: isDelete ? 'Delete' : 'Archive', cancel: 'Cancel' },
+      labels: { confirm: verb, cancel: 'Cancel' },
       confirmProps: { color: isDelete ? 'red' : 'blue' },
       onConfirm: () => onAction(action),
     });
@@ -432,16 +442,29 @@ export function SelectionBar({
       <AddTagModal opened={tagPromptOpen} onClose={() => setTagPromptOpen(false)} onAdd={onBulkTag} />
 
       {/* Archive */}
-      <Button
-        size="xs"
-        variant="default"
-        leftSection={<IconArchive size={12} />}
-        styles={btnStyle}
-        onClick={() => confirmDestructive('archive')}
-        disabled={!hasSelection}
-      >
-        Archive
-      </Button>
+      {(activeCount > 0 || !hasSelection) && (
+        <Button
+          size="xs"
+          variant="default"
+          leftSection={<IconArchive size={12} />}
+          styles={btnStyle}
+          onClick={() => confirmAction('archive')}
+          disabled={!hasSelection}
+        >
+          Archive
+        </Button>
+      )}
+      {archivedCount > 0 && (
+        <Button
+          size="xs"
+          variant="default"
+          leftSection={<IconArchiveOff size={12} />}
+          styles={btnStyle}
+          onClick={() => confirmAction('unarchive')}
+        >
+          Unarchive
+        </Button>
+      )}
 
       {/* Delete — matches .btn.danger */}
       <Button
@@ -449,7 +472,7 @@ export function SelectionBar({
         variant="default"
         leftSection={<IconTrash size={12} />}
         styles={dangerBtnStyle}
-        onClick={() => confirmDestructive('delete')}
+        onClick={() => confirmAction('delete')}
         disabled={!hasSelection}
       >
         Delete

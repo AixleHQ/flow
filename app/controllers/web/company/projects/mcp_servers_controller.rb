@@ -2,16 +2,9 @@
 
 class Web::Company::Projects::MCPServersController < Web::Company::Projects::ApplicationController
   def index
-    # includes(oauth_credentials: :oauth_client): MCPServerResource#oauth_status
-    # reads the loaded association in memory — and asks each credential whether it
-    # is refreshable, which touches its oauth_client — so the status column is not
-    # an N+1 across the list. :manual_oauth_client for the same reason — the form
-    # needs to know whether one is configured, on every row.
-    servers = MCPServer.visible_for_project(current_project)
-                       .includes({ oauth_credentials: :oauth_client }, :manual_oauth_client)
-                       .order(kind: :asc, created_at: :desc)
+    servers = preload_resource_associations(MCPServer.visible_for_project(current_project).order(kind: :asc, created_at: :desc))
     config_items = ConfigItem.visible_for_project(current_project).pluck(:name)
-    archived = MCPServer.for_project(current_project).archived.order(archived_at: :desc)
+    archived = preload_resource_associations(MCPServer.for_project(current_project).archived.order(archived_at: :desc))
 
     render inertia: "Projects/McpServers/McpServersPage", props: {
       archived_servers: archived.map { |s| MCPServerResource.new(s, params: { user: current_user }).to_h },
@@ -95,6 +88,19 @@ class Web::Company::Projects::MCPServersController < Web::Company::Projects::App
   end
 
   private
+
+  # What MCPServerResource reads, loaded only for the rows that read it (a preload no
+  # row reads fails Bullet): every row asks for the manual client, an OAuth row reads
+  # its credentials and asks each whether it is refreshable (its oauth_client), and a
+  # shared OAuth row looks for the credential its scope owns.
+  def preload_resource_associations(servers)
+    servers = servers.to_a
+    oauth = servers.select(&:auth_type_oauth?)
+    ActiveRecord::Associations::Preloader.new(records: servers, associations: :manual_oauth_client).call
+    ActiveRecord::Associations::Preloader.new(records: oauth, associations: { oauth_credentials: :oauth_client }).call
+    ActiveRecord::Associations::Preloader.new(records: oauth.select(&:credential_scope_shared?), associations: :scope).call
+    servers
+  end
 
   # Comfortably above the curated seed (32 entries) so the default view is never
   # a truncated version of it, and roomy enough that a search rarely hides a

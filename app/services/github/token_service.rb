@@ -58,11 +58,30 @@ module Github
     #   IGNORED in PAT mode — a personal access token carries its owner's whole
     #   account and cannot be narrowed per call. Callers pass it for the App
     #   case and do not have to branch.
+    #
+    # A connection linked by someone who reaches only part of the installation
+    # keeps that part as its scope (Github::IntegrationService#create): it gets
+    # no token for a repository outside it, and its "all repositories" token
+    # covers the scope and nothing else.
     def generate_installation_token(repositories: [])
       return personal_access_token if pat_mode?
 
-      key = "#{installation_id}:#{repositories.map(&:to_s).sort.join(',')}"
-      TOKENS.read(key) || mint_installation_token(key, repositories)
+      names = repositories.map(&:to_s)
+      scope = integration.github_repository_scope
+      return scoped_token(scope, names) if scope
+
+      key = "#{installation_id}:#{names.sort.join(',')}"
+      TOKENS.read(key) || mint_installation_token(key, repositories: names)
+    end
+
+    # How many repositories the installation covers, whatever the connection's scope.
+    def installation_repository_count
+      token = TOKENS.read("#{installation_id}:") || mint_installation_token("#{installation_id}:")
+      Octokit::Client.new(access_token: token).get("installation/repositories", per_page: 1)[:total_count].to_i
+    rescue Octokit::ServerError, *UNANSWERED => e
+      raise UnavailableError, "GitHub did not answer: #{e.message}"
+    rescue Octokit::Error => e
+      raise AuthenticationError, "Failed to count the installation's repositories: #{e.message}"
     end
 
     def verify_installation
@@ -119,9 +138,32 @@ module Github
 
     private
 
-    def mint_installation_token(key, repositories)
+    # Narrowing a token to repositories leaves the organization's own permissions on it
+    # (organization projects, members), so a scoped connection's tokens drop those too.
+    def scoped_token(scope, names)
+      outside = names.reject { |name| scope.any? { |entry| entry["name"].to_s.casecmp?(name) } }
+      if outside.any?
+        raise AuthenticationError, "This GitHub connection does not cover #{outside.to_sentence}: " \
+                                   "it was linked by someone who cannot reach it on GitHub"
+      end
+
+      narrowed = names.any? ? { repositories: names.sort } : { repository_ids: scope.pluck("id").sort }
+      permissions = repository_permissions
+      narrowed[:permissions] = permissions if permissions
+      key = "#{installation_id}:scope:#{Digest::SHA256.hexdigest(narrowed.to_json)[0, 16]}"
+      TOKENS.read(key) || mint_installation_token(key, **narrowed)
+    end
+
+    def repository_permissions
+      granted = integration.settings.to_h["app_permissions"].to_h
+      return nil if granted.empty?
+
+      granted.reject { |name, _| name.to_s.start_with?("organization_") || %w[members team_discussions].include?(name.to_s) }
+    end
+
+    def mint_installation_token(key, **narrowed_to)
       client = Octokit::Client.new(bearer_token: generate_jwt)
-      options = repositories.present? ? { repositories: repositories } : {}
+      options = narrowed_to.select { |_, value| value.present? }
       token = client.create_app_installation_access_token(installation_id, options)
       expires_at = token.expires_at.presence && (Time.zone.parse(token.expires_at.to_s) - TOKEN_MARGIN)
       TOKENS.write(key, token.token, expires_at: expires_at) if expires_at&.future?

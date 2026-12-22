@@ -115,6 +115,25 @@ func TestCanvasStopsWhenThePageIsGone(t *testing.T) {
 	}
 }
 
+func TestCanvasServesNoServiceWorker(t *testing.T) {
+	h := newHarness(t)
+	h.file(1, "sw.js", "self.addEventListener('fetch', () => {})")
+	base := h.signedCanvas(1)
+
+	if rec := h.do(req{url: base + "/sw.js"}); rec.Code != http.StatusOK {
+		t.Fatalf("the file as a script: %d", rec.Code)
+	}
+	for _, url := range []string{base + "/sw.js", canvasURL + "/_flow/canvas.js"} {
+		rec := h.do(req{url: url, headers: map[string]string{"Service-Worker": "script"}})
+		if rec.Code != http.StatusForbidden {
+			t.Errorf("%s as a service worker: %d", url, rec.Code)
+		}
+		if rec.Header().Get("Content-Security-Policy") == "" {
+			t.Errorf("%s: the refusal carries no policy", url)
+		}
+	}
+}
+
 func TestTheCanvasToolkit(t *testing.T) {
 	h := newHarness(t)
 	rec := h.do(req{url: canvasURL + "/_flow/canvas.js"})
@@ -125,7 +144,7 @@ func TestTheCanvasToolkit(t *testing.T) {
 	if !strings.Contains(body, `const ALLOWED_ORIGINS = ["https://abcdefghij.aixle.page","https://flow.aixle.com"];`) {
 		t.Fatal("the allowed origins are not written in")
 	}
-	for _, want := range []string{"flow:canvas", "flow:comment-mode", "flow:highlight", "attachShadow", "postMessage"} {
+	for _, want := range []string{"flow:canvas", "flow:comment-mode", "flow:marks", "flow:highlight", "attachShadow", "postMessage"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the toolkit has no %s", want)
 		}

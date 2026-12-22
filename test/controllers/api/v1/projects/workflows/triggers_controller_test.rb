@@ -488,6 +488,25 @@ module Api
             assert_match(/\A[a-z2-7]{16}@/, json.dig("email_inbox", "address"))
           end
 
+          test "an email trigger's address takes a name on create and on change, and keeps it when none is given" do
+            post :create, params: { project_id: @project.id, workflow_id: @workflow.id,
+                                    trigger: { kind: "email", email: { address_name: "deck-review" } } }, as: :json
+            assert_response :created
+            assert_match(/\Adeck-review-[a-z2-7]{10}@/, json.dig("email_inbox", "address"))
+            assert_equal "deck-review", json.dig("email_inbox", "address_name")
+            member = { project_id: @project.id, workflow_id: @workflow.id, id: json["id"] }
+
+            post :rotate_email_address, params: member, as: :json
+            assert_match(/\Adeck-review-[a-z2-7]{10}@/, json.dig("email_inbox", "address"))
+            post :rotate_email_address, params: member.merge(address_name: "deals"), as: :json
+            kept = json.dig("email_inbox", "address")
+            assert_match(/\Adeals-[a-z2-7]{10}@/, kept)
+
+            post :rotate_email_address, params: member.merge(address_name: "not a name"), as: :json
+            assert_response :unprocessable_content
+            assert_equal kept, EmailInbox.sole.address
+          end
+
           test "paused replies resume, and recent emails list what reached the address newest first" do
             inbox = create(:email_inbox, project: @project, replies_paused_at: Time.current, replies_paused_reason: "bounces")
             binding = create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user,

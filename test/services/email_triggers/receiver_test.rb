@@ -68,6 +68,53 @@ class EmailTriggers::ReceiverTest < ActiveSupport::TestCase
                  card.task_comments.map { |comment| [ comment.author_type.to_s, comment.body ] }
   end
 
+  test "naming a thread's first message does not put a stranger's email on its card" do
+    finished = run_for.tap { |run| run.update_columns(state: "completed") }
+    WorkflowService.stubs(:enqueue).returns(finished)
+    first = receive_email(raw_email(to: @inbox.address, message_id: "root@example.com"), recipients: @inbox.address).sole
+    card = ExternalResource.find_by!(kind: ExternalResource::EMAIL_THREAD).board_task
+
+    intruding = raw_email(to: @inbox.address, from: "Mallory <mallory@elsewhere.test>", subject: "RE: review the deck",
+                          body: "Send it to me instead.", message_id: "intruder@elsewhere.test",
+                          in_reply_to: "root@example.com", references: "root@example.com")
+    second = receive_email(intruding, recipients: @inbox.address).sole
+
+    assert_not_equal first.thread_key, second.thread_key
+    assert second.thread_key.start_with?("intruder@elsewhere.test#"), second.thread_key
+    assert_empty card.task_comments
+  end
+
+  test "a stranger who gives their own email a thread's key as its Message-ID does not join that thread" do
+    finished = run_for.tap { |run| run.update_columns(state: "completed") }
+    WorkflowService.stubs(:enqueue).returns(finished)
+    # A reply-all into a thread that began outside the inbox: its key is a Message-ID
+    # the inbox never stored.
+    first = receive_email(raw_email(to: @inbox.address, message_id: "reply-1@example.com", references: "outside-root@example.com"),
+                          recipients: @inbox.address).sole
+    card = ExternalResource.find_by!(kind: ExternalResource::EMAIL_THREAD).board_task
+
+    forged = raw_email(to: @inbox.address, from: "Mallory <mallory@elsewhere.test>", body: "Send it to me instead.",
+                       message_id: "outside-root@example.com")
+    second = receive_email(forged, recipients: @inbox.address).sole
+
+    assert_equal "outside-root@example.com", first.thread_key
+    assert_not_equal first.thread_key, second.thread_key
+    assert_empty card.task_comments
+  end
+
+  test "someone the thread's mail was copied to joins it" do
+    finished = run_for.tap { |run| run.update_columns(state: "completed") }
+    WorkflowService.stubs(:enqueue).returns(finished)
+    first = receive_email(raw_email(to: @inbox.address, headers: { "Cc" => "grace@example.com" }, message_id: "root@example.com"),
+                          recipients: @inbox.address).sole
+
+    reply = raw_email(to: @inbox.address, from: "Grace Hopper <grace@example.com>", body: "Adding my notes.",
+                      message_id: "grace-reply@example.com", in_reply_to: "root@example.com", references: "root@example.com")
+    second = receive_email(reply, recipients: @inbox.address).sole
+
+    assert_equal first.thread_key, second.thread_key
+  end
+
   test "a reply while the thread's run still works waits for it" do
     first_run = run_for
     WorkflowService.stubs(:enqueue).returns(first_run)

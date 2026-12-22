@@ -23,6 +23,19 @@ module Http
       Current.provider_deadline = now + seconds
     end
 
+    # How long the cleanup of a removed connection may take (#for_cleanup).
+    CLEANUP_LIMIT = 600.0
+
+    # Gives the block its own, long limit in place of the request's. For deleting what a
+    # removed connection left at its provider: Flow keeps no credential to try again with,
+    # so a call dropped for lack of time would leave a webhook or a live token for good.
+    # A job has no deadline and gets none here.
+    def for_cleanup(&)
+      return yield if Current.provider_deadline.nil?
+
+      Current.set(provider_deadline: now + CLEANUP_LIMIT, &)
+    end
+
     # Seconds left, or nil when nothing limits the current work.
     def left
       deadline = Current.provider_deadline

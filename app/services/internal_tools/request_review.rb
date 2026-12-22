@@ -10,15 +10,15 @@ module InternalTools
     tool do
       display_name "Request Review"
       description "Open a review of a page you can edit: anyone the page is shared with can mark places on it, " \
-                  "give a verdict and leave notes. Returns the page's address and the review's screen in Flow " \
+                  "give a verdict and leave notes. Returns the page's address and its screen in Flow " \
                   "(review_url), for a member to open. You do not wait: in an interactive " \
                   "session feedback arrives as files under /workspace/pages/<id>/reviews/ with a prompt, and the " \
                   "first verdict, anyone's, closes the review; in an automatic step the board task waits until a " \
                   "project member closes the review, and the next run finds the feedback beside the page. A page " \
                   "has at most one open review."
       tags :pages
-      availability ->(ctx) { ctx.project.present? && Pages::Availability.enabled_for?(ctx.project) }
-      unavailable_message "Interactive pages are off for this project."
+      availability ->(ctx) { ctx.project.present? && Pages::Urls.enabled? }
+      unavailable_message Pages::Availability::REFUSAL
       param :page_id, type: :string, required: true, description: PAGE_ID_PARAM
       param :note, type: :string, description: "What reviewers should look at."
       param :on_pass, type: :string, description: "#{Gates::Route::PARAMS[:on_pass]} Automatic steps only: the " \

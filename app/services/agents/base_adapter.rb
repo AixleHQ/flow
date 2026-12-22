@@ -348,10 +348,16 @@ module Agents
     # Emitting the var explicitly in the MCP config makes the baked browser reachable
     # under every agent CLI (task #340). Unrelated MCP servers ignore it.
     #
-    # Keep the value in sync with ENV PLAYWRIGHT_BROWSERS_PATH in docker/base/Dockerfile.
+    # PLAYWRIGHT_MCP_SANDBOX is here for the same reason: Chrome's sandbox cannot
+    # start inside the agent container, and an MCP that misses the var turns it on.
+    #
+    # Keep the values in sync with the ENV lines in docker/base/Dockerfile.
     # The Rails app runs on the host, not inside the agent container, so the path
     # cannot be read from the process environment here — it must be a constant.
-    MCP_STDIO_BASE_ENV = { "PLAYWRIGHT_BROWSERS_PATH" => "/opt/playwright-browsers" }.freeze
+    MCP_STDIO_BASE_ENV = {
+      "PLAYWRIGHT_BROWSERS_PATH" => "/opt/playwright-browsers",
+      "PLAYWRIGHT_MCP_SANDBOX" => "false"
+    }.freeze
 
     # Environment for a STDIO MCP server config entry: the baseline vars every MCP
     # subprocess needs, overlaid with the server's own configured env (the server's
@@ -376,7 +382,7 @@ module Agents
     # docker/base/Dockerfile. The Rails app runs on the host, not inside the agent
     # container, so the version cannot be read from the image here — it is a constant.
     PLAYWRIGHT_MCP_PACKAGE = "@playwright/mcp"
-    PLAYWRIGHT_MCP_VERSION = "0.0.78"
+    PLAYWRIGHT_MCP_VERSION = "0.0.88"
 
     # A STDIO server's command args with the Playwright MCP package spec pinned to
     # PLAYWRIGHT_MCP_VERSION, so the launched MCP cannot float independently of the
@@ -818,9 +824,12 @@ module Agents
       expires_ms.to_i <= ((Time.current + horizon).to_f * 1000)
     end
 
+    # Tokens that do not name their account cannot tell a rotation from another account's
+    # login, so a container's copy of them is never taken: the stored one is kept current
+    # by the platform's own refreshes (Agents::RefreshBroker, the renewal sweep).
     def same_credential_identity?(current, rotated)
       held = credential_identity(current)
-      held.nil? || credential_identity(rotated) == held
+      held.present? && credential_identity(rotated) == held
     end
 
     def merge_refreshed_credentials(current, incoming)

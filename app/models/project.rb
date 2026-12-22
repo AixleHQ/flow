@@ -318,11 +318,11 @@ class Project < ApplicationRecord
     end
   end
 
-  # A private project stays with an owner who left the company: nobody else may
-  # open it, so there is no one to hand it to (docs/design/project-visibility.md).
+  # A hidden project can stay with an owner who left the company, when nobody
+  # its visibility lets in is there to take it (docs/design/project-visibility.md).
   def owner_belongs_to_company
     return unless owner && company
-    return if visibility_private? && persisted? && !will_save_change_to_owner_id?
+    return if HIDING_VISIBILITIES.include?(visibility.to_s) && persisted? && !will_save_change_to_owner_id?
     return if owner.company_memberships.active.exists?(company_id: company_id)
 
     errors.add(:owner, "must have an active membership in the project's company")

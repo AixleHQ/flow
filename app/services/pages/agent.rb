@@ -116,7 +116,7 @@ module Pages
       return "This page is not live" unless @page.live?
       return "Chat is off on this page" unless @page.chat_enabled?
 
-      Pages::Availability.refusal(@page.project)
+      Pages::Availability.refusal
     end
 
     def start

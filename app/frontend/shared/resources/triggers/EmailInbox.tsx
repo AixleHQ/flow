@@ -16,7 +16,8 @@ import {
   rotateEmailAddressApiV1ProjectWorkflowTriggerPath,
 } from 'shared/routes';
 
-import { emailOutcome, failedRecipients } from './emailTrigger';
+import { AddressNameInput } from './AddressNameInput';
+import { addressNameOf, emailOutcome, failedRecipients } from './emailTrigger';
 import type { EmailInbox, TriggerEmail } from './types';
 
 interface TriggerRef {
@@ -30,8 +31,12 @@ interface AddressProps extends TriggerRef {
   onInboxChange: (inbox: EmailInbox) => void;
 }
 
-async function postForInbox(url: string, failure: string): Promise<EmailInbox | null> {
-  const res = await apiFetch(url, { method: 'POST' });
+async function postForInbox(url: string, failure: string, body: object = {}): Promise<EmailInbox | null> {
+  const res = await apiFetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.email_inbox) {
     notifications.show({ message: errorMessage(data) ?? failure, color: 'red' });
@@ -40,16 +45,39 @@ async function postForInbox(url: string, failure: string): Promise<EmailInbox | 
   return data.email_inbox as EmailInbox;
 }
 
+function ChangeAddressForm({ initialName, onChange }: { initialName: string; onChange: (name: string) => void }) {
+  const [name, setName] = useState(initialName);
+
+  return (
+    <>
+      <Text size="sm" mb="sm">
+        The current address stops working immediately. Replies to earlier threads sent to it will be dropped.
+      </Text>
+      <AddressNameInput
+        value={name}
+        onChange={(next) => {
+          setName(next);
+          onChange(next);
+        }}
+      />
+    </>
+  );
+}
+
 export function EmailAddressField({ projectId, workflowId, triggerId, inbox, onInboxChange }: AddressProps) {
   const [resuming, setResuming] = useState(false);
 
-  const changeAddress = () =>
+  const changeAddress = () => {
+    let name = inbox?.address_name ?? '';
     modals.openConfirmModal({
       title: 'Change address',
       children: (
-        <Text size="sm">
-          The current address stops working immediately. Replies to earlier threads sent to it will be dropped.
-        </Text>
+        <ChangeAddressForm
+          initialName={name}
+          onChange={(next) => {
+            name = next;
+          }}
+        />
       ),
       labels: { confirm: 'Change address', cancel: 'Cancel' },
       confirmProps: { color: 'red' },
@@ -57,10 +85,12 @@ export function EmailAddressField({ projectId, workflowId, triggerId, inbox, onI
         const changed = await postForInbox(
           rotateEmailAddressApiV1ProjectWorkflowTriggerPath(projectId, workflowId, triggerId),
           'Failed to change the address',
+          { address_name: addressNameOf(name) },
         );
         if (changed) onInboxChange(changed);
       },
     });
+  };
 
   const resumeReplies = async () => {
     setResuming(true);

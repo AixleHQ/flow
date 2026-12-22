@@ -73,11 +73,15 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request, name string) {
 // ---- the page ---------------------------------------------------------------------------
 
 type shellData struct {
-	ID, Title, CanvasOrigin, AppOrigin, ReportHref string
+	ID, Title, CanvasOrigin, AppOrigin, FlowOrigin, ReportHref, Version string
 }
 
 type unlockData struct {
 	Error, ReportHref string
+}
+
+type membersData struct {
+	FlowURL, ReportHref string
 }
 
 func (s *Server) shellIndex(w http.ResponseWriter, r *http.Request, id string) {
@@ -94,6 +98,9 @@ func (s *Server) shellIndex(w http.ResponseWriter, r *http.Request, id string) {
 	case err != nil:
 		s.upstreamFailed(id, "unlock", err)
 		s.message(w, http.StatusBadGateway, "Flow is not answering", "Try again in a moment.")
+		return
+	case !ok && page.FlowURL != "":
+		s.render(w, http.StatusForbidden, "members.html", membersData{FlowURL: page.FlowURL, ReportHref: s.reportHref(id)})
 		return
 	case !ok:
 		status := http.StatusOK
@@ -112,7 +119,9 @@ func (s *Server) shellIndex(w http.ResponseWriter, r *http.Request, id string) {
 		Title:        title,
 		CanvasOrigin: s.origin(id, host.Canvas),
 		AppOrigin:    s.origin(id, host.App),
+		FlowOrigin:   s.opt.AppOrigin,
 		ReportHref:   s.reportHref(id),
+		Version:      assets.StaticVersion(),
 	})
 }
 
@@ -298,6 +307,7 @@ func (s *Server) unlock(w http.ResponseWriter, r *http.Request, id string) {
 	if err != nil {
 		s.callFailed(w, id, "unlock", err, map[int]string{
 			http.StatusUnauthorized:    "That password is not right.",
+			http.StatusForbidden:       "This page opens in Flow only. Reload it.",
 			http.StatusTooManyRequests: "Too many attempts, try later.",
 		})
 		return
@@ -388,6 +398,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, p rails.Pag
 		Text          string             `json:"text"`
 		Via           string             `json:"via"`
 		Notes         []rails.ReviewNote `json:"notes"`
+		ReplyTo       int64              `json:"reply_to"`
 		CanvasVersion int                `json:"canvas_version"`
 	}
 	if !decode(w, r, messageBodyLimit, &in) {
@@ -414,7 +425,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, p rails.Pag
 		in.CanvasVersion = 0
 	}
 	n, err := s.opt.Rails.PostMessage(r.Context(), p.PublicID, rails.NewMessage{
-		Name: in.Name, Text: in.Text, Via: in.Via, Notes: in.Notes, CanvasVersion: in.CanvasVersion, IP: s.clientIP(r),
+		Name: in.Name, Text: in.Text, Via: in.Via, Notes: in.Notes, ReplyTo: in.ReplyTo, CanvasVersion: in.CanvasVersion, IP: s.clientIP(r),
 	})
 	if err != nil {
 		s.callFailed(w, p.PublicID, "post_message", err, messageTexts)
@@ -501,6 +512,6 @@ func (s *Server) appURL(w http.ResponseWriter, p rails.Page) {
 		jsonError(w, http.StatusNotFound, "This page has no app.")
 		return
 	}
-	token := s.opt.Signer.AppEntry(p.PublicID, s.now().Add(AppEntryLifetime))
+	token := s.opt.Signer.VisitorAppEntry(p.PublicID, p.PasswordVersion, s.now().Add(AppEntryLifetime))
 	writeJSON(w, http.StatusOK, map[string]string{"url": s.origin(p.PublicID, host.App) + "/_flow/enter/" + token})
 }

@@ -2,7 +2,7 @@
 
 module PersonalTools
   # One page as the page tools return it, with its password and the link that carries
-  # it, as Flow's page settings show them to a member who can change the page.
+  # it while it takes one, as Flow's page settings show them to a member who can change the page.
   module PageRow
     module_function
 
@@ -14,7 +14,9 @@ module PersonalTools
         setup_step: page.setup_step && "#{page.setup_step.workflow&.name} › #{page.setup_step.name}",
         owner: page.owner&.name, review_open: page.open_review.present?, expires_at: page.expires_at&.iso8601,
         shared_with_company: page.shared_with_company?,
-        password: page.password, link_with_password: page.link_with_password
+        password_access: page.password_access?,
+        password: page.password_access? ? page.password : nil,
+        link_with_password: page.password_access? ? page.link_with_password : nil
       }
     end
 

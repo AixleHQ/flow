@@ -31,7 +31,8 @@ module ContainerRuntime
 
     def current_terminal_auth_middleware
       Kubeclient::Resource.new(
-        spec: { forwardAuth: { authResponseHeadersRegex: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
+        spec: { forwardAuth: { trustForwardHeader: false,
+                               authResponseHeadersRegex: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
                                addAuthCookiesToResponse: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_COOKIES } }
       )
     end
@@ -1453,6 +1454,57 @@ module ContainerRuntime
       assert_not_requested :post, secrets
     end
 
+    test "a bootstrap create whose answer was lost is repeated, and the conflict it then gets is success" do
+      secrets = "#{KUBE_API}/namespaces/aixle-project-7/secrets"
+
+      with_kube_api do
+        stub_source_pull_secret
+        stub_request(:get, "#{secrets}/ghcr-pull-secret")
+          .to_return(json_response({ kind: "Status", code: 404 }, status: 404))
+          .then.to_return(json_response({ kind: "Secret", apiVersion: "v1", metadata: { name: "ghcr-pull-secret" } }))
+        stub_request(:post, secrets)
+          .to_raise(Net::OpenTimeout)
+          .then.to_return(json_response({ kind: "Status", code: 409 }, status: 409))
+
+        assert_nil @runtime.send(:ensure_image_pull_secret, "aixle-project-7", "ghcr-pull-secret")
+      end
+
+      assert_requested :post, secrets, times: 2
+      assert_requested :get, "#{secrets}/ghcr-pull-secret", times: 2
+    end
+
+    test "a bootstrap create gives up once the API stays unreachable" do
+      secrets = "#{KUBE_API}/namespaces/aixle-project-7/secrets"
+
+      with_kube_api do
+        stub_source_pull_secret
+        stub_request(:get, "#{secrets}/ghcr-pull-secret").to_return(json_response({ kind: "Status", code: 404 }, status: 404))
+        stub_request(:post, secrets).to_raise(Net::OpenTimeout)
+
+        error = assert_raises(Kubeclient::HttpError) do
+          @runtime.send(:ensure_image_pull_secret, "aixle-project-7", "ghcr-pull-secret")
+        end
+        assert_match(/Timed out connecting to server/, error.message)
+      end
+
+      assert_requested :post, secrets, times: KubernetesRuntime::CREATE_ATTEMPTS
+    end
+
+    test "a bootstrap create whose source cannot be read is tried as often as any create, not once per read attempt" do
+      secrets = "#{KUBE_API}/namespaces/aixle-project-7/secrets"
+      source = "#{KUBE_API}/namespaces/#{@runtime.send(:runtime_namespace)}/secrets/ghcr-pull-secret"
+
+      with_kube_api do
+        stub_request(:get, "#{secrets}/ghcr-pull-secret").to_return(json_response({ kind: "Status", code: 404 }, status: 404))
+        stub_request(:get, source).to_raise(Net::OpenTimeout)
+
+        assert_raises(Kubeclient::HttpError) { @runtime.send(:ensure_image_pull_secret, "aixle-project-7", "ghcr-pull-secret") }
+      end
+
+      assert_requested :get, source, times: KubernetesRuntime::CREATE_ATTEMPTS
+      assert_not_requested :post, secrets
+    end
+
     test "ensure_network_policy raises a create refusal that is not a conflict" do
       policy = @runtime.send(:runtime_network_policies, "aixle-project-7").last
       networking_mock = mock("networking_client")
@@ -1476,19 +1528,53 @@ module ContainerRuntime
       assert_equal current, @runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
     end
 
+    test "ensure_terminal_auth_middleware repeats a create whose answer was lost, and takes the conflict as success" do
+      Settings.kubernetes.stubs(:ready_interval).returns(0)
+      current = current_terminal_auth_middleware
+      traefik_mock = mock("traefik_client")
+      traefik_mock.stubs(:get_entity).raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil)).then.returns(current)
+      traefik_mock.expects(:create_entity).twice
+                  .raises(Kubeclient::HttpError.new(nil, "Timed out connecting to server", nil))
+                  .then.raises(Kubeclient::HttpError.new(409, "already exists", nil))
+      @runtime.stubs(:traefik_client).returns(traefik_mock)
+
+      assert_equal current, @runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
+    end
+
     test "ensure_terminal_auth_middleware repairs a middleware that still forwards the browser's cookies" do
       stale = Kubeclient::Resource.new(spec: { forwardAuth: { authResponseHeadersRegex: "^X-" } })
       traefik_mock = mock("traefik_client")
       traefik_mock.expects(:get_entity).returns(stale)
       traefik_mock.expects(:patch_entity).with(
         "middlewares", "terminal-auth",
-        { spec: { forwardAuth: { authResponseHeadersRegex: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
+        { spec: { forwardAuth: { trustForwardHeader: false,
+                                 authResponseHeadersRegex: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
                                  addAuthCookiesToResponse: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_COOKIES } } },
         "merge-patch", "aixle-project-7"
       ).returns(:patched)
       @runtime.stubs(:traefik_client).returns(traefik_mock)
 
       assert_equal :patched, @runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
+    end
+
+    test "the terminal-auth middleware gives ws_auth the path Traefik routes, not one the browser names" do
+      middleware = @runtime.send(:build_terminal_auth_middleware, "aixle-project-7")
+
+      assert_equal false, middleware.spec.forwardAuth.trustForwardHeader # rubocop:disable Minitest/RefuteFalse
+    end
+
+    test "ensure_terminal_auth_middleware repairs a middleware that still trusts the browser's forwarded headers" do
+      stale = current_terminal_auth_middleware
+      stale.spec.forwardAuth.trustForwardHeader = true
+      traefik_mock = mock("traefik_client")
+      traefik_mock.expects(:get_entity).returns(stale)
+      traefik_mock.expects(:patch_entity).with(
+        "middlewares", "terminal-auth", has_entry(spec: has_entry(forwardAuth: has_entry(trustForwardHeader: false))),
+        "merge-patch", "aixle-project-7"
+      ).returns(:patched)
+      runtime = KubernetesRuntime.new(traefik_client: traefik_mock)
+
+      assert_equal :patched, runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
     end
 
     test "ensure_terminal_auth_middleware replaces the middleware when the role may not patch it" do
@@ -1765,6 +1851,12 @@ module ContainerRuntime
         ]
       }))
       with_kubeconfig("http://kube.test", &)
+    end
+
+    def stub_source_pull_secret
+      stub_request(:get, "#{KUBE_API}/namespaces/#{@runtime.send(:runtime_namespace)}/secrets/ghcr-pull-secret")
+        .to_return(json_response({ kind: "Secret", apiVersion: "v1", type: "kubernetes.io/dockerconfigjson",
+                                   data: { ".dockerconfigjson" => "ZXhhbXBsZQ==" } }))
     end
 
     def service_handle

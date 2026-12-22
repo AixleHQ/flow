@@ -65,7 +65,7 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `page_create` / `page_publish` | Make a page, from a folder of files or with no canvas, and publish a folder as a page's next version (`page_publish` comes with `page_create` or a page to edit, and cannot be attached on its own; see [Pages and reviews](pages.md)). |
 | `request_review` / `review_complete` | Open a review of a page (in an automatic step, `on_pass` / `on_fail` name where the task goes on the verdict); close the open review on the session's person's word (interactive sessions only; an interactive session given `request_review` gets `review_complete` with it). Every page's agent also has `review_complete`, to close its page's review when someone in the chat says so. |
 | `page_chat_enable` | Turn a page's chat on, its page agent set up from this step (workflow steps only). |
-| `page_reply` | A page agent's answer: `text` (Markdown for the chat), `canvas: true` to publish its content folder as the next version, `app: true` / `false` to open or close the page's **App** tab, `reload_app: true` to reload it for everyone. `app` or `reload_app` without `text` posts nothing in the chat. Page agents only; not attachable ([Pages and reviews](pages.md#how-the-agent-answers)). |
+| `page_reply` | A page agent's answer: `text` (Markdown for the chat), `reply_to` to answer one message under it, `canvas: true` to publish its content folder as the next version, `app: true` / `false` to open or close the page's **App** tab, `reload_app: true` to reload it for everyone. `app` or `reload_app` without `text` posts nothing in the chat. Page agents only; not attachable ([Pages and reviews](pages.md#how-the-agent-answers)). |
 
 Messaging tools answer where a run came from. The `chat_*` tools post to Slack
 and Microsoft Teams (see [Slack](slack.md)). `email_reply` and `email_read_thread`
@@ -101,6 +101,18 @@ tool needs a Docker image and a `name` that is unique within its project, in
 lowercase letters, digits and underscores. It runs in a container, receives
 your parameters, and its output becomes a tool result the agent reads back
 with `read_tool_result`.
+
+A tool receives the parameters its input schema lists under `properties`, and
+no others:
+`repository_id` and `BRANCH`, which Flow resolves itself, are the only ones it
+gets undeclared. Each arrives as an environment variable named after it in upper
+case (`range` is `$RANGE`), and `{{range}}` in the command stands for the same
+value. A value never becomes part of the command: it cannot end it or start
+another. Like any variable it is still split into words, and file patterns in it
+expand, unless it is quoted, so write `"{{range}}"`. In a command with a
+here-document, `$(…)` or backticks, `{{range}}` takes only a plain word (letters,
+digits and `@%+=:,./_-`), and a call with anything else fails; write `"$RANGE"`
+there instead.
 
 The result is what the container prints to stdout, and when that is valid JSON
 the agent also gets it parsed (`result_data_url`). Where Aixle runs containers

@@ -198,9 +198,7 @@ describe('TriggersContent', () => {
     await userEvent.click(screen.getByDisplayValue('Task enters column'));
     await userEvent.click(await screen.findByRole('option', { name: 'Email' }));
 
-    expect(
-      screen.getByText('Flow generates the address when the trigger is saved: random, so nobody can guess it.'),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Address name (optional)' })).toBeInTheDocument();
   });
 
   it('switches a trigger off through its own workflow, and has no switch on a column trigger', async () => {

@@ -22,6 +22,7 @@ CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, GitHub Copilot CLI and 
 on the one whose
 account you already have. A terminal opens inline, the runtime's own login runs
 in it, and Flow keeps the resulting credential for you.
+[Connecting an agent](/docs/connecting-agents) has the steps for each one.
 
 Nothing can run on your behalf until you connect at least one agent.
 

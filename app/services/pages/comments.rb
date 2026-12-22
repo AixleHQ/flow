@@ -24,7 +24,11 @@ module Pages
     def body(text, notes)
       return text if notes.empty?
 
-      [ text.presence, "Comments on the canvas:\n#{notes.map { |note| line(note) }.join("\n")}" ].compact.join("\n\n")
+      [ text.presence, list(notes) ].compact.join("\n\n")
+    end
+
+    def list(notes)
+      "Comments on the canvas:\n#{notes.map { |note| line(note) }.join("\n")}"
     end
 
     def line(note)

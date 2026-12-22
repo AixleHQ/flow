@@ -14,7 +14,10 @@ module PersonalTools
                   "page and stops its agent; `enabled` turns it back on. `regenerate_password` locks out " \
                   "every link and browser holding the old one. `shared_with_company: true` lists the page " \
                   "under Pages for every member of the company, who read it on the pages domain without " \
-                  "the password; people from a partner agency do not see it."
+                  "the password; people from a partner agency do not see it. `password_access: false` " \
+                  "makes the page open in Flow only, for people signed in who can open the project (and the " \
+                  "company, when shared with it): its password and every link with it stop working for good; " \
+                  "`true` gives it a new password."
       audience :user
       tags :reviews
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
@@ -31,6 +34,10 @@ module PersonalTools
       param :state, type: :string, enum: %w[enabled off], description: "Serve the page, or stop serving it."
       param :regenerate_password, type: :boolean, description: "Give the page a new password."
       param :shared_with_company, type: :boolean, description: "Show the page to everyone in the company, or stop."
+      param :expires_at, type: :string,
+                         description: "When the page stops being served: #{Pages::Expiry::FORMAT}. A later one " \
+                                      "serves an expired page again."
+      param :password_access, type: :boolean, description: "Let anyone with the password open the page, or only people signed in to Flow."
     end
 
     def execute
@@ -46,18 +53,18 @@ module PersonalTools
         Pages::Events.state(page)
       end
       success(page: PageRow.call(page.reload))
-    rescue Refused, ActiveRecord::RecordInvalid => e
+    rescue Refused, Pages::Expiry::Invalid, ActiveRecord::RecordInvalid => e
       error(e.message)
     end
 
     private
 
     def attrs(project)
-      attrs = params.slice(:title, :brief, :state, :suspend_after_minutes, :shared_with_company).to_h
+      attrs = params.slice(:title, :brief, :state, :suspend_after_minutes, :shared_with_company, :password_access).to_h
       attrs["title"] = attrs["title"].to_s.strip if attrs.key?("title")
       attrs["brief"] = attrs["brief"].to_s.strip.presence if attrs.key?("brief")
       attrs["setup_step"] = find_setup_step!(project) if params.key?(:setup_step_id)
-      attrs
+      attrs.merge(Pages::Expiry.attrs(params).stringify_keys)
     end
 
     def chat!(page)

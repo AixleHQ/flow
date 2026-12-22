@@ -7,7 +7,7 @@ module Pages
     setup do
       company = create(:company)
       owner = create(:user, company: company)
-      project = create(:project, company: company, owner: owner, interactive_pages_enabled: true)
+      project = create(:project, company: company, owner: owner)
       step = create(:step, workflow: create(:workflow, scope: project))
       starting = create(:terminal_session, :agent_session, :running, user: owner, project: project, mode: "interactive")
       @page = create(:page, project: project, owner: owner, chat_enabled: true, setup_step: step, current_session: starting)

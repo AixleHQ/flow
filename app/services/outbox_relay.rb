@@ -17,11 +17,11 @@ class OutboxRelay
   class << self
     # Sweep stuck events and dispatch each. The claim stamps relay_claimed_at on
     # the rows it takes, under FOR UPDATE SKIP LOCKED, as WorkflowRunRelay does,
-    # so a concurrent drainer (an activity
-    # retry after a timeout) passes them over; the row locks are released before
-    # dispatching, since the external WorkflowService.start call must not run
-    # while holding them. Each event is then routed only by whoever moves it from
-    # pending to dispatching (TriggerEngine.dispatch_pending).
+    # so a concurrent drainer (an activity retry after a timeout) passes them
+    # over; the row locks are released before dispatching, since the external
+    # WorkflowService.start call must not run while holding them. Each event is
+    # then routed only by whoever moves it from pending to dispatching
+    # (TriggerEngine.dispatch_pending).
     # Returns { swept:, dispatched:, retired: } counts.
     def drain(limit: DEFAULT_LIMIT, now: Time.current)
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)

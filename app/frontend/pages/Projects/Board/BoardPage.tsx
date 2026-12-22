@@ -111,7 +111,7 @@ import { notifyMovedOffBoard } from './movedOffBoard';
 import { NewBoardDialog } from './NewBoardDialog';
 import { normalizeTask } from './normalizeTask';
 import { SearchFallThrough } from './SearchFallThrough';
-import { SelectionBar, type BulkColumnGroup } from './SelectionBar';
+import { SelectionBar, type BulkAction, type BulkColumnGroup } from './SelectionBar';
 import { TagFilterCombobox } from './TagFilterCombobox';
 import { TaskCardUI } from './TaskCardUI';
 import { TaskDetailSidebar } from './TaskDetailSidebar';
@@ -592,6 +592,17 @@ const BoardPage = () => {
     [localColumns, collapsedColumns, tasksByColumn],
   );
   const selectAll = useCallback(() => setSelectedIds(new Set(selectableTaskIds)), [selectableTaskIds]);
+
+  const selectedArchivedIds = useMemo(
+    () => new Set(localTasks.filter((t) => t.archived && selectedIds.has(t.id)).map((t) => t.id)),
+    [localTasks, selectedIds],
+  );
+  const runBulkAction = (action: BulkAction, columnId?: number) => {
+    let ids = [...selectedIds];
+    if (action === 'archive') ids = ids.filter((id) => !selectedArchivedIds.has(id));
+    if (action === 'unarchive') ids = [...selectedArchivedIds];
+    return executeBulkAction(action, ids, columnId);
+  };
 
   const form = useForm<TaskFormValues>({
     validate: zodResolver(taskSchema),
@@ -1245,6 +1256,7 @@ const BoardPage = () => {
           active={bulkMode}
           selectedCount={selectedIds.size}
           selectedIds={selectedIds}
+          archivedCount={selectedArchivedIds.size}
           selectableCount={selectableTaskIds.length}
           onSelectAll={selectAll}
           columns={localColumns}
@@ -1252,7 +1264,7 @@ const BoardPage = () => {
           members={members}
           teams={teams}
           canExecute={canExecute}
-          onAction={(action, columnId) => executeBulkAction(action, [...selectedIds], columnId)}
+          onAction={runBulkAction}
           onBulkPriority={(priority) => bulkSetPriority([...selectedIds], priority)}
           onBulkAssign={(assignee) => bulkAssign([...selectedIds], assignee)}
           onBulkTag={(tag) => bulkAddTag([...selectedIds], tag)}

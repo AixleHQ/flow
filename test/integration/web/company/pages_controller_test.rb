@@ -7,7 +7,7 @@ class Web::Company::PagesControllerTest < ActionDispatch::IntegrationTest
     @company = create(:company)
     @user = create(:user, :employee, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
     owner = create(:user, :employee, company: @company)
-    @project = create(:project, company: @company, owner: owner, interactive_pages_enabled: true, name: "Factory")
+    @project = create(:project, company: @company, owner: owner, name: "Factory")
     @page = create(:page, :published, project: @project, title: "Factory report", brief: "This week",
                                       shared_with_company: true)
     Bullet.enable = false
@@ -18,7 +18,7 @@ class Web::Company::PagesControllerTest < ActionDispatch::IntegrationTest
 
   test "index lists the pages the company's projects share, to a member of none of those projects" do
     create(:page, :published, project: @project, title: "Kept in the project")
-    archived = create(:project, company: @company, owner: @project.owner, state: :archived, interactive_pages_enabled: true)
+    archived = create(:project, company: @company, owner: @project.owner, state: :archived)
     create(:page, :published, project: archived, title: "In an archived project", shared_with_company: true)
     create(:page, :published, title: "Another company's", shared_with_company: true)
     expired = create(:page, :published, :expired, project: @project, title: "Last month", shared_with_company: true)

@@ -10,6 +10,11 @@ module FlowLinks
     helpers.company_project_page_url(page.project, page, **options(page.project))
   end
 
+  # The page by its public id alone, for an address strangers see.
+  def page_entry(page)
+    helpers.page_link_url(page.public_id, host: Settings.domain, protocol: Settings.protocol)
+  end
+
   def review(review)
     helpers.company_project_review_url(review.project, review, **options(review.project))
   end

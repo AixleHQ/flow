@@ -10,7 +10,7 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
   setup do
     company = create(:company)
     @owner = create(:user, company: company)
-    @project = create(:project, company: company, owner: @owner, interactive_pages_enabled: true)
+    @project = create(:project, company: company, owner: @owner)
     @step = create(:step, workflow: create(:workflow, scope: @project))
     @page = create(:page, :published, project: @project, owner: @owner, title: "Launch plan")
   end
@@ -71,8 +71,8 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
                  response.parsed_body["review"])
   end
 
-  test "a page of a project with pages off is gone" do
-    @project.update!(interactive_pages_enabled: false)
+  test "a page is gone once the installation has no pages domain" do
+    Settings.pages.stubs(:domain).returns("")
 
     get api_v1_internal_page_path(@page.public_id), headers: auth
 
@@ -95,6 +95,19 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
 
     post unlock_api_v1_internal_page_path(@page.public_id), params: { password: @page.password, ip: "198.51.100.2" }, headers: auth
     assert_response :success
+  end
+
+  test "a page that takes no password unlocks for nobody and says where it opens in Flow, naming no company" do
+    get api_v1_internal_page_path(@page.public_id), headers: auth
+    assert_nil response.parsed_body["flow_url"]
+
+    @page.update!(password_access: false)
+    post unlock_api_v1_internal_page_path(@page.public_id), params: { password: @page.password, ip: "203.0.113.7" }, headers: auth
+    assert_response :forbidden
+
+    get api_v1_internal_page_path(@page.public_id), headers: auth
+    assert_equal "/pages/#{@page.public_id}", URI(response.parsed_body["flow_url"]).path
+    assert_not_includes response.body, @project.company.slug
   end
 
   test "a visitor's message is queued for the page agent as unverified, and delivery starts" do
@@ -124,12 +137,18 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
          params: { name: "Pat", notes: [ { label: "question", text: "Why $49?", anchor: { quote: "$49" } } ] }
 
     assert_response :accepted
-    assert_equal "Comments on the canvas:\n- ❓ Explain on “$49”: Why $49?", @page.messages.last.body
+    message = @page.messages.last
+    assert_equal "Comments on the canvas:\n- ❓ Explain on “$49”: Why $49?", message.body
+    post messages_api_v1_internal_page_path(@page.public_id), as: :json, headers: auth, params: { text: "And the VAT?", reply_to: message.n }
+    get messages_api_v1_internal_page_path(@page.public_id), params: { after: 0 }, headers: auth
+    asked, followed = response.parsed_body["messages"]
+    assert_equal [ "", "question", nil ], [ asked["text"].to_s, asked["notes"].sole["label"], asked["reply_to"] ]
+    assert_equal [ [], message.n ], followed.values_at("notes", "reply_to")
 
     post messages_api_v1_internal_page_path(@page.public_id), as: :json, headers: auth,
          params: { notes: [ { label: "change", anchor: { flow_id: "hero" } } ] }
     assert_response :unprocessable_content
-    assert_equal 1, @page.messages.count
+    assert_equal 2, @page.messages.count
   end
 
   test "a message is refused while chat is off, when empty, too large or past the queue's limit" do

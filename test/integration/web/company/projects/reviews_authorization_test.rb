@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# Request-level authorization for the Reviews screens (Web::Company::Projects::ReviewsPolicy).
+# Request-level authorization for reviews (Web::Company::Projects::ReviewsPolicy).
 class Web::Company::Projects::ReviewsAuthorizationTest < ActionDispatch::IntegrationTest
   include AuthorizationMatrix
 
@@ -13,9 +13,13 @@ class Web::Company::Projects::ReviewsAuthorizationTest < ActionDispatch::Integra
 
   teardown { teardown_authz }
 
-  test "index and show are project reads" do
-    assert_project_read { get company_project_reviews_path(@project) }
-    assert_project_read { get company_project_review_path(@project, @review) }
+  test "index and show are project reads, which lead to the page" do
+    assert_role_matrix(project_read_expectations, transport: :web, allowed_status: :redirect) do
+      get company_project_reviews_path(@project)
+    end
+    assert_role_matrix(project_read_expectations, transport: :web, allowed_status: :redirect) do
+      get company_project_review_path(@project, @review)
+    end
   end
 
   test "accepting a visitor's verdict is a project write" do

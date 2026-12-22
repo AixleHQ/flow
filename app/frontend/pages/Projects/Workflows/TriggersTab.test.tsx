@@ -176,9 +176,7 @@ describe('Projects/Workflows/TriggersTab', () => {
 
     await userEvent.click(screen.getByText('Email'));
 
-    expect(
-      await screen.findByText('Flow generates the address when the trigger is saved: random, so nobody can guess it.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: 'Address name (optional)' })).toBeInTheDocument();
   });
 
   it('opens no form from a trigger kind the project cannot use yet', async () => {

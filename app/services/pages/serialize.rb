@@ -12,6 +12,7 @@ module Pages
         title: page.title,
         state: page.state.to_s,
         password_version: page.password_version,
+        flow_url: page.password_access? ? nil : FlowLinks.page_entry(page),
         chat: page.chat_enabled?,
         latest_version: page.latest_version,
         versions: page.versions.map { |v| version(v) },
@@ -36,6 +37,9 @@ module Pages
         author: message.author_name.presence || default_author(message),
         verified: message.role.to_s != "visitor",
         body: message.body,
+        text: message.text,
+        notes: message.notes,
+        reply_to: message.reply_to_n,
         via: message.via.to_s,
         canvas_version: message.canvas_version,
         at: message.created_at&.iso8601

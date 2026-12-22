@@ -58,6 +58,8 @@ export type EmailSenderPolicy = 'anyone' | 'members' | 'list';
 export interface EmailInbox {
   id: number;
   address: string;
+  // The chosen start of the address; null when all of it is random.
+  address_name: string | null;
   sender_policy: EmailSenderPolicy;
   // Addresses (alice@example.com) and domains (@example.com) a list policy lets in.
   allowed_senders: string[];

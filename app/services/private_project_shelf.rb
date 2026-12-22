@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
-# A private project stays with an owner who leaves the company, where nobody can
-# open it (docs/design/project-visibility.md). Nothing may keep working in it
-# unseen: its triggers go off and its runs are cancelled. Coming back to the
-# company gives the owner the project as it was left, triggers still off.
+# A project stays with an owner who leaves the company when nobody its visibility
+# lets in can take it: a private one, or one open to the owners while there is no
+# other (docs/design/project-visibility.md). Nothing may keep working in it unseen:
+# its triggers go off and its runs are cancelled. Coming back to the company gives
+# the owner the project as it was left, triggers still off.
 class PrivateProjectShelf
   def initialize(project)
     @project = project

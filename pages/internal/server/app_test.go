@@ -2,10 +2,12 @@ package server
 
 import (
 	"bufio"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -61,12 +63,12 @@ func backend(t *testing.T, s *seen) *httptest.Server {
 }
 
 func (h *harness) appCookie() *http.Cookie {
-	return &http.Cookie{Name: "__Host-flow_app", Value: h.signer.AppCookie(pageID, h.clock().Add(time.Hour))}
+	return &http.Cookie{Name: "__Host-flow_app", Value: h.signer.AppCookie(pageID, 1, h.clock().Add(time.Hour))}
 }
 
 func TestEnteringTheApp(t *testing.T) {
 	h := newHarness(t)
-	entry := h.signer.AppEntry(pageID, h.clock().Add(2*time.Minute))
+	entry := h.signer.VisitorAppEntry(pageID, 1, h.clock().Add(2*time.Minute))
 	rec := h.do(req{url: appURL + "/_flow/enter/" + entry})
 	res := rec.Result()
 	csp := res.Header.Get("Content-Security-Policy")
@@ -78,13 +80,20 @@ func TestEnteringTheApp(t *testing.T) {
 	if c.Name != "__Host-flow_app" || !c.Secure || !c.HttpOnly || !c.Partitioned || c.SameSite != http.SameSiteNoneMode || c.Path != "/" || c.MaxAge != 12*3600 {
 		t.Fatalf("cookie %+v", c)
 	}
-	if h.signer.VerifyAppCookie(pageID, c.Value) != nil {
+	if h.signer.VerifyAppCookie(pageID, c.Value, 1) != nil {
 		t.Fatal("the cookie does not verify")
 	}
+	member := h.do(req{url: appURL + "/_flow/enter/" + h.signer.AppEntry(pageID, h.clock().Add(2*time.Minute))}).Result()
+	if len(member.Cookies()) != 1 || member.Cookies()[0].MaxAge != 3600 {
+		t.Fatalf("a member's entry from Flow: %d %+v", member.StatusCode, member.Cookies())
+	}
 	for name, path := range map[string]string{
-		"expired":    "/_flow/enter/" + h.signer.AppEntry(pageID, h.clock().Add(-time.Second)),
-		"other page": "/_flow/enter/" + h.signer.AppEntry("klmnopqrst", h.clock().Add(time.Minute)),
-		"a cookie":   "/_flow/enter/" + h.signer.AppCookie(pageID, h.clock().Add(time.Minute)),
+		"expired":            "/_flow/enter/" + h.signer.VisitorAppEntry(pageID, 1, h.clock().Add(-time.Second)),
+		"other page":         "/_flow/enter/" + h.signer.VisitorAppEntry("klmnopqrst", 1, h.clock().Add(time.Minute)),
+		"an old password":    "/_flow/enter/" + h.signer.VisitorAppEntry(pageID, 0, h.clock().Add(time.Minute)),
+		"Flow's, expired":    "/_flow/enter/" + h.signer.AppEntry(pageID, h.clock().Add(-time.Second)),
+		"Flow's, other page": "/_flow/enter/" + h.signer.AppEntry("klmnopqrst", h.clock().Add(time.Minute)),
+		"a cookie":           "/_flow/enter/" + h.signer.AppCookie(pageID, 1, h.clock().Add(time.Minute)),
 	} {
 		res := h.do(req{url: appURL + path}).Result()
 		if res.StatusCode != http.StatusForbidden || len(res.Cookies()) != 0 {
@@ -105,7 +114,7 @@ func TestTheAppProxy(t *testing.T) {
 	if rec := h.do(req{url: appURL + "/"}); rec.Code != http.StatusForbidden || strings.Contains(rec.Body.String(), "app says hi") {
 		t.Fatalf("without the cookie: %d", rec.Code)
 	}
-	stale := &http.Cookie{Name: "__Host-flow_app", Value: h.signer.AppCookie(pageID, h.clock().Add(-time.Second))}
+	stale := &http.Cookie{Name: "__Host-flow_app", Value: h.signer.AppCookie(pageID, 1, h.clock().Add(-time.Second))}
 	if rec := h.do(req{url: appURL + "/", cookies: []*http.Cookie{stale}}); rec.Code != http.StatusForbidden {
 		t.Fatalf("an expired cookie: %d", rec.Code)
 	}
@@ -217,6 +226,53 @@ func TestTheAppProxyCarriesWebSockets(t *testing.T) {
 	defer s.mu.Unlock()
 	if s.upgrade != "websocket" || s.cookie != "" {
 		t.Fatalf("the app saw path=%q cookie=%q ticket=%q host=%q xff=%q upgrade=%q", s.path, s.cookie, s.ticket, s.host, s.xff, s.upgrade)
+	}
+}
+
+// An entry link the shell gave a visitor under the old password must not be traded for a
+// cookie of the new one.
+func TestAVisitorsEntryLinkDiesWithThePassword(t *testing.T) {
+	h := newHarness(t)
+	entry := h.signer.VisitorAppEntry(pageID, 1, h.clock().Add(2*time.Minute))
+	h.rails.set(func(f *fakeRails) { f.page.PasswordVersion = 2 })
+	h.pages.Invalidate(pageID)
+
+	res := h.do(req{url: appURL + "/_flow/enter/" + entry}).Result()
+	if res.StatusCode != http.StatusForbidden || len(res.Cookies()) != 0 {
+		t.Fatalf("%d %+v", res.StatusCode, res.Cookies())
+	}
+}
+
+func TestAnOpenWebSocketEndsWithItsAccess(t *testing.T) {
+	h := newHarness(t)
+	var s seen
+	up := backend(t, &s)
+	h.rails.set(func(f *fakeRails) { f.target = up.URL })
+	front := httptest.NewServer(h.s)
+	defer front.Close()
+
+	conn, err := net.Dial("tcp", strings.TrimPrefix(front.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(5 * time.Second))
+	io.WriteString(conn, "GET /ws HTTP/1.1\r\nHost: "+pageID+"-app.aixle.page\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"+
+		"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nCookie: "+h.appCookie().String()+"\r\n\r\n")
+	r := bufio.NewReader(conn)
+	if res, err := http.ReadResponse(r, nil); err != nil || res.StatusCode != http.StatusSwitchingProtocols {
+		t.Fatalf("%v %v", res, err)
+	}
+	io.WriteString(conn, "ping\n")
+	if line, err := r.ReadString('\n'); err != nil || line != "echo ping\n" {
+		t.Fatalf("%q %v", line, err)
+	}
+
+	h.rails.set(func(f *fakeRails) { f.page.PasswordVersion = 2 })
+	h.pages.Invalidate(pageID)
+
+	if _, err := r.ReadString('\n'); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("the connection stayed open after the password changed: %v", err)
 	}
 }
 

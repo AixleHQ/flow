@@ -18,6 +18,17 @@ module Api
 
         # == Route Token Extraction Tests ==
 
+        test "refuses a service worker's script, even to the session's owner" do
+          sign_in @user
+          request.headers["X-Forwarded-Uri"] = "/t/#{@session.route_token}/ide/sw.js"
+          request.headers["Service-Worker"] = "script"
+
+          get :show
+
+          assert_response :forbidden
+          assert_nil response.headers["X-User-Id"]
+        end
+
         test "returns bad_request when X-Forwarded-Uri is missing" do
           sign_in @user
 

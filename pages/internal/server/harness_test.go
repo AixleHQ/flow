@@ -207,6 +207,8 @@ func newHarness(t *testing.T, opts ...harnessOption) *harness {
 		Ping:      func(ctx context.Context) error { return h.rdb.Ping(ctx).Err() },
 		Logger:    logger,
 		Now:       h.clock,
+
+		AppAccessCheck: 20 * time.Millisecond,
 	}
 	for _, o := range opts {
 		o(&opt)

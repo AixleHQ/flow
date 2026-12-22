@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { anchorLabel, noteFromCanvas } from './canvasMessages';
+import { anchorLabel, frameEventFrom, noteFromCanvas } from './canvasMessages';
 
 describe('noteFromCanvas', () => {
   it('turns a comment into a note on its place, keeping only the known anchor keys', () => {
@@ -73,6 +73,22 @@ describe('noteFromCanvas', () => {
     expect(noteFromCanvas({ type: 'flow:review', kind: 'send', text: 'hi' })).toBeNull();
     expect(noteFromCanvas({ type: 'flow:canvas', kind: 'navigate', text: 'hi' })).toBeNull();
     expect(noteFromCanvas({ type: 'flow:canvas', kind: 'send', text: 42 })).toBeNull();
+  });
+});
+
+describe('frameEventFrom', () => {
+  const open = (url: unknown) => frameEventFrom({ type: 'flow:canvas', kind: 'open', url }, 'https://flow.test');
+
+  it('tells a link to Flow from a link to another site', () => {
+    expect(open('https://flow.test/legal')).toEqual({ kind: 'open', url: 'https://flow.test/legal', external: false });
+    expect(open('https://example.com/a')).toEqual({ kind: 'open', url: 'https://example.com/a', external: true });
+  });
+
+  it('takes web links only', () => {
+    expect(open('javascript:alert(1)')).toBeNull();
+    expect(open('data:text/html,x')).toBeNull();
+    expect(open('/legal')).toBeNull();
+    expect(open(7)).toBeNull();
   });
 });
 

@@ -135,7 +135,7 @@ module Agents
 
     # Follow the browser terminal, which reports the app's light/dark theme
     # (LiveTerminal.tsx); a fixed theme stays dark on a light terminal. Set for the
-    # login container too, so its first-run wizard starts in the right colours.
+    # login container too, so its terminal starts in the right colours.
     THEME_SETTINGS = { "theme" => "auto" }.freeze
 
     # The wizard runs credential_process during Bedrock verification and the helper waits
@@ -145,8 +145,20 @@ module Agents
       settings = THEME_SETTINGS.merge(
         "env" => { "CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS" => BEDROCK_CHAIN_RESOLVE_TIMEOUT_MS.to_s }
       )
-      { "#{home_dir}/.claude/settings.json" => settings.to_json }
+      {
+        "#{home_dir}/.claude/settings.json" => settings.to_json,
+        "#{home_dir}/.claude.json" => LOGIN_STATE.to_json
+      }
     end
+
+    # Without these the first-run wizard opens on a theme picker, ignoring the seeded
+    # theme, and then a folder-trust question that defaults to "No, exit". The auto-mode
+    # notice puts a documentation link above the sign-in link the user has to click.
+    LOGIN_STATE = {
+      "hasCompletedOnboarding" => true,
+      "hasSeenAutoDefaultNotice" => true,
+      "projects" => { "/workspace" => { "hasTrustDialogAccepted" => true } }
+    }.freeze
 
     # Seed the user's existing base login (minus any designOauth) so the CLI starts
     # authenticated; the session then only adds the fresh designOauth block. Stripping
@@ -174,11 +186,13 @@ module Agents
       parse_json(config_content).dig("designOauth", "accessToken").present?
     end
 
-    # Launch the CLI already running /design-login (the prompt is passed on the command
-    # line as ONE command, so there's no delay before it appears). The CLI is already
-    # logged in via the seeded creds; the user just approves in the browser.
+    # Launch the CLI already on its sign-in screen (the prompt is passed on the command
+    # line as ONE command, so there's no delay before it appears). Sent after the setup
+    # files are written: started by the entrypoint, `claude` can win the race against
+    # LOGIN_STATE and show the first-run wizard. For design the CLI is already logged in
+    # via the seeded creds; the user just approves in the browser.
     def auth_launch_commands_for(kind)
-      kind == DESIGN_KIND ? [ "claude /design-login" ] : super
+      [ kind == DESIGN_KIND ? "claude /design-login" : "claude /login" ]
     end
 
     # Design only ADDS the freshly-minted designOauth to the existing credential. It
@@ -287,10 +301,11 @@ module Agents
     # Base (claude.ai) login client_id. Prefer Settings; fall back to the known public client id.
     BASE_OAUTH_CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
 
-    # A session container rotates the OAuth logins and nothing else. settings.json
+    # A session container reports its OAuth login files and nothing else. settings.json
     # (where ANTHROPIC_BASE_URL or a Bedrock bearer token would go), .claude.json
     # (primaryApiKey) and the platform profile's config are never written back from a
-    # running session.
+    # running session. The report is how a refused login is noticed (#refused_login?);
+    # a rotation in it is not taken (BaseAdapter#same_credential_identity?).
     def rotatable_credential_keys = OAUTH_BLOCKS
 
     def writeback_file_paths = [ "#{home_dir}/.claude/.credentials.json", platform_credentials_path ]

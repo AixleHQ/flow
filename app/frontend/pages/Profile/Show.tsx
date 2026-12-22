@@ -56,7 +56,7 @@ import {
 import { AGENT_BRAND_COLORS } from 'shared/theme/vendorColors';
 import { type AgentType, type UserRole } from 'shared/ui';
 import { AGENT_RUNTIMES, AGENT_TYPES } from 'shared/ui/agentRuntimes';
-import { LiveTerminal } from 'shared/ui/sessions';
+import { LiveTerminal, LoginGuideLink } from 'shared/ui/sessions';
 
 import { AgentRuntimesList } from './AgentRuntimes/AgentRuntimesList';
 import { isRunnable, runtimeStatus } from './AgentRuntimes/runtimeStatus';
@@ -866,6 +866,11 @@ function AgentAuthModal({
     if (sessionState === 'ready' && terminalSocketUrl) {
       return (
         <Box style={{ display: 'flex', flexDirection: 'column', height: 500 }}>
+          {!isDesign && (
+            <Box px="md" pb="xs">
+              <LoginGuideLink agentType={agentType} />
+            </Box>
+          )}
           <Box style={{ flex: 1, overflow: 'hidden', borderRadius: 8 }}>
             <LiveTerminal url={terminalSocketUrl} label={`Authenticate ${agentInfo.name}`} />
           </Box>

@@ -18,6 +18,7 @@ export const NAV_STRUCTURE: NavSection[] = [
     items: [
       { slug: 'using-flow', label: 'What Flow is' },
       { slug: 'getting-started', label: 'Getting started' },
+      { slug: 'connecting-agents', label: 'Connecting an agent' },
       { slug: 'project-home', label: 'Project home & settings' },
       { slug: 'tasks', label: 'Tasks & the board' },
       { slug: 'running-workflows', label: 'Building workflows' },

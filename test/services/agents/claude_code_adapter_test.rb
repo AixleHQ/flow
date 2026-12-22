@@ -124,7 +124,7 @@ module Agents
 
     test "the default (agent) auth kind is a fresh login via the standard hooks" do
       assert_equal @adapter.auth_required_keys, @adapter.auth_required_keys_for("agent")
-      assert_empty @adapter.auth_launch_commands_for("agent")
+      assert_equal [ "claude /login" ], @adapter.auth_launch_commands_for("agent")
     end
 
     # The auth container carries no credential, but it does carry the AWS profile — Claude
@@ -134,11 +134,20 @@ module Agents
     test "the default auth kind seeds the platform AWS profile, the theme, the chain-resolve timeout and no credential" do
       files = @adapter.auth_setup_files_for("agent", { "claudeAiOauth" => {} })
 
-      assert_equal [ "/home/claude/.aws/config", "/home/claude/.claude/settings.json" ], files.keys.sort
+      assert_equal [ "/home/claude/.aws/config", "/home/claude/.claude.json", "/home/claude/.claude/settings.json" ], files.keys.sort
       assert_includes files["/home/claude/.aws/config"], "[profile aixle-bedrock]"
       assert_includes files["/home/claude/.aws/config"], "credential_process = /usr/local/bin/aixle-aws-creds"
       assert_equal "auto", settings_hash(files)["theme"]
       assert_equal({ "CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS" => "120000" }, settings_env(files))
+    end
+
+    test "the default auth kind opens on the sign-in options, past the theme and folder-trust questions" do
+      state = JSON.parse(@adapter.auth_setup_files_for("agent")["/home/claude/.claude.json"])
+
+      assert state["hasCompletedOnboarding"]
+      assert state.dig("projects", "/workspace", "hasTrustDialogAccepted")
+      refute @adapter.auth_complete?(state.to_json)
+      assert_empty @adapter.extract_credentials(state.to_json)
     end
 
     test "the default auth kind's seeded settings.json does not complete auth" do
@@ -1954,7 +1963,8 @@ module Agents
       assert_equal 1_790_679_907_000, @adapter.token_expires_at(credentials)
     end
 
-    test "a session writes a platform token rotation back" do
+    # The watcher still reports the file, which is how a refused login is noticed.
+    test "a session reports its platform login, and a rotation in it is not taken" do
       assert_includes @adapter.writeback_file_paths, PLATFORM_CREDS_PATH
       current = CredentialCapture.from_files(platform_files, adapter: @adapter)
       rotated_file = platform_credentials_json(access: "sk-ant-oat01-rotated", refresh: "sk-ant-ort01-rotated",
@@ -1964,8 +1974,7 @@ module Agents
       travel_to Time.zone.at(1_790_660_000) do
         merged = @adapter.merge_container_credentials(current, incoming, credential_id: 42)
 
-        assert_equal "sk-ant-oat01-rotated", merged.dig("platformOauth", "accessToken")
-        assert_equal current["platformProfile"], merged["platformProfile"]
+        assert_equal current, merged
       end
     end
 

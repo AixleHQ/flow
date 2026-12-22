@@ -76,6 +76,11 @@ in the gitlab gem, and directly in YouTrack's and the MCP registry's `Net::HTTP`
 deadline cuts timeouts, not sleeps, so under any deadline the gitlab gem makes one try
 on a 429 instead of sleeping out GitLab's `Retry-After`.
 
+Removing a connection deletes its webhooks at the provider and, for a GitLab service
+account, revokes its token. Flow keeps nothing to try that again with, so this cleanup is
+not held to the request's limit: each step gets 10 minutes of its own
+(`Http::Deadline.for_cleanup`).
+
 Jobs and Temporal activities have no deadline and no waiting budget: they wait as
 long as the provider asks.
 

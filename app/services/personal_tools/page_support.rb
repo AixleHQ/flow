@@ -20,7 +20,7 @@ module PersonalTools
 
     def authorize_pages!(project, query)
       authorize!(project, query, policy: POLICY, project: project)
-      refusal = Pages::Availability.refusal(project)
+      refusal = Pages::Availability.refusal
       raise Refused, refusal if refusal
     end
 

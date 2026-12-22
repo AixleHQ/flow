@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_174346) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1655,6 +1655,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.integer "conversation", default: 1, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "notes", default: [], null: false
+    t.integer "reply_to_n"
     t.index ["page_id", "n"], name: "index_page_messages_on_page_id_and_n", unique: true
     t.index ["page_id", "state"], name: "index_page_messages_on_page_id_and_state"
     t.index ["page_id"], name: "index_page_messages_on_page_id"
@@ -1749,7 +1751,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.integer "message_seq", default: 0, null: false
     t.integer "conversation_number", default: 1, null: false
     t.integer "session_failures", default: 0, null: false
-    t.datetime "expires_at", null: false
+    t.datetime "expires_at"
     t.datetime "taken_down_at"
     t.string "taken_down_reason"
     t.datetime "created_at", null: false
@@ -1758,6 +1760,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.integer "app_generation", default: 0, null: false
     t.string "paused_reason"
     t.boolean "shared_with_company", default: false, null: false
+    t.boolean "password_access", default: true, null: false
     t.index ["author_session_id"], name: "index_pages_on_author_session_id"
     t.index ["author_step_run_id"], name: "index_pages_on_author_step_run_id"
     t.index ["board_task_id"], name: "index_pages_on_board_task_id"
@@ -1850,7 +1853,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.datetime "updated_at", null: false
     t.string "worker_priority", default: "normal", null: false
     t.string "queue_order", default: "arrival", null: false
-    t.boolean "interactive_pages_enabled", default: false, null: false
     t.string "visibility", default: "company_admins", null: false
     t.integer "last_task_number", default: 0, null: false
     t.index ["company_id", "name"], name: "index_projects_on_company_id_and_name", unique: true

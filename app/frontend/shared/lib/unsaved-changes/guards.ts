@@ -130,7 +130,6 @@ function install() {
 
 export function registerGuard(guard: Guard) {
   guards.add(guard);
-  holdBrowserHistory();
   removeListeners ??= install();
 
   return () => {

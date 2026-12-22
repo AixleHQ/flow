@@ -158,7 +158,7 @@ module ContainerStrategies
 
       env_vars = strategy.build_env_vars
 
-      assert_includes env_vars, "TTYD_CMD=claude"
+      assert_includes env_vars, "TTYD_CMD=bash"
     end
 
     test "includes ROUTE_TOKEN env var" do
@@ -313,6 +313,7 @@ module ContainerStrategies
 
       strategy.stubs(:runtime).returns(runtime_mock)
       runtime_mock.stubs(:container_identifier).returns("abc123def456")
+      runtime_mock.stubs(:exec)
 
       result = strategy.exec(container_id: "abc123")
 
@@ -331,6 +332,7 @@ module ContainerStrategies
 
       strategy.stubs(:runtime).returns(runtime_mock)
       runtime_mock.stubs(:container_identifier).returns("abc123")
+      runtime_mock.stubs(:exec)
 
       result = strategy.exec(container_id: "abc123")
 
@@ -628,8 +630,8 @@ module ContainerStrategies
       refute cred.config_data.key?("claudeAiOauth"), "stale scraped base must not be resurrected"
     end
 
-    test "non-design auth launches the login command at container start" do
-      assert_equal "claude", build_strategy.send(:ttyd_command)
+    test "Claude auth defers the launch until its setup files are written" do
+      assert_equal "bash", build_strategy.send(:ttyd_command)
     end
 
     test "design auth defers the launch (ttyd_command is bash, not claude)" do

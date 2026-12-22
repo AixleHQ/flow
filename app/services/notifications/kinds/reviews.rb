@@ -96,7 +96,7 @@ module Notifications
 
         def quotes(notifications) = excerpts(notifications, PageReviewSubmission, :submission_id, :note)
 
-        def meta(notification) = [ project_name(notification), "Reviews" ].compact
+        def meta(notification) = [ project_name(notification), "Pages" ].compact
         def target_path(notification) = review_path(notification)
       end
     end

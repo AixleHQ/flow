@@ -7,7 +7,7 @@ module InternalTools
     setup do
       @company = create(:company)
       @owner = create(:user, company: @company, name: "Dana Kim")
-      @project = create(:project, company: @company, owner: @owner, interactive_pages_enabled: true)
+      @project = create(:project, company: @company, owner: @owner)
       @board = create(:board, project: @project)
       @task = create(:board_task, board: @board, board_column: create(:board_column, board: @board))
       @workflow = create(:workflow, scope: @project)
@@ -163,6 +163,20 @@ module InternalTools
       review = @page.reviews.last
       assert review.completed?
       assert_equal [ nil, "Pat (unverified)" ], [ review.closed_by, review.closer_name ]
+    end
+
+    test "a message the canvas sent, or one from before the review opened, closes nothing" do
+      earlier = create(:page_message, page: @page, author_name: "Pat")
+      travel 1.minute
+      payload(call(RequestReview, step_session("interactive"), page_id: @page.public_id))
+      member = create(:user, company: @company, name: "Lee Park")
+      from_canvas = create(:page_message, page: @page, role: "member", user: member, author_name: "Lee Park", via: "canvas")
+
+      [ earlier, from_canvas ].each do |message|
+        assert_equal "Pass the number of the chat message that asked to close the review",
+                     call(ReviewComplete, page_agent, page_id: @page.public_id, verdict: "approved", message: message.n)[:stderr]
+      end
+      assert @page.open_review.open?
     end
 
     test "a page's agent needs a person's message, and closes only its own page's review" do

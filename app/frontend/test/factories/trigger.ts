@@ -53,6 +53,7 @@ export const buildTriggerRepository = (overrides: Partial<TriggerRepository> = {
 export const buildEmailInbox = (overrides: Partial<EmailInbox> = {}): EmailInbox => ({
   id: 12,
   address: 'k7f3q9m2xa4tb8wd@in.flow.example.com',
+  address_name: null,
   sender_policy: 'anyone',
   allowed_senders: [],
   sender_name: null,

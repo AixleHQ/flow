@@ -86,7 +86,10 @@ Two things worth knowing before customers arrive:
   `email_verified`, and a tenant administrator can set any address on a user
   without proving they own that domain — on a tenant anyone can create for free.
   So an assertion is never evidence that the person controls the address it
-  carries. It can create an account under the usual domain rules; attaching
+  carries. It creates an account only when the sign-in shows that the tenant
+  owns the address's domain: a UPN at that domain, or Entra's `xms_edov` claim
+  for the address. Any other address is refused, so nobody can claim a
+  colleague's address ahead of them. Attaching
   Microsoft to an account that already exists is an explicit act from a session
   that is already authenticated — **Profile → Security → Sign-in methods → Link
   Microsoft**. That link is matched on `oid`, never on the address, and is

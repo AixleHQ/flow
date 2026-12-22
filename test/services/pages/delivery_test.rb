@@ -11,7 +11,7 @@ module Pages
       Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
       company = create(:company)
       @owner = create(:user, company: company, name: "Dana Kim")
-      @project = create(:project, company: company, owner: @owner, interactive_pages_enabled: true)
+      @project = create(:project, company: company, owner: @owner)
       step = create(:step, workflow: create(:workflow, scope: @project))
       @page = create(:page, :published, project: @project, owner: @owner, chat_enabled: true, setup_step: step)
       @session = ready_session(metadata: { "page_id" => @page.id, Delivery::STARTED_KEY => true })
