@@ -73,7 +73,7 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request, name string) {
 // ---- the page ---------------------------------------------------------------------------
 
 type shellData struct {
-	ID, Title, CanvasOrigin, AppOrigin, FlowOrigin, ReportHref string
+	ID, Title, CanvasOrigin, AppOrigin, FlowOrigin, ReportHref, Version string
 }
 
 type unlockData struct {
@@ -121,6 +121,7 @@ func (s *Server) shellIndex(w http.ResponseWriter, r *http.Request, id string) {
 		AppOrigin:    s.origin(id, host.App),
 		FlowOrigin:   s.opt.AppOrigin,
 		ReportHref:   s.reportHref(id),
+		Version:      assets.StaticVersion(),
 	})
 }
 
@@ -397,6 +398,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, p rails.Pag
 		Text          string             `json:"text"`
 		Via           string             `json:"via"`
 		Notes         []rails.ReviewNote `json:"notes"`
+		ReplyTo       int64              `json:"reply_to"`
 		CanvasVersion int                `json:"canvas_version"`
 	}
 	if !decode(w, r, messageBodyLimit, &in) {
@@ -423,7 +425,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, p rails.Pag
 		in.CanvasVersion = 0
 	}
 	n, err := s.opt.Rails.PostMessage(r.Context(), p.PublicID, rails.NewMessage{
-		Name: in.Name, Text: in.Text, Via: in.Via, Notes: in.Notes, CanvasVersion: in.CanvasVersion, IP: s.clientIP(r),
+		Name: in.Name, Text: in.Text, Via: in.Via, Notes: in.Notes, ReplyTo: in.ReplyTo, CanvasVersion: in.CanvasVersion, IP: s.clientIP(r),
 	})
 	if err != nil {
 		s.callFailed(w, p.PublicID, "post_message", err, messageTexts)

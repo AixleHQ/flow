@@ -183,6 +183,18 @@ module InternalTools
       assert_equal 0, page.reload.session_failures
     end
 
+    test "page_reply answers one message on its own when several wait, and names one that is not there" do
+      page = create(:page, :published, project: @project, chat_enabled: true)
+      first, second = create_list(:page_message, 2, :delivered, page: page)
+      page.update!(message_seq: second.n)
+      agent = page_agent_session(page)
+
+      reply = page.messages.find_by!(n: payload(call(PageReply, session: agent, text: "Because", reply_to: second.n))["n"])
+
+      assert_equal [ second.n, "delivered", "answered" ], [ reply.reply_to_n, first.reload.state, second.reload.state ]
+      assert_equal "There is no message 99 to answer", call(PageReply, session: agent, text: "Hm", reply_to: 99)[:stderr]
+    end
+
     test "page_reply with canvas publishes the content folder with the reply" do
       page = create(:page, :published, project: @project, chat_enabled: true)
       serve_folder("index.html" => "<h1>Q3 added</h1>")

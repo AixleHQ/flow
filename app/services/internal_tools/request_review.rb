@@ -10,7 +10,7 @@ module InternalTools
     tool do
       display_name "Request Review"
       description "Open a review of a page you can edit: anyone the page is shared with can mark places on it, " \
-                  "give a verdict and leave notes. Returns the page's address and the review's screen in Flow " \
+                  "give a verdict and leave notes. Returns the page's address and its screen in Flow " \
                   "(review_url), for a member to open. You do not wait: in an interactive " \
                   "session feedback arrives as files under /workspace/pages/<id>/reviews/ with a prompt, and the " \
                   "first verdict, anyone's, closes the review; in an automatic step the board task waits until a " \

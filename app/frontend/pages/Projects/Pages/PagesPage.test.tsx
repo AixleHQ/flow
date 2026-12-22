@@ -3,7 +3,7 @@ import { router } from '@inertiajs/react';
 import dayjs from 'dayjs';
 import { describe, expect, it } from 'vitest';
 
-import { buildPage } from 'test/factories/page';
+import { buildPage, buildPageReview } from 'test/factories/page';
 import { buildProject } from 'test/factories/project';
 import { renderAuthedPage, screen, userEvent, within } from 'test/renderPage';
 
@@ -19,7 +19,16 @@ const inThirtyDays = () => dayjs().add(30, 'day').endOf('day').toISOString();
 
 const renderPages = (props: Record<string, unknown> = {}) =>
   renderAuthedPage(<PagesPage />, {
-    props: { project, pages: [], available: true, unavailableReason: null, steps, expiryDays: 30, ...props },
+    props: {
+      project,
+      pages: [],
+      reviews: [],
+      available: true,
+      unavailableReason: null,
+      steps,
+      expiryDays: 30,
+      ...props,
+    },
   });
 
 describe('Projects/Pages/PagesPage', () => {
@@ -128,5 +137,50 @@ describe('Projects/Pages/PagesPage', () => {
       { title: 'Handbook', brief: '', setup_step_id: null, chat_enabled: false, expires_at: 'never' },
       expect.anything(),
     );
+  });
+
+  const row = (overrides: Record<string, unknown> = {}) => ({
+    ...buildPageReview(overrides),
+    reviewedByMe: false,
+    visitorReviews: 0,
+    visitorVerdict: null,
+    ...overrides,
+  });
+
+  it('opens on what needs a review, with the task it holds and what visitors said', async () => {
+    renderPages({
+      pages: [buildPage()],
+      reviews: [
+        row({ id: 71, pageTitle: 'Pricing page draft', visitorReviews: 1, visitorVerdict: 'needs_changes' }),
+        row({ id: 72, pageTitle: 'Onboarding flow', gated: false, boardTaskNumber: null, reviewedByMe: true }),
+        row({ id: 60, pageTitle: 'Old landing', state: 'completed', verdict: 'approved' }),
+      ],
+    });
+
+    expect(screen.getByRole('tab', { name: 'Needs review · 2' })).toHaveAttribute('aria-selected', 'true');
+    const [pricing, onboarding] = within(screen.getByRole('list', { name: 'Needs review' })).getAllByRole('listitem');
+    expect(
+      within(pricing).getByText(/^Version 2 · holds task #12 · 1 visitor review: Needs changes · asked by Dana Kim/),
+    ).toBeInTheDocument();
+    expect(within(pricing).getByRole('link', { name: 'Review Pricing page draft' })).toHaveAttribute(
+      'href',
+      '/company/projects/7/reviews/71',
+    );
+    expect(within(onboarding).getByText('You reviewed it')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Reviewed · 1' }));
+    const reviewed = screen.getByRole('list', { name: 'Reviewed' });
+    expect(within(reviewed).getByRole('link', { name: 'Old landing' })).toBeInTheDocument();
+    expect(within(reviewed).getByText('Approved')).toBeInTheDocument();
+  });
+
+  it('opens on the tab the address names, even when nothing is there', () => {
+    window.history.pushState({}, '', '/company/projects/7/pages?tab=needs-review');
+    try {
+      renderPages({ pages: [buildPage()] });
+      expect(screen.getByText('Nothing needs a review')).toBeInTheDocument();
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
   });
 });

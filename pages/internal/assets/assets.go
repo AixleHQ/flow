@@ -110,11 +110,17 @@ func ViewerKind(file string) string {
 	return viewerKinds[strings.ToLower(path.Ext(file))]
 }
 
-// viewerVersion names this build's viewer files: their addresses carry it, so a browser
-// that cached them for an hour takes the new ones after a deploy.
-var viewerVersion = sync.OnceValue(func() string {
+// The versions name this build's files: their addresses carry them, so a browser that
+// cached the old ones takes the new after a deploy.
+var (
+	viewerVersion = sync.OnceValue(func() string { return versionOf("viewer") })
+	// StaticVersion is the version of the shell's own files.
+	StaticVersion = sync.OnceValue(func() string { return versionOf("static") })
+)
+
+func versionOf(dir string) string {
 	h := sha256.New()
-	fs.WalkDir(files, "viewer", func(name string, d fs.DirEntry, err error) error {
+	fs.WalkDir(files, dir, func(name string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
@@ -127,7 +133,7 @@ var viewerVersion = sync.OnceValue(func() string {
 		return nil
 	})
 	return hex.EncodeToString(h.Sum(nil))[:12]
-})
+}
 
 // ViewerHTML is the viewer's page for one file of a version.
 func ViewerHTML(kind, file string) []byte {

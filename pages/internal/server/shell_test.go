@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aixlehq/aixle-pages/internal/assets"
 	"github.com/aixlehq/aixle-pages/internal/host"
 	"github.com/aixlehq/aixle-pages/internal/rails"
 )
@@ -93,6 +94,9 @@ func TestTheShellKnowsFlowsOrigin(t *testing.T) {
 	body := h.do(req{url: shellURL + "/", cookies: []*http.Cookie{h.accessCookie()}}).Body.String()
 	if !strings.Contains(body, `data-flow-origin="https://flow.aixle.com"`) {
 		t.Fatal("a link to Flow cannot be told from a link to another site")
+	}
+	if want := "/_flow/static/shell.js?v=" + assets.StaticVersion() + `"`; !strings.Contains(body, want) {
+		t.Fatal("a browser keeps an old shell.js after a deploy")
 	}
 }
 
@@ -307,13 +311,15 @@ func TestStateAndPagesThatAreGone(t *testing.T) {
 
 func TestMessages(t *testing.T) {
 	h := newHarness(t)
-	cv := 2
+	cv, under := 2, int64(3)
 	h.rails.set(func(f *fakeRails) {
-		f.messages = []rails.Message{{N: 4, Role: "agent", Author: "Agent", Body: "**Hi**", Via: "page", CanvasVersion: &cv, At: "t"}}
+		f.messages = []rails.Message{{N: 4, Role: "agent", Author: "Agent", Body: "**Hi**", Via: "page", CanvasVersion: &cv, At: "t", ReplyTo: &under,
+			Notes: []rails.ReviewNote{{Label: "question", Text: "Why?"}}}}
 	})
 	rec := h.api("GET", "/_flow/messages?after=3", "")
 	msgs := decodeJSON(t, rec)["messages"].([]any)
-	if len(msgs) != 1 || msgs[0].(map[string]any)["canvas_version"] != float64(2) {
+	if len(msgs) != 1 || msgs[0].(map[string]any)["canvas_version"] != float64(2) ||
+		msgs[0].(map[string]any)["reply_to"] != float64(3) || len(msgs[0].(map[string]any)["notes"].([]any)) != 1 {
 		t.Fatalf("%s", rec.Body.String())
 	}
 	if h.rails.count("GET", "/api/v1/internal/pages/"+pageID+"/messages?after=3") != 1 {
@@ -342,6 +348,10 @@ func TestMessages(t *testing.T) {
 	b = h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/messages")
 	if notes, _ := b["notes"].([]any); len(notes) != 1 || b["canvas_version"] != float64(2) {
 		t.Fatalf("the comments call: %v", b)
+	}
+	h.api("POST", "/_flow/messages", `{"text":"And the footer?","reply_to":4}`)
+	if b := h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/messages"); b["reply_to"] != float64(4) {
+		t.Fatalf("the message it is under was not passed on: %v", b)
 	}
 	h.api("POST", "/_flow/messages", `{"text":"x","canvas_version":99}`)
 	if b := h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/messages"); b["canvas_version"] != nil || b["notes"] != nil {

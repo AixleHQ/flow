@@ -4,13 +4,14 @@ import type { StatusTone } from 'shared/ui/StatusBadge';
 
 export type NoteLabel = PageReviewSubmission['notes'][number]['label'];
 
-export const NOTE_LABEL_ORDER: NoteLabel[] = ['change', 'remove', 'question', 'like'];
+export const NOTE_LABEL_ORDER: NoteLabel[] = ['question', 'change', 'like', 'remove'];
 
-export const NOTE_LABELS: Record<NoteLabel, { group: string; action: string }> = {
-  change: { group: 'Change', action: 'Change this' },
-  remove: { group: 'Remove', action: 'Remove' },
-  question: { group: 'Questions', action: 'Explain' },
-  like: { group: 'Keep', action: 'Keep this' },
+// The words of the canvas's own comment box (pages/internal/assets/canvas/canvas.js).
+export const NOTE_LABELS: Record<NoteLabel, { name: string; tone: StatusTone }> = {
+  question: { name: 'Question', tone: 'info' },
+  change: { name: 'Change', tone: 'warning' },
+  like: { name: 'Keep', tone: 'success' },
+  remove: { name: 'Remove', tone: 'danger' },
 };
 
 export const isNoteLabel = (value: unknown): value is NoteLabel =>

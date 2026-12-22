@@ -137,12 +137,18 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
          params: { name: "Pat", notes: [ { label: "question", text: "Why $49?", anchor: { quote: "$49" } } ] }
 
     assert_response :accepted
-    assert_equal "Comments on the canvas:\n- ❓ Explain on “$49”: Why $49?", @page.messages.last.body
+    message = @page.messages.last
+    assert_equal "Comments on the canvas:\n- ❓ Explain on “$49”: Why $49?", message.body
+    post messages_api_v1_internal_page_path(@page.public_id), as: :json, headers: auth, params: { text: "And the VAT?", reply_to: message.n }
+    get messages_api_v1_internal_page_path(@page.public_id), params: { after: 0 }, headers: auth
+    asked, followed = response.parsed_body["messages"]
+    assert_equal [ "", "question", nil ], [ asked["text"].to_s, asked["notes"].sole["label"], asked["reply_to"] ]
+    assert_equal [ [], message.n ], followed.values_at("notes", "reply_to")
 
     post messages_api_v1_internal_page_path(@page.public_id), as: :json, headers: auth,
          params: { notes: [ { label: "change", anchor: { flow_id: "hero" } } ] }
     assert_response :unprocessable_content
-    assert_equal 1, @page.messages.count
+    assert_equal 2, @page.messages.count
   end
 
   test "a message is refused while chat is off, when empty, too large or past the queue's limit" do

@@ -10,7 +10,8 @@ module InternalTools
       description "Answer the page's visitors: your reply (Markdown) appears in the page's chat for everyone " \
                   "with the password. Pass canvas: true when you changed /workspace/pages/<id>/content/, and " \
                   "Flow publishes it as the next version with your reply; the same files as the latest version " \
-                  "make no new one. Call it once per prompt, after you have read every message the prompt named."
+                  "make no new one. Answer every message the prompt named: with one message, call it once; with " \
+                  "several, answer each on its own with reply_to, so people find the answer under their question."
       tags :pages
       inject_when :page_agent
       user_attachable false
@@ -18,6 +19,9 @@ module InternalTools
       param :text, type: :string,
                    description: "Your reply, in Markdown. Leave it out only to open, close or reload the App " \
                                 "tab without a word in the chat."
+      param :reply_to, type: :integer,
+                       description: "The number of the one message this answers. Leave it out when the reply " \
+                                    "answers everything you were given."
       param :canvas, type: :boolean, description: "Publish the content folder as the next version with this reply."
       param :app, type: :boolean,
                   description: "true opens the page's App tab on the app you serve on port #{Pages::AppTarget::PORT}; " \
@@ -45,10 +49,13 @@ module InternalTools
       return error("text is required") if text.blank?
       return error("The reply is too long (at most #{PageMessage::REPLY_MAX_BYTES / 1024} KB)") if text.bytesize > PageMessage::REPLY_MAX_BYTES
 
+      asked = page.messages.current_conversation(page).where.not(role: "agent").find_by(n: params[:reply_to]) if params[:reply_to].present?
+      return error("There is no message #{params[:reply_to]} to answer") if params[:reply_to].present? && asked.nil?
+
       version = publish_canvas(page) if canvas
       unchanged = version.present? && !version.previously_new_record?
       version = nil if unchanged
-      message = record_reply(page, text, version, app, reload)
+      message = record_reply(page, text, version, app, reload, asked)
       Pages::Events.message(message)
       Pages::Events.state(page) if page.saved_change_to_app_open? || reload
       Pages::DeliveryJob.kick("messages", page.id)
@@ -74,12 +81,15 @@ module InternalTools
                             source: "reply", session: session)
     end
 
-    def record_reply(page, text, version, app, reload)
+    def record_reply(page, text, version, app, reload, asked)
       page.with_lock do
-        page.messages.where(state: "delivered").update_all(state: "answered")
+        given = page.messages.where(state: "delivered")
+        given = given.where(id: asked.id) if asked
+        asked ||= given.first if given.one?
+        given.update_all(state: "answered")
         page.update!(app_attributes(page, app, reload))
         page.messages.create!(n: page.next_message_number!, role: "agent", author_name: "Agent", body: text,
-                              via: "page", state: "answered", canvas_version: version&.number,
+                              via: "page", reply_to_n: asked&.thread_n, state: "answered", canvas_version: version&.number,
                               conversation: page.conversation_number)
       end
     end

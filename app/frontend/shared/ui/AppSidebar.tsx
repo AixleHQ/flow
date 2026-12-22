@@ -11,7 +11,6 @@ import {
   IconBuildingStore,
   IconChartBar,
   IconCheck,
-  IconClipboardCheck,
   IconChevronDown,
   IconCpu,
   IconFiles,
@@ -88,7 +87,6 @@ import {
   companyProjectPagesPath,
   companyProjectPath,
   companyProjectRepositoriesPath,
-  companyProjectReviewsPath,
   companyProjectRunnersPath,
   companyProjectTrackersPath,
   companyProjectTriggersPath,
@@ -258,11 +256,10 @@ const buildProjectNavGroups = (
       },
       ...(pages.available
         ? [
-            { label: 'Pages', icon: <IconBrowser size={18} />, path: companyProjectPagesPath(projectId) },
             {
-              label: 'Reviews',
-              icon: <IconClipboardCheck size={18} />,
-              path: companyProjectReviewsPath(projectId),
+              label: 'Pages',
+              icon: <IconBrowser size={18} />,
+              path: companyProjectPagesPath(projectId),
               count: pages.openReviews,
             },
           ]

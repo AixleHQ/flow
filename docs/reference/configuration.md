@@ -311,7 +311,7 @@ Two more settings decide whether a page works in full inside Flow:
 - **`PAGES_APP_ORIGIN` on the service**: the app's origin, such as
   `https://flow.example.com`. The service lets only a page's own address and this
   origin frame the page's canvas and App tab. Unset, pages work at their own
-  address, but Flow's page and review screens show neither the canvas nor the App
+  address, but Flow's page screen shows neither the canvas nor the App
   tab, so members can neither comment nor review there. The development profile
   sets it.
 - **The App tab on Kubernetes.** The service proxies a page's App tab to its page

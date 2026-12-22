@@ -398,7 +398,7 @@ task, so tagged comments carry structured hand-offs.
   (opens a review of a page; in an automatic step whose run has a board task it
   puts a review gate on the task, routed by `on_pass` / `on_fail`; elsewhere the
   routes are ignored), `review_complete` (interactive sessions: closes a review on the
-  person's word). A page agent always has `page_reply` (`text`, `canvas`, `app`,
+  person's word). A page agent always has `page_reply` (`text`, `reply_to`, `canvas`, `app`,
   `reload_app`), `page_publish` for its page and `review_complete`, never `request_review` or
   `page_chat_enable`; a page with no setup step gives its agent only these
 - Secrets: `get_config_item`
