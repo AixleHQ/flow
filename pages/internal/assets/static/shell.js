@@ -1168,11 +1168,15 @@
       const m = p.message && typeof p.message === "object" ? p.message : p;
       if (Number.isInteger(m.n) && typeof m.body === "string" && m.n === lastN + 1) renderMessage(m);
       else loadMessages();
-      return;
     }
-    if (!state || !["version", "status", "review", "state"].includes(type)) return;
+    if (!state || !["message", "version", "status", "review", "state"].includes(type)) return;
     if (typeof p.status === "string") state.status = p.status;
     if (Number.isInteger(p.waiting)) state.waiting = p.waiting;
+    if (type === "message") {
+      renderStatus();
+      renderChatAvailability();
+      return;
+    }
     if (type === "version") {
       const n = Number.isInteger(p.latest_version) ? p.latest_version : Number.isInteger(p.version) ? p.version : Number.isInteger(p.number) ? p.number : 0;
       if (n > (state.latest_version || 0)) {
