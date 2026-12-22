@@ -119,7 +119,9 @@ the `withApp` tree is the only one that outlives page visits (layouts remount on
   step it stopped at) and **Start over**; the user menu offers **Continue product tour**. Turning
   the tour down for good happens once, on Getting started (**I'll explore on my own**).
 - A missing target shows a centred popover with **Skip this step** where the next
-  step can be reached without the click, instead of hanging.
+  step can be reached without the click, instead of hanging. The step keeps watching for its
+  target and highlights it once it appears: a step after a full page visit (the board reloaded
+  with the card's drawer) can start looking before the visit has landed.
 - Before a step that points into the sidebar, an `product-tour:expand-sidebar` window event makes
   `AppSidebar` expand itself and every group.
 - The progress counts **story steps** (`chapter`), not highlights: "9 of 13" stays up while the
@@ -172,7 +174,7 @@ the column with the trigger.
 | 10 | `a-wait` | Run | `run-sessions` | the run ends → **Open it** → board |
 | 11 | `a-done-card` | Board | the card, in Done | Next → the card (`?n=`) |
 | 11 | `a-assets-tab` | Board (card) | `task-assets-tab` | click |
-| 11 | `a-picture` | Board (card) | `task-asset-image` | click |
+| 11 | `a-picture` | Board (card) | `task-asset-image`, in the Assets tab the tour opens | click |
 | 11 | `a-preview` | Board (preview) | `asset-preview` | Next (closes the preview) |
 | 12 | `a-menu` | any | `user-menu`, opened by the tour | Next |
 | 13 | `a-recap` | any | — (dialog) | Install another template, Build with AI, Set up Personal MCP, or the docs |

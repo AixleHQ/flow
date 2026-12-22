@@ -110,6 +110,17 @@ const addCard = (parent: HTMLElement, attrs: Record<string, string> = {}) => {
   return card;
 };
 
+const addTarget = (key: string) => {
+  const target = document.createElement('button');
+  target.type = 'button';
+  target.dataset.tour = key;
+  target.textContent = key;
+  act(() => {
+    document.body.append(target);
+  });
+  return target;
+};
+
 const listen = (event: string) => {
   const heard = vi.fn();
   window.addEventListener(event, heard);
@@ -443,6 +454,49 @@ describe('ProductTourProvider', () => {
     await waitFor(() => expect(lastShown()?.title).toBe('How the assistant works'));
     expect(lastShown()?.element).toBeUndefined();
     expect(lastShown()?.actions.map((action) => action.label)).toEqual(['Skip this step']);
+  });
+
+  it('highlights a target that shows up after the step gave up on it', async () => {
+    storeTour({ stepId: 'a-inside' });
+    renderTour(tourPage('Templates/ShowPage'));
+    await waitFor(() => expect(lastShown()?.actions.map((action) => action.label)).toEqual(['Skip this step']));
+
+    const target = addTarget('template-parts');
+
+    await waitFor(() => expect(lastShown()).toMatchObject({ title: 'How the assistant works', element: target }));
+    expect(lastShown()?.primary?.label).toBe('Next');
+    target.remove();
+  });
+
+  it('waits for the Assets tab of the reloaded board, then follows the click on it to the picture', async () => {
+    const openAssets = listen(TOUR_EVENTS.openAssetsTab);
+    storeTour({ stepId: 'a-assets-tab', projectId: 5, taskId: 3, taskNumber: 12 });
+    renderTour(tourPage('Projects/Board/BoardPage'));
+    await waitFor(() => expect(lastShown()).toMatchObject({ title: 'Your one-pager', description: 'One moment…' }));
+    expect(lastShown()?.actions).toEqual([]);
+
+    const tab = addTarget('task-assets-tab');
+
+    await waitFor(() => expect(lastShown()).toMatchObject({ element: tab, interactive: true }));
+    await userEvent.click(screen.getByRole('button', { name: 'task-assets-tab' }));
+
+    await waitFor(() => expect(storedTour()?.stepId).toBe('a-picture'));
+    await waitFor(() => expect(openAssets).toHaveBeenCalled());
+    tab.remove();
+  });
+
+  it('stops watching for a missing target once the member has paused the tour', async () => {
+    storeTour({ stepId: 'a-inside' });
+    renderTour(tourPage('Templates/ShowPage'));
+    await waitFor(() => expect(lastShown()?.actions.map((action) => action.label)).toEqual(['Skip this step']));
+
+    act(() => lastShown()?.onClose?.());
+    const shownBefore = highlighter.show.mock.calls.length;
+    const target = addTarget('template-parts');
+
+    await new Promise((resolve) => window.setTimeout(resolve, 20));
+    expect(highlighter.show).toHaveBeenCalledTimes(shownBefore);
+    target.remove();
   });
 
   it('pauses the tour on close and goes back to the paused page on resume', async () => {
