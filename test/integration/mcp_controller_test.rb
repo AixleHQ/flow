@@ -103,13 +103,12 @@ class McpControllerTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
-  # Sessions launched before keys were derived hold a random key in their container.
-  test "a session launched with a stored random key still authenticates" do
-    @session.update_column(:mcp_key, "legacy-random-key")
+  test "a key stored for a session by an earlier release opens nothing" do
+    TerminalSession.connection.execute("UPDATE terminal_sessions SET mcp_key = 'stored-random-key' WHERE id = #{@session.id}")
 
-    rpc("tools/list", key: "legacy-random-key")
+    rpc("tools/list", key: "stored-random-key")
 
-    assert_response :success
+    assert_response :unauthorized
   end
 
   test "an ended session's key is refused" do
