@@ -28,7 +28,7 @@ a { color: var(--accent-strong); }
 
 /* Buttons and inputs */
 .btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px;
-       background: var(--surface); cursor: pointer; font-weight: 500; white-space: nowrap; }
+       background: var(--surface); cursor: pointer; font-weight: 500; white-space: nowrap; text-decoration: none; }
 .btn:hover { background: var(--canvas); }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }

@@ -664,6 +664,9 @@ scope module: :web, defaults: { format: :html } do
   end
   resource :onboarding, only: %i[show update], controller: "onboarding"
 
+  # A page by its public id, for a visitor of one that opens in Flow only.
+  get "pages/:public_id", to: "page_links#show", as: :page_link, constraints: { public_id: /[a-zA-Z0-9]+/ }
+
   # The organization-visible member profile. Company-scoped like everything
   # under /company, but person-shaped: it is linked from every place a
   # colleague's name appears, and "/company/<slug>/users/12" would read as an

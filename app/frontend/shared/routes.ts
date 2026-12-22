@@ -2143,6 +2143,11 @@ export function onboardingPath(options?: object): string {
   return "/" + "onboarding" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
+/** /pages/:public_id(.:format) */
+export function pageLinkPath(public_id: ScalarType, options?: object): string {
+  return "/" + "pages" + "/" + public_id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["public_id","format"]);
+}
+
 /** /company/:company_slug/user/:id(.:format) */
 export function userPath(id: ScalarType, options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "user" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","id","format"]);

@@ -513,6 +513,46 @@ describe('Projects/Pages/PageScreen', () => {
     expect(await within(section).findByDisplayValue('p4ssw0rd-long-enough')).toBeInTheDocument();
   });
 
+  it('asks before it stops opening the page with a password, and says what is lost', async () => {
+    renderScreen();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const section = await screen.findByRole('region', { name: 'Password' });
+    await userEvent.click(within(section).getByRole('switch', { name: 'Open with a password' }));
+    expect(router.patch).not.toHaveBeenCalled();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Stop opening with a password' });
+    expect(within(dialog).getByText(/lose access for good/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+
+    expect(router.patch).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31',
+      { password_access: false },
+      expect.anything(),
+    );
+  });
+
+  it('offers no password on a page that opens in Flow only, and copies its address in Flow', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    renderScreen({ page: buildPage({ passwordAccess: false }) });
+
+    expect(screen.queryByRole('button', { name: 'Copy link with password' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(await screen.findByText('Link copied')).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/pages/abc123def456`);
+
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    const section = await screen.findByRole('region', { name: 'Password' });
+    expect(within(section).queryByRole('button')).not.toBeInTheDocument();
+    await user.click(within(section).getByRole('switch', { name: 'Open with a password' }));
+    expect(router.patch).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31',
+      { password_access: true },
+      expect.anything(),
+    );
+  });
+
   it('shows the open review’s feedback grouped by label', async () => {
     renderScreen({
       openReview: {

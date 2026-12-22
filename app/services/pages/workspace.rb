@@ -83,7 +83,7 @@ module Pages
       <<~MD
         # Page "#{page.title}"
 
-        - Address: #{page.url} (behind its password; never write the password anywhere)
+        - Address: #{page.url} (#{page.password_access? ? 'behind its password; never write the password anywhere' : 'opens in Flow only, for signed-in members'})
         - In Flow: #{FlowLinks.page(page)} (members only)
         - Access in this session: #{edit ? 'edit — change content/ and call `page_publish` to publish it as the next version' : 'read'}
         - Latest version: #{page.latest_version.zero? ? 'none yet' : page.latest_version}

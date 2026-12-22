@@ -443,6 +443,18 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
   cannot close the page to visitors who have not failed. Past a ceiling five times
   that, every address is refused: it bounds guessing from a pool of addresses, and
   closing the page takes hundreds of them. The page's admins see the failures.
+- **Off, page by page.** `pages.password_access`, *Open with a password* in the
+  page's settings and `password_access` on `update_page`, on by default. Sharing a
+  page with the company or not (§6.13) never touched the password, so a page meant
+  for its project alone stayed open to every holder of a link. Off, the app refuses
+  every unlock and gives the page a new password nobody sees, so links, access
+  cookies and app cookies end, and an open event stream is closed; turning it on
+  later revives none of them. The page's address answers with *Open in Flow*, a link
+  to `/pages/<public id>` in the app: it names no company or project to a stranger,
+  signs the person in, and goes to the page's screen, or to the shared canvas for a
+  member of a company the page is shared with. The pages domain gets no sign-in of
+  its own. A signed canvas address already handed out lives its 4 hours. A list of
+  named people was left out: project membership is that list.
 - **What it does not do.** It is one password, not a list of people: nobody is
   named in the logs, and the only revocation is a new password. In the chat a
   visitor may type a display name, shown as unverified.

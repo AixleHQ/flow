@@ -20,7 +20,7 @@ import (
 //go:embed static templates canvas viewer
 var files embed.FS
 
-// Templates are the HTML pages: shell.html, unlock.html, message.html.
+// Templates are the HTML pages: shell.html, unlock.html, members.html, message.html.
 var Templates = template.Must(template.ParseFS(files, "templates/*.html"))
 
 // File is an embedded file and its Content-Type.

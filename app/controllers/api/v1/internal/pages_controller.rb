@@ -20,6 +20,8 @@ module Api
         end
 
         def unlock
+          return head :forbidden unless @page.password_access?
+
           case Pages::UnlockThrottle.attempt(@page, params[:ip]) { @page.password_matches?(params[:password].to_s) }
           when :locked then head :too_many_requests
           when :wrong then head :unauthorized

@@ -45,6 +45,7 @@ class Page < ApplicationRecord
   validate :setup_step_belongs_to_project
 
   before_validation :assign_defaults, on: :create
+  before_update :replace_password, if: -> { will_save_change_to_password_access?(to: false) }
 
   scope :live, -> { with_state(:enabled).where(taken_down_at: nil).where("pages.expires_at IS NULL OR pages.expires_at > ?", Time.current) }
   scope :shared_with, lambda { |company|
@@ -75,7 +76,7 @@ class Page < ApplicationRecord
   end
 
   def password_matches?(candidate)
-    return false if candidate.blank?
+    return false if candidate.blank? || !password_access?
 
     ActiveSupport::SecurityUtils.secure_compare(Digest::SHA256.hexdigest(candidate.to_s), Digest::SHA256.hexdigest(password.to_s))
   end
@@ -116,6 +117,11 @@ class Page < ApplicationRecord
 
   def link_with_password
     "#{url}#key=#{password}"
+  end
+
+  # Who reads the page and writes in its chat, as its agent and its owner are told.
+  def audience
+    password_access? ? "anyone with the page's password" : "anyone who can open the page in Flow"
   end
 
   # The chat's status for visitors (§6.5): none, starting, ready, working,
@@ -166,6 +172,12 @@ class Page < ApplicationRecord
   def assign_defaults
     self.public_id ||= self.class.generate_public_id
     self.encrypted_password ||= encrypt_secret(self.class.generate_password, column: "encrypted_password")
+  end
+
+  # Closing password access ends every link and remembered browser, and turning it back
+  # on later must not bring the old ones back.
+  def replace_password
+    self.password = self.class.generate_password
   end
 
   def setup_step_belongs_to_project

@@ -129,6 +129,17 @@ class PersonalMCPPagesTest < ActionDispatch::IntegrationTest
     assert page.reload.shared_with_company?
   end
 
+  test "update_page makes the page open in Flow only, and no tool returns its password then" do
+    page = create(:page, :published, project: @project, owner: @user)
+
+    row = payload(call_tool("update_page", project_id: @project.id, page_id: page.id, password_access: false))["page"]
+
+    assert_equal [ false, nil, nil ], row.values_at("password_access", "password", "link_with_password")
+    assert_match %r{/pages/#{page.id}\z}, row["flow_url"]
+    again = payload(call_tool("update_page", project_id: @project.id, page_id: page.id, password_access: true))["page"]
+    assert_equal page.reload.password, again["password"]
+  end
+
   test "get_page returns the page with its password" do
     page = create(:page, :published, project: @project, owner: @user)
 

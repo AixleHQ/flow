@@ -70,9 +70,9 @@ pages domain the switch is greyed out.
 | Turn on **Allow pages in this project** | Anyone who can change the project's settings (not viewers) |
 | See **Pages** and **Reviews**; open a page's screen, its versions, chat and reviews | Every member of the project, viewers included |
 | **New page**; write in the chat and **Comment**; **Start**, **Wake** and **Suspend** the page agent; open the **App** tab in Flow; submit a review in Flow, or **Accept verdict** on a visitor's feedback; **Open again** on a closed review | Members who can write in the project: employees and admins on it, not viewers |
-| **Settings**: title, brief, setup step and **Suspend after**; the chat switch; **Show to everyone in the company**; the password and **Copy link with password**; when the page expires; **Reset conversation**, **Disable** and **Turn back on** | Members who can write in the project, on every page of it, not only the pages they made |
+| **Settings**: title, brief, setup step and **Suspend after**; the chat switch; **Show to everyone in the company**; **Open with a password**, the password and **Copy link with password**; when the page expires; **Reset conversation**, **Disable** and **Turn back on** | Members who can write in the project, on every page of it, not only the pages they made |
 | See **Pages** in the company's sidebar and read the pages shared there | Every member of the company, viewers included, but not people from a partner agency |
-| Open the page from its link; write in its chat; comment; use the App tab; submit a review | Anyone with the password. On the page they are visitors: they give a name, shown as unverified |
+| Open the page from its link; write in its chat; comment; use the App tab; submit a review | Anyone with the password, unless **Open with a password** is off. On the page they are visitors: they give a name, shown as unverified |
 | Take a page down | A platform admin |
 
 Members open a page in Flow without its password. Viewers see its settings
@@ -137,12 +137,14 @@ Pages section:
   (`tar -czf page.tgz -C <folder> .`), for `create_page` or `publish_page_version`;
 - `publish_page_version`: the next version of a page's canvas, from `html` or an upload;
 - `update_page`: title, brief, setup step, chat, **Suspend after**, turning the page
-  off or back on, a new password, when it expires (`expires_at`), and sharing it with the company
-  (`shared_with_company`);
+  off or back on, a new password, whether it opens with a password
+  (`password_access`), when it expires (`expires_at`), and sharing it with the
+  company (`shared_with_company`);
 - `get_page` and `list_pages`: a page, and a project's pages.
 
 `create_page`, `publish_page_version`, `update_page` and `get_page` return the page
-with its password and its link with password, as **Page settings** shows them. The
+with its password and its link with password, as **Page settings** shows them; both
+are empty on a page that opens in Flow only. The
 Aixle Builder is not given these tools.
 
 ### Pages as inputs
@@ -200,7 +202,8 @@ The pages made for a task are listed on the task, beside its assets.
   that writes.
 - **Password**: **Show password** shows the password and the **Link with
   password**, each with **Copy**. **Regenerate** makes a new one; **Set a password**
-  sets your own, 12 characters at least.
+  sets your own, 12 characters at least. **Open with a password** turned off makes
+  the page open in Flow only (see below).
 - **Lifetime**: **Expires on**, a day of your choice, or **Never expires**, each saved
   as you change it; **Reset conversation** (the agent
   starts a clean conversation; the transcript is archived and visitors no longer
@@ -211,6 +214,24 @@ The pages made for a task are listed on the task, beside its assets.
 > it was pasted: a chat, an email, a browser's history. Send it only where you would
 > send the password. **Regenerate** shuts out every link and every browser that has
 > the old password, at once.
+
+## Pages that open in Flow only
+
+A page is open to anyone who has its password, whatever its project's members are.
+To keep one to people you know, turn **Open with a password** off in **Page
+settings**. Anyone who can change the page's settings can turn it off or on.
+
+- The password, every link with it and every browser that used it lose access for
+  good. Turning the switch back on gives the page a new password.
+- The page's address then shows **Open in Flow** instead of the password field. After
+  signing in, a person who can open the project gets the page's screen. That is the
+  project's members, and the company's admins or owners where the project's
+  visibility lets them in.
+- With **Show to everyone in the company** on, the company's own members can read it
+  too. Turn both off for a page only the project may see.
+- **Copy link** on the page's screen copies its address in Flow, to send to the team.
+- A tab already open keeps the page until its signed address expires, up to 4 hours
+  after it was opened. Its chat stops at once, and its app at the next request.
 
 ## Pages shared with the company
 
