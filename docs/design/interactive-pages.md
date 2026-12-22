@@ -684,7 +684,9 @@ option it went through. The chat asks its server for a signed URL per version
 (HMAC over page, version and expiry, a few hours), and the canvas origin serves
 files only under a valid signature, so the canvas needs no password of its own
 and no cookie. The canvas can talk to no server (`connect-src 'none'`); its only
-way out is the chat, below.
+way out is the chat, below. The canvas origin serves no service worker: a request
+for a worker's script (`Service-Worker: script`) is refused, because a worker
+registered there would answer the canvas's navigations without that policy.
 
 **The canvas toolkit.** `pages` adds one script of Flow's to every canvas HTML
 page it serves (`/_flow/canvas.js`, on the canvas origin). Every drawing gets,

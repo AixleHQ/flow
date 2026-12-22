@@ -42,6 +42,7 @@ governance, community health — carry none.
 - **Sign-in & onboarding**: a first sign-in through Google, Microsoft or a workspace's own connection creates an account only for an address the provider proved, or one at a domain the Microsoft tenant owns. An unproved address used to get an account with no workspace, still linked to whoever claimed it when the address's owner was later invited. Such a sign-in is now told that no workspace matches the address.
 - **Sessions & Runs**: on Kubernetes, someone a session is shared with read-only can no longer reach its writable terminal, IDE or upload. The check that guards a session's container read the path from a header the browser could set, so it could approve the read-only view while the request went to the terminal. Namespaces that already exist are corrected when their next session starts.
 - **Wrappers**: a custom tool receives only the arguments its input schema declares, and an argument can no longer change the command it is placed in. An argument the schema did not name became an environment variable of the tool all the same, and a `{{placeholder}}` pasted its value into the shell command as written. A tool that relied on an undeclared argument needs it added to its schema.
+- **Pages**: a page's content can no longer register a service worker. A worker could answer the page's own requests with a response that lacks the page's content security policy, and so send what a visitor sees or types to another server.
 
 ## [2.3.0] - 2026-12-19
 
