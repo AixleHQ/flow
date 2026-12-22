@@ -543,7 +543,7 @@ class SessionServiceTest < ActiveSupport::TestCase
     first = SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step))
     assert_equal [ "claude_code", "claude-opus-4-5" ], [ first.agent_type, first.requested_model ]
 
-    first.step_run.update!(state: "failed", error_category: "auth_expired")
+    first.step_run.update_columns(state: "failed", error_category: "auth_expired")
     again = SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step))
 
     assert_equal [ "cursor_cli", nil ], [ again.agent_type, again.requested_model ]
@@ -557,7 +557,7 @@ class SessionServiceTest < ActiveSupport::TestCase
     step = create(:step, workflow: workflow, required_agent_runtime: "claude_code", preferred_model: "claude-opus-4-5")
     run = create(:workflow_run, workflow: workflow, project: @project, user: @user, agent_runtime: nil)
     first = SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step))
-    first.step_run.update!(state: "failed", error_category: "quota_exceeded")
+    first.step_run.update_columns(state: "failed", error_category: "quota_exceeded")
 
     again = SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step))
 

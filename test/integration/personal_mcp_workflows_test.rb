@@ -625,7 +625,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     step = create(:step, workflow: @workflow, name: "Build", position: 1)
     run = @workflow.runs.create!(project: @project, user: @user, state: "failed")
     session = create(:terminal_session, :failed, user: @user, project: @project, session_type: "workflow_step")
-    run.step_runs.create!(step: step, state: "failed", terminal_session: session)
+    create(:step_run, workflow_run: run, step: step, state: "failed", terminal_session: session)
 
     row = payload(call_tool("list_workflow_runs", { project_id: @project.id }))["runs"].sole
 
@@ -779,7 +779,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     step = @workflow.steps.create!(name: "S", position: 1)
     sub = create(:sub_step, step: step)
     run = @workflow.runs.create!(project: @project, user: @user, state: "running")
-    ssr = create(:sub_step_run, sub_step: sub, step_run: run.step_runs.create!(step: step, state: "running"))
+    ssr = create(:sub_step_run, sub_step: sub, step_run: create(:step_run, workflow_run: run, step: step, state: "running"))
 
     body = payload(call_tool("delete_sub_step",
                              { project_id: @project.id, workflow_id: @workflow.id,
@@ -828,15 +828,15 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
 
   test "run control: approve / retry / skip delegate to WorkflowService" do
     run = @workflow.runs.create!(project: @project, user: @user, state: "running")
-    sr = run.step_runs.create!(step: @workflow.steps.create!(name: "S", position: 1), state: "pending")
+    sr = create(:step_run, workflow_run: run, step: @workflow.steps.create!(name: "S", position: 1))
     # sr is the run's only pending step_run, so the real WorkflowRun#current_step_run
     # (state IN pending/running/suspended, newest) resolves to it on the reloaded
     # run the tool looks up — no stubbing of the class under test needed (R5/R6).
 
-    WorkflowService.expects(:approve_step).with(step_run: sr, by: @user)
+    WorkflowService.expects(:approve_step).with(step_run: sr, by: @user).returns(ok: true)
     assert_not error?(call_tool("approve_step_run", { project_id: @project.id, run_id: run.id }))
 
-    WorkflowService.expects(:skip_step).with(step_run: sr, reason: "n/a", by: @user)
+    WorkflowService.expects(:skip_step).with(step_run: sr, reason: "n/a", by: @user).returns(ok: true)
     assert_not error?(call_tool("skip_step_run", { project_id: @project.id, run_id: run.id, reason: "n/a" }))
   end
 
@@ -845,7 +845,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     TemporalService.stubs(:send_signal).returns({ ok: true })
     run = @workflow.runs.create!(project: @project, user: @user, state: "running")
     step = @workflow.steps.create!(name: "S", position: 1)
-    failed = run.step_runs.create!(step: step, state: "failed")
+    failed = create(:step_run, workflow_run: run, step: step, state: "failed")
 
     retried = payload(call_tool("retry_step_run", { project_id: @project.id, run_id: run.id }))
 

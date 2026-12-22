@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Workflows**: approving or skipping a step that has already ended is refused, and says so, instead of overwriting the step's result. A step whose run was cancelled while it was finishing stays cancelled.
+
 ### Removed
 
 - For operators: the plaintext columns that held GitLab webhook secrets, connector header and env values, and session keys are dropped, and `bin/rails maintenance:purge_plaintext_mcp_secrets` with them: the migration encrypts whatever plaintext is left first. A rolling upgrade has to finish rolling out the previous release first: its older pods still read those columns. Once this release has migrated the database, it cannot be rolled back to an earlier one.

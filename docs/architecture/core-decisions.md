@@ -14,7 +14,7 @@ Versions are not repeated here: they live in `.ruby-version`, `Gemfile.lock`,
 
 **Multi-tenancy:** Company → Project hierarchy. Scoped resources carry a polymorphic `scope` and belong to one project, except assets (and their folders), which can also be company-wide, and the platform's own workflows (`System`). All tenant queries filter by `company_id`.
 
-**State machines:** AASM gem, in `app/state_machines/`: `Company`, `CompanyMembership` (membership state + onboarding), `User` (account state), `TerminalSession`, `WorkflowRun`, `Runner` (connection status), `RunnerEnvironment` (one runner machine) and `MarketplaceLicense` (an AWS Marketplace agreement).
+**State machines:** AASM gem, in `app/state_machines/`: `Company`, `CompanyMembership` (membership state + onboarding), `User` (account state), `TerminalSession`, `WorkflowRun`, `StepRun`, `Runner` (connection status), `RunnerEnvironment` (one runner machine) and `MarketplaceLicense` (an AWS Marketplace agreement).
 
 **Enums:** `enumerize` gem. Never `ActiveRecord::Enum`.
 

@@ -275,7 +275,7 @@ class WorkflowRun < ApplicationRecord
 
   # Latest failed step the user may retry via API (current_step_run excludes failed — that caused 404 on retry).
   def latest_failed_step_run
-    step_runs.with_state(:failed).order(updated_at: :desc).first
+    step_runs.where(state: :failed).order(updated_at: :desc).first
   end
 
   # The step this run failed on, for a failure notice. A run's failure also fails every
@@ -283,7 +283,7 @@ class WorkflowRun < ApplicationRecord
   # failed last is usually one of those: a step with its own error comes first, then the
   # one that failed earliest.
   def failing_step_run
-    step_runs.with_state(:failed).includes(:step).min_by do |sr|
+    step_runs.where(state: :failed).includes(:step).min_by do |sr|
       [ sr.error_message == StepRun::FAILED_IN_FLIGHT ? 1 : 0, sr.completed_at || sr.updated_at, sr.id ]
     end
   end

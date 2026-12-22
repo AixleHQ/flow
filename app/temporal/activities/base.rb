@@ -27,6 +27,9 @@ class Activities::Base < Temporalio::Activity::Definition
   rescue ActiveRecord::RecordInvalid => e
     log(:error, "[#{name}] validation failed: #{e.message}")
     raise TemporalExceptions.non_retryable(e)
+  rescue AASM::InvalidTransition => e
+    log(:error, "[#{name}] invalid transition: #{e.message}")
+    raise TemporalExceptions.non_retryable(e)
   end
 
   def log(level, message)

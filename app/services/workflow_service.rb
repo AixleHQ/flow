@@ -241,9 +241,11 @@ class WorkflowService
     end
 
     def approve_step(step_run:, by: nil)
-      decide(step_run, by, "approved") { step_run.mark_completed! }
+      return refused_decision(step_run) unless decide(step_run, by, "approved") { step_run.mark_completed! }
+
       report_step_action("step_run_approved", step_run)
       send_signal(step_run.workflow_run, "step_completed", step_run.id)
+      { ok: true }
     end
 
     # Retrying a step while its run's Temporal workflow execution is still open
@@ -267,9 +269,11 @@ class WorkflowService
     end
 
     def skip_step(step_run:, reason: nil, by: nil)
-      decide(step_run, by, "skipped") { step_run.mark_skipped!(reason || "Skipped by user") }
+      return refused_decision(step_run) unless decide(step_run, by, "skipped") { step_run.mark_skipped!(reason || "Skipped by user") }
+
       report_step_action("step_run_skipped", step_run)
       send_signal(step_run.workflow_run, "step_skipped", step_run.id)
+      { ok: true }
     end
 
     # The V1 execution does not poll: it waits on this signal for up to 23 hours,
@@ -294,11 +298,20 @@ class WorkflowService
 
     # Resolves the step's "waiting for your decision" item naming who decided, in the same
     # transaction as the state change, which would otherwise resolve it without a name.
+    # False, with nothing resolved, when the step cannot take the decision.
     def decide(step_run, by, resolution)
       StepRun.transaction do
         Notifications.resolve("step.awaiting_decision", subject: step_run, by: by, resolution: resolution)
-        yield if block_given?
+        next true unless block_given?
+
+        yield || raise(ActiveRecord::Rollback)
       end
+    rescue AASM::InvalidTransition
+      false
+    end
+
+    def refused_decision(step_run)
+      { ok: false, error: step_run.ended? ? "This step has already ended." : "This step has not started yet." }
     end
 
     def report_step_action(event, step_run)
@@ -442,7 +455,7 @@ class WorkflowService
         next false unless run.pending?
 
         run.update!(failure_reason: e.reason)
-        run.step_runs.with_state(:pending).find_each { |step_run| step_run.mark_failed!(e.message) }
+        run.step_runs.where(state: :pending).find_each { |step_run| step_run.mark_failed!(e.message) }
         run.fail_before_start!
         true
       end
@@ -469,7 +482,7 @@ class WorkflowService
       end
       if failed
         record_activity(run, :workflow_failed)
-        post_failure_comment(run, run.step_runs.with_state(:failed).pick(:error_message))
+        post_failure_comment(run, run.step_runs.where(state: :failed).pick(:error_message))
         broadcast_task_updated(run)
       end
       true

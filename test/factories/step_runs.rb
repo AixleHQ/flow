@@ -4,7 +4,11 @@ FactoryBot.define do
   factory :step_run do
     workflow_run
     step
-    state { "pending" }
+    # Written to the column, not through the setter: a step run's state changes only
+    # through its events (AASM `no_direct_assignment`).
+    transient do
+      state { "pending" }
+    end
     # Frozen from the run when a step run is created (WorkflowService.enqueue).
     runner_id { workflow_run&.runner_id }
 
@@ -36,5 +40,8 @@ FactoryBot.define do
     trait :with_terminal_session do
       terminal_session
     end
+
+    after(:build) { |step_run, evaluator| step_run[:state] = evaluator.state.to_s }
+    after(:stub) { |step_run, evaluator| step_run[:state] = evaluator.state.to_s }
   end
 end

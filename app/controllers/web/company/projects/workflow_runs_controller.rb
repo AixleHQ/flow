@@ -84,10 +84,8 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
   def approve_step
     run = current_project.workflow_runs.find(params[:id])
     current_step = resolve_step_run(run)
-    if current_step
-      WorkflowService.approve_step(step_run: current_step, by: current_user)
-    end
-    redirect_to company_project_workflow_run_path(current_project, run)
+    result = WorkflowService.approve_step(step_run: current_step, by: current_user) if current_step
+    redirect_to company_project_workflow_run_path(current_project, run), alert: (result[:error] if result && !result[:ok])
   end
 
   def retry_step
@@ -108,10 +106,8 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
   def skip_step
     run = current_project.workflow_runs.find(params[:id])
     current_step = resolve_step_run(run)
-    if current_step
-      WorkflowService.skip_step(step_run: current_step, reason: params[:reason], by: current_user)
-    end
-    redirect_to company_project_workflow_run_path(current_project, run)
+    result = WorkflowService.skip_step(step_run: current_step, reason: params[:reason], by: current_user) if current_step
+    redirect_to company_project_workflow_run_path(current_project, run), alert: (result[:error] if result && !result[:ok])
   end
 
   private

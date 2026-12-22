@@ -107,7 +107,7 @@ class SessionService
           # The step's links may have changed while the session was suspended; its set did not.
           built.integrations = scoped_integrations(Sessions::Restore.integration_ids_for(origin), built)
           built.trackers = scoped_trackers(Sessions::Restore.tracker_ids_for(origin), built)
-          step_run.update!(state: :running)
+          step_run.mark_resumed!
         end
       end
       admit_step_session!(step_run, session)

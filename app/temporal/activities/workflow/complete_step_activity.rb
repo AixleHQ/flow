@@ -53,8 +53,7 @@ module Activities
           }
         end
 
-        step_run.mark_completed!
-        record_person_completion(step_run, session)
+        record_person_completion(step_run, session) if step_run.mark_completed!
 
         {
           "step_run_id" => step_run.id,

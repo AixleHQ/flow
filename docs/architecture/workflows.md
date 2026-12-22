@@ -292,7 +292,8 @@ class StepRun < ApplicationRecord
   has_many :produced_workflow_run_assets, class_name: 'WorkflowRunAsset',
            foreign_key: :produced_by_step_run_id
 
-  # state: enumerize (pending, running, suspended, completed, failed, skipped, cancelled)
+  # state: AASM (StepRunStateMachine): pending, running, suspended, completed, failed, skipped, cancelled.
+  #        An ended step keeps its first verdict; only failed → skipped follows one.
   # step_note: text (final note carried into subsequent steps' context;
   #                  populated from finish_session / fail_session notes)
   # skip_reason: string (why skipped, if state=skipped)
