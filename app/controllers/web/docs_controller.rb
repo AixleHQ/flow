@@ -35,7 +35,7 @@ class Web::DocsController < Web::ApplicationController
   # the bundle but not here renders a 404 that looks like a missing document
   # rather than a missing line. DocsControllerTest compares the two and fails
   # when they drift.
-  PAGES = %w[using-flow getting-started project-home tasks running-workflows starting-work
+  PAGES = %w[using-flow getting-started connecting-agents project-home tasks running-workflows starting-work
              sessions-and-runs session-queues plans-and-limits aws-marketplace-billing assets personas
              agent-capabilities repositories ai-builder
              people-and-access project-teams notifications signing-in secrets templates analytics company-workspace examples
