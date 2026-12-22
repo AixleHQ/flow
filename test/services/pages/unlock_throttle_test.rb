@@ -24,6 +24,22 @@ module Pages
       end
     end
 
+    test "the addresses of one IPv6 /64 are one visitor, and its neighbour is another" do
+      UnlockThrottle::PER_ADDRESS.times { |i| guess("2001:db8:1:2::#{i + 1}") }
+
+      assert_equal :locked, guess("2001:db8:1:2:ffff::9", right: true)
+      assert_equal :unlocked, guess("2001:db8:1:3::1", right: true)
+    end
+
+    test "an IPv4 address written as IPv6 is the same visitor, and an unreadable one is still counted" do
+      (UnlockThrottle::PER_ADDRESS - 1).times { guess("203.0.113.7") }
+      guess("::ffff:203.0.113.7")
+      assert_equal :locked, guess("203.0.113.7", right: true)
+
+      UnlockThrottle::PER_ADDRESS.times { guess("not-an-address") }
+      assert_equal :locked, guess("not-an-address", right: true)
+    end
+
     test "a hundred failures from anywhere lock out the addresses that failed, and nobody else" do
       UnlockThrottle::PER_PAGE.times { |i| guess("198.51.100.#{i}") }
 

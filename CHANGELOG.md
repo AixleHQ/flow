@@ -48,6 +48,11 @@ governance, community health — carry none.
 - **Company members**: when a member is removed or leaves, a project of theirs that is open only to the company's owners goes to another owner, and nobody chooses who takes it. A company admin who was not an owner could name themselves and take the project over, and the dialog showed its name. While the company has no other owner, the project stays with the person who left, with its triggers off.
 - **Pages**: a page's live app closes with the access to it. A link into the app made before the page's password changed, or before **Open with a password** was switched off, no longer opens it; an open connection to the app is closed within seconds of either; and a project member who opened the app from Flow keeps it for an hour, down from twelve. After that hour the App tab needs **Reload app**.
 - **Integrations**: a GitHub App connection covers the repositories its linker reaches on GitHub, where the deployment checks who may connect an installation (`GITHUB_APP_VERIFY_INSTALLATION_OWNER`). A collaborator on one repository of an organization could link the organization's whole installation to their own company. Someone who reaches every repository still connects all of it; connections made before this change are not narrowed.
+- **Triggers & gates**: an email that names an existing thread joins it only when its sender already took part in that thread. Anyone who knew a thread's first message id could put their email on its card.
+- **Reviews**: a page's review is closed from its chat only on a message a person typed after the review opened. A message sent by the page's own content, in the name of whoever had the page open, could close it.
+- **Pages**: wrong passwords are counted per IPv6 /64, so one connection's many addresses no longer count as separate visitors.
+- **Templates**: publishing a template that names another project's tool, MCP server or file says only that the id is not in this project, without that resource's name.
+- **Company settings**: saving how a project gets workers names a project hidden from you by its owner, as the table does, not by its real name.
 
 ## [2.3.0] - 2026-12-19
 

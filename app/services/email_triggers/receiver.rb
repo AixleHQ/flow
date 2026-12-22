@@ -102,10 +102,24 @@ module EmailTriggers
     end
 
     def thread_key(inbox, parsed)
+      named = named_thread_key(inbox, parsed)
+      named && joins?(inbox, named, parsed) ? named : parsed.message_id
+    end
+
+    def named_thread_key(inbox, parsed)
       return parsed.references.first if parsed.references.any?
-      return parsed.message_id if parsed.in_reply_to.blank?
+      return nil if parsed.in_reply_to.blank?
 
       inbox.email_messages.find_by(message_id: parsed.in_reply_to)&.thread_key || parsed.in_reply_to
+    end
+
+    # References is the sender's to write, and a thread's first Message-ID is
+    # known to everyone its mail was forwarded to. A thread that exists is joined
+    # only by an address its mail already came from or went to; anyone else
+    # starts a thread of their own, on a card of its own.
+    def joins?(inbox, key, parsed)
+      thread = EmailMessage.in_thread(inbox, key)
+      !thread.exists? || thread.any? { |message| message.participants.include?(parsed.from_address.to_s.downcase) }
     end
 
     def publish(inbox, address, parsed, message)
