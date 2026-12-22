@@ -80,6 +80,11 @@ module ContainerRuntime
 
     # -- Lifecycle ------------------------------------------------------------
 
+    def initialize(traefik_client: nil)
+      super()
+      @traefik_client = traefik_client if traefik_client
+    end
+
     def pull_image(image)
       raise ArgumentError, "image is required" if image.blank?
 

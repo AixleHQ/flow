@@ -1572,9 +1572,9 @@ module ContainerRuntime
         "middlewares", "terminal-auth", has_entry(spec: has_entry(forwardAuth: has_entry(trustForwardHeader: false))),
         "merge-patch", "aixle-project-7"
       ).returns(:patched)
-      @runtime.stubs(:traefik_client).returns(traefik_mock)
+      runtime = KubernetesRuntime.new(traefik_client: traefik_mock)
 
-      assert_equal :patched, @runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
+      assert_equal :patched, runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
     end
 
     test "ensure_terminal_auth_middleware replaces the middleware when the role may not patch it" do
