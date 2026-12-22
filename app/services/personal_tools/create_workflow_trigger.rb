@@ -105,7 +105,9 @@ module PersonalTools
                                         "block with who chose what, so the decision is taken once. Defaults to true."
       param :email, type: :object,
                     description: "kind=email: {\"sender_policy\": \"anyone\" | \"members\" | \"list\", \"allowed_senders\": " \
-                                 "[\"alice@example.com\", \"@example.com\"], \"sender_name\": \"name replies are sent as\"}. " \
+                                 "[\"alice@example.com\", \"@example.com\"], \"sender_name\": \"name replies are sent as\", " \
+                                 "\"address_name\": \"deck-review\"}. The address is random; address_name (a-z, 0-9, hyphens, " \
+                                 "#{EmailInbox::MAX_ADDRESS_NAME} characters at most) puts a readable name before its random ending. " \
                                  "Only senders whose mail passes DMARC count for members and list."
       param :run_as_team_id, type: :integer,
                              description: "Off-board kinds: the project team (from list_project_teams) whose members run the " \

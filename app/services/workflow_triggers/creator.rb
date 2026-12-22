@@ -14,7 +14,7 @@ module WorkflowTriggers
   # reconciles onto Temporal after commit) propagate to the caller.
   class Creator
     KINDS = %w[column chat schedule webhook event tracker pull_request email].freeze
-    EMAIL_KEYS = %i[sender_policy allowed_senders sender_name].freeze
+    EMAIL_KEYS = %i[sender_policy allowed_senders sender_name address_name].freeze
 
     BoardMissingError = Class.new(StandardError)
     UnsupportedKindError = Class.new(StandardError)
@@ -31,7 +31,7 @@ module WorkflowTriggers
     # @param attributes [Hash] the trigger's fields; column triggers read
     #   board_column_id / trigger_mode / cooldown_seconds, webhooks also read
     #   verification_strategy / secret, kind=event reads event_type, kind=email
-    #   reads `email` (sender_policy / allowed_senders / sender_name).
+    #   reads `email` (sender_policy / allowed_senders / sender_name / address_name).
     def initialize(project:, workflow:, user:, kind:, attributes: {})
       @project = project
       @workflow = workflow

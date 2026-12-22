@@ -73,10 +73,12 @@ module Api
             render_scheduling_failed(e)
           end
 
-          # A new address for an email trigger; the old one stops at once.
+          # A new address for an email trigger; the old one stops at once. It keeps
+          # its name unless given another, or a blank one for none.
           def rotate_email_address
             binding = email_binding
-            binding.email_inbox.rotate_address!
+            inbox = binding.email_inbox
+            inbox.rotate_address!(name: params.fetch(:address_name, inbox.address_name))
             render json: serialize_binding(binding.reload)
           end
 
@@ -162,7 +164,7 @@ module Api
 
             trigger_binding_params.to_h.merge(trigger.permit(:event_type, :chat_provider, :verification_strategy, :secret).to_h)
                                   .merge(run_as_team_id: run_as_team_id)
-                                  .merge(email: trigger.fetch(:email, {}).permit(:sender_policy, :sender_name,
+                                  .merge(email: trigger.fetch(:email, {}).permit(:sender_policy, :sender_name, :address_name,
                                                                                   allowed_senders: []).to_h)
           end
 

@@ -206,7 +206,7 @@ trigger runs as a person (`run_as_user_id`) or a project team
 admin — and each trigger returns its `run_as_team`.
 An email trigger (`kind: email`) returns its address as `email_inbox`, and has
 three more routes: `POST .../triggers/:id/rotate_email_address` (**Change
-address**), `POST .../triggers/:id/resume_email_replies` (**Resume replies**)
+address**; `address_name` renames it, blank for no name), `POST .../triggers/:id/resume_email_replies` (**Resume replies**)
 and `GET .../triggers/:id/emails` (**Recent emails**).
 A chat trigger names its one channel as
 `chat_channel_id`, a channel connected to the project's company:
