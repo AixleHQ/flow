@@ -129,14 +129,14 @@ module Agents
     test "mcp_stdio_env injects the browsers path even when the server has no env" do
       server = OpenStruct.new(name: "playwright")
 
-      assert_equal({ "PLAYWRIGHT_BROWSERS_PATH" => "/opt/playwright-browsers" },
+      assert_equal({ "PLAYWRIGHT_BROWSERS_PATH" => "/opt/playwright-browsers", "PLAYWRIGHT_MCP_SANDBOX" => "false" },
                    @adapter.mcp_stdio_env(server))
     end
 
     test "mcp_stdio_env merges the server env on top of the baseline" do
       server = OpenStruct.new(env: { "KEY" => "v" })
 
-      assert_equal({ "PLAYWRIGHT_BROWSERS_PATH" => "/opt/playwright-browsers", "KEY" => "v" },
+      assert_equal({ "PLAYWRIGHT_BROWSERS_PATH" => "/opt/playwright-browsers", "PLAYWRIGHT_MCP_SANDBOX" => "false", "KEY" => "v" },
                    @adapter.mcp_stdio_env(server))
     end
 
@@ -145,6 +145,14 @@ module Agents
 
       assert_equal "/custom/path",
                    @adapter.mcp_stdio_env(server)["PLAYWRIGHT_BROWSERS_PATH"]
+    end
+
+    test "the baseline env matches the ENV lines of the agent base image" do
+      dockerfile = Rails.root.join("docker/base/Dockerfile").read
+
+      BaseAdapter::MCP_STDIO_BASE_ENV.each do |name, value|
+        assert_match(/^ENV #{name}=#{Regexp.escape(value)}$/, dockerfile)
+      end
     end
 
     # == MCP STDIO Args Pinning Tests (task #340) ==
