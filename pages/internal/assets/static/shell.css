@@ -154,9 +154,14 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
 .report-line a { color: var(--muted); }
 
 @media (max-width: 900px) {
-  .shell { height: auto; min-height: 100vh; overflow: visible; }
+  .shell { height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
   .layout { flex-direction: column; }
-  .stage { height: 62vh; flex: none; }
+  .stage { flex: 1 0 62vh; }
   .side { width: auto; border-left: 0; border-top: 1px solid var(--border); min-height: 50vh; }
   .transcript { max-height: 60vh; }
+}
+
+/* iOS zooms the whole page in on a focused field whose text is smaller than 16px. */
+@media (pointer: coarse) {
+  input, textarea, .select { font-size: 16px; }
 }
