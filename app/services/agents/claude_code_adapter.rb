@@ -287,10 +287,11 @@ module Agents
     # Base (claude.ai) login client_id. Prefer Settings; fall back to the known public client id.
     BASE_OAUTH_CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
 
-    # A session container rotates the OAuth logins and nothing else. settings.json
+    # A session container reports its OAuth login files and nothing else. settings.json
     # (where ANTHROPIC_BASE_URL or a Bedrock bearer token would go), .claude.json
     # (primaryApiKey) and the platform profile's config are never written back from a
-    # running session.
+    # running session. The report is how a refused login is noticed (#refused_login?);
+    # a rotation in it is not taken (BaseAdapter#same_credential_identity?).
     def rotatable_credential_keys = OAUTH_BLOCKS
 
     def writeback_file_paths = [ "#{home_dir}/.claude/.credentials.json", platform_credentials_path ]

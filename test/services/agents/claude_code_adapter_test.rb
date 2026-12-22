@@ -1954,7 +1954,8 @@ module Agents
       assert_equal 1_790_679_907_000, @adapter.token_expires_at(credentials)
     end
 
-    test "a session writes a platform token rotation back" do
+    # The watcher still reports the file, which is how a refused login is noticed.
+    test "a session reports its platform login, and a rotation in it is not taken" do
       assert_includes @adapter.writeback_file_paths, PLATFORM_CREDS_PATH
       current = CredentialCapture.from_files(platform_files, adapter: @adapter)
       rotated_file = platform_credentials_json(access: "sk-ant-oat01-rotated", refresh: "sk-ant-ort01-rotated",
@@ -1964,8 +1965,7 @@ module Agents
       travel_to Time.zone.at(1_790_660_000) do
         merged = @adapter.merge_container_credentials(current, incoming, credential_id: 42)
 
-        assert_equal "sk-ant-oat01-rotated", merged.dig("platformOauth", "accessToken")
-        assert_equal current["platformProfile"], merged["platformProfile"]
+        assert_equal current, merged
       end
     end
 
