@@ -16,7 +16,8 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
       pages: pages.map { |page| PageResource.new(page).to_h },
       available: Pages::Availability.enabled_for?(current_project),
       unavailable_reason: Pages::Availability.refusal(current_project),
-      steps: -> { setup_steps }
+      steps: -> { setup_steps },
+      expiry_days: Settings.pages.expiry_days.to_i
     }
   end
 
@@ -34,13 +35,15 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
       open_review: -> { review_props(@page.open_review) },
       reach: -> { reach },
       steps: -> { setup_steps },
+      expiry_days: Settings.pages.expiry_days.to_i,
       cable_stream: inertia_cable_stream(@page)
     }
   end
 
   def create
     page = Page.new(project: current_project, title: params[:title].to_s.strip, brief: params[:brief].to_s.strip.presence,
-                    owner: current_user, created_by: current_user, setup_step: project_step(params[:setup_step_id]))
+                    owner: current_user, created_by: current_user, setup_step: project_step(params[:setup_step_id]),
+                    **Pages::Expiry.attrs(params))
     page.chat_enabled = ActiveModel::Type::Boolean.new.cast(params[:chat_enabled]) || false
     page.chat_enabled_via = "person" if page.chat_enabled
     if page.save
@@ -48,17 +51,22 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
     else
       redirect_to company_project_pages_path(current_project), alert: page.errors.full_messages.to_sentence
     end
+  rescue Pages::Expiry::Invalid => e
+    redirect_to company_project_pages_path(current_project), alert: e.message
   end
 
   def update
     attrs = params.permit(:title, :brief, :suspend_after_minutes, :state, :shared_with_company, :password_access).to_h
     attrs["suspend_after_minutes"] = attrs["suspend_after_minutes"].presence&.to_i if attrs.key?("suspend_after_minutes")
     attrs["setup_step"] = project_step(params[:setup_step_id]) if params.key?(:setup_step_id)
+    attrs.merge!(Pages::Expiry.attrs(params))
     if Pages::PageSettings.update(@page, attrs)
       redirect_back fallback_location: page_path, notice: "Page updated"
     else
       redirect_back fallback_location: page_path, alert: @page.errors.full_messages.to_sentence
     end
+  rescue Pages::Expiry::Invalid => e
+    redirect_back fallback_location: page_path, alert: e.message
   end
 
   # Show, regenerate or set the password (§6.3). Answers JSON: the password never
@@ -114,11 +122,6 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   def reset
     Pages::Agent.reset(@page)
     redirect_back fallback_location: page_path, notice: "The conversation starts over"
-  end
-
-  def renew
-    @page.update!(expires_at: Settings.pages.expiry_days.to_i.days.from_now)
-    redirect_back fallback_location: page_path, notice: "Page renewed until #{@page.expires_at.to_date.to_fs(:long)}"
   end
 
   # Disable: the page stops being served and its agent stops. Turning it back on is an update.

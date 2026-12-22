@@ -2668,11 +2668,6 @@ export function resetCompanyProjectPagePath(project_id: ScalarType, id: ScalarTy
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "reset" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/pages/:id/renew(.:format) */
-export function renewCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "renew" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
-}
-
 /** /company/:company_slug/projects/:project_id/pages/:id/messages(.:format) */
 export function messagesCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "messages" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);

@@ -66,7 +66,8 @@ module InternalTools
       assert_equal({ "page_id" => page.public_id, "title" => "Launch plan", "url" => page.url,
                      "flow_url" => FlowLinks.page(page), "task_url" => FlowLinks.task(@task),
                      "run_url" => FlowLinks.run(@run), "version" => 1,
-                     "path" => "/workspace/pages/#{page.public_id}/content" }, data)
+                     "path" => "/workspace/pages/#{page.public_id}/content",
+                     "expires_at" => page.expires_at.iso8601 }, data)
       assert_not_includes result[:stdout], page.password
       version = page.latest
       assert_equal [ "create", %w[app.js index.html] ], [ version.source, version.manifest.pluck("path").sort ]
@@ -84,6 +85,20 @@ module InternalTools
       assert_equal 0, data["version"]
       assert_equal "edit", SessionPage.find_by!(terminal_session: @session, page: page).access
       assert_not(@runtime.execs.any? { |cmd| Array(cmd).join(" ").include?("cp -a") })
+    end
+
+    test "page_create sets the expiry it is given, and the default without one" do
+      travel_to Time.utc(2026, 3, 10, 12) do
+        dated = payload(call(PageCreate, title: "Client report", expires_at: "2026-06-30"))
+        unspecified = payload(call(PageCreate, title: "Draft", expires_at: nil))
+
+        assert_equal "2026-06-30T23:59:59Z", dated["expires_at"]
+        assert_equal Settings.pages.expiry_days.to_i.days.from_now.iso8601, unspecified["expires_at"]
+        assert_nil payload(call(PageCreate, title: "Handbook", expires_at: "never"))["expires_at"]
+        assert_no_difference -> { Page.count } do
+          assert_match(/must be a day/, call(PageCreate, title: "Plan", expires_at: "soon")[:stderr])
+        end
+      end
     end
 
     test "page_create refuses a folder outside the workspace or one without an index.html, and leaves no page" do

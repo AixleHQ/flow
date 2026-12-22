@@ -29,6 +29,8 @@ import { StatusBadge } from 'shared/ui/StatusBadge';
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 
+import { dayAfter, expiryParam } from './pageExpiry';
+import { PageExpiryInput } from './PageExpiryInput';
 import { chatStatus, pageState, SETUP_STEP_HINT, type SetupStep, stepOptions } from './pageStatus';
 
 interface Props extends SharedProps {
@@ -37,6 +39,7 @@ interface Props extends SharedProps {
   available: boolean;
   unavailableReason: string | null;
   steps?: SetupStep[];
+  expiryDays: number;
 }
 
 interface NewPageForm {
@@ -44,26 +47,35 @@ interface NewPageForm {
   brief: string;
   setupStepId: string | null;
   chatEnabled: boolean;
+  expiryDay: string | null;
 }
 
-const EMPTY_FORM: NewPageForm = { title: '', brief: '', setupStepId: null, chatEnabled: false };
+const emptyForm = (expiryDays: number): NewPageForm => ({
+  title: '',
+  brief: '',
+  setupStepId: null,
+  chatEnabled: false,
+  expiryDay: dayAfter(expiryDays),
+});
 
 function NewPageModal({
   opened,
   onClose,
   projectId,
   steps,
+  expiryDays,
 }: {
   opened: boolean;
   onClose: () => void;
   projectId: number;
   steps: SetupStep[];
+  expiryDays: number;
 }) {
-  const [form, setForm] = useState<NewPageForm>(EMPTY_FORM);
+  const [form, setForm] = useState<NewPageForm>(() => emptyForm(expiryDays));
   const [saving, setSaving] = useState(false);
 
   const close = () => {
-    setForm(EMPTY_FORM);
+    setForm(emptyForm(expiryDays));
     onClose();
   };
 
@@ -77,6 +89,7 @@ function NewPageModal({
         brief: form.brief.trim(),
         setup_step_id: form.setupStepId ? Number(form.setupStepId) : null,
         chat_enabled: form.chatEnabled,
+        expires_at: expiryParam(form.expiryDay),
       },
       { onSuccess: close, onFinish: () => setSaving(false) },
     );
@@ -126,6 +139,11 @@ function NewPageModal({
             setForm((f) => ({ ...f, chatEnabled }));
           }}
         />
+        <PageExpiryInput
+          value={form.expiryDay}
+          onChange={(expiryDay) => setForm((f) => ({ ...f, expiryDay }))}
+          defaultDays={expiryDays}
+        />
         <Group justify="flex-end">
           <Button variant="default" onClick={close}>
             Cancel
@@ -140,7 +158,7 @@ function NewPageModal({
 }
 
 const PagesPage = () => {
-  const { project, pages, available, unavailableReason, steps } = usePage<Props>().props;
+  const { project, pages, available, unavailableReason, steps, expiryDays } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
   const [creating, setCreating] = useState(false);
 
@@ -237,7 +255,7 @@ const PagesPage = () => {
                         <Text size="sm">{page.latestVersion > 0 ? `v${page.latestVersion}` : '—'}</Text>
                       </Table.Td>
                       <Table.Td>
-                        <Text size="sm">{formatDateMedium(page.expiresAt)}</Text>
+                        <Text size="sm">{page.expiresAt ? formatDateMedium(page.expiresAt) : 'Never'}</Text>
                       </Table.Td>
                       <Table.Td>
                         <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
@@ -250,7 +268,13 @@ const PagesPage = () => {
           </ResourceTableShell>
         )}
 
-        <NewPageModal opened={creating} onClose={() => setCreating(false)} projectId={project.id} steps={steps ?? []} />
+        <NewPageModal
+          opened={creating}
+          onClose={() => setCreating(false)}
+          projectId={project.id}
+          steps={steps ?? []}
+          expiryDays={expiryDays}
+        />
       </Box>
     </>
   );

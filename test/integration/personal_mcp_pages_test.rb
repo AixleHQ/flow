@@ -105,6 +105,21 @@ class PersonalMCPPagesTest < ActionDispatch::IntegrationTest
     assert tool_error?(refused)
   end
 
+  test "create_page and update_page set when the page expires, or that it never does" do
+    travel_to Time.utc(2026, 3, 10, 12) do
+      page = payload(call_tool("create_page", project_id: @project.id, title: "Review", expires_at: "2026-03-15"))["page"]
+      assert_equal "2026-03-15T23:59:59Z", page["expires_at"]
+
+      forever = payload(call_tool("update_page", project_id: @project.id, page_id: page["id"], expires_at: "never"))["page"]
+      assert_nil forever["expires_at"]
+      assert forever["live"]
+
+      refused = call_tool("update_page", project_id: @project.id, page_id: page["id"], expires_at: "2026-03-01")
+      assert_match(/must be in the future/, refused.to_json)
+      assert_nil Page.find(page["id"]).expires_at
+    end
+  end
+
   test "update_page shares the page with the company" do
     page = create(:page, :published, project: @project, owner: @user)
 

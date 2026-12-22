@@ -63,6 +63,7 @@ interface Props extends SharedProps {
   openReview: OpenReview | null;
   reach: PageReach | null;
   steps?: SetupStep[];
+  expiryDays: number;
   cableStream: string;
 }
 
@@ -115,6 +116,7 @@ const PageScreen = () => {
     openReview,
     reach,
     steps,
+    expiryDays,
     cableStream,
   } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
@@ -498,6 +500,7 @@ const PageScreen = () => {
           steps={steps ?? []}
           reach={reach}
           canEdit={canExecute}
+          expiryDays={expiryDays}
         />
       </div>
     </>

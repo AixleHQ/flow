@@ -1749,7 +1749,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_063345) do
     t.integer "message_seq", default: 0, null: false
     t.integer "conversation_number", default: 1, null: false
     t.integer "session_failures", default: 0, null: false
-    t.datetime "expires_at", null: false
+    t.datetime "expires_at"
     t.datetime "taken_down_at"
     t.string "taken_down_reason"
     t.datetime "created_at", null: false

@@ -42,6 +42,15 @@ class PageTest < ActiveSupport::TestCase
     assert_not @page.password_matches?(nil)
   end
 
+  test "a page without an expiry never expires" do
+    page = create(:page, expires_at: nil)
+
+    assert_nil page.reload.expires_at
+    assert page.live?
+    assert_not page.expired?(100.years.from_now)
+    assert_includes Page.live, page
+  end
+
   test "closing password access ends the password for good, turned back on or not" do
     old = @page.password
     version = @page.password_version

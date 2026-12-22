@@ -15,6 +15,7 @@ governance, community health — carry none.
 
 ### Added
 
+- **Pages**: choose the day a page expires, or that it never does, when you make it and at any time later. The date is in **New page** and in **Page settings**, where it replaces **Renew**; agents set it with `expires_at` on `page_create`, `create_page` and `update_page`. A page made without one still expires after `PAGES_EXPIRY_DAYS` (30 days).
 - **Tasks**: several archived tasks can be unarchived at once: show **Archived** on the board, select them in **Bulk** and press **Unarchive**.
 - **Pages**: a page can open in Flow only, for people signed in who can open its project: turn **Open with a password** off in the page's settings. Its password and every link with it stop working, and its address offers **Open in Flow** instead. Personal MCP clients set it with `password_access` on `update_page`.
 

@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
+import dayjs from 'dayjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -35,6 +36,7 @@ const renderScreen = (props: Record<string, unknown> = {}) =>
       openReview: null,
       reach: null,
       steps: [{ id: 501, name: 'Draw the page', workflowName: 'Design', workflowId: 41 }],
+      expiryDays: 30,
       cableStream: 'signed-stream',
       ...props,
     },
@@ -418,6 +420,52 @@ describe('Projects/Pages/PageScreen', () => {
       { shared_with_company: true },
       expect.anything(),
     );
+  });
+
+  it('sets the day the page expires, to the end of that day', async () => {
+    renderScreen({ page: buildPage({ expiresAt: dayjs().add(2, 'day').toISOString() }) });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await userEvent.click(await screen.findByLabelText('Expires on'));
+    await userEvent.click(await screen.findByRole('button', { name: 'In 90 days' }));
+
+    expect(router.patch).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31',
+      { expires_at: dayjs().add(90, 'day').endOf('day').toISOString() },
+      expect.anything(),
+    );
+  });
+
+  it('makes the page never expire, and gives a page without expiry the default one back', async () => {
+    const { unmount } = renderScreen();
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await userEvent.click(await screen.findByRole('switch', { name: 'Never expires' }));
+    expect(router.patch).toHaveBeenLastCalledWith(
+      '/company/projects/7/pages/31',
+      { expires_at: 'never' },
+      expect.anything(),
+    );
+    unmount();
+
+    renderScreen({ page: buildPage({ expiresAt: null }) });
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const never = await screen.findByRole('switch', { name: 'Never expires' });
+    expect(never).toBeChecked();
+    expect(screen.queryByLabelText('Expires on')).not.toBeInTheDocument();
+    await userEvent.click(never);
+    expect(router.patch).toHaveBeenLastCalledWith(
+      '/company/projects/7/pages/31',
+      { expires_at: dayjs().add(30, 'day').endOf('day').toISOString() },
+      expect.anything(),
+    );
+  });
+
+  it('says that an expired page is served again with a later day', async () => {
+    renderScreen({ page: buildPage({ expiresAt: '2026-01-05T12:00:00Z', live: false }) });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+
+    expect(await screen.findByText(/Pick a later day and it is served again/)).toBeInTheDocument();
   });
 
   it('lists what visitors can reach in the settings', async () => {

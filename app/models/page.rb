@@ -10,6 +10,9 @@ class Page < ApplicationRecord
   encryption_key :integrations_key
   encrypted_column :encrypted_password
 
+  # nil is a page that never expires, so only a page made without a word on it gets the default.
+  attribute :expires_at, default: -> { Settings.pages.expiry_days.to_i.days.from_now }
+
   PUBLIC_ID_LENGTH = 12
   PUBLIC_ID_FORMAT = /\A[a-z0-9]{10,32}\z/
   PASSWORD_LENGTH = 24
@@ -39,13 +42,12 @@ class Page < ApplicationRecord
   validates :encrypted_password, presence: true
   validates :brief, length: { maximum: 4_000 }
   validates :suspend_after_minutes, numericality: { only_integer: true, in: 15..1_380 }, allow_nil: true
-  validates :expires_at, presence: true
   validate :setup_step_belongs_to_project
 
   before_validation :assign_defaults, on: :create
   before_update :replace_password, if: -> { will_save_change_to_password_access?(to: false) }
 
-  scope :live, -> { with_state(:enabled).where(taken_down_at: nil).where("pages.expires_at > ?", Time.current) }
+  scope :live, -> { with_state(:enabled).where(taken_down_at: nil).where("pages.expires_at IS NULL OR pages.expires_at > ?", Time.current) }
   scope :shared_with, lambda { |company|
     where(shared_with_company: true).joins(:project)
                                     .where(projects: { company_id: company.id }).merge(Project.without_state(:archived))
@@ -84,7 +86,7 @@ class Page < ApplicationRecord
   end
 
   def expired?(now = Time.current)
-    expires_at <= now
+    expires_at.present? && expires_at <= now
   end
 
   def taken_down?
@@ -170,7 +172,6 @@ class Page < ApplicationRecord
   def assign_defaults
     self.public_id ||= self.class.generate_public_id
     self.encrypted_password ||= encrypt_secret(self.class.generate_password, column: "encrypted_password")
-    self.expires_at ||= Settings.pages.expiry_days.to_i.days.from_now
   end
 
   # Closing password access ends every link and remembered browser, and turning it back

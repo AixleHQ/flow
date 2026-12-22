@@ -484,8 +484,11 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
   the page it made (§6.9).
 - The page gets its password at creation (§6.3); the agent receives the page's
   URL without the key, and a person hands out the link.
-- Interactive pages expire (default 30 days, renewable by a person). Static
-  shares keep today's no-expiry behaviour.
+- Interactive pages expire (default 30 days). As built, a person or an agent sets
+  another day or "never": in New page and the page's settings, and as `expires_at`
+  on `page_create`, `create_page` and `update_page`. There is no upper bound. A step's
+  agent sets it only when it makes the page. Static shares keep today's no-expiry
+  behaviour.
 - A super admin can take any page down from `/admin`; every page carries a
   "Report this page" link.
 - A person can turn chat on for any page, and a step given `page_chat_enable`

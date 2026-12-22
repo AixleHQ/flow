@@ -34,6 +34,9 @@ module PersonalTools
       param :state, type: :string, enum: %w[enabled off], description: "Serve the page, or stop serving it."
       param :regenerate_password, type: :boolean, description: "Give the page a new password."
       param :shared_with_company, type: :boolean, description: "Show the page to everyone in the company, or stop."
+      param :expires_at, type: :string,
+                         description: "When the page stops being served: #{Pages::Expiry::FORMAT}. A later one " \
+                                      "serves an expired page again."
       param :password_access, type: :boolean, description: "Let anyone with the password open the page, or only people signed in to Flow."
     end
 
@@ -50,7 +53,7 @@ module PersonalTools
         Pages::Events.state(page)
       end
       success(page: PageRow.call(page.reload))
-    rescue Refused, ActiveRecord::RecordInvalid => e
+    rescue Refused, Pages::Expiry::Invalid, ActiveRecord::RecordInvalid => e
       error(e.message)
     end
 
@@ -61,7 +64,7 @@ module PersonalTools
       attrs["title"] = attrs["title"].to_s.strip if attrs.key?("title")
       attrs["brief"] = attrs["brief"].to_s.strip.presence if attrs.key?("brief")
       attrs["setup_step"] = find_setup_step!(project) if params.key?(:setup_step_id)
-      attrs
+      attrs.merge(Pages::Expiry.attrs(params).stringify_keys)
     end
 
     def chat!(page)

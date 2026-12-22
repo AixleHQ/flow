@@ -297,7 +297,7 @@ stay off.
 | `PAGES_SCHEME`         | no       | `https` (development: `http`) | The scheme of page links. `http` only with `PAGES_INSECURE=1` on the service, which takes its scheme from that. |
 | `PAGES_INTERNAL_TOKEN` | with `PAGES_DOMAIN` | none (development: `dev-pages-internal-token`) | The bearer `pages` presents on its calls to `/api/v1/internal/pages/*`, which refuse every call while it is blank. Set the same value on both. |
 | `PAGES_SIGNING_KEY`    | with `PAGES_DOMAIN` | none (development: `dev-pages-signing-key`) | The HMAC key of signed canvas URLs, access cookies and live app entries, shared with `pages`. 16 characters or more: the service refuses a shorter one (`openssl rand -hex 32`). |
-| `PAGES_EXPIRY_DAYS`    | no       | `30`    | How long a page lives before a person renews it. |
+| `PAGES_EXPIRY_DAYS`    | no       | `30`    | How many days a page is served when it was made without an expiry date of its own. |
 
 The `pages` service has variables of its own (the app's URL, Redis, where it
 reads page files from, its listen addresses and rate limit), listed in

@@ -888,7 +888,6 @@ scope module: :web, defaults: { format: :html } do
             post :wake
             post :app
             post :reset
-            post :renew
             post :messages, action: :create_message
           end
         end
