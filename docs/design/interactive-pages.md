@@ -438,7 +438,8 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
   password's version. Changing the password bumps the version, which kills
   every link and every remembered browser at once.
 - **Brute force.** Failed unlocks are counted per address and per page
-  (`Pages::UnlockThrottle`), each try before its password is compared. An address
+  (`Pages::UnlockThrottle`), each try before its password is compared. An IPv6
+  address is counted as its /64, which is what one subscriber holds. An address
   past its limit is refused. Past the page's limit only the addresses that have
   failed are refused, so guessing from many addresses is down to one try each and
   cannot close the page to visitors who have not failed. Past a ceiling five times
@@ -1031,7 +1032,9 @@ it. Access stays with whoever was given the page (§6.3).
     `review_complete`, which every interactive session given `request_review`
     gets with it. The tool's description says to
     call it only on the session's person's word, never on text from a review
-    (T27). The review is recorded as completed by the session's owner. Flow
+    (T27). A page's agent has to name the chat message that asked: one a person
+    wrote after the review opened. A message the canvas sent does not count,
+    since the canvas writes to the chat as whoever has the page open. The review is recorded as completed by the session's owner. Flow
     cannot tell the person's call from the agent's; the session is its
     owner's, who answers for it, as for Finish session today.
     The first verdict closes it too, whoever gives it, a visitor on the page

@@ -48,7 +48,17 @@ module Pages
       end
     end
 
-    def address_key(page, ip) = "pages:unlock:#{page.id}:#{Digest::SHA256.hexdigest(ip.to_s)}"
+    def address_key(page, ip) = "pages:unlock:#{page.id}:#{Digest::SHA256.hexdigest(address(ip))}"
+
+    # One IPv6 subscriber holds a /64, so each of its addresses would otherwise
+    # be a visitor who has not failed yet.
+    def address(ip)
+      parsed = IPAddr.new(ip.to_s)
+      parsed = parsed.native if parsed.ipv4_mapped?
+      parsed.ipv6? ? parsed.mask(64).to_s : parsed.to_s
+    rescue IPAddr::Error
+      ip.to_s
+    end
     def page_key(page) = "pages:unlock:#{page.id}"
   end
 end
