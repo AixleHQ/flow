@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
+import dayjs from 'dayjs';
 import { describe, expect, it } from 'vitest';
 
 import { buildPage } from 'test/factories/page';
@@ -14,9 +15,11 @@ const steps = [
   { id: 502, name: 'Answer clients', workflowName: 'Support', workflowId: 42 },
 ];
 
+const inThirtyDays = () => dayjs().add(30, 'day').endOf('day').toISOString();
+
 const renderPages = (props: Record<string, unknown> = {}) =>
   renderAuthedPage(<PagesPage />, {
-    props: { project, pages: [], available: true, unavailableReason: null, steps, ...props },
+    props: { project, pages: [], available: true, unavailableReason: null, steps, expiryDays: 30, ...props },
   });
 
 describe('Projects/Pages/PagesPage', () => {
@@ -78,7 +81,7 @@ describe('Projects/Pages/PagesPage', () => {
 
     expect(router.post).toHaveBeenCalledWith(
       '/company/projects/7/pages',
-      { title: 'Ask us', brief: '', setup_step_id: null, chat_enabled: true },
+      { title: 'Ask us', brief: '', setup_step_id: null, chat_enabled: true, expires_at: inThirtyDays() },
       expect.anything(),
     );
   });
@@ -97,7 +100,32 @@ describe('Projects/Pages/PagesPage', () => {
 
     expect(router.post).toHaveBeenCalledWith(
       '/company/projects/7/pages',
-      { title: 'Launch plan', brief: 'For the launch team', setup_step_id: 502, chat_enabled: true },
+      {
+        title: 'Launch plan',
+        brief: 'For the launch team',
+        setup_step_id: 502,
+        chat_enabled: true,
+        expires_at: inThirtyDays(),
+      },
+      expect.anything(),
+    );
+  });
+
+  it('creates a page that never expires, and lists it so', async () => {
+    renderPages({ pages: [buildPage({ title: 'Client portal', expiresAt: null })] });
+    const row = screen.getAllByRole('row')[1];
+    expect(within(row).getByText('Never')).toBeInTheDocument();
+    expect(within(row).getByText('Live')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'New page' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New page' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Handbook');
+    await userEvent.click(within(dialog).getByRole('switch', { name: 'Never expires' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create page' }));
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/pages',
+      { title: 'Handbook', brief: '', setup_step_id: null, chat_enabled: false, expires_at: 'never' },
       expect.anything(),
     );
   });

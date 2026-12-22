@@ -70,9 +70,9 @@ pages domain the switch is greyed out.
 | Turn on **Allow pages in this project** | Anyone who can change the project's settings (not viewers) |
 | See **Pages** and **Reviews**; open a page's screen, its versions, chat and reviews | Every member of the project, viewers included |
 | **New page**; write in the chat and **Comment**; **Start**, **Wake** and **Suspend** the page agent; open the **App** tab in Flow; submit a review in Flow, or **Accept verdict** on a visitor's feedback; **Open again** on a closed review | Members who can write in the project: employees and admins on it, not viewers |
-| **Settings**: title, brief, setup step and **Suspend after**; the chat switch; **Show to everyone in the company**; the password and **Copy link with password**; **Renew**, **Reset conversation**, **Disable** and **Turn back on** | Members who can write in the project, on every page of it, not only the pages they made |
+| **Settings**: title, brief, setup step and **Suspend after**; the chat switch; **Show to everyone in the company**; **Open with a password**, the password and **Copy link with password**; when the page expires; **Reset conversation**, **Disable** and **Turn back on** | Members who can write in the project, on every page of it, not only the pages they made |
 | See **Pages** in the company's sidebar and read the pages shared there | Every member of the company, viewers included, but not people from a partner agency |
-| Open the page from its link; write in its chat; comment; use the App tab; submit a review | Anyone with the password. On the page they are visitors: they give a name, shown as unverified |
+| Open the page from its link; write in its chat; comment; use the App tab; submit a review | Anyone with the password, unless **Open with a password** is off. On the page they are visitors: they give a name, shown as unverified |
 | Take a page down | A platform admin |
 
 Members open a page in Flow without its password. Viewers see its settings
@@ -90,6 +90,10 @@ serves. `page_create` returns the page's id and address, never its password: a
 person hands the password out. It also returns the page's screen in Flow
 (`flow_url`) and, in a workflow step, the task's and the run's (`task_url`,
 `run_url`), for links a member opens.
+
+The page expires after 30 days unless the agent passes `expires_at`: a day, a time or
+`never` ([Expiry and retention](#expiry-and-retention)). Say in the step's
+instructions how long the page is needed.
 
 Attach `page_create` to the step like any tool. It brings `page_publish` with it
 (`page_publish` cannot be attached on its own), and the `flow-canvas` skill, which
@@ -112,7 +116,9 @@ with `request_review`. Each is attached on its own. An interactive session given
 - **Setup step**, optional: the workflow step the page agent takes its agent,
   instructions, tools and skills from. The step itself does not run. Without one the
   agent has only the brief and the page ([No setup step](#no-setup-step));
-- **Turn chat on**. The agent runs as you.
+- **Turn chat on**. The agent runs as you;
+- **Expires on**, the last day the page is served, 30 days from now unless you pick
+  another, or **Never expires**.
 
 **Create page** opens the page's screen. A page made by hand has no canvas yet:
 ask its agent to draw one in the chat, press **Start** for an agent that serves an
@@ -124,18 +130,21 @@ The personal MCP makes and changes pages as you, with the same rights as the
 Pages section:
 
 - `create_page`: a title, a brief, the canvas as `html` (one self-contained HTML
-  file) or `upload_id` (a folder), the chat switch and an optional setup step. The
+  file) or `upload_id` (a folder), the chat switch, an optional setup step and when the
+  page expires (`expires_at`: a day, a time or `never`). The
   page is yours, as one made with **New page** is;
 - `create_page_upload`: a URL to PUT a folder to, packed as a gzipped tar
   (`tar -czf page.tgz -C <folder> .`), for `create_page` or `publish_page_version`;
 - `publish_page_version`: the next version of a page's canvas, from `html` or an upload;
 - `update_page`: title, brief, setup step, chat, **Suspend after**, turning the page
-  off or back on, a new password, and sharing it with the company
-  (`shared_with_company`);
+  off or back on, a new password, whether it opens with a password
+  (`password_access`), when it expires (`expires_at`), and sharing it with the
+  company (`shared_with_company`);
 - `get_page` and `list_pages`: a page, and a project's pages.
 
 `create_page`, `publish_page_version`, `update_page` and `get_page` return the page
-with its password and its link with password, as **Page settings** shows them. The
+with its password and its link with password, as **Page settings** shows them; both
+are empty on a page that opens in Flow only. The
 Aixle Builder is not given these tools.
 
 ### Pages as inputs
@@ -193,8 +202,10 @@ The pages made for a task are listed on the task, beside its assets.
   that writes.
 - **Password**: **Show password** shows the password and the **Link with
   password**, each with **Copy**. **Regenerate** makes a new one; **Set a password**
-  sets your own, 12 characters at least.
-- **Lifetime**: when the page expires, **Renew**, **Reset conversation** (the agent
+  sets your own, 12 characters at least. **Open with a password** turned off makes
+  the page open in Flow only (see below).
+- **Lifetime**: **Expires on**, a day of your choice, or **Never expires**, each saved
+  as you change it; **Reset conversation** (the agent
   starts a clean conversation; the transcript is archived and visitors no longer
   see it), and **Disable**, or **Turn back on** for a disabled or paused page.
 
@@ -203,6 +214,24 @@ The pages made for a task are listed on the task, beside its assets.
 > it was pasted: a chat, an email, a browser's history. Send it only where you would
 > send the password. **Regenerate** shuts out every link and every browser that has
 > the old password, at once.
+
+## Pages that open in Flow only
+
+A page is open to anyone who has its password, whatever its project's members are.
+To keep one to people you know, turn **Open with a password** off in **Page
+settings**. Anyone who can change the page's settings can turn it off or on.
+
+- The password, every link with it and every browser that used it lose access for
+  good. Turning the switch back on gives the page a new password.
+- The page's address then shows **Open in Flow** instead of the password field. After
+  signing in, a person who can open the project gets the page's screen. That is the
+  project's members, and the company's admins or owners where the project's
+  visibility lets them in.
+- With **Show to everyone in the company** on, the company's own members can read it
+  too. Turn both off for a page only the project may see.
+- **Copy link** on the page's screen copies its address in Flow, to send to the team.
+- A tab already open keeps the page until its signed address expires, up to 4 hours
+  after it was opened. Its chat stops at once, and its app at the next request.
 
 ## Pages shared with the company
 
@@ -391,6 +420,12 @@ controls:
 Each message is marked as sent from the canvas and reaches the page agent like any
 other. They need the chat on. Call them on a visitor's click or change, never on
 load or in a loop: each call is a message.
+
+### Links to other sites
+
+A link on the canvas to Flow opens in a new tab. A link to any other site first
+shows its whole address and asks; **Open in a new tab** opens it. This works the
+same on the page itself, on its screen in Flow and on the review screen.
 
 ### Documents
 
@@ -825,13 +860,19 @@ How several gates on one task decide, and a board that also routes on CI, are in
 | Wrong passwords | 10 from one address, 100 or 500 in all, within 15 minutes. Past 10 the page refuses every unlock from that address. Past 100 it refuses every address that got the password wrong, so a visitor who has not can still unlock it. Past 500 it refuses every address. Each lasts until the 15 minutes end |
 | Requests to the pages domain | `PAGES_RATE_PER_MIN` a minute from one address across all pages, counted apart for pages, their canvases and their App tabs (300 by default) |
 | **Suspend after** | 15 to 1,380 minutes; empty means 23 hours |
-| Lifetime | 30 days from creation or the last **Renew** (`PAGES_EXPIRY_DAYS`) |
+| Lifetime | 30 days from creation (`PAGES_EXPIRY_DAYS`) unless you set another day or **Never expires** |
 
 ## Expiry and retention
 
-- A page expires 30 days after it was made (the operator's `PAGES_EXPIRY_DAYS`)
-  unless someone renews it. An expired page is not served and its agent stops;
-  nothing is deleted, and **Renew** serves it again for another 30 days.
+- A page expires 30 days after it was made (the operator's `PAGES_EXPIRY_DAYS`),
+  or on the day set for it: in **New page**, in **Page settings**, or by an agent
+  through `expires_at`. It can be changed at any time, to a later or an earlier day,
+  or to **Never expires**.
+- A day picked in Flow lasts to its end in your time zone. A day an agent passes
+  (`2027-03-15`) lasts to its end in UTC; a time with an offset is taken as it is.
+  A moment in the past is refused: to stop serving a page now, **Disable** it.
+- An expired page is not served and its agent stops; nothing is deleted, and a later
+  day serves it again.
 - **Disable** stops serving a page at once and stops its agent. A disabled page,
   with its versions and transcript, is deleted 30 days after it was disabled, or
   after its settings were last saved, if that was later.

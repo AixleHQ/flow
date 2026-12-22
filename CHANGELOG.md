@@ -13,6 +13,12 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Pages**: choose the day a page expires, or that it never does, when you make it and at any time later. The date is in **New page** and in **Page settings**, where it replaces **Renew**; agents set it with `expires_at` on `page_create`, `create_page` and `update_page`. A page made without one still expires after `PAGES_EXPIRY_DAYS` (30 days).
+- **Tasks**: several archived tasks can be unarchived at once: show **Archived** on the board, select them in **Bulk** and press **Unarchive**.
+- **Pages**: a page can open in Flow only, for people signed in who can open its project: turn **Open with a password** off in the page's settings. Its password and every link with it stop working, and its address offers **Open in Flow** instead. Personal MCP clients set it with `password_access` on `update_page`.
+
 ### Changed
 
 - **Company settings**: a self-hosted installation has no worker limits: sessions start when they are asked for instead of four at a time per project. Company settings no longer show **Workers**, and project settings no longer show **Reserved workers**. `SESSION_PROJECT_CONCURRENCY_DEFAULT` still caps every project when an operator sets it.
@@ -23,10 +29,15 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Connectors**: the Playwright browser in agent images is Chromium 160 (from 151), which closes the Chrome use-after-free and origin-policy CVEs fixed in 159.0.8154.112. Self-hosted installs pick it up with the new agent images.
+- **Companies & projects**: when part of any page still fails to load after the automatic reload, the notice says so, stays open and has a **Reload** button. It used to say "Failed to load page" even when only the styles were missing, and closed after a few seconds with no way to retry.
+- **Pages**: a link on a page to another site opens in a new tab, after the visitor sees its address and confirms; a link to Flow opens at once. Such a link used to replace the page with a browser error.
 - **Docs**: the in-app **Runners** page describes the current **Add machine** dialog: a **Docker** tab with one `docker run` command and a **Linux service** tab with a one-line install.
 - **Templates**: a template that limits the tools of a server not on http (`stdio`, `sse`) is refused, with the server and its transport, as the step editor and the personal MCP server refuse such a limit. It used to install, and a limited `stdio` server was then left out of the step's sessions.
 - **Workflows**: a server that had a tool limit and has since moved off http (to `sse` or `stdio`) is left out of the step's sessions, and its row in the step or the workflow's base resources says agents don't get it, with **Remove limit**. An `sse` server used to keep its limit, on a transport where the limit cannot hold.
 - **Sessions & Runs**: when a Flow tool fails in a session (a board, chat or pull request tool, a wrapper), the agent's client now gets the call marked as an error. It used to arrive as a normal result that only began with `Error (exit N):`.
+- **Sessions & Runs**: a session no longer fails to start when one connection to the Kubernetes API is lost on the way. Flow tries that call again, up to three times, and gives up on a connection after 5 seconds instead of 60.
+- **Tasks**: a board card that could not be drawn and showed only its number and title comes back as the full card once the task changes or the board refreshes. It used to stay that way until the page was reloaded.
 
 ## [2.3.0] - 2026-12-19
 

@@ -68,19 +68,21 @@ type Review struct {
 // Page is the answer of `GET /api/v1/internal/pages/<id>`. Fields the struct does not
 // name are ignored, so a newer app is not refused by an older service.
 type Page struct {
-	PublicID        string    `json:"public_id"`
-	Title           string    `json:"title"`
-	State           string    `json:"state"`
-	PasswordVersion int       `json:"password_version"`
-	Chat            bool      `json:"chat"`
-	LatestVersion   int       `json:"latest_version"`
-	Versions        []Version `json:"versions"`
-	Status          string    `json:"status"`
-	Waiting         int       `json:"waiting"`
-	Review          *Review   `json:"review"`
-	App             bool      `json:"app"`
-	AppGeneration   int       `json:"app_generation"`
-	AppAvailable    bool      `json:"app_available"`
+	PublicID        string `json:"public_id"`
+	Title           string `json:"title"`
+	State           string `json:"state"`
+	PasswordVersion int    `json:"password_version"`
+	// FlowURL is set on a page that takes no password: where it opens in Flow.
+	FlowURL       string    `json:"flow_url"`
+	Chat          bool      `json:"chat"`
+	LatestVersion int       `json:"latest_version"`
+	Versions      []Version `json:"versions"`
+	Status        string    `json:"status"`
+	Waiting       int       `json:"waiting"`
+	Review        *Review   `json:"review"`
+	App           bool      `json:"app"`
+	AppGeneration int       `json:"app_generation"`
+	AppAvailable  bool      `json:"app_available"`
 }
 
 // HasVersion says whether n is one of the page's canvas versions.

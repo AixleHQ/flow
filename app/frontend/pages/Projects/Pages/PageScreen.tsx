@@ -31,6 +31,7 @@ import {
   companyProjectPagesPath,
   companyProjectReviewPath,
   messagesCompanyProjectPagePath,
+  pageLinkPath,
   suspendCompanyProjectPagePath,
   wakeCompanyProjectPagePath,
 } from 'shared/routes';
@@ -62,6 +63,7 @@ interface Props extends SharedProps {
   openReview: OpenReview | null;
   reach: PageReach | null;
   steps?: SetupStep[];
+  expiryDays: number;
   cableStream: string;
 }
 
@@ -114,6 +116,7 @@ const PageScreen = () => {
     openReview,
     reach,
     steps,
+    expiryDays,
     cableStream,
   } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
@@ -214,9 +217,14 @@ const PageScreen = () => {
   const copyLink = async () => {
     setCopying(true);
     try {
-      const { link } = await requestPagePassword(project.id, page.id);
+      const link = page.passwordAccess
+        ? (await requestPagePassword(project.id, page.id)).link
+        : `${window.location.origin}${pageLinkPath(page.publicId)}`;
       await navigator.clipboard.writeText(link);
-      notifications.show({ color: 'green', message: 'Link with password copied' });
+      notifications.show({
+        color: 'green',
+        message: page.passwordAccess ? 'Link with password copied' : 'Link copied',
+      });
     } catch (error) {
       notifyApiFailure(error, 'The link could not be copied. Settings shows it.');
     } finally {
@@ -288,7 +296,7 @@ const PageScreen = () => {
                 onClick={copyLink}
                 loading={copying}
               >
-                Copy link with password
+                {page.passwordAccess ? 'Copy link with password' : 'Copy link'}
               </Button>
             )}
             <Button
@@ -492,6 +500,7 @@ const PageScreen = () => {
           steps={steps ?? []}
           reach={reach}
           canEdit={canExecute}
+          expiryDays={expiryDays}
         />
       </div>
     </>

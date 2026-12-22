@@ -89,7 +89,8 @@ saved when you leave it, a date or a choice when you pick it, and the card's
 - **Type**, **Assignee**, **Tags** — filters that narrow the board; the
   assignee filter takes a person or a team. Clicking a tag on a card filters by
   it, clicking again clears it.
-- **Archived** — hidden by default, revealed with the toggle.
+- **Archived** — hidden by default, revealed with the toggle. To bring several
+  back, turn it on, press **Bulk**, select them and press **Unarchive**.
 - **Presets** — saved views. Two are built in: **My Work** (only your cards)
   and **All Bugs**. Save your own filter combination as a preset and share it
   with the team, or keep it to yourself. Saved views belong to the project:

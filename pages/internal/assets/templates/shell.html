@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="/_flow/static/shell.css">
 <script src="/_flow/static/shell.js" defer></script>
 </head>
-<body class="shell" data-canvas-origin="{{.CanvasOrigin}}" data-app-origin="{{.AppOrigin}}" data-page="{{.ID}}">
+<body class="shell" data-canvas-origin="{{.CanvasOrigin}}" data-app-origin="{{.AppOrigin}}" data-flow-origin="{{.FlowOrigin}}" data-page="{{.ID}}">
 <header class="bar">
   <div class="bar-title">
     <span class="brand-mark" aria-hidden="true"></span>
@@ -86,6 +86,15 @@
     </section>
   </aside>
 </div>
+<dialog id="leave" class="leave" aria-labelledby="leave-title">
+  <h2 id="leave-title">Open this link?</h2>
+  <p class="muted">The page links to another site:</p>
+  <p id="leave-url" class="leave-url"></p>
+  <div class="leave-actions">
+    <button type="button" id="leave-cancel" class="btn">Cancel</button>
+    <a id="leave-open" class="btn primary" target="_blank" rel="noopener noreferrer">Open in a new tab</a>
+  </div>
+</dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

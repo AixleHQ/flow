@@ -38,6 +38,9 @@ var errLockedOut = errors.New("too many unlock attempts")
 // an app call per request. errLockedOut is the app's lockout; any other error means
 // the app did not answer.
 func (s *Server) authorized(ctx context.Context, r *http.Request, page rails.Page) (bool, error) {
+	if page.FlowURL != "" {
+		return false, nil
+	}
 	for _, c := range r.Cookies() {
 		if c.Name == s.accessCookieName() && s.opt.Signer.VerifyAccessCookie(page.PublicID, c.Value, page.PasswordVersion) == nil {
 			return true, nil

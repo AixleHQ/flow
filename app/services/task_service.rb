@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class TaskService
-  BULK_ACTIONS = %i[delete archive move_to_column set_priority set_assignee add_tag].freeze
+  BULK_ACTIONS = %i[delete archive unarchive move_to_column set_priority set_assignee add_tag].freeze
 
   class << self
     # `params[:fields]` (field key => value) sets the task's field values.
@@ -133,7 +133,7 @@ class TaskService
                                        .distinct.pluck(:board_task_id).to_set
 
       tasks.each do |task|
-        if active_run_task_ids.include?(task.id)
+        if action != :unarchive && active_run_task_ids.include?(task.id)
           skipped << { task_id: task.id, reason: "active_run" }
           next
         end
@@ -141,6 +141,7 @@ class TaskService
         case action
         when :delete        then destroy(task: task, actor: actor)
         when :archive       then archive(task: task, actor: actor)
+        when :unarchive     then unarchive(task: task, actor: actor)
         when :move_to_column then move(task: task, to_column: to_column, actor: actor)
         when :set_priority  then task.update!(priority: extra_params[:priority])
         when :set_assignee  then assign!(task, extra_params, actor)

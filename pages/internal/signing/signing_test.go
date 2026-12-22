@@ -99,22 +99,25 @@ func TestAccessCookie(t *testing.T) {
 func TestAppEntryAndCookie(t *testing.T) {
 	s := signer()
 	entry := s.AppEntry(page, now.Add(2*time.Minute))
-	cookie := s.AppCookie(page, now.Add(12*time.Hour))
+	cookie := s.AppCookie(page, 3, now.Add(12*time.Hour))
+	verifyCookie := func(id, v string) error { return s.VerifyAppCookie(id, v, 3) }
 	for name, tc := range map[string]struct {
 		verify func(id, v string) error
 		id, v  string
 		ok     bool
 	}{
-		"entry":                {s.VerifyAppEntry, page, entry, true},
-		"entry expired":        {s.VerifyAppEntry, page, s.AppEntry(page, now.Add(-time.Second)), false},
-		"entry wrong page":     {s.VerifyAppEntry, "klmnopqrst", entry, false},
-		"entry tampered":       {s.VerifyAppEntry, page, tamper(entry), false},
-		"cookie":               {s.VerifyAppCookie, page, cookie, true},
-		"cookie expired":       {s.VerifyAppCookie, page, s.AppCookie(page, now.Add(-time.Second)), false},
-		"cookie wrong page":    {s.VerifyAppCookie, "klmnopqrst", cookie, false},
-		"cookie tampered":      {s.VerifyAppCookie, page, tamper(cookie), false},
-		"entry used as cookie": {s.VerifyAppCookie, page, entry, false},
-		"cookie used as entry": {s.VerifyAppEntry, page, cookie, false},
+		"entry":                     {s.VerifyAppEntry, page, entry, true},
+		"entry expired":             {s.VerifyAppEntry, page, s.AppEntry(page, now.Add(-time.Second)), false},
+		"entry wrong page":          {s.VerifyAppEntry, "klmnopqrst", entry, false},
+		"entry tampered":            {s.VerifyAppEntry, page, tamper(entry), false},
+		"cookie":                    {verifyCookie, page, cookie, true},
+		"cookie expired":            {verifyCookie, page, s.AppCookie(page, 3, now.Add(-time.Second)), false},
+		"cookie wrong page":         {verifyCookie, "klmnopqrst", cookie, false},
+		"cookie tampered":           {verifyCookie, page, tamper(cookie), false},
+		"cookie of an old password": {verifyCookie, page, s.AppCookie(page, 2, now.Add(time.Hour)), false},
+		"access cookie":             {verifyCookie, page, s.AccessCookie(page, 3, now.Add(time.Hour)), false},
+		"entry used as cookie":      {verifyCookie, page, entry, false},
+		"cookie used as entry":      {s.VerifyAppEntry, page, cookie, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := tc.verify(tc.id, tc.v); (err == nil) != tc.ok {
