@@ -3,8 +3,8 @@
 module Activities
   module Workflow
     class CompleteStepActivity < ::Activities::Base
-      def execute(input)
-        step_run = StepRun.find(input["step_run_id"])
+      def run(input)
+        step_run = StepRun.find(input.step_run_id)
         session = step_run.terminal_session
 
         if held_at_launch?(session)
@@ -130,7 +130,7 @@ module Activities
       # An expired login is silent: the CLI prints its banner, renders a prompt nobody
       # answers, and the step would otherwise be judged only on the absence of output.
       # The error message and the whole ANSI-stripped log: this runs only on a session
-      # that already ended badly (see #execute).
+      # that already ended badly (see #run).
       def detect_auth_error(session)
         return AuthErrorDetector.detect(nil) unless session
 

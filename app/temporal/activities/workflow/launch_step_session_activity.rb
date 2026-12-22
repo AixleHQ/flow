@@ -3,8 +3,8 @@
 module Activities
   module Workflow
     class LaunchStepSessionActivity < ::Activities::Base
-      def execute(input)
-        step_run = StepRun.find(input["step_run_id"])
+      def run(input)
+        step_run = StepRun.find(input.step_run_id)
         session = SessionService.create_for_workflow_step(step_run: step_run)
         announce_decision(step_run) if awaits_decision?(step_run)
 

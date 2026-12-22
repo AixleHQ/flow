@@ -3,8 +3,8 @@
 module Activities
   module Workflow
     class PrepareStepActivity < ::Activities::Base
-      def execute(input)
-        step_run = StepRun.find(input["step_run_id"])
+      def run(input)
+        step_run = StepRun.find(input.step_run_id)
 
         references = check_references(step_run)
         return fail_step(step_run, "Reference check failed", references) if references.any?

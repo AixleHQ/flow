@@ -82,6 +82,14 @@ class Activities::BaseTest < ActiveSupport::TestCase
     refute_nil error.non_retryable
   end
 
+  test "no activity overrides execute, which would skip the input wrapping and error mapping" do
+    Rails.autoloaders.main.eager_load_dir(Rails.root.join("app/temporal/activities"))
+
+    overriding = Activities::Base.descendants.select { |activity| activity.instance_method(:execute).owner != Activities::Base }
+
+    assert_empty overriding.map(&:name)
+  end
+
   test "log does not log in test environment" do
     Rails.logger.expects(:info).never
     @activity.log(:info, "test message")
