@@ -23,6 +23,7 @@ governance, community health — carry none.
 
 ### Changed
 
+- **Sign-in & onboarding**: connecting Claude Code opens its terminal on the choice of account, during onboarding and in **Profile**. It used to ask for a color theme first.
 - **Triggers & gates**: `email_reply` sends formatted email. The agent's Markdown arrives with its headings, lists, tables and links, where it used to arrive as typed; a long URL can now sit behind a link's title. Mail programs that show plain text still get the Markdown.
 - **Pages**: every project has pages, with nothing to turn on: **Allow pages in this project** is gone from project settings, and so is the **Turn on** item of a template's setup checklist. An installation still needs a pages domain. Pages of projects that had the switch off are now **Disabled**; turn one back on in its settings.
 - **Company settings**: a self-hosted installation has no worker limits: sessions start when they are asked for instead of four at a time per project. Company settings no longer show **Workers**, and project settings no longer show **Reserved workers**. `SESSION_PROJECT_CONCURRENCY_DEFAULT` still caps every project when an operator sets it.
