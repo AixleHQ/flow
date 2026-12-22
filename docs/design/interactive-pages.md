@@ -1531,7 +1531,14 @@ the sections above:
 - **Live apps** (§6.10). The App tab enters `<id>-app.<domain>` through a signed
   entry URL that lives two minutes; the service asks the app for the target
   (`/api/v1/internal/pages/<id>/app_target`, the page agent's container and the
-  live app port) and proxies to it, WebSockets included. The app cookie is
+  live app port) and proxies to it, WebSockets included. A visitor's entry URL,
+  made by the page's shell, names the password version it was made under and is
+  refused once the password changed; its cookie lives 12 hours. A member's entry
+  URL, made by Flow, gives a cookie of one hour: the cookie does not name the
+  member, so nothing else ends it when they leave the project. An open WebSocket
+  is checked every 15 seconds and closed when its cookie no longer opens the app
+  (a new password, the page switched off or gone, the cookie's own expiry). The
+  app cookie is
   `SameSite=None; Partitioned`, since a Lax cookie is not sent inside a
   cross-site frame. The proxy strips the app's own `frame-ancestors`,
   `X-Frame-Options` and COOP and sets its own, and drops any `Set-Cookie` with

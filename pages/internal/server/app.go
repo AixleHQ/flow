@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
@@ -80,7 +81,8 @@ func (s *Server) enterApp(w http.ResponseWriter, r *http.Request, id, token stri
 		plain(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
-	if s.opt.Signer.VerifyAppEntry(id, token) != nil {
+	fromFlow := s.opt.Signer.VerifyAppEntry(id, token) == nil
+	if !fromFlow && strings.Count(token, ".") != 2 {
 		s.message(w, http.StatusForbidden, "This link has expired", "Open the app again from its page.")
 		return
 	}
@@ -89,11 +91,19 @@ func (s *Server) enterApp(w http.ResponseWriter, r *http.Request, id, token stri
 		s.pageErrorHTML(w, id, err)
 		return
 	}
+	lifetime := MemberAppCookieLifetime
+	if !fromFlow {
+		if s.opt.Signer.VerifyVisitorAppEntry(id, token, page.PasswordVersion) != nil {
+			s.message(w, http.StatusForbidden, "This link has expired", "Open the app again from its page.")
+			return
+		}
+		lifetime = AppCookieLifetime
+	}
 	cookie := &http.Cookie{
 		Name:     s.appCookieName(),
-		Value:    s.opt.Signer.AppCookie(id, page.PasswordVersion, s.now().Add(AppCookieLifetime)),
+		Value:    s.opt.Signer.AppCookie(id, page.PasswordVersion, s.now().Add(lifetime)),
 		Path:     "/",
-		MaxAge:   int(AppCookieLifetime / time.Second),
+		MaxAge:   int(lifetime / time.Second),
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 	}
@@ -184,12 +194,52 @@ func (s *Server) appTarget(r *http.Request, id string) (rails.AppTarget, error) 
 	return target, err
 }
 
+// appAccessEnded says whether the request's app cookie stopped opening the page's app
+// since the connection began: the page is gone, has no app, or the cookie no longer
+// verifies (a new password, or its own expiry).
+func (s *Server) appAccessEnded(r *http.Request, id string) bool {
+	page, err := s.opt.Pages.Get(r.Context(), id, stateMaxAge)
+	if errors.Is(err, rails.ErrGone) || errors.Is(err, rails.ErrNotFound) {
+		return true
+	}
+	return err == nil && (!page.App || !s.hasAppCookie(r, page))
+}
+
+// whileAccessLasts gives a request that asks for an upgrade a context that ends when its
+// access does. A WebSocket is authorized once, when it opens, and would otherwise stay
+// open after a new password or the page being switched off; the proxy closes the
+// connection when the context ends.
+func (s *Server) whileAccessLasts(r *http.Request, id string) (*http.Request, context.CancelFunc) {
+	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+		return r, func() {}
+	}
+	ctx, cancel := context.WithCancel(r.Context())
+	go func() {
+		tick := time.NewTicker(s.opt.AppAccessCheck)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+				if s.appAccessEnded(r, id) {
+					cancel()
+					return
+				}
+			}
+		}
+	}()
+	return r.WithContext(ctx), cancel
+}
+
 func (s *Server) proxy(w http.ResponseWriter, r *http.Request, id string, t rails.AppTarget) {
 	upstream, err := url.Parse(t.URL)
 	if err != nil {
 		s.message(w, http.StatusBadGateway, "The app is not answering", "Try again in a moment.")
 		return
 	}
+	r, done := s.whileAccessLasts(r, id)
+	defer done()
 	rp := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(upstream)

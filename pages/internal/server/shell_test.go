@@ -451,11 +451,11 @@ func TestAppEntryURL(t *testing.T) {
 	h := newHarness(t)
 	url := decodeJSON(t, h.api("GET", "/_flow/app", ""))["url"].(string)
 	tok, ok := strings.CutPrefix(url, "https://abcdefghij-app.aixle.page/_flow/enter/")
-	if !ok || h.signer.VerifyAppEntry(pageID, tok) != nil {
+	if !ok || h.signer.VerifyVisitorAppEntry(pageID, tok, 1) != nil {
 		t.Fatal(url)
 	}
 	h.advance(2*time.Minute + time.Second)
-	if h.signer.VerifyAppEntry(pageID, tok) == nil {
+	if h.signer.VerifyVisitorAppEntry(pageID, tok, 1) == nil {
 		t.Fatal("the entry link outlives two minutes")
 	}
 	h.rails.set(func(f *fakeRails) { f.page.App = false })
