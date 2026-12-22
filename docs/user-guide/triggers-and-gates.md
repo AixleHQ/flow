@@ -530,6 +530,12 @@ dispatches it. So delivery is **at-least-once**, and the dispatch ledger keeps i
 to a single launch. The happy path is still the inline dispatch; the relay only
 recovers from a crash, so a restart never drops a trigger.
 
+An event whose dispatch keeps failing is retried after 1, 2, 4 … minutes, at most
+an hour apart, and marked `failed` after 30 attempts, about a day after the first
+failure. New events go before the ones being retried. The bot's own replies in
+chat (help, connect, commands) are sent **at most once**: if the process dies just
+before sending one, it is not sent again.
+
 > **note** A workflow can, in rare crash windows, be *started* twice (the relay re-launches what a dying process may have already begun). The dispatch ledger collapses this to one run in the common case; design long-running side effects to tolerate at-least-once.
 
 ## Data model

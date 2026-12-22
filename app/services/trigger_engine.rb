@@ -100,11 +100,6 @@ class TriggerEngine
       )
       Array(runs).compact
     rescue StandardError => e
-      if claimed_at.nil?
-        Rails.logger.error("[TriggerEngine] dispatch_pending could not claim event ##{event.id}: #{e.message}")
-        return []
-      end
-
       attempts = event.relay_attempts.to_i + 1
       next_state = attempts >= TriggerEvent::RELAY_MAX_ATTEMPTS ? "failed" : "pending"
       # Given up on: the file links it carried are dropped all the same.
@@ -488,11 +483,6 @@ class TriggerEngine
       end.strip.presence || label
     end
 
-    # Internal events carry no external dedup_key → key on the event id so a
-    # dispatch is always unique (never suppresses an expected launch). External
-    # events carry a stable dedup_key (e.g. Slack event_id) → re-delivery of the
-    # same event for the same binding is suppressed. Stable across inline + relay
-    # retries for the same event, which is what makes re-dispatch safe.
     # The event as long as this router's claim still holds it.
     def held_by_me(event, claimed_at)
       TriggerEvent.where(id: event.id, relay_state: "dispatching", relay_claimed_at: claimed_at)
@@ -518,6 +508,11 @@ class TriggerEngine
       nil
     end
 
+    # Internal events carry no external dedup_key → key on the event id so a
+    # dispatch is always unique (never suppresses an expected launch). External
+    # events carry a stable dedup_key (e.g. Slack event_id) → re-delivery of the
+    # same event for the same binding is suppressed. Stable across inline + relay
+    # retries for the same event, which is what makes re-dispatch safe.
     def dispatch_dedup_key(event, trigger_binding, source)
       base = event.dedup_key.presence || "event:#{event.id}"
       target = trigger_binding ? "binding:#{trigger_binding.id}" : source
