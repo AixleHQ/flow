@@ -24,11 +24,17 @@ class ContainerStrategies::CustomToolStrategyTest < ActiveSupport::TestCase
     assert_equal "/workspace", strategy.build_working_dir
   end
 
-  test "build_cmd interpolates parameters" do
-    @tool.update!(command: "echo {{message}}")
-    strategy = build_strategy(parameters: { message: "hello" })
-    cmd = strategy.build_cmd
-    assert_equal [ "/bin/sh", "-c", "echo hello" ], cmd
+  test "a placeholder gives the command its argument, bare or inside quotes" do
+    @tool.update!(command: %q(printf '%s|' {{message}} "{{message}}" '{{message}}' {{missing}}))
+
+    assert_equal "hello|world|hello world|hello world|{{missing}}|", run_command(parameters: { message: "hello world" })
+  end
+
+  test "an argument is data to the shell, whatever it holds" do
+    hostile = %q[x"; echo INJECTED; ': $(echo INJECTED) `echo INJECTED` \ end]
+    @tool.update!(command: %q(printf '%s|' "{{message}}" '{{message}}'; printf '%s' {{message}} >/dev/null))
+
+    assert_equal "#{hostile}|#{hostile}|", run_command(parameters: { message: hostile })
   end
 
   # A Kubernetes pod runs its command the moment it exists, before any file can
@@ -160,6 +166,15 @@ class ContainerStrategies::CustomToolStrategyTest < ActiveSupport::TestCase
   end
 
   private
+
+  # Runs the command the strategy builds, in a shell, with the variables it sets.
+  def run_command(parameters:)
+    strategy = build_strategy(parameters: parameters)
+    env = strategy.build_env_vars.to_h { |pair| pair.split("=", 2) }
+    output, status = Open3.capture2(env, *strategy.build_cmd, unsetenv_others: true)
+    assert status.success?, "the command failed: #{output}"
+    output
+  end
 
   def build_strategy(parameters: {}, project: nil, tool_result_id: nil)
     ContainerStrategies::CustomToolStrategy.new(

@@ -16,6 +16,7 @@ module ContainerStrategies
     # here, inside the activity, so it never rides in the workflow input.
     REPOSITORY_REFERENCE = "__aixle_repository_id"
     START_GATE = "/tmp/.aixle-tool-start"
+    PLACEHOLDER = /\{\{([^{}]+)\}\}/
 
     def before_create_container(**)
       tool = input[:tool]
@@ -56,6 +57,7 @@ module ContainerStrategies
       env = {}
       parameters.each { |k, v| env[k.to_s.upcase.gsub(/[^A-Z0-9_]/, "_")] = v.to_s }
       env.merge!(resolve_config_items)
+      parameters.each { |k, v| env[placeholder_variable(k)] = v.to_s }
       inject_project_env(env)
       super + env.map { |k, v| "#{k}=#{v}" }
     end
@@ -104,10 +106,35 @@ module ContainerStrategies
       Rails.logger.warn("[CustomToolStrategy] image digest pin skipped for tool ##{tool.id}: #{e.message}")
     end
 
+    # A placeholder becomes a reference to a variable of the tool's process,
+    # never the value: the shell does not parse what a variable expands to, so
+    # an argument cannot end the command and start another. Inside single
+    # quotes nothing expands, so the reference steps out of them and back.
     def interpolate_command(template, params)
-      result = template.dup
-      params.each { |key, value| result = result.gsub("{{#{key}}}", value.to_s) }
-      result
+      scanner = StringScanner.new(template)
+      command = +""
+      quote = nil
+      until scanner.eos?
+        if scanner.scan(PLACEHOLDER)
+          command << (params.key?(scanner[1]) ? placeholder_reference(scanner[1], quote) : scanner.matched)
+        elsif quote != "'" && scanner.scan(/\\./m)
+          command << scanner.matched
+        else
+          char = scanner.getch
+          quote = quote.nil? ? char : (quote == char ? nil : quote) if char == "'" || char == '"'
+          command << char
+        end
+      end
+      command
+    end
+
+    def placeholder_reference(key, quote)
+      reference = "${#{placeholder_variable(key)}}"
+      quote == "'" ? %('"#{reference}"') : reference
+    end
+
+    def placeholder_variable(key)
+      "AIXLE_ARG_#{key.to_s.upcase.gsub(/[^A-Z0-9_]/, '_')}"
     end
 
     def stages_files?

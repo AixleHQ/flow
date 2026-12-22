@@ -52,7 +52,8 @@ class Tools::CallExecutorTest < ActiveSupport::TestCase
   # CustomToolStrategy inside the activity (see custom_tool_strategy_test).
   test "a container tool gets REPO and BRANCH, and a repository reference instead of a token" do
     repo, fake_github = attached_github_repository
-    tool = create(:tool, scope: @project, name: "my_linter", docker_image: "linter:1.0")
+    tool = create(:tool, scope: @project, name: "my_linter", docker_image: "linter:1.0",
+                  input_schema: { "type" => "object", "properties" => { "repository_id" => { "type" => "integer" } } })
     captured = nil
     # The payload is the SECOND positional argument to start_workflow; the
     # parameters inside it are what the container's script sees as env.
@@ -68,6 +69,23 @@ class Tools::CallExecutorTest < ActiveSupport::TestCase
     assert_nil params["GITHUB_TOKEN"]
     assert_nil params["repository_id"]
     assert_not fake_github.called?(:generate_installation_token)
+  end
+
+  test "a container tool gets the arguments its schema declares, and no others" do
+    tool = create(:tool, scope: @project, name: "my_linter", docker_image: "linter:1.0",
+                  input_schema: { "type" => "object", "properties" => { "path" => { "type" => "string" } } })
+    captured = nil
+    TemporalService.stubs(:start_workflow).with { |*args, **| captured = args[1]; true }
+                   .returns({ ok: true, workflow_id: "wf", run_id: "r" })
+
+    Tools::CallExecutor.execute(
+      tool,
+      { "path" => "/workspace", "BASH_ENV" => "$(env >&2)", "NODE_OPTIONS" => "--require /tmp/x.js",
+        ContainerStrategies::CustomToolStrategy::REPOSITORY_REFERENCE => 1 },
+      @session
+    )
+
+    assert_equal({ "path" => "/workspace" }, captured[:parameters])
   end
 
   test "an app tool that declares the legacy binding gets the expansion" do
