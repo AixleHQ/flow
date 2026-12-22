@@ -31,7 +31,8 @@ module ContainerRuntime
 
     def current_terminal_auth_middleware
       Kubeclient::Resource.new(
-        spec: { forwardAuth: { authResponseHeadersRegex: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
+        spec: { forwardAuth: { trustForwardHeader: false,
+                               authResponseHeadersRegex: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
                                addAuthCookiesToResponse: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_COOKIES } }
       )
     end
@@ -1546,8 +1547,29 @@ module ContainerRuntime
       traefik_mock.expects(:get_entity).returns(stale)
       traefik_mock.expects(:patch_entity).with(
         "middlewares", "terminal-auth",
-        { spec: { forwardAuth: { authResponseHeadersRegex: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
+        { spec: { forwardAuth: { trustForwardHeader: false,
+                                 authResponseHeadersRegex: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
                                  addAuthCookiesToResponse: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_COOKIES } } },
+        "merge-patch", "aixle-project-7"
+      ).returns(:patched)
+      @runtime.stubs(:traefik_client).returns(traefik_mock)
+
+      assert_equal :patched, @runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
+    end
+
+    test "the terminal-auth middleware gives ws_auth the path Traefik routes, not one the browser names" do
+      middleware = @runtime.send(:build_terminal_auth_middleware, "aixle-project-7")
+
+      assert_equal false, middleware.spec.forwardAuth.trustForwardHeader # rubocop:disable Minitest/RefuteFalse
+    end
+
+    test "ensure_terminal_auth_middleware repairs a middleware that still trusts the browser's forwarded headers" do
+      stale = current_terminal_auth_middleware
+      stale.spec.forwardAuth.trustForwardHeader = true
+      traefik_mock = mock("traefik_client")
+      traefik_mock.expects(:get_entity).returns(stale)
+      traefik_mock.expects(:patch_entity).with(
+        "middlewares", "terminal-auth", has_entry(spec: has_entry(forwardAuth: has_entry(trustForwardHeader: false))),
         "merge-patch", "aixle-project-7"
       ).returns(:patched)
       @runtime.stubs(:traefik_client).returns(traefik_mock)
