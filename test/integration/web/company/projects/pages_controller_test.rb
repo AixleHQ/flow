@@ -151,6 +151,18 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert @page.reload.password_matches?("a-long-shared-secret")
   end
 
+  test "a page set to open in Flow only gives its password to nobody, and still opens here" do
+    patch company_project_page_path(@project, @page), params: { password_access: "false" }
+    assert_not @page.reload.password_access?
+
+    post password_company_project_page_path(@project, @page)
+    assert_response :conflict
+    assert_not_includes response.body, @page.password
+
+    get company_project_page_path(@project, @page)
+    assert_response :success
+  end
+
   test "the App tab gets an entry link to the live app only while the page agent serves one" do
     post app_company_project_page_path(@project, @page)
     assert_response :not_found

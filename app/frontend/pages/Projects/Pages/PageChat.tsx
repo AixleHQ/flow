@@ -171,7 +171,10 @@ export function PageChat({
             />
             <Group justify="space-between" gap="xs" wrap="nowrap">
               <Text size="xs" c="dimmed">
-                {hint ?? 'Everyone with the password sees this conversation.'}
+                {hint ??
+                  (page.passwordAccess
+                    ? 'Everyone with the password sees this conversation.'
+                    : 'Everyone who can open the page in Flow sees this conversation.')}
               </Text>
               <Button
                 size="xs"

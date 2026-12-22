@@ -42,6 +42,19 @@ class PageTest < ActiveSupport::TestCase
     assert_not @page.password_matches?(nil)
   end
 
+  test "closing password access ends the password for good, turned back on or not" do
+    old = @page.password
+    version = @page.password_version
+
+    @page.update!(password_access: false)
+    assert_equal version + 1, @page.password_version
+    assert_not @page.password_matches?(@page.password)
+
+    @page.update!(password_access: true)
+    assert_not @page.password_matches?(old)
+    assert @page.password_matches?(@page.password)
+  end
+
   test "live means served in full; a paused page stays served, an off, taken down or expired one is neither" do
     paused = create(:page, :paused)
     off = create(:page, :off)

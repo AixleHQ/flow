@@ -16,6 +16,7 @@ governance, community health — carry none.
 ### Added
 
 - **Tasks**: several archived tasks can be unarchived at once: show **Archived** on the board, select them in **Bulk** and press **Unarchive**.
+- **Pages**: a page can open in Flow only, for people signed in who can open its project: turn **Open with a password** off in the page's settings. Its password and every link with it stop working, and its address offers **Open in Flow** instead. Personal MCP clients set it with `password_access` on `update_page`.
 
 ### Changed
 

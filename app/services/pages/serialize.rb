@@ -12,6 +12,7 @@ module Pages
         title: page.title,
         state: page.state.to_s,
         password_version: page.password_version,
+        flow_url: page.password_access? ? nil : FlowLinks.page_entry(page),
         chat: page.chat_enabled?,
         latest_version: page.latest_version,
         versions: page.versions.map { |v| version(v) },

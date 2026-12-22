@@ -51,7 +51,7 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   end
 
   def update
-    attrs = params.permit(:title, :brief, :suspend_after_minutes, :state, :shared_with_company).to_h
+    attrs = params.permit(:title, :brief, :suspend_after_minutes, :state, :shared_with_company, :password_access).to_h
     attrs["suspend_after_minutes"] = attrs["suspend_after_minutes"].presence&.to_i if attrs.key?("suspend_after_minutes")
     attrs["setup_step"] = project_step(params[:setup_step_id]) if params.key?(:setup_step_id)
     if Pages::PageSettings.update(@page, attrs)
@@ -64,6 +64,8 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   # Show, regenerate or set the password (§6.3). Answers JSON: the password never
   # rides in Inertia props.
   def password
+    return render_api_error(:conflict, "password_access_off", "This page opens in Flow only") unless @page.password_access?
+
     case params[:op].to_s
     when "regenerate" then @page.regenerate_password!
     when "set"
