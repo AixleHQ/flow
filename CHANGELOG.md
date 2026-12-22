@@ -68,6 +68,7 @@ governance, community health — carry none.
 - **Sessions & Runs**: on Kubernetes, someone a session is shared with read-only can no longer reach its writable terminal, IDE or upload. The check that guards a session's container read the path from a header the browser could set, so it could approve the read-only view while the request went to the terminal. Namespaces that already exist are corrected when their next session starts.
 - **Wrappers**: a custom tool receives only the arguments its input schema declares, and an argument can no longer change the command it is placed in. An argument the schema did not name became an environment variable of the tool all the same, and a `{{placeholder}}` pasted its value into the shell command as written. A tool that relied on an undeclared argument needs it added to its schema.
 - **Pages**: a page's content can no longer register a service worker. A worker could answer the page's own requests with a response that lacks the page's content security policy, and so send what a visitor sees or types to another server.
+- **Agents**: a session's container can no longer replace a stored Claude Code or Antigravity login with another account's. Flow no longer takes tokens back from the container for these two agents, whose tokens do not say which account they belong to; it renews the stored login itself. If a container's refresh reaches Anthropic without going through Flow, the stored Claude Code login stops working and has to be connected again.
 
 ## [2.3.0] - 2026-12-19
 
