@@ -78,6 +78,7 @@ governance, community health — carry none.
 - **Pages**: wrong passwords are counted per IPv6 /64, so one connection's many addresses no longer count as separate visitors.
 - **Templates**: publishing a template that names another project's tool, MCP server or file says only that the id is not in this project, without that resource's name.
 - **Company settings**: saving how a project gets workers names a project hidden from you by its owner, as the table does, not by its real name.
+- **Sessions & Runs**: a session's terminal, IDE, file panel and read-only view can no longer register a service worker in the viewer's browser. Their pages are served from Flow's own address, so a worker registered by what a session's agent serves would have kept running as Flow on every later visit.
 
 ## [2.3.0] - 2026-12-19
 

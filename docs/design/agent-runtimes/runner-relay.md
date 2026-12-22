@@ -582,7 +582,10 @@ and, except `ide`, a `stripPrefix`). A runner session creates none of that: one 
 
 Traefik runs `ws_auth` first. On success the request reaches the relay with `X-User-Id` and
 `X-Session-Id` set by `WsAuthController`, only the `vscode-*` cookies kept, and the sandbox cookie set
-on the response, exactly as for a hosted pod.
+on the response, exactly as for a hosted pod. `ws_auth` refuses, for a runner session and a hosted pod
+alike, any request that carries `Service-Worker` (a browser's fetch of a service worker's script):
+while containers are served from the app's own origin, a worker registered from one would run as the
+app. ForwardAuth passes every request header to `ws_auth`, so this holds behind every `terminal-auth`.
 
 In the relay:
 
