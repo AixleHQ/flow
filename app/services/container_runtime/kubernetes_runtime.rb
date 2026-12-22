@@ -80,6 +80,11 @@ module ContainerRuntime
 
     # -- Lifecycle ------------------------------------------------------------
 
+    def initialize(traefik_client: nil)
+      super()
+      @traefik_client = traefik_client if traefik_client
+    end
+
     def pull_image(image)
       raise ArgumentError, "image is required" if image.blank?
 
@@ -1140,7 +1145,10 @@ module ContainerRuntime
         spec: {
           forwardAuth: {
             address: "#{internal_service_url('web', 4000)}/api/v1/internal/ws_auth",
-            trustForwardHeader: true,
+            # ws_auth reads the path from X-Forwarded-Uri. Trusted, that header
+            # is whatever the browser sent, and the gate would authorize one
+            # surface while Traefik routes to another.
+            trustForwardHeader: false,
             authResponseHeadersRegex: TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
             addAuthCookiesToResponse: TERMINAL_AUTH_RESPONSE_COOKIES
           }
@@ -1608,7 +1616,8 @@ module ContainerRuntime
     end
 
     # Creates the namespace's terminal-auth middleware, and repairs one created
-    # by an older build: those forwarded the browser's Cookie header to the pod.
+    # by an older build: those forwarded the browser's Cookie header to the pod,
+    # or trusted the X-Forwarded-* headers the browser sent.
     def ensure_terminal_auth_middleware(namespace = traefik_namespace)
       existing = begin
         read_with_retry { traefik_client.get_entity("middlewares", traefik_auth_middleware, namespace) }
@@ -1631,7 +1640,8 @@ module ContainerRuntime
 
       forward_auth = existing.spec&.forwardAuth
       return existing if forward_auth&.authResponseHeadersRegex == TERMINAL_AUTH_RESPONSE_HEADERS_REGEX &&
-                         Array(forward_auth&.addAuthCookiesToResponse) == TERMINAL_AUTH_RESPONSE_COOKIES
+                         Array(forward_auth&.addAuthCookiesToResponse) == TERMINAL_AUTH_RESPONSE_COOKIES &&
+                         forward_auth&.trustForwardHeader != true
 
       repair_terminal_auth_middleware(namespace)
     end
@@ -1643,7 +1653,8 @@ module ContainerRuntime
     def repair_terminal_auth_middleware(namespace)
       traefik_client.patch_entity(
         "middlewares", traefik_auth_middleware,
-        { spec: { forwardAuth: { authResponseHeadersRegex: TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
+        { spec: { forwardAuth: { trustForwardHeader: false,
+                                  authResponseHeadersRegex: TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
                                   addAuthCookiesToResponse: TERMINAL_AUTH_RESPONSE_COOKIES } } },
         "merge-patch", namespace
       )

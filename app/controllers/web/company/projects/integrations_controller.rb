@@ -752,8 +752,12 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     {
       app_configured: Github::TokenService.app_configured?,
       link_available: github_link_available?,
-      link_choices: params[:github_link] == "choose" ? Github::InstallationChoices.read(user: current_user, project: current_project) : []
+      link_choices: params[:github_link] == "choose" ? github_link_choices : []
     }
+  end
+
+  def github_link_choices
+    Github::InstallationChoices.read(user: current_user, project: current_project).map { |choice| choice.except("reach") }
   end
 
   # Needs GitHub to list a person's installations, which only the installation

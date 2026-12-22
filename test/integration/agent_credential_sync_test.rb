@@ -81,22 +81,63 @@ class AgentCredentialSyncTest < ActionDispatch::IntegrationTest
 
   # == persistence ==
 
-  test "stores a token the container rotated" do
+  # Claude Code's tokens do not name their account, so nothing tells a rotation from
+  # another account's login written into the file.
+  test "keeps the stored login when the tokens the container reports cannot name their account" do
+    TemporalService.expects(:start_workflow).never
+
     post PATH, params: rotated_body, headers: headers
 
     assert_response :no_content
     stored = @credential.reload.config_data.fetch("claudeAiOauth")
-    assert_equal "at-new", stored["accessToken"]
-    assert_equal "rt-new", stored["refreshToken"]
+    assert_equal "at-old", stored["accessToken"]
+    assert_equal "rt-old", stored["refreshToken"]
   end
 
-  # The other containers still hold the refresh token this one just spent.
+  test "stores a token the container rotated, when its tokens name the account they belong to" do
+    session = create(:terminal_session, :running, user: @user, project: @project, company_id: @company.id,
+                                                  agent_type: "codex", session_type: "agent_session")
+    credential = AgentCredential.from_artifacts(@user.id, @company.id, "codex", codex_login("old", 1.hour.from_now))
+
+    post PATH, params: { files: { "/home/codex/.codex/auth.json" => codex_login("new", 9.days.from_now).to_json } }.to_json,
+               headers: headers(key: Agents::SessionKey.generate(session), session_id: session.id)
+
+    assert_response :no_content
+    assert_equal "rt-new", credential.reload.config_data.dig("tokens", "refresh_token")
+  end
+
+  def codex_login(label, expires_at)
+    claims = Base64.urlsafe_encode64({ sub: "acct-1", exp: expires_at.to_i }.to_json, padding: false)
+    token = "#{Base64.urlsafe_encode64({ alg: 'none' }.to_json, padding: false)}.#{claims}.sig"
+    { "tokens" => { "access_token" => "#{label}.#{token}", "id_token" => token, "refresh_token" => "rt-#{label}",
+                    "account_id" => "acct-1" } }
+  end
+
+  # The other containers still hold the refresh token this one just spent. OpenCode's
+  # tokens name their account and their refresh token is tracked, so its rotation is
+  # both taken and handed on.
   test "hands a token one container rotated to the others, not back to that container" do
+    session = create(:terminal_session, :running, user: @user, project: @project, company_id: @company.id,
+                                                  agent_type: "opencode", session_type: "agent_session")
+    held = opencode_login(access: "at-1", refresh: "rt-1", expires_at: 5.minutes.from_now)
+    credential = AgentCredential.from_artifacts(@user.id, @company.id, "opencode", held)
     TemporalService.expects(:start_workflow)
-                   .with(anything, { credential_id: @credential.id, origin_session_id: @session.id }, has_key(:id))
+                   .with(anything, { credential_id: credential.id, origin_session_id: session.id }, has_key(:id))
                    .returns(ok: true)
 
-    post PATH, params: rotated_body, headers: headers
+    renewed = opencode_login(access: "at-2", refresh: "rt-2", expires_at: 1.hour.from_now)
+    post PATH, params: { files: { Agents::OpencodeAdapter::WRITEBACK_PATH => [ renewed ].to_json } }.to_json,
+               headers: headers(key: Agents::SessionKey.generate(session), session_id: session.id)
+
+    assert_response :no_content
+    assert_equal "rt-2", credential.reload.config_data.dig("value", "refresh")
+  end
+
+  def opencode_login(access:, refresh:, expires_at:)
+    { "id" => "cred_01gitlab", "integrationID" => "gitlab", "label" => "gitlab", "active" => true,
+      "value" => { "type" => "oauth", "methodID" => "pkce", "access" => access, "refresh" => refresh,
+                   "expires" => (expires_at.to_f * 1000).to_i,
+                   "metadata" => { "instanceUrl" => "https://gitlab.example.com", "clientID" => "c" } } }
   end
 
   # Claude Code blanks the block it was refused on. That is no token, and taking it would

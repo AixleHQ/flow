@@ -38,6 +38,7 @@ governance, community health — carry none.
 - **Sessions & Runs**: the key a session's agent uses to reach Flow's own tools is no longer stored in the database. It is worked out when needed, and the stored copies are cleared on upgrade.
 - **Integrations**: the secret of a GitLab webhook that Flow registers on a repository is now stored encrypted, like the other integration credentials. Existing hooks keep working; the plaintext copy of their secrets stays for this release, so that a rolling upgrade loses no delivery, and the next release removes it.
 - Sentry receives less from the Rails app and the Temporal worker: no Rails log lines, no values written into SQL statements, no query strings, and `[token]` in place of a path segment that works as a credential (sign-in, reset, invitation, share and chat account links, webhook addresses). For operators: Sentry Logs keep one entry per web request, so a search or alert built there on Rails log lines has to move to the application logs.
+- **Wrappers**: a custom tool receives only the arguments its input schema declares, plus `repository_id` and `BRANCH`. In a command with a here-document, `$(…)` or backticks, a `{{placeholder}}` takes only a plain word: quote the parameter's variable there instead (`"$RANGE"`).
 
 ### Fixed
 
@@ -55,6 +56,21 @@ governance, community health — carry none.
 - **Integrations**: a page that calls a code host or tracker now spends about 30 seconds in all on those calls, so a slow or silent GitHub, GitLab, Azure DevOps, Bitbucket, Jira or Linear cannot hold it for minutes; what is left after that fails as the provider not answering. The **Repository** picker says when GitHub is rate limiting or did not answer instead of showing an empty list, and **Source branch** of the add dialog says so for every code host instead of offering no branches. An agent's tool call, connecting, editing or testing a connection, and inspecting an Azure DevOps organization get 90 seconds in all for their provider calls, so a tool call ends before the agent's MCP client gives up on it. A token refresh is never cut short, so a Jira, GitLab or Linear connection does not lose its rotated refresh token.
 - **Sessions & Runs**: a session no longer fails to start when one connection to the Kubernetes API is lost on the way. Flow tries that call again, up to three times, and gives up on a connection after 5 seconds instead of 60.
 - **Tasks**: a board card that could not be drawn and showed only its number and title comes back as the full card once the task changes or the board refreshes. It used to stay that way until the page was reloaded.
+- **Sign-in & onboarding**: rate limits on sign-in and on Flow's other endpoints count a request however its address is written.
+- **Sign-in & onboarding**: a first sign-in creates an account only for an email address its provider proved, or one at a domain the Microsoft tenant owns.
+- **Sessions & Runs**: someone a session is shared with read-only can no longer open its terminal, IDE or upload on Kubernetes.
+- **Pages**: a page's content can no longer register a service worker.
+- **Agents**: Flow no longer stores the Claude Code or Antigravity tokens a session's container reports, and renews those logins itself. If a container refreshes a Claude Code login without going through Flow, that login has to be connected again.
+- **Triggers & gates**: an email whose DMARC check failed no longer counts as coming from an authenticated sender.
+- **Company members**: when a member is removed or leaves, a project open only to the company's owners goes to another owner. While the company has no other owner, it stays with the person who left, with its triggers off and its runs cancelled.
+- **Pages**: a page's live app no longer opens for a link or a connection from before its password changed or password access was switched off. Opened from Flow, it now lasts an hour, after which **Reload app** opens it again.
+- **Integrations**: a GitHub App connection covers only the repositories the person who linked it can reach on GitHub, where the deployment checks who connects an installation (`GITHUB_APP_VERIFY_INSTALLATION_OWNER`). Such a connection cannot use GitHub Projects; connections made before are unchanged.
+- **Triggers & gates**: an email that names an existing thread joins it only when its sender wrote in that thread or was written to in it.
+- **Reviews**: a page's review is closed from its chat only on a message a person typed after the review opened.
+- **Pages**: wrong page passwords are counted per IPv6 /64.
+- **Templates**: publishing a template that names another project's tool, MCP server or file no longer shows that resource's name.
+- **Company settings**: the notice after saving a project's workers no longer shows the real name of a project hidden from you.
+- **Sessions & Runs**: a session's terminal, IDE, file panel and read-only view can no longer register a service worker in the viewer's browser.
 
 ## [2.3.0] - 2026-12-19
 

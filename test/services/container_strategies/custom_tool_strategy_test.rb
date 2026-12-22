@@ -24,15 +24,53 @@ class ContainerStrategies::CustomToolStrategyTest < ActiveSupport::TestCase
     assert_equal "/workspace", strategy.build_working_dir
   end
 
-  test "build_cmd interpolates parameters" do
-    @tool.update!(command: "echo {{message}}")
-    strategy = build_strategy(parameters: { message: "hello" })
-    cmd = strategy.build_cmd
-    assert_equal [ "/bin/sh", "-c", "echo hello" ], cmd
+  test "a placeholder gives the command its argument, bare or inside quotes" do
+    @tool.update!(command: %q(printf '%s|' {{message}} "{{message}}" '{{message}}' {{missing}}))
+
+    assert_equal "hello|world|hello world|hello world|{{missing}}|", run_command(parameters: { message: "hello world" })
+  end
+
+  test "an argument is data to the shell, whatever it holds" do
+    hostile = %q[x"; echo INJECTED; ': $(echo INJECTED) `echo INJECTED` \ end]
+    @tool.update!(command: %q(printf '%s|' "{{message}}" '{{message}}'; printf '%s' {{message}} >/dev/null))
+
+    assert_equal "#{hostile}|#{hostile}|", run_command(parameters: { message: hostile })
   end
 
   # A Kubernetes pod runs its command the moment it exists, before any file can
   # be written into it, so a tool with files waits behind a gate instead.
+  test "a quote inside a comment does not change how a placeholder after it is read" do
+    @tool.update!(command: "# don't touch\nprintf '%s|' '{{name}}' \"{{name}}\"")
+
+    assert_equal "a b|a b|", run_command(parameters: { name: "a b" })
+  end
+
+  test "a here-document or a command substitution takes a plain word as it is" do
+    @tool.update!(command: "cat <<'EOF'\n{{name}} it's\nEOF\nprintf '%s' \"$(echo '{{name}}')\"")
+
+    assert_equal "v1.2_x it's\nv1.2_x", run_command(parameters: { name: "v1.2_x" })
+  end
+
+  test "a here-document or a command substitution refuses a value the shell would read" do
+    @tool.update!(command: "cat <<EOF\n{{name}}\nEOF")
+    strategy = build_strategy(parameters: { name: "x; rm -rf /" })
+
+    error = assert_raises(ArgumentError) { strategy.build_cmd }
+    assert_match(/Write "\$NAME" in the command instead/, error.message)
+  end
+
+  test "two parameters whose names differ only in punctuation or case keep their own values" do
+    @tool.update!(command: "printf '%s|' {{my-key}} {{my_key}} {{Path}} {{path}}")
+
+    assert_equal "a|b|c|d|", run_command(parameters: { "my-key" => "a", "my_key" => "b", "Path" => "c", "path" => "d" })
+  end
+
+  test "an unknown placeholder inside single quotes is left as written" do
+    @tool.update!(command: "printf '%s' '{{missing}}'")
+
+    assert_equal "{{missing}}", run_command(parameters: {})
+  end
+
   test "build_cmd holds a tool with files behind the start gate" do
     @tool.tool_files.create!(path: "/workspace/script.py", content: "print('hi')")
 
@@ -160,6 +198,15 @@ class ContainerStrategies::CustomToolStrategyTest < ActiveSupport::TestCase
   end
 
   private
+
+  # Runs the command the strategy builds, in a shell, with the variables it sets.
+  def run_command(parameters:)
+    strategy = build_strategy(parameters: parameters)
+    env = strategy.build_env_vars.to_h { |pair| pair.split("=", 2) }
+    output, status = Open3.capture2(env, *strategy.build_cmd, unsetenv_others: true)
+    assert status.success?, "the command failed: #{output}"
+    output
+  end
 
   def build_strategy(parameters: {}, project: nil, tool_result_id: nil)
     ContainerStrategies::CustomToolStrategy.new(

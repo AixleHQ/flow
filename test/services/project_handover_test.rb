@@ -45,6 +45,7 @@ class ProjectHandoverTest < ActiveSupport::TestCase
     create(:project, company: first, owner: leaver, name: "Beta")
     alpha = create(:project, company: first, owner: leaver, name: "Alpha")
     create(:project, company: first, owner: leaver, name: "Secret", visibility: "private")
+    create(:project, company: first, owner: leaver, name: "Owners only", visibility: "company_owners")
     create(:project, company: first, owner: colleague, name: "Not theirs")
     gamma = create(:project, company: second, owner: leaver, name: "Gamma")
 

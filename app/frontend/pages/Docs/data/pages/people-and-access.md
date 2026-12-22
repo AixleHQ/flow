@@ -117,7 +117,10 @@ When the owner of a private project leaves the company, nobody inherits it: the
 project stays theirs, unseen, and its triggers are switched off. Invited back,
 they find it as they left it, triggers still off. If their account is deleted,
 the private project is deleted with it. A project that is only hidden from
-admins is handed over as any other.
+admins goes to another company owner, the one who has been an owner longest.
+Nobody chooses who takes it, and the remove and leave dialogs do not list it.
+While the company has no other owner it stays with the person who left, like a
+private one: unseen, its triggers off.
 
 > info The project's name stays unique in the company, so creating a project
 > under a name a hidden project uses is refused as a taken name.

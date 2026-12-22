@@ -226,7 +226,11 @@ way a chat trigger's channel is checked before its filter.
 - **Thread key:** the first id in `References`. Else `In-Reply-To`, looked up in
   `email_messages` to reach that message's thread key. Else the message's own
   `Message-ID`. Flow's replies carry `In-Reply-To` and the full `References`
-  chain, so a reply to Flow's reply resolves to the same key.
+  chain, so a reply to Flow's reply resolves to the same key. A thread that
+  already exists is joined only by an address its mail came from or went to
+  (`From`, `To`, `Cc` of its messages). `References` and `Message-ID` are both
+  the sender's to write, so anyone else who names a thread, either way, starts
+  one of their own on a key no thread has.
 - **Task link:** `ExternalResource` kind `email_thread`, `instance` the inbox id,
   `external_id` the thread key. An `Email::TriggerSupport` module supplies
   `event?`, `linked_task`, `find_or_create_task`, `link!` and `task_body`, as

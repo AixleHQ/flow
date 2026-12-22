@@ -102,6 +102,18 @@ lowercase letters, digits and underscores. It runs in a container, receives
 your parameters, and its output becomes a tool result the agent reads back
 with `read_tool_result`.
 
+A tool receives the parameters its input schema lists under `properties`, and
+no others:
+`repository_id` and `BRANCH`, which Flow resolves itself, are the only ones it
+gets undeclared. Each arrives as an environment variable named after it in upper
+case (`range` is `$RANGE`), and `{{range}}` in the command stands for the same
+value. A value never becomes part of the command: it cannot end it or start
+another. Like any variable it is still split into words, and file patterns in it
+expand, unless it is quoted, so write `"{{range}}"`. In a command with a
+here-document, `$(…)` or backticks, `{{range}}` takes only a plain word (letters,
+digits and `@%+=:,./_-`), and a call with anything else fails; write `"$RANGE"`
+there instead.
+
 The result is what the container prints to stdout, and when that is valid JSON
 the agent also gets it parsed (`result_data_url`). Where Aixle runs containers
 on Kubernetes, as a deployment serving several companies does, the container's

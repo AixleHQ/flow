@@ -141,12 +141,35 @@ module Auth
       end
     end
 
-    test "a new user whose provider did not verify the address is not auto-joined" do
-      resolved = Auth::IdentityResolver.new(
-        assertion_for(@google, subject: "sub-unproved", email: "claimed@#{@company.email_domain}", email_verified: false)
-      ).resolve
+    test "an address the provider did not prove creates no account" do
+      claim = assertion_for(@google, subject: "sub-unproved", email: "claimed@#{@company.email_domain}", email_verified: false)
 
-      assert_empty resolved.company_memberships
+      assert_no_difference [ "User.count", "UserIdentity.count" ] do
+        assert_raises(Auth::IdentityResolver::NoWorkspaceError) { Auth::IdentityResolver.new(claim).resolve }
+      end
+    end
+
+    test "claiming a colleague's address first does not open the account they are later given" do
+      microsoft = IdentityProvider.deployment!("microsoft")
+      address = "colleague@#{@company.email_domain}"
+      claim = Auth::Assertion.new(provider: microsoft, subject: "oid-claimant", email: address,
+                                  email_verified: false, email_domain_verified: false)
+
+      assert_raises(Auth::IdentityResolver::NoWorkspaceError) { Auth::IdentityResolver.new(claim).resolve }
+      colleague = create(:user, company: @company, email: address)
+
+      assert_raises(Auth::IdentityResolver::LinkRequiredError) { Auth::IdentityResolver.new(claim).resolve }
+      assert_empty colleague.user_identities.where(identity_provider: microsoft)
+    end
+
+    test "a Microsoft tenant that owns the address's domain creates the account and joins it" do
+      microsoft = IdentityProvider.deployment!("microsoft")
+      assertion = Auth::Assertion.new(provider: microsoft, subject: "oid-owner", email: "fresh@#{@company.email_domain}",
+                                      email_verified: false, email_domain_verified: true)
+
+      resolved = Auth::IdentityResolver.new(assertion).resolve
+
+      assert_equal [ @company ], resolved.company_memberships.map(&:company)
     end
 
     test "a company provider creates accounts only inside its own verified domain" do

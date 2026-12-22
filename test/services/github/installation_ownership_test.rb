@@ -88,6 +88,51 @@ module Github
       ], InstallationOwnership.new(code: "the-code").installations
     end
 
+    REPOSITORIES_PAGE = "https://api.github.com/user/installations/111/repositories"
+
+    def stub_reachable_page(page, total:, rows:)
+      stub_request(:get, "#{REPOSITORIES_PAGE}?page=#{page}&per_page=100")
+        .with(headers: { "Authorization" => "token ghu_user_token" })
+        .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                   body: { total_count: total, repositories: rows.map { |id, name| { id: id, name: name, full_name: "acme-111/#{name}" } } }.to_json)
+    end
+
+    test "lists what the person reaches of an installation, page by page" do
+      stub_code_exchange
+      stub_user_installations([ 111 ])
+      stub_reachable_page(1, total: 101, rows: (1..100).map { |i| [ i, "repo-#{i}" ] })
+      stub_reachable_page(2, total: 101, rows: [ [ 101, "docs" ] ])
+
+      reach = InstallationOwnership.new(code: "the-code").reach(111)
+
+      assert_equal 101, reach["total"]
+      assert_equal({ "id" => 101, "name" => "docs" }, reach["repositories"].last)
+      assert_equal 101, reach["repositories"].size
+    end
+
+    test "past the number one token can be narrowed to, only the count is asked for" do
+      stub_code_exchange
+      stub_user_installations([ 111 ])
+      first = stub_reachable_page(1, total: 501, rows: [ [ 1, "api" ] ])
+
+      assert_equal({ "total" => 501, "repositories" => nil }, InstallationOwnership.new(code: "the-code").reach(111))
+      assert_requested first, times: 1
+    end
+
+    test "an installation GitHub will not list is kept without what the person reaches, the others with it" do
+      stub_code_exchange
+      stub_user_installations([ 111, 222 ])
+      stub_reachable_page(1, total: 1, rows: [ [ 7, "web" ] ])
+      stub_request(:get, %r{/user/installations/222/repositories}).to_return(status: 502)
+
+      kept = InstallationOwnership.new(code: "the-code").installations_with_reach
+
+      assert_equal [ { "total" => 1, "repositories" => [ { "id" => 7, "name" => "web" } ] }, nil ], kept.pluck("reach")
+      ownership = InstallationOwnership.new(installations: kept)
+      assert_equal 1, ownership.reach("111")["total"]
+      assert_raises(InstallationOwnership::Error) { ownership.reach(222) }
+    end
+
     test "a list given instead of a code is the one checked, without asking GitHub" do
       ownership = InstallationOwnership.new(installations: [ { "id" => 111, "account_login" => "acme" } ])
 
