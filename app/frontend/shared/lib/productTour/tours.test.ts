@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  firstStepId,
-  nextStepId,
-  stepPosition,
-  TOUR_EVENTS,
-  TOURS,
-  type TourContext,
-  type TourStep,
-} from './tours';
+import { firstStepId, nextStepId, stepPosition, TOUR_EVENTS, TOURS, type TourContext, type TourStep } from './tours';
 
 // The tour finds its targets by `data-tour` attributes on ordinary components. A refactor that drops
 // one breaks the tour without failing anything else, so every target and page a step names must exist.
