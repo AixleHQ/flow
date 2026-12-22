@@ -98,8 +98,9 @@ pool's cap (`SessionConcurrencyLimit`, default 4) and the company's budget
 (`Billing::EffectiveCapacity`). When capacity is full nothing is refused: the
 session waits and the run shows `queued`.
 
-**Human approval.** `WorkflowService.approve_step` completes the current step and
-signals the run. `StepRun` has no state for a step that waits on a person: `waiting_input`, which nothing ever set, was removed.
+**Human approval.** A person ends an interactive step by finishing its session
+(**Finish session**, or `stop_session` over MCP): its outputs are collected and
+`CompleteStepActivity` completes or fails the step. `StepRun` has no state for a step that waits on a person: `waiting_input`, which nothing ever set, was removed, and so was `approve_step`, which completed a step while its session kept running.
 
 **Session surfaces.** The terminal, IDE and file server of a running session are
 proxied by Traefik on a container host of their own (`TRAEFIK_HTTP_BASE`), behind
@@ -1068,7 +1069,7 @@ file server) through Traefik with a ForwardAuth check
 declared container port (Plannotator's `PLANNOTATOR_PORT`, `MEX_PORT`) for as
 long as the session runs. What a person submits there becomes the agent's
 input, so the gate opens it to whoever may approve the run's steps
-(`WorkflowRunsPolicy#approve_step?`), not to everyone who may watch a shared
+(`WorkflowRunsPolicy#skip_step?`), not to everyone who may watch a shared
 session (`WsAuthController` already keeps `tty`, `ide` and `upload` owner-only
 for the same reason).
 

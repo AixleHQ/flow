@@ -232,7 +232,6 @@ the app's address bar:
 ```
 POST /company/:company_slug/projects/:project_id/workflow_runs                  (start a run)
 POST /company/:company_slug/projects/:project_id/workflow_runs/:id/cancel
-POST /company/:company_slug/projects/:project_id/workflow_runs/:id/approve_step
 POST /company/:company_slug/projects/:project_id/workflow_runs/:id/retry_step
 POST /company/:company_slug/projects/:project_id/workflow_runs/:id/skip_step
 ```

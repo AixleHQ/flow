@@ -452,42 +452,6 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     assert_equal "dispatched", run.reload.relay_state
   end
 
-  # == approve_step ==
-
-  test "approve_step marks completed and sends signal" do
-    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
-    step_run = create(:step_run, workflow_run: run, step: @step1, state: "running")
-
-    TemporalService.expects(:send_signal).with("workflow-execution-#{run.id}", "step_completed", step_run.id).once
-
-    WorkflowService.approve_step(step_run: step_run)
-
-    step_run.reload
-    assert_equal "completed", step_run.state
-  end
-
-  test "approve_step refuses a step that has already ended and signals nothing" do
-    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
-    step_run = create(:step_run, workflow_run: run, step: @step1, state: "cancelled")
-    TemporalService.expects(:send_signal).never
-
-    result = WorkflowService.approve_step(step_run: step_run)
-
-    assert_equal({ ok: false, error: "This step has already ended." }, result)
-    assert_equal "cancelled", step_run.reload.state
-  end
-
-  test "approve_step refuses a step that has not started and signals nothing" do
-    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
-    step_run = create(:step_run, workflow_run: run, step: @step1)
-    TemporalService.expects(:send_signal).never
-
-    result = WorkflowService.approve_step(step_run: step_run)
-
-    assert_equal({ ok: false, error: "This step has not started yet." }, result)
-    assert_equal "pending", step_run.reload.state
-  end
-
   # == retry_step ==
 
   test "retry_step creates new step_run and sends signal when the workflow execution is still open" do

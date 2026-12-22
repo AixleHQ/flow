@@ -15,10 +15,11 @@ governance, community health — carry none.
 
 ### Fixed
 
-- **Workflows**: approving or skipping a step that has already ended is refused, and says so, instead of overwriting the step's result. A step whose run was cancelled while it was finishing stays cancelled.
+- **Workflows**: skipping a step that has already ended is refused, and says so, instead of overwriting the step's result. A step whose run was cancelled while it was finishing stays cancelled.
 
 ### Removed
 
+- **Workflows**: the `approve_step_run` personal MCP tool and the `approve_step` run endpoint are removed. They marked a step done while its session kept running, before its outputs were collected. End the step's session instead: **Finish session** on the run page, or `stop_session` over MCP.
 - For operators: the plaintext columns that held GitLab webhook secrets, connector header and env values, and session keys are dropped, and `bin/rails maintenance:purge_plaintext_mcp_secrets` with them: the migration encrypts whatever plaintext is left first. A rolling upgrade has to finish rolling out the previous release first: its older pods still read those columns. Once this release has migrated the database, it cannot be rolled back to an earlier one.
 
 ## [2.4.0] - 2026-12-23

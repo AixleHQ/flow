@@ -81,13 +81,6 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
     redirect_to company_project_workflow_run_path(current_project, run)
   end
 
-  def approve_step
-    run = current_project.workflow_runs.find(params[:id])
-    current_step = resolve_step_run(run)
-    result = WorkflowService.approve_step(step_run: current_step, by: current_user) if current_step
-    redirect_to company_project_workflow_run_path(current_project, run), alert: (result[:error] if result && !result[:ok])
-  end
-
   def retry_step
     run = current_project.workflow_runs.find(params[:id])
     step_run = resolve_step_run(run) || run.latest_failed_step_run

@@ -240,14 +240,6 @@ class WorkflowService
       post_runner_refusal_comment(run, refusal) if first
     end
 
-    def approve_step(step_run:, by: nil)
-      return refused_decision(step_run) unless decide(step_run, by, "approved") { step_run.mark_completed! }
-
-      report_step_action("step_run_approved", step_run)
-      send_signal(step_run.workflow_run, "step_completed", step_run.id)
-      { ok: true }
-    end
-
     # Retrying a step while its run's Temporal workflow execution is still open
     # signals the live execution. Once the execution has closed (the run itself is failed —
     # the common case, since the "Retry session" action only appears then),
@@ -269,7 +261,7 @@ class WorkflowService
     end
 
     def skip_step(step_run:, reason: nil, by: nil)
-      return refused_decision(step_run) unless decide(step_run, by, "skipped") { step_run.mark_skipped!(reason || "Skipped by user") }
+      return refused_decision unless decide(step_run, by, "skipped") { step_run.mark_skipped!(reason || "Skipped by user") }
 
       report_step_action("step_run_skipped", step_run)
       send_signal(step_run.workflow_run, "step_skipped", step_run.id)
@@ -298,7 +290,7 @@ class WorkflowService
 
     # Resolves the step's "waiting for your decision" item naming who decided, in the same
     # transaction as the state change, which would otherwise resolve it without a name.
-    # False, with nothing resolved, when the step cannot take the decision.
+    # False, with nothing resolved, when the step has already ended.
     def decide(step_run, by, resolution)
       StepRun.transaction do
         Notifications.resolve("step.awaiting_decision", subject: step_run, by: by, resolution: resolution)
@@ -306,12 +298,10 @@ class WorkflowService
 
         yield || raise(ActiveRecord::Rollback)
       end
-    rescue AASM::InvalidTransition
-      false
     end
 
-    def refused_decision(step_run)
-      { ok: false, error: step_run.ended? ? "This step has already ended." : "This step has not started yet." }
+    def refused_decision
+      { ok: false, error: "This step has already ended." }
     end
 
     def report_step_action(event, step_run)

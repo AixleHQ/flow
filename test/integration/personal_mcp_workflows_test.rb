@@ -826,15 +826,12 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     assert_not error?(body)
   end
 
-  test "run control: approve / retry / skip delegate to WorkflowService" do
+  test "run control: skip delegates to WorkflowService" do
     run = @workflow.runs.create!(project: @project, user: @user, state: "running")
     sr = create(:step_run, workflow_run: run, step: @workflow.steps.create!(name: "S", position: 1))
     # sr is the run's only pending step_run, so the real WorkflowRun#current_step_run
     # (state IN pending/running/suspended, newest) resolves to it on the reloaded
     # run the tool looks up — no stubbing of the class under test needed (R5/R6).
-
-    WorkflowService.expects(:approve_step).with(step_run: sr, by: @user).returns(ok: true)
-    assert_not error?(call_tool("approve_step_run", { project_id: @project.id, run_id: run.id }))
 
     WorkflowService.expects(:skip_step).with(step_run: sr, reason: "n/a", by: @user).returns(ok: true)
     assert_not error?(call_tool("skip_step_run", { project_id: @project.id, run_id: run.id, reason: "n/a" }))

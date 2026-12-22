@@ -96,7 +96,7 @@ end
 
 **The check computes the one task's spend fresh, over all its runs.** The runs the check must count include ones that have not ended: a run moves the card to the next column before it ends, and the next column's run starts then. The stored rows hold terminal runs only, so reading them would miss exactly that run. The query is for one task, over its own runs, their step runs and the sessions' `usage_statistics`, on the launch path only. A stale card never decides a launch. A run counted while running that later ends is counted once: the state decides which scope sees it, and each run is one row. The cap stays soft: runs that start between the check and the next check, and what a running run spends after the check, can overshoot.
 
-The refusal names the workflow that did not start and the used-up entry, and reaches the person through the channel each route already has (system comment for a column trigger via `comment_on_refused_column_launch`, alert in the run drawer, tool error over MCP, skipped `TriggerDispatch`). It does **not** cover `retry_step_in_place`, `approve_step` and `skip_step`: they continue a started run.
+The refusal names the workflow that did not start and the used-up entry, and reaches the person through the channel each route already has (system comment for a column trigger via `comment_on_refused_column_launch`, alert in the run drawer, tool error over MCP, skipped `TriggerDispatch`). It does **not** cover `retry_step_in_place` and `skip_step`: they continue a started run.
 
 ### 3.4 Relation to worker admission
 

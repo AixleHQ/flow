@@ -32,7 +32,6 @@ module PersonalTools
 
     TOOLS = {
       "cancel_workflow_run" => CancelWorkflowRun,
-      "approve_step_run" => ApproveStepRun,
       "retry_step_run" => RetryStepRun,
       "skip_step_run" => SkipStepRun
     }.freeze
