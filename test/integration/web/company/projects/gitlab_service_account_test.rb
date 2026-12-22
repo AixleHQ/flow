@@ -95,6 +95,18 @@ class Web::Company::Projects::GitlabServiceAccountTest < ActionDispatch::Integra
     assert_not Integration.exists?(integration.id)
   end
 
+  test "disconnecting revokes the token even when the request has no time left for provider calls" do
+    Settings.provider_calls.stubs(:web_limit).returns(1)
+    integration = create(:integration, :gitlab, :active, company: @company, project: @project)
+    integration.credentials_data = { "personal_access_token" => "glpat-bot" }
+    integration.update!(settings: { "auth_mode" => "service_account", "gitlab_user_id" => "900" })
+    revoked = stub_request(:delete, "#{API}/personal_access_tokens/self").to_return(status: 204)
+
+    delete company_project_integration_path(@project, integration)
+
+    assert_requested revoked
+  end
+
   test "disconnecting a pasted token's connection leaves the token alone" do
     integration = create(:integration, :gitlab, :active, company: @company, project: @project)
 

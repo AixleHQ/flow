@@ -83,6 +83,15 @@ module Http
       assert_raises(Deadline::Expired) { connection(retries: true).put("/write") }
     end
 
+    test "a cleanup gets its own limit and the request's comes back after it" do
+      Deadline.start!(1)
+      Deadline.for_cleanup { assert_equal 30, connection.post("/write").body.to_f }
+      assert_raises(Deadline::Expired) { connection.post("/write") }
+
+      Current.provider_deadline = nil
+      Deadline.for_cleanup { assert_nil Deadline.left }
+    end
+
     test "a waiting budget is spent once and refuses a wait past the deadline" do
       Current.retry_wait_left = 5
       Deadline.start!(30)
