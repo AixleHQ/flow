@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Pages**: choose the day a page expires, or that it never does, when you make it and at any time later. The date is in **New page** and in **Page settings**, where it replaces **Renew**; agents set it with `expires_at` on `page_create`, `create_page` and `update_page`. A page made without one still expires after `PAGES_EXPIRY_DAYS` (30 days).
+
 ### Changed
 
 - **Company settings**: a self-hosted installation has no worker limits: sessions start when they are asked for instead of four at a time per project. Company settings no longer show **Workers**, and project settings no longer show **Reserved workers**. `SESSION_PROJECT_CONCURRENCY_DEFAULT` still caps every project when an operator sets it.

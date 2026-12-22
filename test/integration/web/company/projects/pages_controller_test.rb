@@ -316,14 +316,40 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_empty @page.messages
   end
 
-  test "renew, reset and disable" do
-    @page.update!(expires_at: 2.days.from_now)
+  test "the expiry is set at creation and changed later, never into the past" do
+    travel_to Time.utc(2026, 3, 10, 12) do
+      post company_project_pages_path(@project), params: { title: "Client portal", expires_at: "never" }
+      page = Page.find_by!(title: "Client portal")
+      assert_nil page.expires_at
 
-    freeze_time do
-      post renew_company_project_page_path(@project, @page)
-      assert_equal Settings.pages.expiry_days.to_i.days.from_now, @page.reload.expires_at
+      get company_project_pages_path(@project)
+      assert_inertia_props { |props| assert_equal Settings.pages.expiry_days.to_i, props[:expiryDays] }
+
+      patch company_project_page_path(@project, page), params: { expires_at: "2026-09-01T15:59:59Z" }
+      assert_equal Time.utc(2026, 9, 1, 15, 59, 59), page.reload.expires_at
+      patch company_project_page_path(@project, page), params: { title: "Portal" }
+      assert_equal Time.utc(2026, 9, 1, 15, 59, 59), page.reload.expires_at
+
+      patch company_project_page_path(@project, page), params: { expires_at: "2026-03-01" }
+      assert_match(/must be in the future/, flash[:alert])
+      assert_equal Time.utc(2026, 9, 1, 15, 59, 59), page.reload.expires_at
+
+      assert_no_difference -> { Page.count } do
+        post company_project_pages_path(@project), params: { title: "Late", expires_at: "2026-03-01" }
+      end
+      assert_match(/must be in the future/, flash[:alert])
     end
+  end
 
+  test "a later expiry serves an expired page again" do
+    @page.update!(expires_at: 1.day.ago)
+
+    patch company_project_page_path(@project, @page), params: { expires_at: 5.days.from_now.iso8601 }
+
+    assert @page.reload.live?
+  end
+
+  test "reset and disable" do
     post reset_company_project_page_path(@project, @page)
     assert_equal 2, @page.reload.conversation_number
 

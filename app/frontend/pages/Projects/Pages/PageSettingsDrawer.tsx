@@ -23,17 +23,17 @@ import { useState, type ReactNode } from 'react';
 import type { Page } from '@/types/generated';
 
 import { ApiError } from 'shared/lib/apiFetch';
-import { formatDateMedium } from 'shared/lib/formatDate';
 import {
   chatCompanyProjectPagePath,
   companyProjectPagePath,
   companyProjectSessionPath,
   companyProjectWorkflowPath,
-  renewCompanyProjectPagePath,
   resetCompanyProjectPagePath,
 } from 'shared/routes';
 import { ResourceDrawer } from 'shared/ui/ResourceDrawer';
 
+import { expiryDay, expiryParam, isExpired } from './pageExpiry';
+import { PageExpiryInput } from './PageExpiryInput';
 import { MIN_PASSWORD_LENGTH, type PagePassword, type PasswordChange, requestPagePassword } from './pagePassword';
 import { SETUP_STEP_HINT, type SetupStep, stepOptions } from './pageStatus';
 
@@ -228,6 +228,7 @@ export function PageSettingsDrawer({
   steps,
   reach,
   canEdit,
+  expiryDays,
 }: {
   opened: boolean;
   onClose: () => void;
@@ -236,6 +237,7 @@ export function PageSettingsDrawer({
   steps: SetupStep[];
   reach: PageReach | null;
   canEdit: boolean;
+  expiryDays: number;
 }) {
   const [form, setForm] = useState<SettingsForm>(() => formFrom(page));
   const [formFor, setFormFor] = useState(opened);
@@ -399,14 +401,17 @@ export function PageSettingsDrawer({
             <PasswordSection projectId={projectId} page={page} />
             <Divider />
             <Section title="Lifetime">
-              <Text size="sm">Expires {formatDateMedium(page.expiresAt)}.</Text>
+              {isExpired(page.expiresAt) && (
+                <Text size="sm">This page has expired. Pick a later day and it is served again.</Text>
+              )}
+              <PageExpiryInput
+                value={expiryDay(page.expiresAt)}
+                onChange={(day) =>
+                  router.patch(companyProjectPagePath(projectId, page.id), { expires_at: expiryParam(day) }, visit)
+                }
+                defaultDays={expiryDays}
+              />
               <Group gap="xs">
-                <Button
-                  variant="default"
-                  onClick={() => router.post(renewCompanyProjectPagePath(projectId, page.id), {}, visit)}
-                >
-                  Renew
-                </Button>
                 <Button
                   variant="default"
                   onClick={() =>

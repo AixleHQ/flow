@@ -9,9 +9,9 @@ class PageResource < ApplicationResource
   typelize :string
   attribute :url, &:url
 
-  typelize :string
+  typelize "string | null"
   attribute :expires_at do |page|
-    page.expires_at.iso8601
+    page.expires_at&.iso8601
   end
 
   typelize "string | null"

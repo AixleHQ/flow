@@ -2,6 +2,8 @@ import type { Page } from '@/types/generated';
 
 import type { StatusTone } from 'shared/ui/StatusBadge';
 
+import { isExpired } from './pageExpiry';
+
 export interface SetupStep {
   id: number;
   name: string;
@@ -29,7 +31,7 @@ export function chatStatus(page: Page): { label: string; tone: StatusTone } {
 export function pageState(page: Page, now: Date = new Date()): { label: string; tone: StatusTone } {
   if (page.takenDownAt) return { label: 'Taken down', tone: 'danger' };
   if (page.state === 'off') return { label: 'Disabled', tone: 'neutral' };
-  if (new Date(page.expiresAt).getTime() <= now.getTime()) return { label: 'Expired', tone: 'neutral' };
+  if (isExpired(page.expiresAt, now)) return { label: 'Expired', tone: 'neutral' };
   if (page.state === 'paused') return { label: 'Paused', tone: 'warning' };
   return { label: 'Live', tone: 'success' };
 }
