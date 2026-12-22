@@ -23,6 +23,7 @@ module Trackers
 
       def accept(integration, event, payload, delivery_id)
         return unless EventPipeline.awaited_by?(integration)
+        return unless within_scope?(integration, payload)
 
         provider = Provider.new(integration)
         notifications = provider.parse_event(event, payload)
@@ -33,6 +34,16 @@ module Trackers
         dedup_key = delivery_id.presence || Digest::SHA256.hexdigest(payload.to_json)
         delivery = TrackerDelivery.record(subscription: subscription, dedup_key: dedup_key, notifications: notifications)
         ProcessDeliveryJob.perform_later(delivery.id) if delivery
+      end
+
+      # A connection narrowed to some repositories (Github::IntegrationService#create)
+      # hears only from those, though GitHub sends it the whole installation's events.
+      def within_scope?(integration, payload)
+        scope = integration.github_repository_scope
+        return true if scope.nil?
+
+        repository_id = payload.dig("repository", "id").to_i
+        repository_id.positive? && scope.any? { |entry| entry["id"].to_i == repository_id }
       end
     end
   end

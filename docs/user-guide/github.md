@@ -575,9 +575,11 @@ it is not reaching all of it: a collaborator on one repository sees the whole
 organization's installation. So the connection covers what that person reaches.
 Someone who reaches every repository of the installation, as an organization
 owner does, connects all of it, repositories added later included. Someone who
-reaches only some connects those: the others are not listed, cannot be attached,
-and Flow asks GitHub for no token that covers them. Connecting it again, as
-someone who reaches more, widens it. This
+reaches only some connects those: the others cannot be attached, their events
+are ignored, and Flow asks GitHub for no token that covers them. Such a
+connection cannot use GitHub Projects either, since a project belongs to the
+whole organization. Connecting it again, as someone who reaches more, widens it.
+This
 is also how a second company connects an organization that already has the app:
 **Configure** on GitHub, save, authorize. It also adds
 **The app is already installed on my organization** to **Connect GitHub**, for

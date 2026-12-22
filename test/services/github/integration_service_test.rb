@@ -210,7 +210,7 @@ module Github
       Github::InstallationOwnership.stubs(:enforced?).returns(true)
       ownership = mock("ownership")
       ownership.stubs(:includes?).with("77777").returns(true)
-      ownership.stubs(:repositories).with("77777").returns(every_repository)
+      ownership.stubs(:reach).with("77777").returns({ "total" => 3, "repositories" => every_repository })
       Github::InstallationOwnership.stubs(:new).with(code: "oauth-code").returns(ownership)
 
       integration = service.create(installation_id: "77777", oauth_code: "oauth-code")
@@ -226,9 +226,10 @@ module Github
       %w[api web docs].each_with_index.map { |name, index| { "id" => index + 1, "name" => name } }
     end
 
-    def linked_by_someone_who_reaches(repositories, installation_id: "55555")
+    def linked_by_someone_who_reaches(repositories, installation_id: "55555", total: repositories.size)
       Github::InstallationOwnership.stubs(:enforced?).returns(true)
-      ownership = Github::InstallationOwnership.new(installations: [ { "id" => installation_id.to_i, "repositories" => repositories } ])
+      reach = { "total" => total, "repositories" => repositories }
+      ownership = Github::InstallationOwnership.new(installations: [ { "id" => installation_id.to_i, "reach" => reach } ])
       service.create(installation_id: installation_id, ownership: ownership)
     end
 
@@ -270,17 +271,33 @@ module Github
       assert_match(/Could not confirm which repositories/, integration.settings["error"])
     end
 
-    # #test repairs a connection in error in place; one that lost its scope on
-    # the way would come back covering the whole installation.
-    test "a re-link that fails leaves the connection's scope as it was" do
-      stub_token_service
-      linked_by_someone_who_reaches([ { "id" => 2, "name" => "web" } ])
+    # #test repairs a connection in error in place; one saved without its linker's
+    # scope would come back covering the whole installation.
+    test "a link that fails to verify is saved with the scope of the person who linked it" do
       stub_token_service(verify_error: Github::TokenService::AuthenticationError.new("GitHub said no"))
 
-      integration = linked_by_someone_who_reaches(every_repository)
+      integration = linked_by_someone_who_reaches([ { "id" => 2, "name" => "web" } ])
 
       assert integration.error?
       assert_equal [ { "id" => 2, "name" => "web" } ], integration.reload.github_repository_scope
+    end
+
+    test "a re-link by someone who reaches all of it widens the connection, one by someone who reaches less narrows it" do
+      stub_token_service
+      linked_by_someone_who_reaches([ { "id" => 2, "name" => "web" } ])
+
+      assert_nil linked_by_someone_who_reaches(every_repository).reload.github_repository_scope
+      assert_equal [ { "id" => 3, "name" => "docs" } ],
+                   linked_by_someone_who_reaches([ { "id" => 3, "name" => "docs" } ]).reload.github_repository_scope
+    end
+
+    test "someone who reaches more of it than one token can be narrowed to, but not all of it, links nothing" do
+      Github::TokenService.stubs(:new).returns(FakeGithub::TokenService.new(repository_count: 900))
+
+      integration = linked_by_someone_who_reaches(nil, total: 600)
+
+      assert_not integration.persisted?
+      assert_match(/more than 500 repositories/, integration.settings["error"])
     end
 
     test "with the App's OAuth client configured, a new installation needs the installer's confirmation" do

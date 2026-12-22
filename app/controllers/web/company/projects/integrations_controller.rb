@@ -757,7 +757,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   end
 
   def github_link_choices
-    Github::InstallationChoices.read(user: current_user, project: current_project).map { |choice| choice.except("repositories") }
+    Github::InstallationChoices.read(user: current_user, project: current_project).map { |choice| choice.except("reach") }
   end
 
   # Needs GitHub to list a person's installations, which only the installation
