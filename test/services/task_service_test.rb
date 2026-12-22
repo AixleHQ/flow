@@ -115,6 +115,17 @@ class TaskServiceTest < ActiveSupport::TestCase
     assert_empty result[:skipped]
   end
 
+  test "bulk_action unarchives tasks, one with an active run included" do
+    tasks = create_list(:board_task, 2, board_column: @column, archived_at: Time.current)
+    create(:workflow_run, project: @board.project, user: @user, board_task: tasks.first, state: "running")
+
+    result = TaskService.bulk_action(action: :unarchive, tasks: @board.board_tasks, actor: @user)
+
+    assert_equal tasks.map(&:id).sort, result[:succeeded].sort
+    assert_empty result[:skipped]
+    assert tasks.none? { |task| task.reload.archived? }
+  end
+
   # == update ==
 
   test "update saves changes and records activity" do
