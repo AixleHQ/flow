@@ -71,10 +71,19 @@ class Rack::Attack
     {}
   end
 
+  # The router squeezes duplicate slashes, drops a trailing one and takes a
+  # format suffix off most routes, so "/login.json" and "//login/" reach the
+  # action "/login" does. Discriminators compare this form: one that compares
+  # `req.path` is skipped for those spellings.
+  def self.route_path(req)
+    req.env["rack.attack.route_path"] ||=
+      ActionDispatch::Journey::Router::Utils.normalize_path(req.path).sub(%r{\.[^./]+\z}, "")
+  end
+
   LOGIN_PATHS = %w[/login /admin/login].freeze
 
   def self.login_request?(req)
-    req.post? && LOGIN_PATHS.include?(req.path)
+    req.post? && LOGIN_PATHS.include?(route_path(req))
   end
 
   MCP_PATHS = %w[/mcp /action_mcp].freeze
@@ -91,7 +100,7 @@ class Rack::Attack
   ].freeze
 
   # A digest, so the throttle's cache keys never hold a live credential.
-  def self.client_api?(req) = req.path.start_with?("/api/client/")
+  def self.client_api?(req) = route_path(req).start_with?("/api/client/")
 
   def self.mcp_credential(req)
     key = req.get_header("HTTP_X_SESSION_KEY").presence ||
@@ -108,7 +117,7 @@ class Rack::Attack
   RUNNER_GATEWAY_PREFIX = "/runner/v1/"
 
   def self.runner_gateway?(req)
-    req.path.start_with?(RUNNER_GATEWAY_PREFIX)
+    route_path(req).start_with?(RUNNER_GATEWAY_PREFIX)
   end
 
   # A digest, so the throttle's cache keys never hold a live credential.
@@ -118,11 +127,11 @@ class Rack::Attack
   end
 
   def self.scim?(req)
-    req.path == "/scim" || req.path.start_with?("/scim/")
+    route_path(req) == "/scim" || route_path(req).start_with?("/scim/")
   end
 
   def self.member_invite?(req)
-    req.post? && req.path.match?(%r{\A/company/[^/]+/members(/\d+/resend)?\z})
+    req.post? && route_path(req).match?(%r{\A/company/[^/]+/members(/\d+/resend)?\z})
   end
 
   # Step-up re-verifies the account password inside an ALREADY authenticated
@@ -130,7 +139,7 @@ class Rack::Attack
   # hijacked or low-privilege session could otherwise brute-force the account's
   # password against it without ever touching /login.
   def self.step_up_request?(req)
-    req.post? && req.path == "/step_up"
+    req.post? && route_path(req) == "/step_up"
   end
 
   # Every other endpoint that accepts or issues a credential. A magic-link
@@ -139,11 +148,11 @@ class Rack::Attack
   def self.credential_request?(req)
     return false unless req.post?
 
-    req.path == "/login/magic" ||
-      req.path == "/login/sso" ||
-      req.path == "/login/passkey" ||
-      req.path == "/login/passkey/options" ||
-      req.path.match?(%r{\A/auth/oidc/\d+/start\z})
+    route_path(req) == "/login/magic" ||
+      route_path(req) == "/login/sso" ||
+      route_path(req) == "/login/passkey" ||
+      route_path(req) == "/login/passkey/options" ||
+      route_path(req).match?(%r{\A/auth/oidc/\d+/start\z})
   end
 
   # Coarse per-IP volumetric cap. Kept generous (not 5/20s) so a shared office /
@@ -157,7 +166,7 @@ class Rack::Attack
   throttle("credential/ip", limit: 20, period: 60) { |req| req.ip if credential_request?(req) }
   # Mail specifically: one address must not be reachable at volume from many IPs.
   throttle("magic_link/email", limit: 5, period: 300) do |req|
-    string_param(params_with_json(req), "email").to_s.downcase.presence if req.post? && req.path == "/login/magic"
+    string_param(params_with_json(req), "email").to_s.downcase.presence if req.post? && route_path(req) == "/login/magic"
   end
 
   # The path check first, so only sign-in requests have their params and body
@@ -174,28 +183,28 @@ class Rack::Attack
   # can reach.
 
   # An agent makes an MCP call per tool use, a few a second when busy.
-  throttle("mcp/credential", limit: 600, period: 60) { |req| mcp_credential(req) if MCP_PATHS.include?(req.path) }
-  throttle("mcp/ip", limit: 1200, period: 60) { |req| req.ip if MCP_PATHS.include?(req.path) }
+  throttle("mcp/credential", limit: 600, period: 60) { |req| mcp_credential(req) if MCP_PATHS.include?(route_path(req)) }
+  throttle("mcp/ip", limit: 1200, period: 60) { |req| req.ip if MCP_PATHS.include?(route_path(req)) }
 
   # Aixle's own apps read their Inbox on each word from the cable and every few minutes.
   throttle("client-api/credential", limit: 300, period: 60) { |req| mcp_credential(req) if client_api?(req) }
   throttle("client-api/ip", limit: 600, period: 60) { |req| req.ip if client_api?(req) }
 
   throttle("agent-endpoints/ip", limit: 600, period: 60) do |req|
-    req.ip if req.post? && AGENT_ENDPOINTS.include?(req.path)
+    req.ip if req.post? && AGENT_ENDPOINTS.include?(route_path(req))
   end
 
   # Providers burst and retry. A generic source gets its own, lower cap: every
   # delivery it gets accepted can start a workflow run.
-  throttle("webhooks/ip", limit: 600, period: 60) { |req| req.ip if req.post? && req.path.start_with?("/webhooks/") }
+  throttle("webhooks/ip", limit: 600, period: 60) { |req| req.ip if req.post? && route_path(req).start_with?("/webhooks/") }
   throttle("webhooks/ingress", limit: 60, period: 60) do |req|
-    req.path if req.post? && req.path.start_with?("/webhooks/in/")
+    route_path(req) if req.post? && route_path(req).start_with?("/webhooks/in/")
   end
 
-  throttle("share/ip", limit: 300, period: 60) { |req| req.ip if req.path.start_with?("/share/") }
+  throttle("share/ip", limit: 300, period: 60) { |req| req.ip if route_path(req).start_with?("/share/") }
 
   # An invitation link is a bearer token, and signing up through one sets a password.
-  throttle("invitations/ip", limit: 30, period: 60) { |req| req.ip if req.path.start_with?("/invitations/") }
+  throttle("invitations/ip", limit: 30, period: 60) { |req| req.ip if route_path(req).start_with?("/invitations/") }
 
   # Each invite sends an email to an address the inviter typed.
   throttle("member-invites/session", limit: 60, period: 3600) do |req|
@@ -221,28 +230,30 @@ class Rack::Attack
   end
   throttle("runner-gateway/ip", limit: 3000, period: 60) { |req| req.ip if runner_gateway?(req) }
   throttle("runner-gateway/register/ip", limit: 30, period: 60) do |req|
-    req.ip if req.post? && req.path == "#{RUNNER_GATEWAY_PREFIX}register"
+    req.ip if req.post? && route_path(req) == "#{RUNNER_GATEWAY_PREFIX}register"
   end
 
   throttle("csp-reports/ip", limit: 60, period: 60) do |req|
-    req.ip if req.post? && req.path == "/csp-violation-report-endpoint"
+    req.ip if req.post? && route_path(req) == "/csp-violation-report-endpoint"
   end
 
   # The personal MCP's OAuth server. Registration writes a row for anyone who
   # asks; Claude and ChatGPT reach both from a few shared egress addresses, so
   # the token limit is sized for every user behind one of them.
   throttle("mcp-oauth/register/ip", limit: 30, period: 3600) do |req|
-    req.ip if req.post? && req.path == "/mcp-oauth/register"
+    req.ip if req.post? && route_path(req) == "/mcp-oauth/register"
   end
   throttle("mcp-oauth/token/ip", limit: 300, period: 60) do |req|
-    req.ip if req.post? && %w[/mcp-oauth/token /mcp-oauth/revoke].include?(req.path)
+    req.ip if req.post? && %w[/mcp-oauth/token /mcp-oauth/revoke].include?(route_path(req))
   end
   # A guest's authorize request makes Aixle fetch the client's metadata document.
-  throttle("mcp-oauth/authorize/ip", limit: 60, period: 60) { |req| req.ip if req.path == "/mcp-oauth/authorize" }
+  throttle("mcp-oauth/authorize/ip", limit: 60, period: 60) { |req| req.ip if route_path(req) == "/mcp-oauth/authorize" }
 
   # Callbacks only. The safelist used to cover the whole /auth/ prefix, which
   # silently exempted the OIDC *start* action — an endpoint a person triggers,
   # not an identity provider.
+  # On `req.path`, unlike the throttles: a safelist must not grow with the
+  # spellings the router accepts.
   safelist("allow-oauth-callbacks") do |req|
     req.path.match?(%r{\A/auth/[^/]+/callback\z}) || req.path == "/auth/oidc/callback" ||
       req.path == "/auth/failure"

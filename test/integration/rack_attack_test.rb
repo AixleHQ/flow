@@ -91,6 +91,70 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     assert_response :too_many_requests
   end
 
+  test "a sign-in throttle counts every spelling of the path the router accepts" do
+    body = { email: "victim@example.com", password: "guess" }
+    3.times { post "/login", params: body }
+    post "/login.json", params: body
+    post "/login/", params: body
+    assert_not_equal 429, response.status
+
+    post "/login.json", params: body
+
+    assert_response :too_many_requests
+  end
+
+  test "the operator's sign-in is cut off under a format suffix too" do
+    body = { email: "admin@operator.example", password: "guess" }
+    5.times { post "/admin/login.json", params: body }
+    assert_not_equal 429, response.status
+
+    post "/admin/login.json", params: body
+
+    assert_response :too_many_requests
+  end
+
+  test "step-up password guessing is cut off under a format suffix" do
+    10.times { post "/step_up.json", params: { password: "guess" } }
+    assert_not_equal 429, response.status
+
+    post "/step_up.json", params: { password: "guess" }
+
+    assert_response :too_many_requests
+  end
+
+  test "magic-link mail to one address is cut off under a format suffix" do
+    5.times { post "/login/magic.json", params: { email: "victim@example.com" } }
+    assert_not_equal 429, response.status
+
+    post "/login/magic.json", params: { email: "victim@example.com" }
+
+    assert_response :too_many_requests
+  end
+
+  test "throttles read a path as the router does" do
+    {
+      "/login" => "/login",
+      "/login.json" => "/login",
+      "/login.JSON" => "/login",
+      "/login/" => "/login",
+      "//login" => "/login",
+      "/login.json/" => "/login",
+      "/mcp.json" => "/mcp",
+      "/mcp-oauth/token.json" => "/mcp-oauth/token",
+      "/agents/credentials.json" => "/agents/credentials",
+      "/webhooks/in/some-slug.json" => "/webhooks/in/some-slug",
+      "/" => "/"
+    }.each do |path, routed|
+      assert_equal routed, Rack::Attack.route_path(rack_request({ "PATH_INFO" => path }, path: "/")), path
+    end
+  end
+
+  test "a path that is not valid text is read, not a server error" do
+    request = rack_request({ "PATH_INFO" => "/login\xFF.json".b }, path: "/")
+
+    assert_equal "/login\xFF".b, Rack::Attack.route_path(request)
+  end
+
   test "guessing invitation tokens from one address is cut off" do
     30.times { get "/invitations/not-a-token" }
     assert_not_equal 429, response.status

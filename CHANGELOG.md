@@ -63,6 +63,7 @@ governance, community health — carry none.
 - **Workflows**: a run started over the personal MCP server without a `mode` runs each step the way the step is set, instead of making every step wait for a person. Such a run could sit at an empty prompt for hours and hold a worker. Pass `mode: interactive` to get the old behavior.
 - **Tasks**: a board card that could not be drawn and showed only its number and title comes back as the full card once the task changes or the board refreshes. It used to stay that way until the page was reloaded.
 - **Triggers & gates**: during an outage, triggers that keep failing no longer hold up newer ones: a failing trigger event is retried after 1, 2, 4 … minutes, at most an hour apart, and given up about a day after its first failure, while newer events go first. Before, up to 50 failing events took every retry pass until each had failed 1,000 times. Two overlapping retry passes no longer route the same event, and a chat message retried after a crash is not answered a second time.
+- Rate limits: a limit counts a request whichever way its path is spelled. A format suffix, a trailing slash or a doubled slash (`/login.json`, `/login/`) reached the same action and was not counted, for sign-in, step-up, magic links, the MCP server and its OAuth endpoints, and the agent credential endpoints.
 
 ## [2.3.0] - 2026-12-19
 
