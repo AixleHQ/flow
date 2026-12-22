@@ -32,6 +32,7 @@ Read in any order:
 - **[Prompt guide](/docs/prompt-guide)** — writing session instructions an agent can run.
 - **[Agents](/docs/agents)** — personas, the container, and how session context is built.
 - **[Runtimes](/docs/runtimes)** — the nine LLM CLIs (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, Copilot CLI, OpenCode), their images, credentials, and cost tracking.
+- **[Connecting an agent](/docs/connecting-agents)** — signing in to each agent, step by step, and what to do when you are stuck.
 - **[Tools](/docs/tools)** — platform and custom tools, where a tool runs, the built-in board tools, and resource resolution.
 - **[MCP servers](/docs/mcp)** — transports, the internal `aixle-tools` server, Config Items credentials, and the personal token that turns Aixle itself into an MCP server.
 - **[Integrations](/docs/integrations)** — GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear, YouTrack, Slack, Microsoft Teams, Coder, [Cloud access (OIDC)](/docs/cloud-access) for AWS, Google Cloud and Azure, [Google Workspace](/docs/google-workspace) for people's own mail, calendar and meetings, the trackers they provide, and webhooks.
