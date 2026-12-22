@@ -40,6 +40,7 @@ governance, community health — carry none.
 - **Tasks**: a board card that could not be drawn and showed only its number and title comes back as the full card once the task changes or the board refreshes. It used to stay that way until the page was reloaded.
 - Rate limits: a limit counts a request whichever way its path is spelled. A format suffix, a trailing slash or a doubled slash (`/login.json`, `/login/`) reached the same action and was not counted, for sign-in, step-up, magic links, the MCP server and its OAuth endpoints, and the agent credential endpoints.
 - **Sign-in & onboarding**: a first sign-in through Google, Microsoft or a workspace's own connection creates an account only for an address the provider proved, or one at a domain the Microsoft tenant owns. An unproved address used to get an account with no workspace, still linked to whoever claimed it when the address's owner was later invited. Such a sign-in is now told that no workspace matches the address.
+- **Sessions & Runs**: on Kubernetes, someone a session is shared with read-only can no longer reach its writable terminal, IDE or upload. The check that guards a session's container read the path from a header the browser could set, so it could approve the read-only view while the request went to the terminal. Namespaces that already exist are corrected when their next session starts.
 
 ## [2.3.0] - 2026-12-19
 
