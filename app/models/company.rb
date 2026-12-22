@@ -323,7 +323,7 @@ class Company < ApplicationRecord
   # A viewer is read-only and must never own a project, so only employees and
   # admins qualify.
   def ownership_candidates
-    users.where(company_memberships: { role: %w[employee admin owner] })
+    users.where(company_memberships: { role: CompanyMembership::OWNERSHIP_CANDIDATE_ROLES })
   end
 
   # Who product analytics charges an event to when no person caused it (a Stripe

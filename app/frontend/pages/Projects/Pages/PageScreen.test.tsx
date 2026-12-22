@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
+import dayjs from 'dayjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -35,6 +36,7 @@ const renderScreen = (props: Record<string, unknown> = {}) =>
       openReview: null,
       reach: null,
       steps: [{ id: 501, name: 'Draw the page', workflowName: 'Design', workflowId: 41 }],
+      expiryDays: 30,
       cableStream: 'signed-stream',
       ...props,
     },
@@ -420,6 +422,52 @@ describe('Projects/Pages/PageScreen', () => {
     );
   });
 
+  it('sets the day the page expires, to the end of that day', async () => {
+    renderScreen({ page: buildPage({ expiresAt: dayjs().add(2, 'day').toISOString() }) });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await userEvent.click(await screen.findByLabelText('Expires on'));
+    await userEvent.click(await screen.findByRole('button', { name: 'In 90 days' }));
+
+    expect(router.patch).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31',
+      { expires_at: dayjs().add(90, 'day').endOf('day').toISOString() },
+      expect.anything(),
+    );
+  });
+
+  it('makes the page never expire, and gives a page without expiry the default one back', async () => {
+    const { unmount } = renderScreen();
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await userEvent.click(await screen.findByRole('switch', { name: 'Never expires' }));
+    expect(router.patch).toHaveBeenLastCalledWith(
+      '/company/projects/7/pages/31',
+      { expires_at: 'never' },
+      expect.anything(),
+    );
+    unmount();
+
+    renderScreen({ page: buildPage({ expiresAt: null }) });
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const never = await screen.findByRole('switch', { name: 'Never expires' });
+    expect(never).toBeChecked();
+    expect(screen.queryByLabelText('Expires on')).not.toBeInTheDocument();
+    await userEvent.click(never);
+    expect(router.patch).toHaveBeenLastCalledWith(
+      '/company/projects/7/pages/31',
+      { expires_at: dayjs().add(30, 'day').endOf('day').toISOString() },
+      expect.anything(),
+    );
+  });
+
+  it('says that an expired page is served again with a later day', async () => {
+    renderScreen({ page: buildPage({ expiresAt: '2026-01-05T12:00:00Z', live: false }) });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+
+    expect(await screen.findByText(/Pick a later day and it is served again/)).toBeInTheDocument();
+  });
+
   it('lists what visitors can reach in the settings', async () => {
     renderScreen({
       reach: {
@@ -465,6 +513,46 @@ describe('Projects/Pages/PageScreen', () => {
     expect(await within(section).findByDisplayValue('p4ssw0rd-long-enough')).toBeInTheDocument();
   });
 
+  it('asks before it stops opening the page with a password, and says what is lost', async () => {
+    renderScreen();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const section = await screen.findByRole('region', { name: 'Password' });
+    await userEvent.click(within(section).getByRole('switch', { name: 'Open with a password' }));
+    expect(router.patch).not.toHaveBeenCalled();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Stop opening with a password' });
+    expect(within(dialog).getByText(/lose access for good/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+
+    expect(router.patch).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31',
+      { password_access: false },
+      expect.anything(),
+    );
+  });
+
+  it('offers no password on a page that opens in Flow only, and copies its address in Flow', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    renderScreen({ page: buildPage({ passwordAccess: false }) });
+
+    expect(screen.queryByRole('button', { name: 'Copy link with password' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(await screen.findByText('Link copied')).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/pages/abc123def456`);
+
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    const section = await screen.findByRole('region', { name: 'Password' });
+    expect(within(section).queryByRole('button')).not.toBeInTheDocument();
+    await user.click(within(section).getByRole('switch', { name: 'Open with a password' }));
+    expect(router.patch).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31',
+      { password_access: true },
+      expect.anything(),
+    );
+  });
+
   it('shows the open review’s feedback grouped by label', async () => {
     renderScreen({
       openReview: {
@@ -491,5 +579,24 @@ describe('Projects/Pages/PageScreen', () => {
     expect(within(feedback).getByText('Change (1)')).toBeInTheDocument();
     expect(within(feedback).getByText('Keep (1)')).toBeInTheDocument();
     expect(within(feedback).getByText('Bigger price')).toBeInTheDocument();
+  });
+
+  it('opens a link to Flow at once and a link to another site after the person confirms it', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderScreen();
+
+    fromCanvas({ type: 'flow:canvas', kind: 'open', url: `${window.location.origin}/legal` });
+    expect(open).toHaveBeenCalledWith(`${window.location.origin}/legal`, '_blank', 'noopener,noreferrer');
+    open.mockClear();
+
+    fromCanvas({ type: 'flow:canvas', kind: 'open', url: 'https://example.com/first' });
+    fromCanvas({ type: 'flow:canvas', kind: 'open', url: 'https://example.com/second' });
+    const dialog = await screen.findByRole('dialog', { name: 'Open this link?' });
+    expect(dialog).toHaveTextContent('https://example.com/first');
+    expect(open).not.toHaveBeenCalled();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Open in a new tab' }));
+    expect(open).toHaveBeenCalledExactlyOnceWith('https://example.com/first', '_blank', 'noopener,noreferrer');
+    open.mockRestore();
   });
 });

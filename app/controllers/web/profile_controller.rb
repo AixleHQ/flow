@@ -238,11 +238,11 @@ class Web::ProfileController < Web::ApplicationController
 
   # Leaving a company you own projects in hands them over first.
   def project_handovers
-    current_user.company_memberships.not_revoked
-                .where(company_id: current_user.owned_projects.without_visibility(:private).select(:company_id))
-                .includes(:company).map do |m|
-      { membership_id: m.id, **ProjectHandover.for_company(m.company, owner: current_user) }
-    end
+    memberships = current_user.company_memberships.not_revoked
+                              .where(company_id: current_user.owned_projects.without_visibility(:private).select(:company_id))
+                              .to_a
+    handovers = ProjectHandover.for_companies(memberships.map(&:company_id), owner: current_user)
+    memberships.map { |m| { membership_id: m.id, **handovers.fetch(m.company_id) } }
   end
 
   def require_auth

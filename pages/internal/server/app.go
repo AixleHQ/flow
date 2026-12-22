@@ -31,15 +31,22 @@ func (s *Server) serveApp(w http.ResponseWriter, r *http.Request, id string) {
 		s.enterApp(w, r, id, token)
 		return
 	}
-	if s.fromElsewhere(r, id) || !s.hasAppCookie(r, id) {
+	refuse := func() {
 		w.Header().Set("Content-Security-Policy", s.appPageCSP(id))
 		s.message(w, http.StatusForbidden, "Open this app from its page", "The app opens in the App tab of the page it belongs to.")
+	}
+	if s.fromElsewhere(r, id) || !s.sentAppCookie(r) {
+		refuse()
 		return
 	}
 	page, err := s.opt.Pages.Get(r.Context(), id, rails.PageTTL)
 	if err != nil {
 		w.Header().Set("Content-Security-Policy", s.appPageCSP(id))
 		s.pageErrorHTML(w, id, err)
+		return
+	}
+	if !s.hasAppCookie(r, page) {
+		refuse()
 		return
 	}
 	if !page.App {
@@ -77,9 +84,14 @@ func (s *Server) enterApp(w http.ResponseWriter, r *http.Request, id, token stri
 		s.message(w, http.StatusForbidden, "This link has expired", "Open the app again from its page.")
 		return
 	}
+	page, err := s.opt.Pages.Get(r.Context(), id, stateMaxAge)
+	if err != nil {
+		s.pageErrorHTML(w, id, err)
+		return
+	}
 	cookie := &http.Cookie{
 		Name:     s.appCookieName(),
-		Value:    s.opt.Signer.AppCookie(id, s.now().Add(AppCookieLifetime)),
+		Value:    s.opt.Signer.AppCookie(id, page.PasswordVersion, s.now().Add(AppCookieLifetime)),
 		Path:     "/",
 		MaxAge:   int(AppCookieLifetime / time.Second),
 		HttpOnly: true,
@@ -144,9 +156,15 @@ func isLocalhost(hostport string) bool {
 	return host == "localhost" || strings.HasSuffix(host, ".localhost")
 }
 
-func (s *Server) hasAppCookie(r *http.Request, id string) bool {
+// sentAppCookie spares the app a call for a request that carries no app cookie at all.
+func (s *Server) sentAppCookie(r *http.Request) bool {
+	_, err := r.Cookie(s.appCookieName())
+	return err == nil
+}
+
+func (s *Server) hasAppCookie(r *http.Request, page rails.Page) bool {
 	for _, c := range r.Cookies() {
-		if c.Name == s.appCookieName() && s.opt.Signer.VerifyAppCookie(id, c.Value) == nil {
+		if c.Name == s.appCookieName() && s.opt.Signer.VerifyAppCookie(page.PublicID, c.Value, page.PasswordVersion) == nil {
 			return true
 		}
 	}

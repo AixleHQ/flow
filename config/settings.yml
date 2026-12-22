@@ -454,7 +454,7 @@ gates:
 #   (PAGES_INTERNAL_TOKEN on both sides).
 # - signing_key: the HMAC key of signed canvas URLs, access cookies and live app
 #   entries, shared with `pages` (PAGES_SIGNING_KEY on both sides).
-# - expiry_days: how long a page lives before a person renews it.
+# - expiry_days: how long a page made without an expiry date of its own is served.
 pages:
   domain: <%= ENV['PAGES_DOMAIN'] %>
   scheme: <%= ENV['PAGES_SCHEME'] || 'https' %>

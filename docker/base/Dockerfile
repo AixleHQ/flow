@@ -214,6 +214,11 @@ RUN ARCH=$(dpkg --print-architecture) && \
 # Browsers stored in /opt/playwright-browsers (shared, readable by all users).
 # -----------------------------------------------------------------------------
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/playwright-browsers
+# Chrome's own sandbox needs user namespaces, which the container's seccomp profile
+# denies. Newer MCP releases no longer pass --no-sandbox by themselves, and
+# without it Chrome aborts at start. Keep in sync with MCP_STDIO_BASE_ENV in
+# app/services/agents/base_adapter.rb.
+ENV PLAYWRIGHT_MCP_SANDBOX=false
 
 # Playwright does not treat the browsers dir as read-only: at first launch it creates
 # a browser-server dir inside it (`.../ms-playwright/b`), so an agent running as a
@@ -230,7 +235,7 @@ ENV AGENT_BROWSERS_GROUP=agent-browsers
 # PLAYWRIGHT_MCP_VERSION in app/services/agents/base_adapter.rb (the runtime MCP
 # command is pinned to the same version so it cannot float off this baked browser).
 # Bump deliberately and rebuild.
-ARG PLAYWRIGHT_MCP_VERSION=0.0.78
+ARG PLAYWRIGHT_MCP_VERSION=0.0.88
 RUN npm install -g @playwright/mcp@${PLAYWRIGHT_MCP_VERSION} && npm cache clean --force
 
 # Browser install, trim and final permissions in ONE layer.

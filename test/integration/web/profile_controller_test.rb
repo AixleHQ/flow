@@ -29,6 +29,19 @@ class Web::ProfileControllerTest < ActionDispatch::IntegrationTest
     assert_empty team.reload.members
   end
 
+  test "the profile loads the handovers of every company the user owns projects in with one projects query" do
+    other_companies = create_list(:company, 2)
+    other_companies.each { |company| create(:company_membership, :admin, user: @user, company: company) }
+    expected = [ @company, *other_companies ].to_h do |company|
+      [ @user.company_memberships.find_by!(company: company).id, [ create(:project, company: company, owner: @user).id ] ]
+    end
+
+    assert_queries_match(/FROM "projects" WHERE "projects"\."company_id" IN/, count: 1) { get profile_path }
+
+    actual = inertia.props[:projectHandovers].to_h { |handover| [ handover[:membershipId], handover[:projects].pluck(:id) ] }
+    assert_equal expected, actual
+  end
+
   test "update redirects on success" do
     patch profile_path, params: { profile: { name: "Updated Name" } }
     assert_response :redirect

@@ -23,6 +23,9 @@ module PersonalTools
       param :upload_id, type: :string, description: UPLOAD_ID_PARAM
       param :chat_enabled, type: :boolean, description: "Turn the chat on. Default false."
       param :setup_step_id, type: :integer, description: SETUP_STEP_PARAM
+      param :expires_at, type: :string,
+                         description: "When the page stops being served: #{Pages::Expiry::FORMAT}. " \
+                                      "#{Settings.pages.expiry_days} days from now by default."
     end
 
     def execute
@@ -38,7 +41,7 @@ module PersonalTools
 
       publish(page, tarball) if tarball
       success(page: PageRow.call(page.reload))
-    rescue Refused, Pages::Bundle::Invalid => e
+    rescue Refused, Pages::Bundle::Invalid, Pages::Expiry::Invalid => e
       error(e.message)
     end
 
@@ -48,7 +51,7 @@ module PersonalTools
       chat = ActiveModel::Type::Boolean.new.cast(params[:chat_enabled]) || false
       Page.new(project: project, title: title.truncate(200), brief: params[:brief].to_s.strip.presence,
                owner: user, created_by: user, setup_step: step, chat_enabled: chat,
-               chat_enabled_via: ("person" if chat))
+               chat_enabled_via: ("person" if chat), **Pages::Expiry.attrs(params))
     end
 
     def publish(page, tarball)

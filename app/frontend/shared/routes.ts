@@ -2143,6 +2143,11 @@ export function onboardingPath(options?: object): string {
   return "/" + "onboarding" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
+/** /pages/:public_id(.:format) */
+export function pageLinkPath(public_id: ScalarType, options?: object): string {
+  return "/" + "pages" + "/" + public_id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["public_id","format"]);
+}
+
 /** /company/:company_slug/user/:id(.:format) */
 export function userPath(id: ScalarType, options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "user" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","id","format"]);
@@ -2661,11 +2666,6 @@ export function appCompanyProjectPagePath(project_id: ScalarType, id: ScalarType
 /** /company/:company_slug/projects/:project_id/pages/:id/reset(.:format) */
 export function resetCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "reset" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
-}
-
-/** /company/:company_slug/projects/:project_id/pages/:id/renew(.:format) */
-export function renewCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "renew" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
 /** /company/:company_slug/projects/:project_id/pages/:id/messages(.:format) */

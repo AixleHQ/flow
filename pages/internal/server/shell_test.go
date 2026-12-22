@@ -88,6 +88,14 @@ func TestWithoutAnAppOriginNothingElseFramesTheShell(t *testing.T) {
 	}
 }
 
+func TestTheShellKnowsFlowsOrigin(t *testing.T) {
+	h := newHarness(t)
+	body := h.do(req{url: shellURL + "/", cookies: []*http.Cookie{h.accessCookie()}}).Body.String()
+	if !strings.Contains(body, `data-flow-origin="https://flow.aixle.com"`) {
+		t.Fatal("a link to Flow cannot be told from a link to another site")
+	}
+}
+
 func TestTheUnlockFlow(t *testing.T) {
 	h := newHarness(t)
 

@@ -13,6 +13,12 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Pages**: choose the day a page expires, or that it never does, when you make it and at any time later. The date is in **New page** and in **Page settings**, where it replaces **Renew**; agents set it with `expires_at` on `page_create`, `create_page` and `update_page`. A page made without one still expires after `PAGES_EXPIRY_DAYS` (30 days).
+- **Tasks**: several archived tasks can be unarchived at once: show **Archived** on the board, select them in **Bulk** and press **Unarchive**.
+- **Pages**: a page can open in Flow only, for people signed in who can open its project: turn **Open with a password** off in the page's settings. Its password and every link with it stop working, and its address offers **Open in Flow** instead. Personal MCP clients set it with `password_access` on `update_page`.
+
 ### Changed
 
 - **Company settings**: a self-hosted installation has no worker limits: sessions start when they are asked for instead of four at a time per project. Company settings no longer show **Workers**, and project settings no longer show **Reserved workers**. `SESSION_PROJECT_CONCURRENCY_DEFAULT` still caps every project when an operator sets it.
@@ -23,12 +29,17 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Connectors**: the Playwright browser in agent images is Chromium 160 (from 151), which closes the Chrome use-after-free and origin-policy CVEs fixed in 159.0.8154.112. Self-hosted installs pick it up with the new agent images.
+- **Companies & projects**: when part of any page still fails to load after the automatic reload, the notice says so, stays open and has a **Reload** button. It used to say "Failed to load page" even when only the styles were missing, and closed after a few seconds with no way to retry.
+- **Pages**: a link on a page to another site opens in a new tab, after the visitor sees its address and confirms; a link to Flow opens at once. Such a link used to replace the page with a browser error.
 - **Docs**: the in-app **Runners** page describes the current **Add machine** dialog: a **Docker** tab with one `docker run` command and a **Linux service** tab with a one-line install.
 - **Templates**: a template that limits the tools of a server not on http (`stdio`, `sse`) is refused, with the server and its transport, as the step editor and the personal MCP server refuse such a limit. It used to install, and a limited `stdio` server was then left out of the step's sessions.
 - **Workflows**: a server that had a tool limit and has since moved off http (to `sse` or `stdio`) is left out of the step's sessions, and its row in the step or the workflow's base resources says agents don't get it, with **Remove limit**. An `sse` server used to keep its limit, on a transport where the limit cannot hold.
 - **Sessions & Runs**: when a Flow tool fails in a session (a board, chat or pull request tool, a wrapper), the agent's client now gets the call marked as an error. It used to arrive as a normal result that only began with `Error (exit N):`.
 - **Integrations**: a Jira, Azure DevOps, Bitbucket or GitLab that is throttling or not answering no longer holds a page for minutes. A web request now waits at most 5 seconds in all between retries of a provider call, and a GitLab 429 is not waited out on a page; **Test connection** and the **Repository** picker report the failure instead. The **Repository** picker says "… is rate limiting this connection" or "… did not answer" where it used to show an empty list; for GitHub and Azure DevOps it keeps the repositories it had read, and for Azure DevOps it stops at the first project that fails instead of trying every one. **Test connection** no longer marks an Azure DevOps connection as failed because Azure was throttling or not answering, and names a GitLab rate limit instead of blaming `GITLAB_ENDPOINT`. Connecting an Azure DevOps organization the company already uses says when Azure is throttling or not answering instead of offering no projects. Background work waits as before.
 - **Integrations**: a page that calls a code host or tracker now spends about 30 seconds in all on those calls, so a slow or silent GitHub, GitLab, Azure DevOps, Bitbucket, Jira or Linear cannot hold it for minutes; what is left after that fails as the provider not answering. The **Repository** picker says when GitHub is rate limiting or did not answer instead of showing an empty list, and **Source branch** of the add dialog says so for every code host instead of offering no branches. An agent's tool call, connecting, editing or testing a connection, and inspecting an Azure DevOps organization get 90 seconds in all for their provider calls, so a tool call ends before the agent's MCP client gives up on it. A token refresh is never cut short, so a Jira, GitLab or Linear connection does not lose its rotated refresh token.
+- **Sessions & Runs**: a session no longer fails to start when one connection to the Kubernetes API is lost on the way. Flow tries that call again, up to three times, and gives up on a connection after 5 seconds instead of 60.
+- **Tasks**: a board card that could not be drawn and showed only its number and title comes back as the full card once the task changes or the board refreshes. It used to stay that way until the page was reloaded.
 
 ## [2.3.0] - 2026-12-19
 

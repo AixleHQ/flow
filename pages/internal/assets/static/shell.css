@@ -28,7 +28,7 @@ a { color: var(--accent-strong); }
 
 /* Buttons and inputs */
 .btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px;
-       background: var(--surface); cursor: pointer; font-weight: 500; white-space: nowrap; }
+       background: var(--surface); cursor: pointer; font-weight: 500; white-space: nowrap; text-decoration: none; }
 .btn:hover { background: var(--canvas); }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -125,6 +125,16 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
 .verdict input { width: auto; }
 .field { display: flex; flex-direction: column; gap: 4px; }
 .field span { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+/* A link out of the page */
+.leave { width: min(480px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--border); border-radius: 12px; color: var(--text);
+         box-shadow: 0 10px 30px rgba(31, 35, 40, .18); }
+.leave::backdrop { background: rgba(31, 35, 40, .4); }
+.leave h2 { margin: 0 0 4px; font-size: 16px; }
+.leave p { margin: 0 0 8px; }
+.leave-url { max-height: 30vh; overflow: auto; padding: 8px 10px; border-radius: 6px; background: var(--canvas); font: 12px/1.5 var(--mono); overflow-wrap: anywhere; }
+.leave-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.leave-actions a { text-decoration: none; }
 
 /* Toast */
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 10; max-width: 90vw; padding: 8px 14px;

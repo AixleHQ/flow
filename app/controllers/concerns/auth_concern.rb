@@ -8,7 +8,7 @@ module AuthConcern
   # in has just set up for them (the company of an invitation it accepted).
   CARRIED_ACROSS_SIGN_IN = %w[current_company_id pending_invitation_token pending_template_install
                               pending_bitbucket_connect pending_marketplace_proposal
-                              pending_mcp_authorization].freeze
+                              pending_mcp_authorization pending_page].freeze
 
   # Login continuation for a template install started as a guest (design §7.1).
   # Only the template and the version the guest saw are kept; the route back is
@@ -60,12 +60,26 @@ module AuthConcern
     pending.is_a?(Hash) ? mcp_oauth_authorize_path(pending.slice(*MCPAuth::AuthorizationRequest::PARAMS)) : nil
   end
 
+  # Login continuation for a page opened from the pages domain as a guest. Only its
+  # public id is kept; Web::PageLinksController checks who may open it.
+  PENDING_PAGE_KEY = :pending_page
+
+  def remember_pending_page(public_id)
+    session[PENDING_PAGE_KEY] = public_id.to_s.downcase
+  end
+
+  def take_pending_page_path
+    public_id = session.delete(PENDING_PAGE_KEY).to_s
+    page_link_path(public_id) if public_id.match?(Page::PUBLIC_ID_FORMAT)
+  end
+
   # Where a sign-in continues when a guest started something that needed one.
   def take_pending_sign_in_path
     template = take_pending_template_install_path
     bitbucket = bitbucket_connect_path if session.delete(PENDING_BITBUCKET_CONNECT_KEY)
     mcp = take_pending_mcp_authorization_path
-    mcp || template || bitbucket || take_pending_marketplace_proposal_path
+    page = take_pending_page_path
+    mcp || template || bitbucket || page || take_pending_marketplace_proposal_path
   end
 
   # Only for a member of the workspace the request is on: the browser that
