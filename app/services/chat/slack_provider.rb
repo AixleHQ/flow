@@ -208,6 +208,8 @@ module Chat
 
     def answer_private(_event) = false
 
+    def command?(_event) = false
+
     def answer_command(_event) = false
 
     def scrub_payload(payload) = payload
