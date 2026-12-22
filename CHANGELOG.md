@@ -29,6 +29,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Companies & projects**: when part of any page still fails to load after the automatic reload, the notice says so, stays open and has a **Reload** button. It used to say "Failed to load page" even when only the styles were missing, and closed after a few seconds with no way to retry.
 - **Pages**: a link on a page to another site opens in a new tab, after the visitor sees its address and confirms; a link to Flow opens at once. Such a link used to replace the page with a browser error.
 - **Docs**: the in-app **Runners** page describes the current **Add machine** dialog: a **Docker** tab with one `docker run` command and a **Linux service** tab with a one-line install.
 - **Templates**: a template that limits the tools of a server not on http (`stdio`, `sse`) is refused, with the server and its transport, as the step editor and the personal MCP server refuse such a limit. It used to install, and a limited `stdio` server was then left out of the step's sessions.
