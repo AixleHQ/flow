@@ -55,6 +55,14 @@ class PersonalMCPTriggersTest < ActionDispatch::IntegrationTest
     assert_equal [ "anyone", "Desk" ], payload(updated)["email_inbox"].values_at("sender_policy", "sender_name")
   end
 
+  test "create_workflow_trigger puts a given name at the start of an email trigger's address" do
+    body = call_tool("create_workflow_trigger", { project_id: @project.id, workflow_id: @workflow.id, kind: "email",
+                                                  email: { address_name: "deck-review" } })
+
+    assert_not error?(body), text(body)
+    assert_match(/\Adeck-review-[a-z2-7]{10}@in\.flow\.test\z/, payload(body).dig("email_inbox", "address"))
+  end
+
   test "list_workflow_triggers reports column and event triggers together" do
     column_trigger!
     event_trigger!(name: "standup")
