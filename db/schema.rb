@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_154825) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_174346) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1655,6 +1655,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_154825) do
     t.integer "conversation", default: 1, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "notes", default: [], null: false
+    t.integer "reply_to_n"
     t.index ["page_id", "n"], name: "index_page_messages_on_page_id_and_n", unique: true
     t.index ["page_id", "state"], name: "index_page_messages_on_page_id_and_state"
     t.index ["page_id"], name: "index_page_messages_on_page_id"

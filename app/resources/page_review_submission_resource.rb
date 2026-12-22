@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
 class PageReviewSubmissionResource < ApplicationResource
+  NOTES_TYPE = "Array<{ label: 'change' | 'remove' | 'question' | 'like'; text?: string; anchor?: { selector?: string; flowId?: string; quote?: string; prefix?: string; suffix?: string; node?: string; file?: string } | null }>"
+
   attributes :id, :reviewer_name, :verified, :verdict, :note, :via, :page_version
 
-  typelize "Array<{ label: 'change' | 'remove' | 'question' | 'like'; text?: string; anchor?: { selector?: string; flowId?: string; quote?: string; prefix?: string; suffix?: string; node?: string; file?: string } | null }>"
+  typelize NOTES_TYPE
   attribute :notes do |submission|
     Array(submission.notes)
   end

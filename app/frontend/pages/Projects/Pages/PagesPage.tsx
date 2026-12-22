@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
   Alert,
+  Badge,
   Box,
   Button,
   Group,
@@ -9,18 +10,20 @@ import {
   Stack,
   Switch,
   Table,
+  Tabs,
   Text,
   Textarea,
   TextInput,
 } from '@mantine/core';
-import { IconAlertCircle, IconBrowser, IconPlus } from '@tabler/icons-react';
+import { IconAlertCircle, IconBrowser, IconClipboardCheck, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 
-import type { Page, Project } from '@/types/generated';
+import type { Page, PageReview, Project } from '@/types/generated';
 
 import { formatDateMedium } from 'shared/lib/formatDate';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
-import { companyProjectPagePath, companyProjectPagesPath } from 'shared/routes';
+import { plural, REVIEW_VERDICTS, SUBMISSION_VERDICTS } from 'shared/resources/reviews/reviewNotes';
+import { companyProjectPagePath, companyProjectPagesPath, companyProjectReviewPath } from 'shared/routes';
 import type { SharedProps } from 'shared/ui';
 import { EmptyState } from 'shared/ui/EmptyState';
 import { PageHeader } from 'shared/ui/PageHeader';
@@ -31,11 +34,20 @@ import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 
 import { dayAfter, expiryParam } from './pageExpiry';
 import { PageExpiryInput } from './PageExpiryInput';
+import classes from './PagesPage.module.css';
 import { chatStatus, pageState, SETUP_STEP_HINT, type SetupStep, stepOptions } from './pageStatus';
+import { holdsTask } from './reviewOutcome';
+
+type ReviewRow = PageReview & { reviewedByMe: boolean; visitorReviews: number; visitorVerdict: string | null };
+
+const TABS = ['needs-review', 'all', 'reviewed'] as const;
+type Tab = (typeof TABS)[number];
+const isTab = (value: string | null): value is Tab => (TABS as readonly (string | null)[]).includes(value);
 
 interface Props extends SharedProps {
   project: Project;
   pages: Page[];
+  reviews: ReviewRow[];
   available: boolean;
   unavailableReason: string | null;
   steps?: SetupStep[];
@@ -157,10 +169,74 @@ function NewPageModal({
   );
 }
 
+function visitorLine({ visitorReviews, visitorVerdict }: ReviewRow): string | null {
+  if (visitorReviews === 0) return null;
+  const verdict = visitorVerdict && visitorVerdict !== 'none' ? SUBMISSION_VERDICTS[visitorVerdict]?.label : null;
+  return `${plural(visitorReviews, 'visitor review')}${verdict ? `: ${verdict}` : ''}`;
+}
+
+function ReviewItem({ projectId, review, canReview }: { projectId: number; review: ReviewRow; canReview: boolean }) {
+  const isOpen = review.state === 'open';
+  const verdict = review.verdict ? REVIEW_VERDICTS[review.verdict] : null;
+  const href = companyProjectReviewPath(projectId, review.id);
+  const meta = [
+    `Version ${review.pageVersion}`,
+    review.boardTaskNumber !== null && `${isOpen && holdsTask(review) ? 'holds ' : ''}task #${review.boardTaskNumber}`,
+    visitorLine(review),
+    review.requestedByName && `asked by ${review.requestedByName}`,
+    isOpen ? formatDateMedium(review.createdAt) : review.closedAt && `closed ${formatDateMedium(review.closedAt)}`,
+  ].filter(Boolean);
+
+  return (
+    <Group component="li" justify="space-between" wrap="nowrap" gap="md" py="sm" px="md" className={classes.reviewRow}>
+      <Stack gap={2} style={{ minWidth: 0 }}>
+        <Text component={Link} href={href} size="sm" fw={600} c="var(--app-text-primary)">
+          {review.pageTitle}
+        </Text>
+        <Text size="xs" c="dimmed">
+          {meta.join(' · ')}
+        </Text>
+      </Stack>
+      <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
+        {review.reviewedByMe && (
+          <Badge size="sm" variant="light" color="gray" tt="none">
+            You reviewed it
+          </Badge>
+        )}
+        {!isOpen && (
+          <StatusBadge tone={verdict?.tone} state="completed">
+            {verdict?.label}
+          </StatusBadge>
+        )}
+        {isOpen && (
+          <Button component={Link} href={href} variant="default" size="xs" aria-label={`Review ${review.pageTitle}`}>
+            {canReview ? 'Review' : 'Open'}
+          </Button>
+        )}
+      </Group>
+    </Group>
+  );
+}
+
 const PagesPage = () => {
-  const { project, pages, available, unavailableReason, steps, expiryDays } = usePage<Props>().props;
+  const { project, pages, reviews, available, unavailableReason, steps, expiryDays } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
   const [creating, setCreating] = useState(false);
+  const open = reviews.filter((review) => review.state === 'open');
+  const closed = reviews.filter((review) => review.state !== 'open');
+  const [tab, setTab] = useState<Tab>(() => {
+    const asked = new URLSearchParams(window.location.search).get('tab');
+    if (isTab(asked)) return asked;
+    return open.length > 0 ? 'needs-review' : 'all';
+  });
+  const listed = tab === 'needs-review' ? open : closed;
+  const empty =
+    tab === 'needs-review'
+      ? {
+          title: 'Nothing needs a review',
+          description: 'A workflow step or a session asks for one on a page with the request_review tool.',
+        }
+      : { title: 'No reviews yet', description: 'A review is listed here once it is closed.' };
 
   return (
     <>
@@ -184,21 +260,36 @@ const PagesPage = () => {
           </Alert>
         )}
 
-        {pages.length === 0 ? (
-          <Box
-            style={{
-              border: '1px solid var(--app-border-default)',
-              borderRadius: 'var(--mantine-radius-md)',
-              backgroundColor: 'var(--app-bg-paper)',
-            }}
-          >
+        <Tabs value={tab} onChange={(value) => isTab(value) && setTab(value)} mb="md">
+          <Tabs.List>
+            <Tabs.Tab value="needs-review">Needs review · {open.length}</Tabs.Tab>
+            <Tabs.Tab value="all">All pages · {pages.length}</Tabs.Tab>
+            <Tabs.Tab value="reviewed">Reviewed · {closed.length}</Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
+
+        {tab !== 'all' && listed.length === 0 && (
+          <Box className={classes.card}>
+            <EmptyState icon={<IconClipboardCheck size={22} />} title={empty.title} description={empty.description} />
+          </Box>
+        )}
+        {tab !== 'all' && listed.length > 0 && (
+          <ul className={classes.card} aria-label={tab === 'needs-review' ? 'Needs review' : 'Reviewed'}>
+            {listed.map((review) => (
+              <ReviewItem key={review.id} projectId={project.id} review={review} canReview={canExecute} />
+            ))}
+          </ul>
+        )}
+        {tab === 'all' && pages.length === 0 && (
+          <Box className={classes.card}>
             <EmptyState
               icon={<IconBrowser size={22} />}
               title="No pages yet"
               description="Create one here, or let a workflow step publish one with the page_create tool."
             />
           </Box>
-        ) : (
+        )}
+        {tab === 'all' && pages.length > 0 && (
           <ResourceTableShell minWidth={820}>
             <Table verticalSpacing="sm" highlightOnHover>
               <Table.Thead>

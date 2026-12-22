@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex">
 <title>{{.Title}}</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="/_flow/static/shell.css">
-<script src="/_flow/static/shell.js" defer></script>
+<link rel="stylesheet" href="/_flow/static/shell.css?v={{.Version}}">
+<script src="/_flow/static/shell.js?v={{.Version}}" defer></script>
 </head>
 <body class="shell" data-canvas-origin="{{.CanvasOrigin}}" data-app-origin="{{.AppOrigin}}" data-flow-origin="{{.FlowOrigin}}" data-page="{{.ID}}">
 <header class="bar">
@@ -21,18 +21,18 @@
       <button type="button" role="tab" id="tab-canvas" class="tab" aria-selected="true" aria-controls="panel-canvas">Canvas</button>
       <button type="button" role="tab" id="tab-app" class="tab" aria-selected="false" aria-controls="panel-app" hidden>App</button>
     </div>
+    <span id="version-only" class="muted small" hidden></span>
     <select id="version" class="select" aria-label="Canvas version" hidden></select>
     <select id="doc" class="select" aria-label="Show" hidden></select>
     <button type="button" id="annotations-toggle" class="btn" aria-pressed="true" title="Notes the agent left for reviewers" hidden>Annotations</button>
     <button type="button" id="comment-toggle" class="btn" aria-pressed="false" hidden>Comment</button>
     <button type="button" id="app-reload" class="btn" hidden>Reload app</button>
-    {{if .ReportHref}}<a class="report" href="{{.ReportHref}}">Report this page</a>{{end}}
+    {{if .ReportHref}}<a class="report" href="{{.ReportHref}}">Report<span class="wide-only"> this page</span></a>{{end}}
   </div>
 </header>
 <div class="layout">
   <main class="stage">
     <section id="panel-canvas" class="panel" role="tabpanel" aria-labelledby="tab-canvas">
-      <div id="comment-hint" class="hint" hidden>Comment mode: click an element or select text on the page.</div>
       <iframe id="canvas" class="frame" title="Page content" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
       <div id="canvas-empty" class="empty" hidden>
         <p id="canvas-empty-text">Nothing has been published on this page yet.</p>
@@ -47,44 +47,67 @@
       </div>
     </section>
   </main>
-  <aside id="side" class="side" aria-label="Conversation and review" hidden>
-    <div id="side-tabs" class="side-tabs" role="tablist" aria-label="Panel" hidden>
-      <button type="button" role="tab" id="side-tab-review" class="tab" aria-selected="true" aria-controls="review">Review</button>
-      <button type="button" role="tab" id="side-tab-chat" class="tab" aria-selected="false" aria-controls="chat">Chat</button>
+  <div id="scrim" class="scrim"></div>
+  <aside id="side" class="side" aria-label="Discussion and review" hidden>
+    <div class="sheet-head">
+      <h2 id="sheet-title">Discussion</h2>
+      <button type="button" id="sheet-close" class="text-btn">Close</button>
     </div>
-    <section id="review" class="pane review" role="tabpanel" aria-labelledby="side-tab-review" hidden>
-      <h2>Review requested</h2>
-      <div id="review-request" class="review-request msg-body"></div>
-      <p class="muted small">Turn on <strong>Comment</strong>, then click or select anything on the page to add a note. Nothing is sent until you press Submit.</p>
-      <div id="review-notes" class="notes"></div>
-      <fieldset class="verdict">
-        <legend>Your verdict</legend>
-        <label><input type="radio" name="verdict" value="looks_good"> Looks good</label>
-        <label><input type="radio" name="verdict" value="needs_changes"> Needs changes</label>
-      </fieldset>
-      <p id="review-verdict-hint" class="muted small">Your verdict goes to the team that asked for this review. One of them accepts it and closes the review.</p>
-      <label class="field"><span>Overall note</span><textarea id="review-note" rows="3"></textarea></label>
-      <label class="field"><span>Your name</span><input id="review-name" class="name-input" autocomplete="name" maxlength="80" placeholder="Shown as unverified"></label>
-      <p id="review-error" class="error" role="alert" hidden></p>
-      <p id="review-done" class="done" role="status" hidden></p>
-      <button type="button" id="review-submit" class="btn primary wide">Submit review</button>
+    <section id="banner" class="banner" hidden>
+      <p class="banner-head"><span class="dot" aria-hidden="true"></span><strong id="banner-title"></strong></p>
+      <div id="banner-note" class="msg-body"></div>
+      <p id="banner-text"></p>
+      <p id="banner-empty" class="muted small">Nothing to add? <button type="button" id="finish-empty" class="text-btn">Finish without notes</button></p>
     </section>
-    <section id="chat" class="pane chat" role="tabpanel" aria-labelledby="side-tab-chat" hidden>
-      <div id="transcript" class="transcript" role="log" aria-label="Conversation"></div>
-      <p id="chat-status" class="chat-status" aria-live="polite"></p>
-      <div class="composer">
-        <div id="chat-notes" class="notes chat-notes" aria-label="Comments not sent yet" hidden></div>
+    <section id="offer" class="banner" role="status" data-tone="ask" hidden>
+      <p class="banner-head"><span class="dot" aria-hidden="true"></span><strong id="offer-title"></strong></p>
+      <p class="muted small">Your notes stay with you whichever you read.</p>
+      <div class="links"><button type="button" id="offer-show" class="text-btn"></button><button type="button" id="offer-stay" class="text-btn"></button></div>
+    </section>
+    <section id="discussion" class="pane">
+      <div id="transcript" class="transcript" role="log" aria-label="Discussion"></div>
+      <div id="unsent" class="unsent" hidden></div>
+      <div id="composer" class="composer" hidden>
+        <p id="chat-status" class="chat-status" aria-live="polite"></p>
+        <p id="replying" class="replying small" hidden><span id="replying-text"></span> <button type="button" id="replying-cancel" class="text-btn">Cancel</button></p>
         <label class="sr-only" for="chat-name">Your name</label>
         <input id="chat-name" class="name-input" autocomplete="name" maxlength="80" placeholder="Your name (shown as unverified)">
-        <label class="sr-only" for="chat-text">Message</label>
-        <textarea id="chat-text" rows="3" placeholder="Write a message. Enter sends, Shift+Enter adds a line."></textarea>
         <div class="composer-row">
-          <p id="chat-error" class="error" role="alert" hidden></p>
-          <button type="button" id="chat-send" class="btn primary">Send</button>
+          <label class="sr-only" for="chat-text">Message the agent</label>
+          <textarea id="chat-text" rows="1" placeholder="Message the agent"></textarea>
+          <button type="button" id="chat-send" class="btn">Send</button>
         </div>
+        <p id="chat-as" class="muted small" hidden>Writing as <span id="chat-as-name"></span> <button type="button" id="chat-rename" class="text-btn">Change name</button></p>
+        <p id="chat-error" class="error" role="alert" hidden></p>
+      </div>
+      <div id="tray" class="tray" hidden>
+        <strong id="tray-title"></strong>
+        <button type="button" id="tray-finish" class="btn primary">Finish review</button>
       </div>
     </section>
+    <section id="finish" class="pane finish" aria-labelledby="finish-title" hidden>
+      <button type="button" id="finish-back" class="text-btn back">‹ Back to discussion</button>
+      <h2 id="finish-title" tabindex="-1">Your review</h2>
+      <div id="finish-notes" class="notes"></div>
+      <label class="field"><span>Overall note</span><textarea id="review-note" rows="2"></textarea></label>
+      <div class="verdict" role="group" aria-label="Verdict">
+        <button type="button" class="btn" data-verdict="looks_good" aria-pressed="false">Looks good</button>
+        <button type="button" class="btn" data-verdict="needs_changes" aria-pressed="false">Needs changes</button>
+      </div>
+      <p id="verdict-hint" class="muted small"></p>
+      <label class="field"><span>Your name</span><input id="review-name" class="name-input" autocomplete="name" maxlength="80" placeholder="Shown as unverified"></label>
+      <p id="review-error" class="error" role="alert" hidden></p>
+      <button type="button" id="review-submit" class="btn primary wide">Submit review</button>
+    </section>
   </aside>
+  <div id="dock" class="dock" hidden>
+    <p class="dock-line"><strong id="dock-title"></strong> <span id="dock-text" class="muted small"></span></p>
+    <div class="dock-row">
+      <button type="button" id="dock-discussion" class="btn">Discussion</button>
+      <button type="button" id="dock-finish" class="btn primary" hidden>Finish review</button>
+      <button type="button" id="dock-send" class="btn primary" hidden>Send</button>
+    </div>
+  </div>
 </div>
 <dialog id="leave" class="leave" aria-labelledby="leave-title">
   <h2 id="leave-title">Open this link?</h2>

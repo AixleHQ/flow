@@ -47,7 +47,9 @@ module ContextBuilders
            first prompt also says that it has started, new or woken from a suspension:
            then do what the instructions below say to do when a session starts, such as
            serving the page's app, even with no message to answer.
-        2. Answer with `page_reply`: Markdown for the chat. Change the canvas only when a
+        2. Answer with `page_reply`: Markdown for the chat, and `reply_to` with the
+           message's number, so the answer stands under the question. Several messages get
+           an answer each. Change the canvas only when a
            message asks for a change to it or the instructions below say so: a question is
            answered in the chat, not with a new version. When you changed the canvas, pass
            `canvas: true` and Flow publishes `#{dir}/content/` as the next version.

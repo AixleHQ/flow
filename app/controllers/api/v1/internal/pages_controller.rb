@@ -48,7 +48,7 @@ module Api
 
           message = @page.messages.create!(
             n: @page.next_message_number!, role: "visitor", author_name: params[:name].to_s.strip.truncate(VISITOR_NAME_MAX).presence,
-            body: body, via: params[:via].to_s == "canvas" ? "canvas" : "page", state: "queued",
+            body: body, notes: notes, reply_to_n: Pages::Threads.root(@page, params[:reply_to]), via: params[:via].to_s == "canvas" ? "canvas" : "page", state: "queued",
             canvas_version: params[:canvas_version].presence&.to_i, conversation: @page.conversation_number
           )
           Pages::Events.message(message)

@@ -1,3 +1,5 @@
+import type { PageReviewSubmission } from '@/types/generated';
+
 import { isNoteLabel, type NoteLabel, quoted } from 'shared/resources/reviews/reviewNotes';
 
 export const MAX_NOTES = 200;
@@ -21,6 +23,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const str = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '');
 
 export const needsText = (label: NoteLabel) => label === 'change' || label === 'question';
+
+export const isIncomplete = (note: CanvasNote) => needsText(note.label) && !note.text.trim();
 
 function anchorFrom(value: unknown, { trusted }: { trusted: boolean }): CanvasAnchor | null {
   if (!isRecord(value)) return null;
@@ -71,6 +75,16 @@ export function noteFromCanvas(data: unknown): CanvasNote | null {
 export function noteFromDraft(value: unknown): CanvasNote | null {
   if (!isRecord(value) || !isNoteLabel(value.label) || typeof value.text !== 'string') return null;
   return { label: value.label, text: str(value.text, MAX_TEXT), anchor: anchorFrom(value.anchor, { trusted: true }) };
+}
+
+/** A note the server stores, in the shape the canvas knows places by. */
+export function noteFromServer(note: PageReviewSubmission['notes'][number]): CanvasNote {
+  const { flowId, ...rest } = note.anchor ?? {};
+  return {
+    label: note.label,
+    text: note.text ?? '',
+    anchor: anchorFrom({ ...rest, flow_id: flowId }, { trusted: true }),
+  };
 }
 
 const fileName = (path: string) => path.split('/').pop() ?? path;

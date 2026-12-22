@@ -37,6 +37,9 @@ module Pages
         author: message.author_name.presence || default_author(message),
         verified: message.role.to_s != "visitor",
         body: message.body,
+        text: message.text,
+        notes: message.notes,
+        reply_to: message.reply_to_n,
         via: message.via.to_s,
         canvas_version: message.canvas_version,
         at: message.created_at&.iso8601

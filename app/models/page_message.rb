@@ -23,6 +23,18 @@ class PageMessage < ApplicationRecord
   scope :queued, -> { where(state: "queued") }
   scope :current_conversation, ->(page) { where(conversation: page.conversation_number) }
 
+  # What the person typed, without the comments `Pages::Comments.body` put into the body.
+  def text
+    return body if notes.blank?
+
+    body.delete_suffix(Pages::Comments.list(notes)).strip
+  end
+
+  # The message a thread hangs on: threads are one level deep.
+  def thread_n
+    reply_to_n || n
+  end
+
   def verified?
     user_id.present?
   end

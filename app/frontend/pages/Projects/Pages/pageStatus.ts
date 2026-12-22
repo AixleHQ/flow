@@ -30,7 +30,7 @@ export function chatStatus(page: Page): { label: string; tone: StatusTone } {
 }
 
 // What the agent is doing about the conversation, in the words the page's own chat uses
-// (`renderChatAvailability` in pages/internal/assets/static/shell.js).
+// (`agentLine` in pages/internal/assets/static/shell.js).
 export function chatActivity(page: Page): string | null {
   if (!page.live || !page.chatEnabled) return null;
   switch (page.chatStatus) {
@@ -41,13 +41,14 @@ export function chatActivity(page: Page): string | null {
     case 'waking':
       return 'The agent is waking up…';
     case 'suspended':
-      return 'The agent is asleep. Your message wakes it.';
+      return 'Agent asleep. Your message wakes it.';
     case 'working':
       return page.waiting > 0
         ? `The agent is working… ${plural(page.waiting, 'message')} waiting.`
         : 'The agent is working…';
     case 'ready':
-      return page.waiting > 0 ? 'The agent is about to read your message…' : null;
+      if (page.waiting > 0) return 'The agent is about to read your message…';
+      return `Agent ready.${page.latestVersion > 0 ? ' A change you ask for here is made right away.' : ''}`;
     default:
       return null;
   }
