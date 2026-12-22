@@ -167,12 +167,12 @@ describe('registerPreloadErrorReload', () => {
     renderPage(<div />);
     dispatchPreloadError();
 
-    expect(await screen.findByText('Failed to load page')).toBeInTheDocument();
+    expect(await screen.findByText('Part of the page failed to load')).toBeInTheDocument();
     expect(reloadSpy).not.toHaveBeenCalled();
     expect(assignSpy).not.toHaveBeenCalled();
   });
 
-  it('says only the styles failed when a stylesheet still fails after a reload, and reports it once', async () => {
+  it('offers a reload when a stylesheet still fails after a reload, and reports it once', async () => {
     const events = captureSentryEvents();
     window.sessionStorage.setItem(RELOAD_AT_KEY, String(Date.now()));
     unregister = registerPreloadErrorReload();
@@ -182,8 +182,7 @@ describe('registerPreloadErrorReload', () => {
     dispatchPreloadError(CSS_ERROR);
     await Sentry.flush(2000);
 
-    expect(await screen.findByText('Some styles failed to load')).toBeInTheDocument();
-    expect(screen.getByText('The page may look broken. Reload to try again.')).toBeInTheDocument();
+    expect(await screen.findByText('Part of the page failed to load')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
     expect(reloadSpy).not.toHaveBeenCalled();
     expect(events).toHaveLength(1);
@@ -195,7 +194,7 @@ describe('registerPreloadErrorReload', () => {
     });
   });
 
-  it('says the page failed when a script still fails after a reload', async () => {
+  it('reports a script that still fails after a reload as a script', async () => {
     const events = captureSentryEvents();
     window.sessionStorage.setItem(RELOAD_AT_KEY, String(Date.now()));
     unregister = registerPreloadErrorReload();
@@ -204,14 +203,27 @@ describe('registerPreloadErrorReload', () => {
     dispatchPreloadError(JS_ERROR);
     await Sentry.flush(2000);
 
-    expect(await screen.findByText('Failed to load page')).toBeInTheDocument();
-    expect(screen.getByText('A resource could not be loaded. Reload to try again.')).toBeInTheDocument();
+    expect(await screen.findByText('Part of the page failed to load')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       tags: { chunk_kind: 'js' },
       extra: { chunk_url: 'https://cdn.example.com/x/Foo.js' },
     });
+  });
+
+  it('shows one notice and reports both when the stylesheet and the script of a page fail', async () => {
+    const events = captureSentryEvents();
+    window.sessionStorage.setItem(RELOAD_AT_KEY, String(Date.now()));
+    unregister = registerPreloadErrorReload();
+
+    renderPage(<div />);
+    dispatchPreloadError(CSS_ERROR);
+    dispatchPreloadError(JS_ERROR);
+    await Sentry.flush(2000);
+
+    expect(await screen.findAllByText('Part of the page failed to load')).toHaveLength(1);
+    expect(events.map((event) => event.tags?.chunk_kind)).toEqual(['css', 'js']);
   });
 
   it('keeps the stuck notice open until the user closes it', async () => {
@@ -221,11 +233,11 @@ describe('registerPreloadErrorReload', () => {
 
     renderPage(<div />);
     dispatchPreloadError(CSS_ERROR);
-    expect(await screen.findByText('Some styles failed to load')).toBeInTheDocument();
+    expect(await screen.findByText('Part of the page failed to load')).toBeInTheDocument();
 
     await act(() => vi.advanceTimersByTimeAsync(30_000));
 
-    expect(screen.getByText('Some styles failed to load')).toBeInTheDocument();
+    expect(screen.getByText('Part of the page failed to load')).toBeInTheDocument();
   });
 
   it('reloads from the stuck notice only when the user asks, renewing the loop guard', async () => {

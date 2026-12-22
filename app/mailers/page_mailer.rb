@@ -19,8 +19,8 @@ class PageMailer < ApplicationMailer
     return if @page.nil? || step.nil?
 
     @heading = "Chat turned on for page \"#{@page.title}\""
-    @body = "The workflow step \"#{step.name}\" turned chat on. Visitors with the page's password now talk to an " \
-            "agent with that step's setup, running as you. Turn chat off, or point the page at another step, in " \
+    @body = "The workflow step \"#{step.name}\" turned chat on. #{@page.audience.upcase_first} can now talk " \
+            "to an agent with that step's setup, running as you. Turn chat off, or point the page at another step, in " \
             "the page's settings."
     mail(to: @page.owner.email, subject: @heading) { |format| render_both(format) }
   end

@@ -1,6 +1,6 @@
 import { Paper, Text } from '@mantine/core';
 import * as Sentry from '@sentry/react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import styles from './BoardPage.module.css';
 import type { Task } from './types';
@@ -43,9 +43,16 @@ function CardCrashFallback({ task, href, resetError }: { task: Task; href?: stri
 }
 
 export function CardErrorBoundary({ task, href, children }: { task: Task; href?: string; children: ReactNode }) {
+  const boundary = useRef<Sentry.ErrorBoundary>(null);
+  const resetError = useCallback(() => boundary.current?.resetErrorBoundary(), []);
+
+  // The fallback is an element, not a render function: Sentry mounts a function fallback with
+  // createElement, so an inline arrow is a new component type on every render. That remounts the
+  // fallback, which then forgets the task it crashed on and never retries the real card (#526).
   return (
     <Sentry.ErrorBoundary
-      fallback={({ resetError }) => <CardCrashFallback task={task} href={href} resetError={resetError} />}
+      ref={boundary}
+      fallback={<CardCrashFallback task={task} href={href} resetError={resetError} />}
     >
       {children}
     </Sentry.ErrorBoundary>

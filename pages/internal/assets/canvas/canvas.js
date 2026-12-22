@@ -5,8 +5,8 @@
 //
 // and a comment mode the shell turns on: click an element, or select text, pick a
 // reaction and write a comment. It hides what the page marks `data-flow-annotation` when
-// the frame asks for the clean view, and always in print, and hands a click on a link to
-// Flow or the page's shell to the frame, which a canvas cannot open itself. Everything
+// the frame asks for the clean view, and always in print, and hands a click on a link out
+// of the canvas to the frame, which a canvas cannot open itself. Everything
 // goes to the parent frame by postMessage; the shell (Flow's code) decides what to do
 // with it. The toolkit's own UI lives in a shadow
 // root, so the page's CSS does not reach it. The root is open: a closed one kept browser
@@ -278,10 +278,10 @@
   if (document.readyState === "complete") watchAnnotations();
   else window.addEventListener("load", watchAnnotations, { once: true });
 
-  // A sandboxed canvas can neither open a tab nor leave its frame. A frame that shows the
-  // version's documents says so with `flow:documents`: a link to one of them then asks the
-  // frame to show it in the viewer, and, on Flow's own screens (`open`), a link to Flow goes
-  // to the frame, which opens it in a new tab. Without that message links behave as always.
+  // A sandboxed canvas can neither open a tab nor leave its frame. The frame sends
+  // `flow:documents`: a link to one of the version's documents then asks the frame to show
+  // it in the viewer, and, where `open` is set, a web link to another origin goes to the
+  // frame, which opens it in a new tab. Without that message links behave as always.
   let hosted = null;
 
   function linkOf(target) {
@@ -289,7 +289,8 @@
     if (!a) return null;
     try {
       const url = new URL(a.getAttribute("href"), location.href);
-      return ALLOWED_ORIGINS.includes(url.origin) ? url.href : null;
+      const web = url.protocol === "http:" || url.protocol === "https:";
+      return web && url.origin !== location.origin ? url.href : null;
     } catch (_) {
       return null;
     }

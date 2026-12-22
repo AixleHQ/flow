@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,6 +13,16 @@ import (
 // writeWait bounds one write to a stream, so a client that stopped reading does not
 // hold the handler.
 const writeWait = 30 * time.Second
+
+// accessEnded says whether the page stopped being served, or changed its password, since
+// the stream p was authorized for began. The browser then reconnects and is refused.
+func (s *Server) accessEnded(r *http.Request, p rails.Page) bool {
+	now, err := s.opt.Pages.Get(r.Context(), p.PublicID, stateMaxAge)
+	if errors.Is(err, rails.ErrGone) || errors.Is(err, rails.ErrNotFound) {
+		return true
+	}
+	return err == nil && now.PasswordVersion != p.PasswordVersion
+}
 
 // events is the page's server-sent event stream (§6.2): each event the app broadcasts
 // on the page's channel as `event: <type>` and `data: <json>`, and a comment every
@@ -66,6 +77,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, p rails.Page) {
 			}
 		case ev, ok := <-sub.C:
 			if !ok {
+				return
+			}
+			if ev.Type == "state" && s.accessEnded(r, p) {
 				return
 			}
 			if !send(fmt.Sprintf("event: %s\ndata: %s\n\n", ev.Type, ev.Data)) {

@@ -23,9 +23,12 @@ const RELOAD_GUARD_MS = 10_000;
 // Stable id so repeated errors update a single notification instead of stacking.
 const NOTIFICATION_ID = 'vite-preload-error';
 
+type ChunkKind = 'css' | 'js';
+type ChunkError = { kind: ChunkKind; url: string | null; message: string };
+
 let pendingVisitUrl: string | null = null;
 let chunkFailed = false;
-let reportedStuck = false;
+const reportedKinds = new Set<ChunkKind>();
 
 const readReloadedAt = (): number => {
   try {
@@ -68,9 +71,7 @@ export const showNewVersionPrompt = (): void => {
 const CSS_PRELOAD_PREFIX = 'Unable to preload CSS for ';
 const JS_IMPORT_PREFIX = 'Failed to fetch dynamically imported module: ';
 
-type ChunkKind = 'css' | 'js';
-
-export const describeChunkError = (payload: unknown): { kind: ChunkKind; url: string | null; message: string } => {
+export const describeChunkError = (payload: unknown): ChunkError => {
   const message = payload instanceof Error ? payload.message : String(payload);
   // Vite's payload messages are not a public API: an unknown form falls back to the JS path.
   if (message.startsWith(CSS_PRELOAD_PREFIX)) {
@@ -80,19 +81,13 @@ export const describeChunkError = (payload: unknown): { kind: ChunkKind; url: st
   return { kind: 'js', url, message };
 };
 
-const LOAD_FAILED_COPY: Record<ChunkKind, { title: string; text: string }> = {
-  css: { title: 'Some styles failed to load', text: 'The page may look broken. Reload to try again.' },
-  js: { title: 'Failed to load page', text: 'A resource could not be loaded. Reload to try again.' },
-};
-
-const showLoadFailedPrompt = (kind: ChunkKind): void => {
-  const { title, text } = LOAD_FAILED_COPY[kind];
+const showLoadFailedPrompt = (): void => {
   notifications.show({
     id: NOTIFICATION_ID,
-    title,
+    title: 'Part of the page failed to load',
     message: (
       <Stack gap="xs">
-        <Text size="sm">{text}</Text>
+        <Text size="sm">Reload to try again.</Text>
         <Button size="xs" variant="light" onClick={() => reloadForNewVersion()}>
           Reload
         </Button>
@@ -104,9 +99,9 @@ const showLoadFailedPrompt = (kind: ChunkKind): void => {
   });
 };
 
-const reportStuckChunk = ({ kind, url, message }: ReturnType<typeof describeChunkError>): void => {
-  if (reportedStuck) return;
-  reportedStuck = true;
+const reportStuckChunk = ({ kind, url, message }: ChunkError): void => {
+  if (reportedKinds.has(kind)) return;
+  reportedKinds.add(kind);
   Sentry.captureMessage('A page chunk still failed to load after a reload', {
     level: 'warning',
     tags: { chunk_kind: kind },
@@ -122,9 +117,8 @@ const handlePreloadError = (event: Event): void => {
 
   const reloadedAt = readReloadedAt();
   if (reloadedAt && Date.now() - reloadedAt < RELOAD_GUARD_MS) {
-    const chunkError = describeChunkError((event as Event & { payload?: unknown }).payload);
-    showLoadFailedPrompt(chunkError.kind);
-    reportStuckChunk(chunkError);
+    showLoadFailedPrompt();
+    reportStuckChunk(describeChunkError((event as Event & { payload?: unknown }).payload));
     return;
   }
 
@@ -181,7 +175,7 @@ export const registerPreloadErrorReload = (): (() => void) => {
     removeFinish();
     pendingVisitUrl = null;
     chunkFailed = false;
-    reportedStuck = false;
+    reportedKinds.clear();
     registered = false;
   };
 };

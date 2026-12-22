@@ -1,3 +1,4 @@
+import { modals } from '@mantine/modals';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 
 import { frameableCanvasUrl } from 'shared/lib/canvasFrame';
@@ -12,6 +13,8 @@ export interface CanvasDocument {
 }
 
 export const PAGE_VIEW = 'page';
+
+const openTab = (url: string) => window.open(url, '_blank', 'noopener,noreferrer');
 
 interface Options {
   frameRef: RefObject<HTMLIFrameElement | null>;
@@ -30,6 +33,7 @@ export function useCanvasDocuments({ frameRef, canvasOrigin, pageUrl, documents 
   const [annotations, setAnnotations] = useState(false);
   const [clean, setClean] = useState(false);
   const pendingHighlight = useRef<CanvasAnchor | null>(null);
+  const confirmingLink = useRef(false);
 
   const shownDocument = documents.find((d) => d.path === shown) ?? null;
   const current = shownDocument ? shownDocument.path : PAGE_VIEW;
@@ -56,7 +60,22 @@ export function useCanvasDocuments({ frameRef, canvasOrigin, pageUrl, documents 
       const frameEvent = frameEventFrom(event.data, window.location.origin);
       if (!frameEvent) return;
       if (frameEvent.kind === 'open') {
-        window.open(frameEvent.url, '_blank', 'noopener');
+        // The page's own script can post this without a click, and an address can carry data out:
+        // the person sees where any link outside Flow goes first (interactive-pages.md §6.14).
+        if (!frameEvent.external) openTab(frameEvent.url);
+        else if (!confirmingLink.current) {
+          confirmingLink.current = true;
+          modals.openConfirmModal({
+            title: 'Open this link?',
+            children: `The page links to another site: ${frameEvent.url}`,
+            styles: { body: { overflowWrap: 'anywhere' } },
+            labels: { confirm: 'Open in a new tab', cancel: 'Cancel' },
+            onConfirm: () => openTab(frameEvent.url),
+            onClose: () => {
+              confirmingLink.current = false;
+            },
+          });
+        }
         return;
       }
       if (frameEvent.kind === 'show') {
