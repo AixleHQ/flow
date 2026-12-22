@@ -83,7 +83,7 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
 
   def retry_step
     run = current_project.workflow_runs.find(params[:id])
-    step_run = resolve_step_run(run) || run.latest_failed_step_run
+    step_run = params[:step_run_id].present? ? resolve_step_run(run) : run.latest_failed_step_run
 
     if step_run&.retryable?
       result = WorkflowService.retry_step(step_run: step_run, by: current_user)

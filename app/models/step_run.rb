@@ -23,6 +23,7 @@ class StepRun < ApplicationRecord
   # A step that has not ended: waiting to start, running, or suspended with its session until someone restores it (Sessions::Suspension).
   UNFINISHED_STATES = %w[pending running suspended].freeze
   scope :unfinished, -> { where(state: UNFINISHED_STATES) }
+  scope :started, -> { where(state: %w[running suspended]) }
   ENDED_STATES = %w[completed failed skipped cancelled].freeze
   # Completed or skipped: nothing left for the agent to do on it.
   scope :done, -> { where(state: %w[completed skipped]) }

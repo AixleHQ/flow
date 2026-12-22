@@ -188,12 +188,21 @@ class WorkflowRunTest < ActiveSupport::TestCase
     assert run.valid?
   end
 
-  test "current_step_run returns latest pending/running step run" do
+  test "current_step_run is the step the run is on, not a later one it has not reached" do
     run = create(:workflow_run, :running, project: @project, workflow: @workflow, user: @project.owner)
-    step = create(:step, workflow: @workflow)
-    step_run = create(:step_run, workflow_run: run, step: step, state: "running")
+    created_at = 1.minute.ago
+    running = create(:step_run, :running, workflow_run: run, step: create(:step, workflow: @workflow, position: 1),
+                                          created_at: created_at)
+    create(:step_run, workflow_run: run, step: create(:step, workflow: @workflow, position: 2), created_at: created_at + 1.second)
 
-    assert_equal step_run, run.current_step_run
+    assert_equal running, run.current_step_run
+  end
+
+  test "current_step_run is nil while no step has started" do
+    run = create(:workflow_run, :running, project: @project, workflow: @workflow, user: @project.owner)
+    create(:step_run, workflow_run: run, step: create(:step, workflow: @workflow))
+
+    assert_nil run.current_step_run
   end
 
   # --- mark_quota_failed! ---

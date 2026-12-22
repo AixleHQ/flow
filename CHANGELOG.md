@@ -15,6 +15,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Workflows**: `skip_step_run` over the personal MCP server skips the step the run is on. It used to skip the run's last step while an earlier one was running, and `retry_step_run` answered "No retryable step" for a run still going after a step failed. Both take an optional `step_run_id`, which `skip_step_run` needs when several steps run side by side.
 - **Workflows**: skipping a step that has already ended is refused, and says so, instead of overwriting the step's result. A step whose run was cancelled while it was finishing stays cancelled.
 
 ### Removed

@@ -826,15 +826,30 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     assert_not error?(body)
   end
 
-  test "run control: skip delegates to WorkflowService" do
+  test "skip_step_run skips the running step, not a later one the run has not reached" do
     run = @workflow.runs.create!(project: @project, user: @user, state: "running")
-    sr = create(:step_run, workflow_run: run, step: @workflow.steps.create!(name: "S", position: 1))
-    # sr is the run's only pending step_run, so the real WorkflowRun#current_step_run
-    # (state IN pending/running/suspended, newest) resolves to it on the reloaded
-    # run the tool looks up — no stubbing of the class under test needed (R5/R6).
+    created_at = 1.minute.ago
+    running = create(:step_run, :running, workflow_run: run, step: @workflow.steps.create!(name: "A", position: 1),
+                                          created_at: created_at)
+    later = create(:step_run, workflow_run: run, step: @workflow.steps.create!(name: "B", position: 2),
+                              created_at: created_at + 1.second)
+    TemporalService.stubs(:send_signal).returns({ ok: true })
 
-    WorkflowService.expects(:skip_step).with(step_run: sr, reason: "n/a", by: @user).returns(ok: true)
-    assert_not error?(call_tool("skip_step_run", { project_id: @project.id, run_id: run.id, reason: "n/a" }))
+    skipped = payload(call_tool("skip_step_run", { project_id: @project.id, run_id: run.id, reason: "n/a" }))
+
+    assert_equal running.id, skipped["skipped_step_run_id"]
+    assert_equal %w[skipped pending], [ running.reload.state, later.reload.state ]
+  end
+
+  test "skip_step_run picks no step among parallel ones unless step_run_id names it" do
+    run = @workflow.runs.create!(project: @project, user: @user, state: "running")
+    a = create(:step_run, :running, workflow_run: run, step: @workflow.steps.create!(name: "A", position: 1))
+    b = create(:step_run, :running, workflow_run: run, step: @workflow.steps.create!(name: "B", position: 2))
+    TemporalService.stubs(:send_signal).returns({ ok: true })
+
+    assert error?(call_tool("skip_step_run", { project_id: @project.id, run_id: run.id }))
+    assert_not error?(call_tool("skip_step_run", { project_id: @project.id, run_id: run.id, step_run_id: b.id }))
+    assert_equal %w[running skipped], [ a.reload.state, b.reload.state ]
   end
 
   test "retry_step_run starts the failed step again on its open run" do
@@ -843,6 +858,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     run = @workflow.runs.create!(project: @project, user: @user, state: "running")
     step = @workflow.steps.create!(name: "S", position: 1)
     failed = create(:step_run, workflow_run: run, step: step, state: "failed")
+    create(:step_run, workflow_run: run, step: @workflow.steps.create!(name: "Next", position: 2))
 
     retried = payload(call_tool("retry_step_run", { project_id: @project.id, run_id: run.id }))
 

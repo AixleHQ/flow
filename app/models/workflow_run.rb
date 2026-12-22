@@ -269,8 +269,10 @@ class WorkflowRun < ApplicationRecord
     nil
   end
 
+  # Every step of a run is created pending when the run starts, so a pending step is one
+  # the run has not reached yet.
   def current_step_run
-    step_runs.unfinished.order(:created_at).last
+    step_runs.started.order(:started_at, :id).last
   end
 
   # Latest failed step the user may retry via API (current_step_run excludes failed — that caused 404 on retry).
