@@ -88,6 +88,18 @@ class Tools::CallExecutorTest < ActiveSupport::TestCase
     assert_equal({ "path" => "/workspace" }, captured[:parameters])
   end
 
+  test "a container tool binds a repository it was given, declared in its schema or not" do
+    repo, = attached_github_repository
+    tool = create(:tool, scope: @project, name: "my_linter", docker_image: "linter:1.0")
+    captured = nil
+    TemporalService.stubs(:start_workflow).with { |*args, **| captured = args[1]; true }
+                   .returns({ ok: true, workflow_id: "wf", run_id: "r" })
+
+    Tools::CallExecutor.execute(tool, { "repository_id" => repo.id, "BRANCH" => "feature" }, @session)
+
+    assert_equal [ repo.full_name, "feature" ], captured[:parameters].values_at("REPO", "BRANCH")
+  end
+
   test "an app tool that declares the legacy binding gets the expansion" do
     repo, = attached_github_repository
     tool = Tool.shadow_for(Tools::Registry.fetch("list_sub_steps"))
