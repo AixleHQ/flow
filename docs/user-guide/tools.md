@@ -107,8 +107,11 @@ no others:
 `repository_id` and `BRANCH`, which Flow resolves itself, are the only ones it
 gets undeclared. Each arrives as an environment variable named after it in upper
 case (`range` is `$RANGE`), and `{{range}}` in the command stands for the same
-value. A value never becomes part of the command: it cannot end it or start
-another. Like any variable it is still split into words, and file patterns in it
+value. The shell that runs the command never parses a value as part of it.
+This does not cover code the command hands to another interpreter: in
+`sh -c '… {{range}}'`, `eval` or `python -c`, the value becomes part of that
+code. Read the variable there instead: `sh -c 'echo "$RANGE"'`, or
+`os.environ["RANGE"]` in Python. Like any variable it is still split into words, and file patterns in it
 expand, unless it is quoted, so write `"{{range}}"`. In a command with a
 here-document, `$(…)` or backticks, `{{range}}` takes only a plain word (letters,
 digits and `@%+=:,./_-`), and a call with anything else fails; write `"$RANGE"`
