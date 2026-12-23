@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Removed
+
+- For operators: the plaintext columns that held GitLab webhook secrets, connector header and env values, and session keys are dropped, and `bin/rails maintenance:purge_plaintext_mcp_secrets` with them: the migration encrypts whatever plaintext is left first. A rolling upgrade has to finish rolling out the previous release first: its older pods still read those columns. Once this release has migrated the database, it cannot be rolled back to an earlier one.
+
 ## [2.4.0] - 2026-12-23
 
 ### Added
@@ -39,10 +43,6 @@ governance, community health — carry none.
 - `/api/v1` and the web app's other JSON requests answer an error with `code`, `message` and, when it carries data, `details`, instead of `error` or `errors`. "Errors" in the API reference lists the codes.
 - **Integrations**: the secret of a GitLab webhook that Flow registers on a repository is now stored encrypted, like the other integration credentials. Existing hooks keep working; the plaintext copy of their secrets stays for this release, so that a rolling upgrade loses no delivery, and the next release removes it.
 - **Sessions & Runs**: the key a session's agent uses to reach Flow's own tools is no longer stored in the database. It is worked out when needed, and the stored copies are cleared on upgrade.
-
-### Removed
-
-- For operators: the plaintext columns that held GitLab webhook secrets, connector header and env values, and session keys are dropped, and `bin/rails maintenance:purge_plaintext_mcp_secrets` with them: the migration encrypts whatever plaintext is left first. A rolling upgrade has to finish rolling out the previous release first: its older pods still read those columns. Once this release has migrated the database, it cannot be rolled back to an earlier one.
 
 ### Fixed
 
