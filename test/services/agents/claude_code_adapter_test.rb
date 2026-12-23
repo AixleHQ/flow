@@ -1054,6 +1054,29 @@ module Agents
       assert_equal "design-client", block["clientId"], "the block stays so the UI still offers Reconnect Design"
     end
 
+    # The vendor's answer when it has dropped the OAuth client a Design login registered.
+    test "refresh! strips designOauth when its OAuth client is gone, and keeps a base login that gets the same answer" do
+      soon = ms_from_now(5 * 60 * 1000)
+      stub_request(:post, ClaudeCodeAdapter::OAUTH_TOKEN_URL)
+        .to_return(status: 400, headers: { "Content-Type" => "application/json" },
+                   body: { type: "error", error: { type: "invalid_request_error",
+                                                   message: "Client with id design-client not found" } }.to_json)
+      block = { "accessToken" => "a", "refreshToken" => "r", "expiresAt" => soon, "clientId" => "design-client" }
+      design = create(:agent_credential, :claude_code, user: @user, config_data: { "designOauth" => block })
+
+      result = @adapter.refresh!(design)
+
+      assert_equal [ :error, false, true, true ], result.values_at(:status, :permanent, :add_on_only, :sign_in_required)
+      assert_equal({ "clientId" => "design-client" }, design.reload.config_data["designOauth"])
+
+      base = create(:agent_credential, :claude_code, user: create(:user), config_data: { "claudeAiOauth" => block })
+
+      result = @adapter.refresh!(base)
+
+      assert_equal [ :error, false, false ], result.values_at(:status, :permanent, :add_on_only)
+      assert_equal "r", base.reload.config_data.dig("claudeAiOauth", "refreshToken")
+    end
+
     # The loser of a race must not wipe the winner's login: the rejection was of the
     # refresh token it sent, and a container rotated it (and wrote the rotation back)
     # while the request was out.

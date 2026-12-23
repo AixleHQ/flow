@@ -570,11 +570,14 @@ class AgentCredential < ApplicationRecord
   end
 
   # Returns whether this failure is the one that condemned the credential.
-  def mark_refresh_error!(message, permanent: false)
+  # `add_on_only`: the base login did not fail, only a grant layered onto it (Claude's
+  # designOauth). Sessions run on the base login, so the failure is recorded and never counted
+  # towards MAX_REFRESH_FAILURES.
+  def mark_refresh_error!(message, permanent: false, add_on_only: false)
     was_active = active?
-    self.refresh_failure_count = refresh_failure_count.to_i + 1
+    self.refresh_failure_count = refresh_failure_count.to_i + 1 unless add_on_only
     self.refresh_error = message.to_s.truncate(500)
-    self.status = :error if permanent || refresh_failure_count >= MAX_REFRESH_FAILURES
+    self.status = :error if permanent || (!add_on_only && refresh_failure_count >= MAX_REFRESH_FAILURES)
     save!
     condemned = was_active && error?
     # Once, on the crossing. A credential that can no longer be renewed needs the person
@@ -696,7 +699,8 @@ class AgentCredential < ApplicationRecord
       clear_refresh_error! if active? && expires_at.nil? && refresh_error.present?
     when :error
       sign_in_required = self.class.sign_in_required?(result)
-      condemned = mark_refresh_error!(result[:detail], permanent: self.class.permanent_failure?(result))
+      condemned = mark_refresh_error!(result[:detail], permanent: self.class.permanent_failure?(result),
+                                                             add_on_only: result[:add_on_only])
       Rails.logger.warn("[AgentCredential] refresh failed credential=#{id} agent_type=#{agent_type} source=#{source} " \
                         "sign_in_required=#{sign_in_required} failures=#{refresh_failure_count} status=#{status} " \
                         "detail=#{result[:detail]}")

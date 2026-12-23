@@ -24,6 +24,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Profile**: a Claude Design connection that can no longer be renewed does not switch off the Claude Code login it was added to. Sessions and workflows used to stop with "Your Claude Code login has expired", minutes after a new sign-in too.
 - **Admin**: the dashboard's billable hours and expected revenue no longer include hours from before a company added a card. They count only what Stripe took for that company.
 - **Admin**: the dashboard's billable hours now include the last usage of a subscription that ended, by card or through AWS Marketplace.
 - **Admin**: the part of an hour before a company starts paying shows as trial on the dashboard, not as not billed.

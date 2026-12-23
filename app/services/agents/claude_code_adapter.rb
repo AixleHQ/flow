@@ -392,9 +392,11 @@ module Agents
     # (BaseAdapter#refresh!).
     # @param credential [AgentCredential]
     # @return [Hash] { status: :refreshed | :not_needed | :error, detail: String | nil,
-    #   permanent: Boolean, sign_in_required: Boolean, persisted: Boolean } — `permanent`
+    #   permanent: Boolean, add_on_only: Boolean, sign_in_required: Boolean,
+    #   persisted: Boolean } — `permanent`
     #   is true only when the BASE login is the block the server rejected; a dead add-on
-    #   (designOauth) leaves the credential usable. `sign_in_required` is true when any
+    #   (designOauth) leaves the credential usable. `add_on_only` is true when no base
+    #   block failed, however the add-on did. `sign_in_required` is true when any
     #   block was rejected (AgentCredential.sign_in_required?).
     # @param margin_ms [Integer] refresh a block expiring within this many ms. The sweep
     #   uses the default; a session launch passes its own, larger, threshold so the
@@ -406,6 +408,7 @@ module Agents
       refreshed_blocks = {}
       rejected = {}
       error = nil
+      base_failed = false
 
       (OAUTH_BLOCKS & blocks).each do |block_name|
         block = current[block_name]
@@ -431,6 +434,7 @@ module Agents
                             "rotated=#{new_block['refreshToken'] != block['refreshToken']})")
         else
           error ||= "#{block_name} refresh failed"
+          base_failed ||= BASE_OAUTH_BLOCKS.include?(block_name)
         end
       end
 
@@ -472,13 +476,14 @@ module Agents
       # flip it to `error`: a session runs on the base login alone, so a dead
       # designOauth must not take the user's whole Claude login down with it.
       permanent = invalidated_blocks.keys.intersect?(BASE_OAUTH_BLOCKS)
+      base_failed ||= permanent
 
       return { status: :not_needed, detail: nil, permanent: false, persisted: written } if refreshed_blocks.empty? && invalidated_blocks.empty? && error.nil?
       # A rejected base login is a failure even when an add-on block rotated fine in
       # the same pass — reporting :refreshed there would clear the error the user
       # has to act on.
       if error && (permanent || refreshed_blocks.empty?)
-        return { status: :error, detail: error, permanent: permanent,
+        return { status: :error, detail: error, permanent: permanent, add_on_only: !base_failed,
                  sign_in_required: invalidated_blocks.any?, persisted: written }
       end
 
@@ -1281,7 +1286,7 @@ module Agents
                           "(#{refresh_context(block_name, credential_id, previous, now_ms)})")
         if response.code == "400"
           parsed = JSON.parse(body) rescue {}
-          return :invalid_grant if parsed["error"] == "invalid_grant"
+          return :invalid_grant if parsed["error"] == "invalid_grant" || design_client_gone?(block_name, parsed)
         end
         return nil
       end
@@ -1296,6 +1301,17 @@ module Agents
       Rails.logger.warn("[ClaudeCodeAdapter] Token refresh error: #{e.class}: #{e.message} " \
                         "(#{refresh_context(block_name, credential_id, previous, now_ms)})")
       nil
+    end
+
+    # The vendor can withdraw the OAuth client that Claude Code ships for Design, and then
+    # answers every grant issued to it with `invalid_request_error`, "Client with id … not
+    # found". No retry renews such a grant. The same answer about the base login's client says
+    # that our constant is out of date, not that the person has to sign in again.
+    def design_client_gone?(block_name, parsed)
+      return false unless block_name == DESIGN_KEY
+
+      error = parsed["error"]
+      error == "invalid_client" || (error.is_a?(Hash) && error["message"].to_s.match?(/\AClient with id \S+ not found/))
     end
 
     # Never carries token material — block name, credential id and expiry only.

@@ -435,6 +435,13 @@ rebuild; the tracked-domain changes are app-side and take effect on the next ses
   A condemned credential no longer renders as active.
 - **A mailer on escalation** (done): `AgentCredentialMailer#refresh_failed`, sent once on
   the crossing into `error`, with the reason and a link to the profile.
+- **An add-on never condemns the login** (done). Sessions run on the base login, so a
+  `designOauth` block that cannot be refreshed is recorded in `refresh_error` and does not count
+  towards `MAX_REFRESH_FAILURES`, whatever the vendor answered. Before, only an `invalid_grant`
+  was treated this way: when the vendor withdrew the OAuth client Claude Code ships for Design,
+  three `Client with id … not found` answers put a healthy login into `error`, and a new sign-in,
+  which keeps the Design block, lasted three sweeps. That answer now clears the Design tokens as
+  an `invalid_grant` does.
 - **Sweep counters per agent type** (`refreshed`, `not_needed`, `held`, `errors`) with two
   alerts: any agent erroring for N consecutive ticks, and an agent whose `held` ratio stays at
   100% (the lease is stuck — the exact shape of B2).
