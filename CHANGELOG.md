@@ -13,6 +13,8 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-23
+
 ### Added
 
 - **Triggers & gates**: an email trigger's address can start with a name you choose, such as `deck-review-k7f3q9m2xa@in.flow.aixle.com`. Ten random characters still follow it, so nobody can guess the address. Set **Address name** when you add the trigger, or in **Change address** on an existing one; personal MCP clients pass `address_name` in `email`. Without a name the address is random, as before.
@@ -53,6 +55,7 @@ governance, community health — carry none.
 - **Sessions & Runs**: a session no longer fails to start when one connection to the Kubernetes API is lost on the way. Flow tries that call again, up to three times, and gives up on a connection after 5 seconds instead of 60.
 - **Workflows**: a run started over the personal MCP server without a `mode` runs each step the way the step is set, instead of making every step wait for a person. Such a run could sit at an empty prompt for hours and hold a worker. Pass `mode: interactive` to get the old behavior.
 - **Tasks**: a board card that could not be drawn and showed only its number and title comes back as the full card once the task changes or the board refreshes. It used to stay that way until the page was reloaded.
+- **Triggers & gates**: during an outage, triggers that keep failing no longer hold up newer ones: a failing trigger event is retried after 1, 2, 4 … minutes, at most an hour apart, and given up about a day after its first failure, while newer events go first. Before, up to 50 failing events took every retry pass until each had failed 1,000 times. Two overlapping retry passes no longer route the same event, and a chat message retried after a crash is not answered a second time.
 
 ## [2.3.0] - 2026-12-19
 
@@ -101,7 +104,6 @@ governance, community health — carry none.
 - **Workflows**: a step on an agent account already stopped at its usage limit now fails as soon as it gets a worker, before its agent starts, with a message that names the account, its owner and when the hold ends (*Kiro CLI account limit reached: …'s account is on hold until …*). Before, it started the agent, only for the provider to refuse it minutes later. A team still hands the run to its next member, and the owner gets the Inbox item a quota stop sends. A Claude Code account held after its 5-hour or weekly limit is no longer held until a full per-model weekly resets.
 - **Integrations**: a member who is not an owner of a GitHub organization can now connect the GitHub App an owner installed there: **Connect → GitHub → The app is already installed on my organization** asks GitHub which installations of the app they can see and connects the one they pick. Before, GitHub never sent them back to Flow, and the project stayed with no GitHub connection. Flow also says what to do when GitHub returns someone who only requested the app.
 - **Integrations**: connecting one Linear workspace through Aixle's Linear app in several projects, even in different companies, no longer disconnects the others. Linear keeps one installation of an app per workspace and replaces its authorization on every connect, so each connect used to leave every other connection to that workspace on *"Linear no longer accepts this connection's authorization"*. Now they all share the latest authorization, and the ones that broke this way come back by themselves.
-- **Triggers & gates**: during an outage, triggers that keep failing no longer hold up newer ones: a failing trigger event is retried after 1, 2, 4 … minutes, at most an hour apart, and given up about a day after its first failure, while newer events go first. Before, up to 50 failing events took every retry pass until each had failed 1,000 times. Two overlapping retry passes no longer route the same event, and a chat message retried after a crash is not answered a second time.
 - **Connectors**: an installation served over plain http (local development, a self-hosted install without TLS) can now connect an MCP server whose OAuth server accepts client ID metadata documents. Flow registers with the server instead, since such a document must be served over https. Before, every authorization failed there. A client left from an earlier failed attempt is replaced on the next connect.
 - **Integrations**: a Slack workspace that stops answering no longer holds a request or a run for a minute or more: calls to Slack give up after 15 seconds, and an agent is told that a message Slack did not confirm may still have been posted.
 - **Integrations**: a file from Slack or Teams whose download is cut off is no longer saved to the project as if it were whole. A Slack download is tried again up to twice before the file is left out.
@@ -2467,7 +2469,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.3.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.4.0...develop
+[2.4.0]: https://github.com/AixleHQ/flow/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/AixleHQ/flow/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/AixleHQ/flow/compare/v2.1.2...v2.2.0
 [2.1.2]: https://github.com/AixleHQ/flow/compare/v2.1.1...v2.1.2
