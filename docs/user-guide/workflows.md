@@ -30,6 +30,9 @@ A workflow has no mode of its own. Each run picks its `mode` when it starts:
 **Fully automatic** (`non_interactive`), **Interactive** (`interactive`, approve
 each step) or **Custom** (`mixed`, auto-run chosen per step).
 
+`trigger_workflow` over the personal MCP server needs no `mode`: left out, each step
+runs on its own or waits for a person, as its `allow_non_interactive` says.
+
 ## Anatomy of a Step
 
 One Step = one agent session = one container = one major deliverable.

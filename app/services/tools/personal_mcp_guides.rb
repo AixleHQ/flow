@@ -503,7 +503,8 @@ module Tools
              custom platform event).
              `list_workflow_triggers` / `update_workflow_trigger` /
              `delete_workflow_trigger` manage them.
-          9. `trigger_workflow` — start a run by hand (interactive or non_interactive).
+          9. `trigger_workflow` — start a run by hand. Leave `mode` out: each step then runs
+             on its own or waits for a person, as its `allow_non_interactive` says.
              Track it with `list_workflow_runs` / `get_workflow_run`; read a single
              step run's error, retries and session diagnostics with `get_step_run`;
              read what it produced with `read_asset`; stop a run with `cancel_workflow_run`.
