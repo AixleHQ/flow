@@ -93,10 +93,6 @@ class Web::Company::ApplicationController < Web::ApplicationController
     redirect_to login_path(error: "no_active_membership")
   end
 
-  def require_admin
-    head :forbidden unless current_membership&.admin?
-  end
-
   # Second gate on top of the company/project scoping every session screen
   # already applies: reaching a session record is not the same as being allowed
   # to watch someone work. TerminalSession#visible_to? reads the OWNER's profile

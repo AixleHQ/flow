@@ -367,7 +367,10 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   # never goes into settings, which every viewer of the page receives.
   def jira_webhook
     integration = Integration.for_project(current_project).where(provider: :jira).find(params[:id])
-    return head :not_found unless integration.settings.to_h["auth_mode"] == "service_account"
+    unless integration.settings.to_h["auth_mode"] == "service_account"
+      return render_api_error(:not_found, "not_service_account",
+                              "Only a Jira connection made with a service account has a webhook to set up.")
+    end
 
     subscription = Trackers::Jira::Subscriptions.new(integration).ensure!
     keys = Array(integration.settings.to_h["jira_projects"]).pluck("key").compact

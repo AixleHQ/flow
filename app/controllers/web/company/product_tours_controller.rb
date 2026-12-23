@@ -8,7 +8,9 @@ class Web::Company::ProductToursController < Web::Company::ApplicationController
 
   def update
     variant = params.require(:variant).to_s
-    return head :unprocessable_content unless %w[a b].include?(variant)
+    unless %w[a b].include?(variant)
+      return render_api_error(:unprocessable_content, "invalid_parameter", "variant must be a or b")
+    end
 
     current_membership.finish_product_tour!(variant)
     head :no_content

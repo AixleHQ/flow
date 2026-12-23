@@ -23,8 +23,10 @@ class Web::Profile::ActAsConsentsController < Web::ApplicationController
       project_id: params[:project_id], **switches
     )
     render json: ActAsConsentResource.new(consent).to_h
-  rescue UserConnections::UnknownProvider, UserConnections::ProjectNotFound
-    head :not_found
+  rescue UserConnections::UnknownProvider
+    render_api_error(:not_found, "not_found", "This account cannot be connected here.")
+  rescue UserConnections::ProjectNotFound
+    render_api_error(:not_found, "not_found", "This project does not exist, or you no longer have access to it.")
   rescue UserConnections::SwitchNotOffered => e
     render_api_error(:unprocessable_content, "switch_not_offered", e.message)
   end
