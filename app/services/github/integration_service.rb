@@ -3,7 +3,7 @@
 module Github
   class IntegrationService
     ScopeRefused = Class.new(StandardError)
-    UNCONFIRMED_REACH = "Could not confirm which repositories of this GitHub installation you can reach"
+    UNCONFIRMED_REACH = "Could not confirm which repositories of this GitHub installation you can push to"
 
     class ConfigurationError < StandardError; end
     class AuthenticationError < StandardError; end
@@ -29,6 +29,7 @@ module Github
       integration = Integration.find_or_build_github_for_installation(
         company: @company, connected_by: @connected_by, project: @project, installation_id: installation_id
       )
+      working = integration.persisted? && integration.active?
       integration.status = :inactive
       integration.credentials_data = { installation_id: installation_id.to_s }
       # Before anything is saved: a row saved in error with no scope would be repaired
@@ -36,7 +37,9 @@ module Github
       scope = integration.github_repository_scope
       if Github::InstallationOwnership.enforced?
         begin
-          scope = repository_scope(integration, ownership, installation_id)
+          linked = repository_scope(integration, ownership, installation_id)
+          scope = working ? widened_scope(integration, linked) : linked
+          integration.github_scope_kept = scope != linked
         rescue ScopeRefused => e
           return refused(e.message)
         rescue Github::InstallationOwnership::Error
@@ -224,20 +227,39 @@ module Github
       ).compact
     end
 
-    # Seeing an installation proves the person can reach something in it, not
-    # all of it. Someone who reaches only part of it links a connection that
-    # covers that part; nil when they reach every repository, so that
+    # Someone who can push to only part of the installation links a connection
+    # that covers that part; nil when they can push to every repository, so that
     # repositories added to the installation later are covered too.
     def repository_scope(integration, ownership, installation_id)
       reach = ownership.reach(installation_id)
       return nil if reach["total"] >= installation_repository_count(integration)
-      raise ScopeRefused, "You cannot reach any repository of this GitHub installation" if reach["total"].zero?
+      raise ScopeRefused, "You cannot push to any repository of this GitHub installation" if reach["total"].zero?
       unless reach["repositories"]
-        raise ScopeRefused, "You reach only part of this GitHub installation, and more than " \
+        raise ScopeRefused, "You can push to only part of this GitHub installation, and to more than " \
                             "#{Github::InstallationOwnership::MAX_LISTED} repositories of it. Ask an owner of the GitHub organization to link it"
       end
 
       reach["repositories"]
+    end
+
+    # Connecting a working connection again adds to what it covers and never takes
+    # away: the project may already use repositories the second person cannot push to.
+    # Removing the connection is how it is narrowed. Repositories the installation no
+    # longer covers are dropped, because GitHub refuses a token that names one.
+    def widened_scope(integration, linked)
+      covered = integration.github_repository_scope
+      return nil if linked.nil? || covered.nil?
+
+      others = covered.pluck("id").map(&:to_i) - linked.pluck("id")
+      return linked if others.empty?
+
+      scope = linked + Github::TokenService.new(integration).installation_repositories(others)
+      return scope if scope.size <= Github::InstallationOwnership::MAX_LISTED
+
+      raise ScopeRefused, "Together with what this connection already covers, that is more than " \
+                          "#{Github::InstallationOwnership::MAX_LISTED} repositories. Ask an owner of the GitHub organization to link it"
+    rescue Github::TokenService::ConfigurationError, Github::TokenService::AuthenticationError
+      raise ScopeRefused, UNCONFIRMED_REACH
     end
 
     def installation_repository_count(integration)

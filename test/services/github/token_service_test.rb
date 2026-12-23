@@ -138,6 +138,20 @@ module Github
       assert_equal 42, Github::TokenService.new(@integration).installation_repository_count
     end
 
+    test "installation_repositories finds the given ones page by page, under their current names" do
+      stub_request(:post, "https://api.github.com/app/installations/12345/access_tokens")
+        .to_return(status: 201, headers: { "Content-Type" => "application/json" }, body: { token: "ghs_test_token" }.to_json)
+      pages = [ (1..100).map { |id| { id: id, name: "repo-#{id}" } }, [ { id: 101, name: "renamed" } ] ]
+      pages.each_with_index do |rows, index|
+        stub_request(:get, "https://api.github.com/installation/repositories?page=#{index + 1}&per_page=100")
+          .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                     body: { total_count: 101, repositories: rows }.to_json)
+      end
+
+      assert_equal [ { "id" => 7, "name" => "repo-7" }, { "id" => 101, "name" => "renamed" } ],
+                   Github::TokenService.new(@integration).installation_repositories([ 7, 101, 999 ])
+    end
+
     test "verify_installation returns the parsed installation info" do
       stub_request(:get, "https://api.github.com/app/installations/12345")
         .to_return(
