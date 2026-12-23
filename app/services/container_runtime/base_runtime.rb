@@ -281,6 +281,14 @@ module ContainerRuntime
       raise NotImplementedError, "#{self.class.name} must implement #delete_session_resource"
     end
 
+    # Brings the shared auth middleware of every namespace this runtime manages up
+    # to the current spec. Only the Kubernetes runtime creates one per namespace.
+    #
+    # @return [Hash] counts: :checked, :repaired, :failed
+    def reconcile_terminal_auth_middlewares
+      { checked: 0, repaired: 0, failed: 0 }
+    end
+
     private
 
     # -- Tar helpers (shared by Docker & Kubernetes implementations) ----------

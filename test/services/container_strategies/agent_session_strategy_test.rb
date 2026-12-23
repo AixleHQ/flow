@@ -1237,7 +1237,7 @@ module ContainerStrategies
 
     # == persist_refreshed_credentials (#2: capture tokens refreshed mid-session) ==
 
-    test "persist_refreshed_credentials updates existing credential when token changed" do
+    test "persist_refreshed_credentials keeps the stored login when the container's tokens cannot name their account" do
       @credential.update!(config_data: { "claudeAiOauth" => { "accessToken" => "old", "refreshToken" => "r1",
                                                               "expiresAt" => (1.hour.from_now.to_f * 1000).to_i } })
       strategy = build_strategy
@@ -1253,7 +1253,7 @@ module ContainerStrategies
 
       strategy.send(:persist_refreshed_credentials, container, @session, agent_service)
 
-      assert_equal "NEW", @credential.reload.config_data.dig("claudeAiOauth", "accessToken")
+      assert_equal "old", @credential.reload.config_data.dig("claudeAiOauth", "accessToken")
     end
 
     test "persist_refreshed_credentials is a no-op when the token is unchanged" do
@@ -1304,13 +1304,14 @@ module ContainerStrategies
       assert_equal expires_at, @credential.expires_at
     end
 
-    test "persist_refreshed_credentials still takes a designOauth rotation the container made itself" do
+    test "persist_refreshed_credentials does not take a designOauth rotation from the container either" do
       refuse_design_login!
 
       persist_container_design_block({ "accessToken" => "d-a2", "refreshToken" => "rotated", "clientId" => "design-client",
                                        "expiresAt" => (1.hour.from_now.to_f * 1000).to_i })
 
-      assert_equal %w[d-a2 rotated], @credential.config_data["designOauth"].values_at("accessToken", "refreshToken")
+      assert_nil @credential.config_data["designOauth"]["accessToken"]
+      assert_nil @credential.config_data["designOauth"]["refreshToken"]
     end
 
     test "resolve_output_scope falls back to the user's active membership company" do

@@ -33,6 +33,10 @@ const (
 	AccessCookieLifetime = 30 * 24 * time.Hour
 	AppEntryLifetime     = 2 * time.Minute
 	AppCookieLifetime    = 12 * time.Hour
+	// MemberAppCookieLifetime is the app cookie of a member who entered from Flow. The
+	// cookie does not name the member, so nothing ends it when they are removed from the
+	// project: it is kept short.
+	MemberAppCookieLifetime = time.Hour
 	// canvasRounding makes the canvas URLs of one version alike for a while, so the
 	// browser's cache serves a reload.
 	canvasRounding = 10 * time.Minute
@@ -65,6 +69,9 @@ type Options struct {
 	StreamLifetime time.Duration
 	// AppTransport carries the live app proxy's requests; nil builds one.
 	AppTransport http.RoundTripper
+	// AppAccessCheck is how often an open connection to the live app (a WebSocket) is
+	// checked against the access it was opened with.
+	AppAccessCheck time.Duration
 }
 
 // Server is the pages service's public handler.
@@ -98,6 +105,9 @@ func New(opt Options) *Server {
 	}
 	if opt.StreamLifetime <= 0 {
 		opt.StreamLifetime = 15 * time.Minute
+	}
+	if opt.AppAccessCheck <= 0 {
+		opt.AppAccessCheck = 15 * time.Second
 	}
 	scheme := "https"
 	if opt.Insecure {

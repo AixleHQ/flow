@@ -31,7 +31,8 @@ module ContainerRuntime
 
     def current_terminal_auth_middleware
       Kubeclient::Resource.new(
-        spec: { forwardAuth: { authResponseHeadersRegex: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
+        spec: { forwardAuth: { trustForwardHeader: false,
+                               authResponseHeadersRegex: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
                                addAuthCookiesToResponse: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_COOKIES } }
       )
     end
@@ -1546,13 +1547,34 @@ module ContainerRuntime
       traefik_mock.expects(:get_entity).returns(stale)
       traefik_mock.expects(:patch_entity).with(
         "middlewares", "terminal-auth",
-        { spec: { forwardAuth: { authResponseHeadersRegex: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
+        { spec: { forwardAuth: { trustForwardHeader: false,
+                                 authResponseHeadersRegex: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
                                  addAuthCookiesToResponse: KubernetesRuntime::TERMINAL_AUTH_RESPONSE_COOKIES } } },
         "merge-patch", "aixle-project-7"
       ).returns(:patched)
       @runtime.stubs(:traefik_client).returns(traefik_mock)
 
       assert_equal :patched, @runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
+    end
+
+    test "the terminal-auth middleware gives ws_auth the path Traefik routes, not one the browser names" do
+      middleware = @runtime.send(:build_terminal_auth_middleware, "aixle-project-7")
+
+      assert_equal false, middleware.spec.forwardAuth.trustForwardHeader # rubocop:disable Minitest/RefuteFalse
+    end
+
+    test "ensure_terminal_auth_middleware repairs a middleware that still trusts the browser's forwarded headers" do
+      stale = current_terminal_auth_middleware
+      stale.spec.forwardAuth.trustForwardHeader = true
+      traefik_mock = mock("traefik_client")
+      traefik_mock.expects(:get_entity).returns(stale)
+      traefik_mock.expects(:patch_entity).with(
+        "middlewares", "terminal-auth", has_entry(spec: has_entry(forwardAuth: has_entry(trustForwardHeader: false))),
+        "merge-patch", "aixle-project-7"
+      ).returns(:patched)
+      runtime = KubernetesRuntime.new(traefik_client: traefik_mock)
+
+      assert_equal :patched, runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
     end
 
     test "ensure_terminal_auth_middleware replaces the middleware when the role may not patch it" do
@@ -1575,6 +1597,66 @@ module ContainerRuntime
       @runtime.stubs(:traefik_client).returns(traefik_mock)
 
       assert_equal current, @runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
+    end
+
+    def listed_terminal_auth_middleware(namespace, trust_forward_header: false)
+      middleware = current_terminal_auth_middleware
+      middleware.metadata = { name: "terminal-auth", namespace: namespace }
+      middleware.spec.forwardAuth.trustForwardHeader = trust_forward_header
+      middleware
+    end
+
+    test "reconcile_terminal_auth_middlewares lists this installation's middlewares across the cluster by name and origin" do
+      origin = @runtime.send(:runtime_namespace)
+      traefik_mock = mock("traefik_client")
+      traefik_mock.expects(:get_entities).with(
+        "Middleware", "middlewares",
+        field_selector: "metadata.name=terminal-auth",
+        label_selector: "aixle.com/runtime-origin=#{origin}"
+      ).returns([])
+      runtime = KubernetesRuntime.new(traefik_client: traefik_mock)
+
+      assert_equal({ checked: 0, repaired: 0, failed: 0 }, runtime.reconcile_terminal_auth_middlewares)
+    end
+
+    test "reconcile_terminal_auth_middlewares repairs only the stale middlewares" do
+      traefik_mock = mock("traefik_client")
+      traefik_mock.expects(:get_entities).returns([
+        listed_terminal_auth_middleware("aixle-project-7", trust_forward_header: true),
+        listed_terminal_auth_middleware("aixle-project-8")
+      ])
+      traefik_mock.expects(:patch_entity).with(
+        "middlewares", "terminal-auth", has_entry(spec: has_entry(forwardAuth: has_entry(trustForwardHeader: false))),
+        "merge-patch", "aixle-project-7"
+      ).once
+      runtime = KubernetesRuntime.new(traefik_client: traefik_mock)
+
+      assert_equal({ checked: 2, repaired: 1, failed: 0 }, runtime.reconcile_terminal_auth_middlewares)
+    end
+
+    test "reconcile_terminal_auth_middlewares replaces a middleware the role may not patch" do
+      traefik_mock = mock("traefik_client")
+      traefik_mock.expects(:get_entities).returns([ listed_terminal_auth_middleware("aixle-project-7", trust_forward_header: true) ])
+      traefik_mock.expects(:patch_entity).raises(Kubeclient::HttpError.new(403, "forbidden", nil))
+      traefik_mock.expects(:delete_entity).with("middlewares", "terminal-auth", "aixle-project-7")
+      traefik_mock.expects(:create_entity).with("Middleware", "middlewares", responds_with(:metadata, responds_with(:namespace, "aixle-project-7")))
+      runtime = KubernetesRuntime.new(traefik_client: traefik_mock)
+
+      assert_equal({ checked: 1, repaired: 1, failed: 0 }, runtime.reconcile_terminal_auth_middlewares)
+    end
+
+    test "reconcile_terminal_auth_middlewares counts a failed repair and goes on to the next namespace" do
+      traefik_mock = mock("traefik_client")
+      traefik_mock.expects(:get_entities).returns([
+        listed_terminal_auth_middleware("aixle-project-7", trust_forward_header: true),
+        listed_terminal_auth_middleware("aixle-project-8", trust_forward_header: true)
+      ])
+      traefik_mock.expects(:patch_entity).with(anything, anything, anything, anything, "aixle-project-7")
+                  .raises(Kubeclient::HttpError.new(422, "invalid", nil))
+      traefik_mock.expects(:patch_entity).with(anything, anything, anything, anything, "aixle-project-8")
+      runtime = KubernetesRuntime.new(traefik_client: traefik_mock)
+
+      assert_equal({ checked: 2, repaired: 1, failed: 1 }, runtime.reconcile_terminal_auth_middlewares)
     end
 
     # == Garbage-collection primitives ==

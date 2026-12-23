@@ -824,9 +824,12 @@ module Agents
       expires_ms.to_i <= ((Time.current + horizon).to_f * 1000)
     end
 
+    # Tokens that do not name their account cannot tell a rotation from another account's
+    # login, so a container's copy of them is never taken: the stored one is kept current
+    # by the platform's own refreshes (Agents::RefreshBroker, the renewal sweep).
     def same_credential_identity?(current, rotated)
       held = credential_identity(current)
-      held.nil? || credential_identity(rotated) == held
+      held.present? && credential_identity(rotated) == held
     end
 
     def merge_refreshed_credentials(current, incoming)

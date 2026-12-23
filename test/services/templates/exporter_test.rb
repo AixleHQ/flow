@@ -250,13 +250,33 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     assert_empty Templates::Validator.new(variable).errors
   end
 
-  test "a resource of another project is refused by name" do
-    other = create(:asset, scope: create(:project, company: @company, owner: @user), name: "Elsewhere")
+  test "a resource of another project is refused, and nothing about it is told" do
+    elsewhere = create(:project, company: @company, owner: @user)
+    asset = create(:asset, scope: elsewhere, name: "Elsewhere file")
+    tool = create(:tool, scope: elsewhere, name: "elsewhere_tool")
+    server = create(:mcp_server, scope: elsewhere, name: "elsewhere-server")
 
     error = assert_raises(Templates::Exporter::ExportError) do
-      export(workflow_ids: [], include_board: false, asset_ids: [ other.id ])
+      export(workflow_ids: [], include_board: false, asset_ids: [ asset.id ], tool_ids: [ tool.id ], mcp_server_ids: [ server.id ])
     end
-    assert_match(/belongs to another project/, error.errors.join)
+
+    messages = error.errors.join("\n")
+    assert_match(/file #{asset.id} is not in this project/, messages)
+    assert_match(/tool #{tool.id} is not in this project/, messages)
+    assert_match(/MCP server #{server.id} is not in this project/, messages)
+    assert_no_match(/elsewhere/i, messages)
+  end
+
+  test "a workflow that names another project's file does not take the file with it" do
+    elsewhere = create(:project, company: @company, owner: @user)
+    asset = create(:asset, scope: elsewhere, name: "Elsewhere file")
+    # A step is not saved with such a reference today; this is a row from before that rule.
+    @source.workflows.sole.steps.order(:position).first.update_column(:instructions, "Read {{asset:#{asset.id}}} first.")
+
+    error = assert_raises(Templates::Exporter::ExportError) { export }
+
+    assert_match(/asset #{asset.id} is not in this project/, error.errors.join)
+    assert_no_match(/elsewhere/i, error.errors.join)
   end
 
   test "exporting some workflows without the board leaves column triggers out" do

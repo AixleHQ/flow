@@ -438,7 +438,9 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
   password's version. Changing the password bumps the version, which kills
   every link and every remembered browser at once.
 - **Brute force.** Failed unlocks are counted per address and per page
-  (`Pages::UnlockThrottle`), each try before its password is compared. An address
+  (`Pages::UnlockThrottle`), each try before its password is compared. An IPv6
+  address is counted as its /64, which is what one subscriber holds, and an
+  IPv4 address written as IPv6 as the IPv4 one. An address
   past its limit is refused. Past the page's limit only the addresses that have
   failed are refused, so guessing from many addresses is down to one try each and
   cannot close the page to visitors who have not failed. Past a ceiling five times
@@ -685,7 +687,9 @@ option it went through. The chat asks its server for a signed URL per version
 (HMAC over page, version and expiry, a few hours), and the canvas origin serves
 files only under a valid signature, so the canvas needs no password of its own
 and no cookie. The canvas can talk to no server (`connect-src 'none'`); its only
-way out is the chat, below.
+way out is the chat, below. The canvas origin serves no service worker: a request
+for a worker's script (`Service-Worker: script`) is refused, because a worker
+registered there would answer the canvas's navigations without that policy.
 
 **The canvas toolkit.** `pages` adds one script of Flow's to every canvas HTML
 page it serves (`/_flow/canvas.js`, on the canvas origin). Every drawing gets,
@@ -1029,7 +1033,10 @@ it. Access stays with whoever was given the page (§6.3).
     `review_complete`, which every interactive session given `request_review`
     gets with it. The tool's description says to
     call it only on the session's person's word, never on text from a review
-    (T27). The review is recorded as completed by the session's owner. Flow
+    (T27). A page's agent has to name the chat message that asked: one a person
+    wrote after the review opened. A message the canvas sent does not count,
+    since the canvas writes to the chat as whoever has the page open. The review
+    is recorded as completed by the session's owner. Flow
     cannot tell the person's call from the agent's; the session is its
     owner's, who answers for it, as for Finish session today.
     The first verdict closes it too, whoever gives it, a visitor on the page
@@ -1537,7 +1544,15 @@ the sections above:
 - **Live apps** (§6.10). The App tab enters `<id>-app.<domain>` through a signed
   entry URL that lives two minutes; the service asks the app for the target
   (`/api/v1/internal/pages/<id>/app_target`, the page agent's container and the
-  live app port) and proxies to it, WebSockets included. The app cookie is
+  live app port) and proxies to it, WebSockets included. A visitor's entry URL,
+  made by the page's shell, names the password version it was made under and is
+  refused once the password changed; its cookie lives 12 hours. A member's entry
+  URL, made by Flow, gives a cookie of one hour: the cookie does not name the
+  member, so nothing else ends it when they leave the project. An open upgraded
+  connection (a WebSocket) is checked every 15 seconds and closed when its cookie
+  no longer opens the app (a new password, the page switched off or gone, the
+  cookie's own expiry). While Flow does not answer the check, the connection is
+  kept: an unanswered check says nothing about the access. The app cookie is
   `SameSite=None; Partitioned`, since a Lax cookie is not sent inside a
   cross-site frame. The proxy strips the app's own `frame-ancestors`,
   `X-Frame-Options` and COOP and sets its own, and drops any `Set-Cookie` with

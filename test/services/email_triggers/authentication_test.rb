@@ -34,6 +34,25 @@ class EmailTriggers::AuthenticationTest < ActiveSupport::TestCase
     assert_not authenticated?(header)
   end
 
+  # The MTA copies the envelope sender into its header, and a sender's local part may
+  # be a quoted string holding anything.
+  test "a result spelled inside a quoted sender or a comment is text, not a result" do
+    quoted = 'amazonses.com; spf=pass smtp.mailfrom="x; dkim=pass header.d=example.com; y"@attacker.test; dkim=none; dmarc=none'
+    escaped = 'amazonses.com; spf=pass smtp.mailfrom="x\"; dkim=pass header.d=example.com; \"y"@attacker.test; dmarc=none'
+    comment = "amazonses.com; spf=pass (sender is (really; dkim=pass header.d=example.com) fine) smtp.mailfrom=x@attacker.test; dmarc=none"
+
+    assert_not authenticated?(quoted)
+    assert_not authenticated?(escaped)
+    assert_not authenticated?(comment)
+  end
+
+  test "a DMARC fail is not outweighed by a passing signature" do
+    header = "amazonses.com; dkim=pass header.d=example.com; dmarc=fail"
+
+    assert_not authenticated?(header)
+    assert_not authenticated?("amazonses.com; dkim=pass header.d=example.com", verdicts: { dmarc: "FAIL" })
+  end
+
   # The MTA puts its header on top; one further down came with the mail.
   test "only the topmost header of the trusted MTA counts" do
     real = "amazonses.com; dkim=none; dmarc=none"

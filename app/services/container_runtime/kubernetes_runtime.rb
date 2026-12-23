@@ -80,6 +80,11 @@ module ContainerRuntime
 
     # -- Lifecycle ------------------------------------------------------------
 
+    def initialize(traefik_client: nil)
+      super()
+      @traefik_client = traefik_client if traefik_client
+    end
+
     def pull_image(image)
       raise ArgumentError, "image is required" if image.blank?
 
@@ -422,6 +427,29 @@ module ContainerRuntime
     rescue StandardError => e
       Rails.logger.warn("[KubernetesRuntime] Failed to delete #{resource}: #{e.message}")
       false
+    end
+
+    # A session start repairs only its own namespace's middleware, so without this
+    # a namespace whose sessions keep running would keep a stale one.
+    def reconcile_terminal_auth_middlewares
+      middlewares = read_with_retry do
+        traefik_client.get_entities(
+          "Middleware", "middlewares",
+          field_selector: "metadata.name=#{traefik_auth_middleware}",
+          label_selector: "aixle.com/runtime-origin=#{runtime_namespace}"
+        )
+      end
+      stale = middlewares.reject { |middleware| current_terminal_auth_middleware?(middleware) }
+
+      failed = stale.count do |middleware|
+        repair_terminal_auth_middleware(middleware.metadata.namespace)
+        false
+      rescue StandardError => e
+        Rails.logger.warn("[KubernetesRuntime] Failed to repair #{traefik_auth_middleware} in #{middleware.metadata.namespace}: #{e.message}")
+        true
+      end
+
+      { checked: middlewares.size, repaired: stale.size - failed, failed: failed }
     end
 
     private
@@ -1140,7 +1168,10 @@ module ContainerRuntime
         spec: {
           forwardAuth: {
             address: "#{internal_service_url('web', 4000)}/api/v1/internal/ws_auth",
-            trustForwardHeader: true,
+            # ws_auth reads the path from X-Forwarded-Uri. Trusted, that header
+            # is whatever the browser sent, and the gate would authorize one
+            # surface while Traefik routes to another.
+            trustForwardHeader: false,
             authResponseHeadersRegex: TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
             addAuthCookiesToResponse: TERMINAL_AUTH_RESPONSE_COOKIES
           }
@@ -1608,7 +1639,8 @@ module ContainerRuntime
     end
 
     # Creates the namespace's terminal-auth middleware, and repairs one created
-    # by an older build: those forwarded the browser's Cookie header to the pod.
+    # by an older build: those forwarded the browser's Cookie header to the pod,
+    # or trusted the X-Forwarded-* headers the browser sent.
     def ensure_terminal_auth_middleware(namespace = traefik_namespace)
       existing = begin
         read_with_retry { traefik_client.get_entity("middlewares", traefik_auth_middleware, namespace) }
@@ -1629,11 +1661,16 @@ module ContainerRuntime
         end
       end
 
-      forward_auth = existing.spec&.forwardAuth
-      return existing if forward_auth&.authResponseHeadersRegex == TERMINAL_AUTH_RESPONSE_HEADERS_REGEX &&
-                         Array(forward_auth&.addAuthCookiesToResponse) == TERMINAL_AUTH_RESPONSE_COOKIES
+      return existing if current_terminal_auth_middleware?(existing)
 
       repair_terminal_auth_middleware(namespace)
+    end
+
+    def current_terminal_auth_middleware?(middleware)
+      forward_auth = middleware.spec&.forwardAuth
+      forward_auth&.authResponseHeadersRegex == TERMINAL_AUTH_RESPONSE_HEADERS_REGEX &&
+        Array(forward_auth&.addAuthCookiesToResponse) == TERMINAL_AUTH_RESPONSE_COOKIES &&
+        forward_auth&.trustForwardHeader != true
     end
 
     # The deployed runtime role may create and delete middlewares but not patch
@@ -1643,7 +1680,8 @@ module ContainerRuntime
     def repair_terminal_auth_middleware(namespace)
       traefik_client.patch_entity(
         "middlewares", traefik_auth_middleware,
-        { spec: { forwardAuth: { authResponseHeadersRegex: TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
+        { spec: { forwardAuth: { trustForwardHeader: false,
+                                  authResponseHeadersRegex: TERMINAL_AUTH_RESPONSE_HEADERS_REGEX,
                                   addAuthCookiesToResponse: TERMINAL_AUTH_RESPONSE_COOKIES } } },
         "merge-patch", namespace
       )
@@ -1652,7 +1690,9 @@ module ContainerRuntime
 
       Rails.logger.warn("[KubernetesRuntime] Replacing #{traefik_auth_middleware} in #{namespace}: patch refused (#{e.error_code})")
       traefik_client.delete_entity("middlewares", traefik_auth_middleware, namespace)
-      traefik_client.create_entity("Middleware", "middlewares", build_terminal_auth_middleware(namespace))
+      retry_transient(CREATE_ATTEMPTS) do
+        traefik_client.create_entity("Middleware", "middlewares", build_terminal_auth_middleware(namespace))
+      end
     end
 
     def ensure_runtime_network_policies(namespace)

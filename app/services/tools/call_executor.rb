@@ -7,10 +7,11 @@ module Tools
   # "Error (exit N):" text shape) survives the transport swap.
   module CallExecutor
     CONTAINER_CALL_TIMEOUT = 300
+    REPOSITORY_BINDING_ARGUMENTS = %w[repository_id BRANCH].freeze
 
     class << self
       def execute(tool, arguments, session, mcp_server: nil)
-        params = resolve_repository_params(arguments || {}, session, tool)
+        params = resolve_repository_params(declared_arguments(tool, arguments || {}), session, tool)
 
         if tool.execution_mode.app?
           tool.execute(
@@ -60,6 +61,18 @@ module Tools
       end
 
       private
+
+      # A container tool gets each argument as an environment variable of its
+      # process. A name its schema does not declare (BASH_ENV, NODE_OPTIONS,
+      # HTTPS_PROXY) would let the caller choose how the tool's interpreter
+      # starts, next to the secrets the tool holds. The repository binding's
+      # inputs pass undeclared, as they always did: Flow resolves them itself.
+      def declared_arguments(tool, arguments)
+        return arguments if tool.execution_mode.app?
+
+        declared = tool.input_schema.to_h.deep_stringify_keys.fetch("properties", {}).to_h.keys
+        arguments.to_h.deep_stringify_keys.slice(*declared, *REPOSITORY_BINDING_ARGUMENTS)
+      end
 
       # The legacy GitHub repository expansion: `repository_id` is swapped for
       # REPO (full_name), GITHUB_TOKEN and BRANCH before the tool runs.

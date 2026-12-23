@@ -139,6 +139,7 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
 
     save(sandbox, max: "1")
     assert_equal 1, limit_for(sandbox).max_sessions
+    assert_equal "Saved how Private project · Kim Lee gets workers", flash[:notice]
 
     sign_in_as(@employee)
     get company_workers_path

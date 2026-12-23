@@ -152,6 +152,19 @@ module Users
       end
     end
 
+    test "a project open to the company's owners passes to an owner, the others to the senior admin" do
+      @heir_membership.update!(accepted_at: 3.days.ago)
+      owner = create(:user, :owner, company: @company)
+      owner.company_memberships.sole.update!(accepted_at: 1.hour.ago)
+      hidden = create(:project, company: @company, owner: @user, visibility: "company_owners")
+      open_project = create(:project, company: @company, owner: @user)
+
+      PermanentDeletionService.call(user: @user, actor: @actor)
+
+      assert_equal owner.id, hidden.reload.owner_id
+      assert_equal @heir.id, open_project.reload.owner_id
+    end
+
     test "transfers owned projects to the company heir admin" do
       project = create(:project, company: @company, owner: @user)
 
