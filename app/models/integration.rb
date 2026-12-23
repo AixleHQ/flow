@@ -526,7 +526,7 @@ class Integration < ApplicationRecord
   end
 
   def collect_ci_webhook_repositories
-    @ci_webhook_repositories = repositories.select { |repository| repository.webhook_secret.present? }
+    @ci_webhook_repositories = repositories.select(&:webhook_secret?)
   end
 
   def unregister_ci_webhooks
