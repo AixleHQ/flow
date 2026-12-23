@@ -21,6 +21,13 @@ governance, community health — carry none.
 
 - **Tasks**: when an agent moves a task into a column and its automatic workflow does not start, `board_move_task` now says why, as `board_create_task` does.
 
+### Fixed
+
+- **Admin**: the dashboard's billable hours and expected revenue no longer include hours from before a company added a card. They count only what Stripe took for that company.
+- **Admin**: the dashboard's billable hours now include the last usage of a subscription that ended, by card or through AWS Marketplace.
+- **Admin**: the part of an hour before a company starts paying shows as trial on the dashboard, not as not billed.
+- **Admin**: a company taken off **Managed by Aixle** in the middle of an hour is not billed for the part of that hour it was managed.
+
 ### Removed
 
 - For operators: the plaintext columns that held GitLab webhook secrets, connector header and env values, and session keys are dropped, and `bin/rails maintenance:purge_plaintext_mcp_secrets` with them: the migration encrypts whatever plaintext is left first. A rolling upgrade has to finish rolling out the previous release first: its older pods still read those columns. Once this release has migrated the database, it cannot be rolled back to an earlier one.

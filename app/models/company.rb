@@ -197,7 +197,7 @@ class Company < ApplicationRecord
   before_validation :record_stripe_as_the_payer, if: :acquiring_a_stripe_customer?
   # Here rather than in the three paths that switch the payer, so a fourth
   # cannot forget it. Billing::CapacityWindow reads it.
-  before_save :stamp_the_payer_change, if: -> { persisted? && will_save_change_to_billing_provider? }
+  before_save :stamp_the_payer_change, if: :payer_taking_over?
   # Here rather than in the webhooks, so every path that starts a subscription
   # stamps it: a company that ever paid is kept, never deleted (#deletion_refusal).
   before_save :stamp_first_payment, if: :first_payment?
@@ -454,10 +454,14 @@ class Company < ApplicationRecord
     self.billing_provider = BILLING_PROVIDER_STRIPE
   end
 
+  # Not on create: nothing before a company exists is billed anyway
+  # (Billing::CapacityWindow#opening_limits). A company we stop carrying counts:
+  # until then we paid for it, and the meter reads managed_by_aixle only after
+  # the hour has closed.
+  def payer_taking_over? = persisted? && (will_save_change_to_billing_provider? || leaving_management?)
+
   # When the payer that bills this company now took over, which is what splits
-  # the hour a switch happened in between the old payer and the new. Not on
-  # create: nothing before a company exists is billed anyway
-  # (Billing::CapacityWindow#opening_limits).
+  # the hour a switch happened in between the old payer and the new.
   def stamp_the_payer_change
     self.billing_provider_since = Time.current
   end

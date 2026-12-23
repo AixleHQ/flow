@@ -97,8 +97,8 @@ module Billing
     def owed?(state) = !Deployment.saas? || state == "active"
 
     # A company that changed payer inside this hour owes the new one only from
-    # the switch. The time before is free trial time, or already on the old
-    # payer's final invoice (Billing::FinalUsage).
+    # the switch. The time before is free trial time, time Aixle carried it, or
+    # already on the old payer's final invoice (Billing::FinalUsage).
     def owed_elapsed(company_id, from, to)
       since = payer_since[company_id]
       return (to - from).round if since.nil?

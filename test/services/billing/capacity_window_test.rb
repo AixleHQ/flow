@@ -189,6 +189,24 @@ class Billing::CapacityWindowTest < ActiveSupport::TestCase
                  "what it was offered does not change; only who owes for it does"
   end
 
+  test "a company we stopped carrying mid-hour, or since, owes nothing for the time we carried it" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    [ @acme, @globex ].each do |company|
+      company.update!(stripe_customer_id: "cus_#{company.id}", stripe_subscription_id: "sub_#{company.id}",
+                      session_concurrency_limit: 1, managed_by_aixle: true)
+      company.update_column(:billing_provider_since, @hour - 1.day)
+      change(company, 1, @hour - 2.hours)
+      state(company, "active", @hour - 2.hours)
+    end
+
+    travel_to(@hour + 45.minutes) { @acme.update!(managed_by_aixle: false) }
+    travel_to(@hour + 61.minutes) { @globex.update!(managed_by_aixle: false) }
+
+    assert_equal 15.minutes.to_i, window.per_company[@acme.id]
+    assert_nil window.per_company[@globex.id]
+    assert_equal 60.minutes.to_i, window.offered_per_company[@globex.id]
+  end
+
   # Every company that has only ever had one payer, and every company that
   # existed before this was recorded at all.
   test "a company that never changed payer is measured as before" do
