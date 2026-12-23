@@ -345,10 +345,9 @@ The column's workflow, here as on any move, starts only for a column bound in
 
 **Where you see the route.** The card's gate tooltip and the task's sidebar show
 it, as "Pass → Code Review · Fail → this column again" for a CI gate and
-"Approved → Design · Changes → this column again" for a review gate. A review's
-screen says what each verdict will do ("Looks good moves task #42 to Design, Needs
-changes runs its column again"), and the **Reviews** screen says that a verdict
-moves a task on or runs its workflow again. The board activity records a move made
+"Approved → Design · Changes → this column again" for a review gate. When you
+finish a review, the page says what the verdict you picked will do ("Closes the
+review and moves task #42 to Design."). The board activity records a move made
 by a gate as the system's.
 
 A step's instructions say which columns to name, for example: "Open a review of
@@ -529,6 +528,12 @@ A **relay** — a Temporal cron (`outbox_relay_workflow`, every minute, SKIP-ove
 dispatches it. So delivery is **at-least-once**, and the dispatch ledger keeps it
 to a single launch. The happy path is still the inline dispatch; the relay only
 recovers from a crash, so a restart never drops a trigger.
+
+An event whose dispatch keeps failing is retried after 1, 2, 4 … minutes, at most
+an hour apart, and marked `failed` after 30 attempts, about a day after the first
+failure. New events go before the ones being retried. The bot's own replies in
+chat (help, connect, commands) are sent **at most once**: if the process dies just
+before sending one, it is not sent again.
 
 > **note** A workflow can, in rare crash windows, be *started* twice (the relay re-launches what a dying process may have already begun). The dispatch ledger collapses this to one run in the common case; design long-running side effects to tolerate at-least-once.
 

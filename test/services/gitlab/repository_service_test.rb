@@ -131,10 +131,34 @@ module Gitlab
       assert_requested endless, times: Gitlab::RepositoryService::MAX_BRANCHES / 100
     end
 
-    test "list_available returns no repositories when GitLab times out" do
+    test "list_available tells the picker when GitLab times out, instead of listing nothing" do
       stub_request(:get, "#{GITLAB_API}/projects").with(query: hash_including({})).to_raise(Net::OpenTimeout)
 
-      assert_empty Gitlab::RepositoryService.new(@integration).list_available
+      error = assert_raises(::RepositoryService::ListingFailed) { Gitlab::RepositoryService.new(@integration).list_available }
+
+      assert_equal "GitLab did not answer, so no repositories could be listed. Try again in a minute.", error.message
+    end
+
+    test "list_available does not wait out a GitLab 429 inside a web request" do
+      Current.retry_wait_left = 5.0
+      throttled = stub_request(:get, "#{GITLAB_API}/projects").with(query: hash_including({}))
+                                                              .to_return(status: 429, headers: { "Retry-After" => "60" })
+
+      error = assert_raises(::RepositoryService::ListingFailed) { Gitlab::RepositoryService.new(@integration).list_available }
+
+      assert_equal "GitLab is rate limiting this connection, so no repositories could be listed. Try again in a minute.",
+                   error.message
+      assert_requested throttled, times: 1
+    end
+
+    test "a job still retries a GitLab 429 after the delay GitLab names" do
+      projects = stub_request(:get, "#{GITLAB_API}/projects").with(query: hash_including({}))
+                                                             .to_return({ status: 429, headers: { "Retry-After" => "0" } },
+                                                                        { status: 200, headers: { "Content-Type" => "application/json" },
+                                                                          body: [ gl_project(path: "group/app", branch: "main", visibility: "private", description: nil) ].to_json })
+
+      assert_equal %w[group/app], Gitlab::RepositoryService.new(@integration).list_available.pluck(:full_name)
+      assert_requested projects, times: 2
     end
 
     test "find_repo returns nil when GitLab times out" do
@@ -143,10 +167,11 @@ module Gitlab
       assert_nil Gitlab::RepositoryService.new(@integration).find_repo("group/app")
     end
 
-    test "list_branches returns no branches when GitLab times out" do
+    test "list_branches says GitLab did not answer instead of listing no branches" do
       stub_request(:get, BRANCHES).with(query: hash_including({})).to_raise(Net::OpenTimeout)
 
-      assert_empty Gitlab::RepositoryService.new(@integration).list_branches("group/app")
+      error = assert_raises(::RepositoryService::ListingFailed) { Gitlab::RepositoryService.new(@integration).list_branches("group/app") }
+      assert_equal "GitLab did not answer, so no branches could be listed. Try again in a minute.", error.message
     end
 
     test "remove does not raise when GitLab times out" do
@@ -316,6 +341,17 @@ module Gitlab
 
       assert_not_requested hooks
       assert_not_requested :delete, %r{/hooks/\d+\z}
+    end
+
+    test "remove deletes the hook of a row whose secret cannot be decrypted" do
+      repository = create(:repository, full_name: "group/app", integration: @integration, scope: @project,
+                                       webhook_secret: "old-secret", gitlab_hook_id: 42)
+      repository.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+      delete_42 = stub_request(:delete, hook_url(42)).to_return(status: 204)
+
+      Gitlab::RepositoryService.new(@integration).remove(repository.reload)
+
+      assert_requested delete_42
     end
 
     test "remove makes no GitLab call when webhook_secret is blank" do

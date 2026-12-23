@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
+import dayjs from 'dayjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -12,7 +13,7 @@ import {
 import { buildProject } from 'test/factories/project';
 import { answerFetch } from 'test/fetchStub';
 import { inertiaState } from 'test/inertiaMock';
-import { fireEvent, renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
+import { act, fireEvent, renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
 import PageScreen from './PageScreen';
 
@@ -32,16 +33,17 @@ const renderScreen = (props: Record<string, unknown> = {}) =>
       canvasUrl,
       canvasOrigin,
       documents: [],
-      openReview: null,
+      reviews: [],
+      reviewWork: null,
       reach: null,
       steps: [{ id: 501, name: 'Draw the page', workflowName: 'Design', workflowId: 41 }],
+      expiryDays: 30,
       cableStream: 'signed-stream',
       ...props,
     },
   });
 
-const canvasWindow = () =>
-  (screen.getByTitle('Pricing page draft — canvas') as HTMLIFrameElement).contentWindow as Window;
+const canvasWindow = () => (screen.getByTitle(/ — (canvas|document)$/) as HTMLIFrameElement).contentWindow as Window;
 
 const fromCanvas = (data: unknown) =>
   fireEvent(window, new MessageEvent('message', { data, origin: canvasOrigin, source: canvasWindow() }));
@@ -84,7 +86,7 @@ describe('Projects/Pages/PageScreen', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['shorter table', 'one column']);
-    expect(within(agent).getByRole('button', { name: 'Drew version 2' })).toBeInTheDocument();
+    expect(within(agent).getByRole('button', { name: 'Show version 2' })).toBeInTheDocument();
     expect(within(agent).queryByText('unverified')).not.toBeInTheDocument();
   });
 
@@ -111,7 +113,7 @@ describe('Projects/Pages/PageScreen', () => {
     });
 
     expect(screen.getByText('Nothing to show yet')).toBeInTheDocument();
-    expect(screen.getByText('No messages yet')).toBeInTheDocument();
+    expect(screen.getByText(/Questions and answers appear here/)).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Version' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
@@ -181,12 +183,15 @@ describe('Projects/Pages/PageScreen', () => {
     const postMessage = vi.spyOn(canvasWindow(), 'postMessage').mockImplementation(() => {});
 
     await userEvent.click(screen.getByRole('button', { name: 'Comment' }));
-    expect(postMessage).toHaveBeenCalledWith({ type: 'flow:comment-mode', on: true }, canvasOrigin);
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'flow:comment-mode', on: true, review: false, ask: true },
+      canvasOrigin,
+    );
 
     fromCanvas(comment);
     fromCanvas({ ...comment, label: 'remove', text: '', anchor: { flow_id: 'faq' } });
-    const pending = screen.getByRole('list', { name: 'Comments not sent yet' });
-    expect(within(pending).getByDisplayValue('Make the price bigger')).toBeInTheDocument();
+    const pending = screen.getByRole('region', { name: 'Comments not sent yet' });
+    expect(within(pending).getByText('Make the price bigger')).toBeInTheDocument();
     expect(router.post).not.toHaveBeenCalled();
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'Tighter, please');
@@ -210,6 +215,45 @@ describe('Projects/Pages/PageScreen', () => {
     );
   });
 
+  it('sends one comment alone and keeps the others and the message', async () => {
+    renderScreen();
+    fromCanvas(comment);
+    fromCanvas({ ...comment, label: 'remove', text: 'Nobody reads it', anchor: { flow_id: 'faq' } });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'Tighter, please');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send comment 2 now' }));
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31/messages',
+      {
+        text: '',
+        notes: [{ label: 'remove', text: 'Nobody reads it', anchor: { flow_id: 'faq' } }],
+        canvas_version: 2,
+      },
+      expect.anything(),
+    );
+    const options = vi.mocked(router.post).mock.calls[0][2];
+    act(() => {
+      void options?.onSuccess?.({ props: {} } as never);
+      options?.onFinish?.({} as never);
+    });
+
+    expect(screen.queryByText('Nobody reads it')).not.toBeInTheDocument();
+    expect(screen.getByText('Make the price bigger')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Tighter, please');
+  });
+
+  it.each([
+    ['none', 0, 'Your first message starts the agent.'],
+    ['suspended', 0, 'Agent asleep. Your message wakes it.'],
+    ['ready', 1, 'The agent is about to read your message…'],
+    ['working', 2, 'The agent is working… 2 messages waiting.'],
+  ] as const)('says by the composer what an agent that is %s does (%i waiting)', (chatStatus, waiting, line) => {
+    renderScreen({ page: buildPage({ chatStatus, waiting }) });
+
+    expect(screen.getByText(line)).toBeInTheDocument();
+  });
+
   it('keeps unsent comments through a reload', () => {
     const { unmount } = renderScreen();
     fromCanvas(comment);
@@ -217,7 +261,7 @@ describe('Projects/Pages/PageScreen', () => {
 
     renderScreen();
 
-    expect(screen.getByDisplayValue('Make the price bigger')).toBeInTheDocument();
+    expect(screen.getByText('Make the price bigger')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Send (1 comment)' })).toBeEnabled();
   });
 
@@ -236,7 +280,7 @@ describe('Projects/Pages/PageScreen', () => {
   it('gives the canvas the whole width while chat is off and nothing was said', () => {
     renderScreen({ page: buildPage({ chatEnabled: false, chatStatus: 'none' }) });
 
-    expect(screen.queryByRole('complementary', { name: 'Chat' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: 'Discussion' })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Canvas' })).toBeInTheDocument();
   });
 
@@ -420,6 +464,52 @@ describe('Projects/Pages/PageScreen', () => {
     );
   });
 
+  it('sets the day the page expires, to the end of that day', async () => {
+    renderScreen({ page: buildPage({ expiresAt: dayjs().add(2, 'day').toISOString() }) });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await userEvent.click(await screen.findByLabelText('Expires on'));
+    await userEvent.click(await screen.findByRole('button', { name: 'In 90 days' }));
+
+    expect(router.patch).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31',
+      { expires_at: dayjs().add(90, 'day').endOf('day').toISOString() },
+      expect.anything(),
+    );
+  });
+
+  it('makes the page never expire, and gives a page without expiry the default one back', async () => {
+    const { unmount } = renderScreen();
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await userEvent.click(await screen.findByRole('switch', { name: 'Never expires' }));
+    expect(router.patch).toHaveBeenLastCalledWith(
+      '/company/projects/7/pages/31',
+      { expires_at: 'never' },
+      expect.anything(),
+    );
+    unmount();
+
+    renderScreen({ page: buildPage({ expiresAt: null }) });
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const never = await screen.findByRole('switch', { name: 'Never expires' });
+    expect(never).toBeChecked();
+    expect(screen.queryByLabelText('Expires on')).not.toBeInTheDocument();
+    await userEvent.click(never);
+    expect(router.patch).toHaveBeenLastCalledWith(
+      '/company/projects/7/pages/31',
+      { expires_at: dayjs().add(30, 'day').endOf('day').toISOString() },
+      expect.anything(),
+    );
+  });
+
+  it('says that an expired page is served again with a later day', async () => {
+    renderScreen({ page: buildPage({ expiresAt: '2026-01-05T12:00:00Z', live: false }) });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+
+    expect(await screen.findByText(/Pick a later day and it is served again/)).toBeInTheDocument();
+  });
+
   it('lists what visitors can reach in the settings', async () => {
     renderScreen({
       reach: {
@@ -465,31 +555,423 @@ describe('Projects/Pages/PageScreen', () => {
     expect(await within(section).findByDisplayValue('p4ssw0rd-long-enough')).toBeInTheDocument();
   });
 
-  it('shows the open review’s feedback grouped by label', async () => {
-    renderScreen({
-      openReview: {
-        ...buildPageReview({ submissionsCount: 1 }),
-        submissions: [
-          buildPageReviewSubmission({
-            reviewerName: 'Visitor Bob',
-            verified: false,
-            verdict: 'needs_changes',
-            notes: [
-              { label: 'change', text: 'Bigger price', anchor: { quote: '$49' } },
-              { label: 'like', text: '', anchor: { flowId: 'hero' } },
-            ],
-          }),
+  it('asks before it stops opening the page with a password, and says what is lost', async () => {
+    renderScreen();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const section = await screen.findByRole('region', { name: 'Password' });
+    await userEvent.click(within(section).getByRole('switch', { name: 'Open with a password' }));
+    expect(router.patch).not.toHaveBeenCalled();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Stop opening with a password' });
+    expect(within(dialog).getByText(/lose access for good/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+
+    expect(router.patch).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31',
+      { password_access: false },
+      expect.anything(),
+    );
+  });
+
+  it('offers no password on a page that opens in Flow only, and copies its address in Flow', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    renderScreen({ page: buildPage({ passwordAccess: false }) });
+
+    expect(screen.queryByRole('button', { name: 'Copy link with password' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(await screen.findByText('Link copied')).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/pages/abc123def456`);
+
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    const section = await screen.findByRole('region', { name: 'Password' });
+    expect(within(section).queryByRole('button')).not.toBeInTheDocument();
+    await user.click(within(section).getByRole('switch', { name: 'Open with a password' }));
+    expect(router.patch).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31',
+      { password_access: true },
+      expect.anything(),
+    );
+  });
+
+  it('opens a link to Flow at once and a link to another site after the person confirms it', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderScreen();
+
+    fromCanvas({ type: 'flow:canvas', kind: 'open', url: `${window.location.origin}/legal` });
+    expect(open).toHaveBeenCalledWith(`${window.location.origin}/legal`, '_blank', 'noopener,noreferrer');
+    open.mockClear();
+
+    fromCanvas({ type: 'flow:canvas', kind: 'open', url: 'https://example.com/first' });
+    fromCanvas({ type: 'flow:canvas', kind: 'open', url: 'https://example.com/second' });
+    const dialog = await screen.findByRole('dialog', { name: 'Open this link?' });
+    expect(dialog).toHaveTextContent('https://example.com/first');
+    expect(open).not.toHaveBeenCalled();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Open in a new tab' }));
+    expect(open).toHaveBeenCalledExactlyOnceWith('https://example.com/first', '_blank', 'noopener,noreferrer');
+    open.mockRestore();
+  });
+
+  describe('with a review', () => {
+    const question = { ...comment, label: 'question', text: 'Why $49?' };
+    const openReview = (overrides: Parameters<typeof buildPageReview>[0] = {}, submissions: unknown[] = []) => ({
+      ...buildPageReview(overrides),
+      submissions,
+    });
+    const answerPost = (flash: Record<string, string> = {}) =>
+      vi.mocked(router.post).mockImplementationOnce((_url, _data, options) => {
+        options?.onSuccess?.({ props: { flash } } as never);
+        options?.onFinish?.({} as never);
+      });
+    const update = (rerender: (ui: React.ReactElement) => void, props: Record<string, unknown>) => {
+      inertiaState.pageProps = { ...inertiaState.pageProps, ...props };
+      rerender(<PageScreen />);
+    };
+
+    it('says what the agent asks and which task waits, and starts in comment mode with the places marked', () => {
+      renderScreen({
+        reviews: [
+          openReview({ note: 'Check the **price**' }, [
+            buildPageReviewSubmission({
+              notes: [{ label: 'like', text: 'secret words', anchor: { flowId: 'hero' } }],
+            }),
+          ]),
         ],
-      },
+      });
+      const postMessage = vi.spyOn(canvasWindow(), 'postMessage').mockImplementation(() => {});
+      fireEvent.load(screen.getByTitle('Pricing page draft — canvas'));
+
+      const banner = screen.getByRole('region', { name: 'Review' });
+      expect(within(banner).getByText('The agent asks for a review')).toBeInTheDocument();
+      expect(within(banner).getByText('price', { selector: 'strong' })).toBeInTheDocument();
+      expect(within(banner).getByRole('link', { name: 'task #12' })).toBeInTheDocument();
+      expect(postMessage).toHaveBeenCalledWith(
+        { type: 'flow:comment-mode', on: true, review: true, ask: true },
+        canvasOrigin,
+      );
+      expect(postMessage).toHaveBeenCalledWith(
+        { type: 'flow:marks', marks: [{ anchor: { flow_id: 'hero' }, label: 'like', text: 'Keep' }] },
+        canvasOrigin,
+      );
     });
 
-    await userEvent.click(screen.getByRole('tab', { name: 'Review (1)' }));
-    const feedback = screen.getByRole('listitem', { name: 'Feedback from Visitor Bob' });
+    it('sends a question to the agent at once and keeps the other notes for the review', async () => {
+      renderScreen({ reviews: [openReview({ onFail: 'In Progress' })] });
 
-    expect(within(feedback).getByText('unverified')).toBeInTheDocument();
-    expect(within(feedback).getByText('Needs changes')).toBeInTheDocument();
-    expect(within(feedback).getByText('Change (1)')).toBeInTheDocument();
-    expect(within(feedback).getByText('Keep (1)')).toBeInTheDocument();
-    expect(within(feedback).getByText('Bigger price')).toBeInTheDocument();
+      fromCanvas(comment);
+      expect(router.post).not.toHaveBeenCalled();
+      fromCanvas(question);
+      expect(router.post).toHaveBeenCalledExactlyOnceWith(
+        '/company/projects/7/pages/31/messages',
+        { text: '', notes: [{ label: 'question', text: 'Why $49?', anchor: comment.anchor }], canvas_version: 2 },
+        expect.anything(),
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Finish review' }));
+      const finish = screen.getByRole('region', { name: 'Your review' });
+      expect(within(finish).getByText('Make the price bigger')).toBeInTheDocument();
+      await userEvent.click(within(finish).getByRole('button', { name: 'Needs changes' }));
+      expect(within(finish).getByText('Closes the review and moves task #12 to In Progress.')).toBeInTheDocument();
+      await userEvent.type(within(finish).getByRole('textbox', { name: 'Overall note' }), 'Close, but not yet');
+      answerPost();
+      await userEvent.click(within(finish).getByRole('button', { name: 'Submit review' }));
+
+      expect(router.post).toHaveBeenLastCalledWith(
+        '/company/projects/7/reviews/71/submit',
+        {
+          verdict: 'needs_changes',
+          note: 'Close, but not yet',
+          notes: [{ label: 'change', text: 'Make the price bigger', anchor: comment.anchor }],
+          page_version: 2,
+        },
+        expect.anything(),
+      );
+      expect(screen.queryByRole('region', { name: 'Your review' })).not.toBeInTheDocument();
+      expect(localStorage).toHaveLength(0);
+    });
+
+    it('keeps a question the server refused with the notes', () => {
+      renderScreen({ reviews: [openReview()] });
+      answerPost({ alert: 'Chat is off on this page' });
+
+      fromCanvas(question);
+
+      expect(screen.getByText('Your review · 1 note')).toBeInTheDocument();
+    });
+
+    it('keeps the notes when the server refuses the review', async () => {
+      renderScreen({ reviews: [openReview()] });
+      fromCanvas(comment);
+      await userEvent.click(screen.getByRole('button', { name: 'Finish review' }));
+      answerPost({ alert: 'This review is closed' });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Submit review' }));
+
+      expect(screen.getByRole('list', { name: 'Your notes' })).toHaveTextContent('Make the price bigger');
+    });
+
+    it('edits and removes a note before submitting, and wants a text for a question', async () => {
+      renderScreen({ reviews: [openReview()] });
+      fromCanvas(comment);
+      fromCanvas({ type: 'flow:canvas', kind: 'choose', option: 'Plan B' });
+      await userEvent.click(screen.getByRole('button', { name: 'Finish review' }));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Edit note 2' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Remove note 2' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Edit note 1' }));
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Kind of note 1' }), 'question');
+      const text = screen.getByRole('textbox', { name: 'Note 1' });
+      await userEvent.clear(text);
+      expect(screen.getByText('Say what to change or ask')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Submit review' })).toBeDisabled();
+
+      await userEvent.type(text, 'Why?');
+      await userEvent.click(screen.getByRole('button', { name: 'Submit review' }));
+      expect(router.post).toHaveBeenCalledWith(
+        '/company/projects/7/reviews/71/submit',
+        expect.objectContaining({
+          verdict: 'none',
+          notes: [{ label: 'question', text: 'Why?', anchor: comment.anchor }],
+        }),
+        expect.anything(),
+      );
+    });
+
+    it('finishes without notes on a verdict alone', async () => {
+      renderScreen({ reviews: [openReview({ mode: 'interactive', gated: false, boardTaskNumber: null })] });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Finish without notes' }));
+      expect(screen.getByRole('button', { name: 'Submit review' })).toBeDisabled();
+      await userEvent.click(screen.getByRole('button', { name: 'Looks good' }));
+
+      expect(screen.getByText(/The session that asked gets your feedback/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Submit review' })).toBeEnabled();
+    });
+
+    it('asks before it turns the chat on for a question, then asks the agent', async () => {
+      renderScreen({ page: buildPage({ chatEnabled: false, chatStatus: 'none' }), reviews: [openReview()] });
+
+      fromCanvas(question);
+      expect(router.post).not.toHaveBeenCalled();
+      const dialog = await screen.findByRole('dialog', { name: 'Chat is off on this page' });
+      answerPost();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Turn chat on and ask' }));
+
+      expect(vi.mocked(router.post).mock.calls.map(([url, data]) => [url, data])).toEqual([
+        ['/company/projects/7/pages/31/chat', { enabled: true }],
+        [
+          '/company/projects/7/pages/31/messages',
+          { text: '', notes: [{ label: 'question', text: 'Why $49?', anchor: comment.anchor }], canvas_version: 2 },
+        ],
+      ]);
+    });
+
+    it('keeps the question as a note when the member leaves the chat off', async () => {
+      renderScreen({ page: buildPage({ chatEnabled: false, chatStatus: 'none' }), reviews: [openReview()] });
+
+      fromCanvas(question);
+      const dialog = await screen.findByRole('dialog', { name: 'Chat is off on this page' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Add to review' }));
+
+      expect(router.post).not.toHaveBeenCalled();
+      expect(screen.getByText('Your review · 1 note')).toBeInTheDocument();
+    });
+
+    it('shows the answer under its question, to reply to or to make a change of', async () => {
+      renderScreen({
+        reviews: [openReview()],
+        messages: [
+          buildPageMessage({
+            id: 1,
+            n: 4,
+            authorName: 'Pat',
+            text: '',
+            canvasVersion: 2,
+            notes: [{ label: 'question', text: 'Why $49?', anchor: { flowId: 'price', quote: '$49' } }],
+          }),
+          buildPageMessage({ id: 2, n: 5, role: 'agent', body: 'It covers the costs.', replyToN: 4 }),
+        ],
+      });
+
+      const thread = screen.getByRole('article', { name: 'Message from Pat' });
+      expect(within(thread).getByText('It covers the costs.')).toBeInTheDocument();
+
+      await userEvent.click(within(thread).getByRole('button', { name: 'Make it a change' }));
+      await userEvent.type(within(thread).getByRole('textbox', { name: 'What should change?' }), 'Say so');
+      await userEvent.click(within(thread).getByRole('button', { name: 'Add to review' }));
+      expect(screen.getByText('Your review · 1 note')).toBeInTheDocument();
+
+      await userEvent.click(within(thread).getByRole('button', { name: 'Reply' }));
+      expect(screen.getByText('Replying about “$49”')).toBeInTheDocument();
+      await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'Which costs?');
+      await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+      expect(router.post).toHaveBeenLastCalledWith(
+        '/company/projects/7/pages/31/messages',
+        { text: 'Which costs?', notes: [], canvas_version: 2, reply_to: 4 },
+        expect.anything(),
+      );
+    });
+
+    it("accepts a visitor's verdict on a review of an automatic step, and says what it does", async () => {
+      renderScreen({
+        reviews: [
+          openReview({ onFail: 'In Progress' }, [
+            buildPageReviewSubmission({ id: 90, reviewerName: 'Pat', verified: false, verdict: 'needs_changes' }),
+            buildPageReviewSubmission({ id: 91, reviewerName: 'Lee', verified: false, verdict: 'none' }),
+            buildPageReviewSubmission({ id: 92, reviewerName: 'Olga', verified: true, verdict: 'looks_good' }),
+          ]),
+        ],
+      });
+
+      expect(screen.getAllByRole('button', { name: 'Accept this verdict' })).toHaveLength(1);
+      const pat = screen.getByRole('article', { name: 'Review from Pat' });
+      expect(within(pat).getByText('Pat (visitor)')).toBeInTheDocument();
+      expect(within(pat).getByText(/Name not verified · version 2/)).toBeInTheDocument();
+      expect(within(pat).getByText('Closes the review and moves task #12 to In Progress.')).toBeInTheDocument();
+      await userEvent.click(within(pat).getByRole('button', { name: 'Accept this verdict' }));
+      expect(router.post).toHaveBeenCalledWith(
+        '/company/projects/7/reviews/71/accept',
+        { submission_id: 90 },
+        expect.anything(),
+      );
+    });
+
+    it('says who closed the review, that the agent works on it, and opens it again', async () => {
+      renderScreen({
+        reviews: [
+          openReview({
+            state: 'completed',
+            verdict: 'changes_requested',
+            closedByName: 'Olga',
+            closedAt: '2026-12-01T12:00:00Z',
+          }),
+        ],
+        reviewWork: { runId: 611, sessionId: null, taskColumn: 'In Progress' },
+      });
+
+      const banner = screen.getByRole('region', { name: 'Review' });
+      expect(within(banner).getByText('The agent is working on version 3')).toBeInTheDocument();
+      expect(within(banner).getByText('Olga closed the review · task #12: In Progress')).toBeInTheDocument();
+      expect(within(banner).getByRole('link', { name: 'Watch the run' })).toHaveAttribute(
+        'href',
+        '/company/projects/7/workflow_runs/611',
+      );
+      await userEvent.click(within(banner).getByRole('button', { name: 'Open the review again' }));
+      expect(router.post).toHaveBeenCalledWith('/company/projects/7/reviews/71/reopen');
+    });
+
+    it('holds a new version while the member has notes on the one they read', async () => {
+      const { rerender } = renderScreen({ reviews: [openReview()] });
+      fromCanvas(comment);
+      const newer = `${canvasOrigin}/v/3/1767225700.sig/index.html`;
+
+      update(rerender, { page: buildPage({ latestVersion: 3 }), canvasVersion: 3, canvasUrl: newer });
+      expect(screen.getByTitle('Pricing page draft — canvas')).toHaveAttribute('src', canvasUrl);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Show version 3' }));
+      expect(screen.getByTitle('Pricing page draft — canvas')).toHaveAttribute('src', newer);
+      expect(screen.getByText('Your review · 1 note')).toBeInTheDocument();
+    });
+
+    it('keeps the notes as comments for the agent when the review closes meanwhile', () => {
+      const { rerender } = renderScreen({ reviews: [openReview()] });
+      fromCanvas(comment);
+
+      update(rerender, { reviews: [openReview({ state: 'completed', closedAt: '2026-12-01T12:00:00Z' })] });
+
+      expect(screen.getByRole('button', { name: 'Send (1 comment)' })).toBeEnabled();
+
+      update(rerender, { page: buildPage({ chatEnabled: false, chatStatus: 'none' }) });
+      expect(screen.getByText(/To send them, turn chat on in Settings/)).toBeInTheDocument();
+    });
+
+    it('opens a document to show the place of a note on it', async () => {
+      const reportUrl = `${canvasOrigin}/v/2/1767225600.sig/documents/report.docx?view=document`;
+      renderScreen({
+        documents: [{ path: 'documents/report.docx', name: 'report.docx', kind: 'docx', url: reportUrl }],
+        reviews: [
+          openReview({}, [
+            buildPageReviewSubmission({
+              notes: [
+                {
+                  label: 'question',
+                  text: 'Which week?',
+                  anchor: { flowId: 'page-2', quote: '12', file: 'documents/report.docx' },
+                },
+              ],
+            }),
+          ]),
+        ],
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Show report.docx: “12” on the page' }));
+      const frame = screen.getByTitle('report.docx — document') as HTMLIFrameElement;
+      expect(frame).toHaveAttribute('src', reportUrl);
+      const postMessage = vi.spyOn(frame.contentWindow as Window, 'postMessage').mockImplementation(() => {});
+      fireEvent.load(frame);
+      expect(postMessage).toHaveBeenCalledWith(
+        { type: 'flow:highlight', anchor: { flow_id: 'page-2', quote: '12', file: 'documents/report.docx' } },
+        canvasOrigin,
+      );
+
+      fromCanvas(comment);
+      await userEvent.click(screen.getByRole('combobox', { name: 'Show' }));
+      expect(screen.getByRole('option', { name: 'report.docx · 1 note' })).toBeInTheDocument();
+    });
+
+    it('shows how far each feedback got to the session that asked', () => {
+      renderScreen({
+        reviews: [
+          openReview({ mode: 'interactive', gated: false }, [
+            buildPageReviewSubmission({
+              id: 1,
+              reviewerName: 'Olga',
+              delivery: 'delivered',
+              deliveredAt: '2026-12-09T17:51:00Z',
+            }),
+            buildPageReviewSubmission({ id: 2, reviewerName: 'Pat', delivery: 'waiting' }),
+            buildPageReviewSubmission({ id: 3, reviewerName: 'Sam', delivery: 'undeliverable' }),
+          ]),
+        ],
+      });
+
+      const from = (name: string) => within(screen.getByRole('article', { name: `Review from ${name}` }));
+      expect(from('Olga').getByText(/^Reached the session/)).toBeInTheDocument();
+      expect(from('Pat').getByText('Waiting to reach the session')).toBeInTheDocument();
+      expect(from('Sam').getByText('Not delivered: the session that asked has ended')).toBeInTheDocument();
+    });
+
+    it('says a review was closed because the session that asked ended', () => {
+      renderScreen({
+        reviews: [
+          openReview({
+            mode: 'interactive',
+            gated: false,
+            state: 'completed',
+            closedReason: 'session_ended',
+            closedAt: '2026-12-01T12:00:00Z',
+          }),
+        ],
+      });
+
+      expect(screen.getByText(/^Closed when the session that asked ended/)).toBeInTheDocument();
+    });
+
+    it('lets a viewer read the discussion and nothing more', () => {
+      renderScreen({
+        projectPermissions: { canExecute: false, canManage: false },
+        reviews: [
+          openReview({}, [buildPageReviewSubmission({ reviewerName: 'Pat', verified: false, verdict: 'looks_good' })]),
+        ],
+      });
+      fromCanvas(comment);
+
+      expect(screen.getByRole('article', { name: 'Review from Pat' })).toBeInTheDocument();
+      for (const name of ['Accept this verdict', 'Finish without notes', 'Finish review', 'Comment']) {
+        expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+      }
+    });
   });
 });

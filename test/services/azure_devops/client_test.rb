@@ -108,6 +108,24 @@ module AzureDevops
       assert_in_delta 7.0, error.retry_after, 0.01
     end
 
+    test "a throttled read waits only while the web request has budget for it" do
+      throttled = { status: 429, headers: { "Retry-After" => "4" }, body: "" }
+      stub_request(:get, %r{/_apis/throttled-read}).to_return(throttled)
+      slept = []
+      client = Client.new(credential: @resolved, organization: @resolved.organization, sleeper: ->(seconds) { slept << seconds })
+
+      Current.retry_wait_left = 3.0
+      error = assert_raises(RateLimited) { client.get("_apis", "throttled-read") }
+      assert_in_delta 4.0, error.retry_after
+      assert_empty slept
+
+      stub_request(:get, %r{/_apis/throttled-read})
+        .to_return(throttled, { status: 200, headers: { "Content-Type" => "application/json" }, body: { ok: true }.to_json })
+      Current.retry_wait_left = 5.0
+      assert_equal({ "ok" => true }, client.get("_apis", "throttled-read"))
+      assert_equal [ 4.0 ], slept
+    end
+
     test "a timed-out write is unknown, and a timed-out read is merely a timeout" do
       stub_request(:post, %r{/_apis/slow}).to_timeout
       stub_request(:get, %r{/_apis/slow}).to_timeout

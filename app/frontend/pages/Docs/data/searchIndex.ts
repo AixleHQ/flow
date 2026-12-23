@@ -19,6 +19,12 @@ export const SEARCH_INDEX: SearchResult[] = [
     desc: 'From an invitation to a running workflow: onboarding, connecting an agent, and the Account, Usage and MCP tabs of your profile.',
   },
   {
+    slug: 'connecting-agents',
+    title: 'Connecting an agent',
+    section: 'Using Flow',
+    desc: 'How to sign in to each agent, step by step: Claude Code, Cursor, Codex, Gemini, Antigravity, Grok, Kiro, GitHub Copilot and OpenCode. What you need first, using the terminal, and what to do when you are stuck.',
+  },
+  {
     slug: 'project-home',
     title: 'Project home & settings',
     section: 'Using Flow',

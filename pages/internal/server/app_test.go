@@ -61,7 +61,7 @@ func backend(t *testing.T, s *seen) *httptest.Server {
 }
 
 func (h *harness) appCookie() *http.Cookie {
-	return &http.Cookie{Name: "__Host-flow_app", Value: h.signer.AppCookie(pageID, h.clock().Add(time.Hour))}
+	return &http.Cookie{Name: "__Host-flow_app", Value: h.signer.AppCookie(pageID, 1, h.clock().Add(time.Hour))}
 }
 
 func TestEnteringTheApp(t *testing.T) {
@@ -78,13 +78,13 @@ func TestEnteringTheApp(t *testing.T) {
 	if c.Name != "__Host-flow_app" || !c.Secure || !c.HttpOnly || !c.Partitioned || c.SameSite != http.SameSiteNoneMode || c.Path != "/" || c.MaxAge != 12*3600 {
 		t.Fatalf("cookie %+v", c)
 	}
-	if h.signer.VerifyAppCookie(pageID, c.Value) != nil {
+	if h.signer.VerifyAppCookie(pageID, c.Value, 1) != nil {
 		t.Fatal("the cookie does not verify")
 	}
 	for name, path := range map[string]string{
 		"expired":    "/_flow/enter/" + h.signer.AppEntry(pageID, h.clock().Add(-time.Second)),
 		"other page": "/_flow/enter/" + h.signer.AppEntry("klmnopqrst", h.clock().Add(time.Minute)),
-		"a cookie":   "/_flow/enter/" + h.signer.AppCookie(pageID, h.clock().Add(time.Minute)),
+		"a cookie":   "/_flow/enter/" + h.signer.AppCookie(pageID, 1, h.clock().Add(time.Minute)),
 	} {
 		res := h.do(req{url: appURL + path}).Result()
 		if res.StatusCode != http.StatusForbidden || len(res.Cookies()) != 0 {
@@ -105,7 +105,7 @@ func TestTheAppProxy(t *testing.T) {
 	if rec := h.do(req{url: appURL + "/"}); rec.Code != http.StatusForbidden || strings.Contains(rec.Body.String(), "app says hi") {
 		t.Fatalf("without the cookie: %d", rec.Code)
 	}
-	stale := &http.Cookie{Name: "__Host-flow_app", Value: h.signer.AppCookie(pageID, h.clock().Add(-time.Second))}
+	stale := &http.Cookie{Name: "__Host-flow_app", Value: h.signer.AppCookie(pageID, 1, h.clock().Add(-time.Second))}
 	if rec := h.do(req{url: appURL + "/", cookies: []*http.Cookie{stale}}); rec.Code != http.StatusForbidden {
 		t.Fatalf("an expired cookie: %d", rec.Code)
 	}

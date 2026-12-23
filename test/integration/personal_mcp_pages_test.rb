@@ -9,7 +9,7 @@ class PersonalMCPPagesTest < ActionDispatch::IntegrationTest
   setup do
     @user = create(:user, :with_company)
     @company = @user.companies.first
-    @project = create(:project, company: @company, owner: @user, interactive_pages_enabled: true)
+    @project = create(:project, company: @company, owner: @user)
     @step = create(:step, workflow: create(:workflow, scope: @project, name: "Support"), name: "Answer")
     @token = @user.regenerate_mcp_token!
   end
@@ -75,7 +75,7 @@ class PersonalMCPPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "an upload_id is spent only in its project, by its user" do
-    other = create(:project, company: @company, owner: @user, interactive_pages_enabled: true)
+    other = create(:project, company: @company, owner: @user)
     upload = payload(call_tool("create_page_upload", project_id: other.id))
     put_bytes(upload["upload_url"], Pages::Bundle.from_files("index.html" => "<p/>"))
 
@@ -105,6 +105,21 @@ class PersonalMCPPagesTest < ActionDispatch::IntegrationTest
     assert tool_error?(refused)
   end
 
+  test "create_page and update_page set when the page expires, or that it never does" do
+    travel_to Time.utc(2026, 3, 10, 12) do
+      page = payload(call_tool("create_page", project_id: @project.id, title: "Review", expires_at: "2026-03-15"))["page"]
+      assert_equal "2026-03-15T23:59:59Z", page["expires_at"]
+
+      forever = payload(call_tool("update_page", project_id: @project.id, page_id: page["id"], expires_at: "never"))["page"]
+      assert_nil forever["expires_at"]
+      assert forever["live"]
+
+      refused = call_tool("update_page", project_id: @project.id, page_id: page["id"], expires_at: "2026-03-01")
+      assert_match(/must be in the future/, refused.to_json)
+      assert_nil Page.find(page["id"]).expires_at
+    end
+  end
+
   test "update_page shares the page with the company" do
     page = create(:page, :published, project: @project, owner: @user)
 
@@ -112,6 +127,17 @@ class PersonalMCPPagesTest < ActionDispatch::IntegrationTest
 
     assert row["shared_with_company"]
     assert page.reload.shared_with_company?
+  end
+
+  test "update_page makes the page open in Flow only, and no tool returns its password then" do
+    page = create(:page, :published, project: @project, owner: @user)
+
+    row = payload(call_tool("update_page", project_id: @project.id, page_id: page.id, password_access: false))["page"]
+
+    assert_equal [ false, nil, nil ], row.values_at("password_access", "password", "link_with_password")
+    assert_match %r{/pages/#{page.id}\z}, row["flow_url"]
+    again = payload(call_tool("update_page", project_id: @project.id, page_id: page.id, password_access: true))["page"]
+    assert_equal page.reload.password, again["password"]
   end
 
   test "get_page returns the page with its password" do
@@ -122,7 +148,7 @@ class PersonalMCPPagesTest < ActionDispatch::IntegrationTest
     assert_equal [ page.id, page.password, page.link_with_password ], row.values_at("id", "password", "link_with_password")
   end
 
-  test "a viewer cannot make or change pages, nor read a password; pages off for the project refuse" do
+  test "a viewer cannot make or change pages, nor read a password; no pages domain refuses" do
     viewer = create(:user, :viewer, :onboarding_completed, company: @company,
                                                            email: "client-#{SecureRandom.hex(3)}@external.com")
     @project.add_collaborator(viewer)
@@ -134,9 +160,9 @@ class PersonalMCPPagesTest < ActionDispatch::IntegrationTest
       assert_match(/Not allowed/, text(body), tool)
     end
 
-    @project.update!(interactive_pages_enabled: false)
+    Settings.pages.stubs(:domain).returns("")
     off = call_tool("create_page", project_id: @project.id, title: "X")
-    assert_match(/off for this project/, text(off))
+    assert_match(/no pages domain/, text(off))
   end
 
   test "a page of another project, or a step of another project, is not found" do

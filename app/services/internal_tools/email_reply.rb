@@ -10,13 +10,13 @@ module InternalTools
 
     tool do
       display_name "Email Reply"
-      description "Reply in the email thread this run was started from, from the trigger's address. `text` is the message, sent as plain text (Markdown stays as typed). `files` attach files, each entry setting EXACTLY ONE source: `content` (inline text, needs `filename`), `file_path` (a path in the running container) or `asset_id` (a project asset). The reply goes to the sender of the latest email in the thread; `reply_all: true` copies the other people that email was addressed to. It is refused when that sender is not authenticated (the address may be forged), when the run has sent 5 emails, or when the address's replies are paused. Returns JSON {message_id, to, cc}."
+      description "Reply in the email thread this run was started from, from the trigger's address. `text` is the message in Markdown, sent formatted: headings, lists, tables, bold and links. Write a long URL as `[title](url)`. HTML tags are shown as typed, and an image becomes a link to it. `files` attach files, each entry setting EXACTLY ONE source: `content` (inline text, needs `filename`), `file_path` (a path in the running container) or `asset_id` (a project asset). The reply goes to the sender of the latest email in the thread; `reply_all: true` copies the other people that email was addressed to. It is refused when that sender is not authenticated (the address may be forged), when the run has sent 5 emails, or when the address's replies are paused. Returns JSON {message_id, to, cc}."
       tags :messaging, :email
       input_schema({
         type: "object",
         required: [ "text" ],
         properties: {
-          text: { type: "string", description: "The reply." },
+          text: { type: "string", description: "The reply, in Markdown." },
           reply_all: { type: "boolean", description: "Also copy the other people the email was addressed to. Default false." },
           files: {
             type: "array",

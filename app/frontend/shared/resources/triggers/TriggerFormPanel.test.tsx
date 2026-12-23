@@ -1833,9 +1833,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       await userEvent.click(screen.getByDisplayValue('Task enters column'));
       await userEvent.click(await screen.findByRole('option', { name: 'Email' }));
 
-      expect(
-        screen.getByText('Flow generates the address when the trigger is saved: random, so nobody can guess it.'),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Address name (optional)' })).toBeInTheDocument();
       expect(screen.getByText('Runs as')).toBeInTheDocument();
     });
 
@@ -1851,9 +1849,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       expect(
         screen.getByText('Anyone who has the address can run this workflow and talk to its agent.'),
       ).toBeInTheDocument();
-      expect(
-        screen.getByText('Flow generates the address when the trigger is saved: random, so nobody can guess it.'),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Address name (optional)' })).toBeInTheDocument();
       expect(screen.getByRole('textbox', { name: 'Sender name for replies' })).toHaveAttribute('placeholder', 'Apollo');
       expect(screen.getByRole('combobox', { name: 'Card' })).toHaveValue('One card per email thread');
       expect(screen.getByRole('checkbox', { name: 'Report failures by email' })).toBeChecked();
@@ -1885,6 +1881,12 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
         'Project name',
       );
       await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Deck review');
+      const addressName = screen.getByRole('textbox', { name: 'Address name (optional)' });
+      await userEvent.type(addressName, 'Deck Review ');
+      expect(addressName).toHaveValue('deck-review-');
+      expect(addressName).toHaveAccessibleDescription(
+        'The address will be deck-review- and 10 random characters, so nobody can guess it.',
+      );
       await userEvent.click(screen.getByRole('radio', { name: 'Only these addresses and domains' }));
       await userEvent.type(
         screen.getByRole('combobox', { name: 'Allowed senders' }),
@@ -1910,6 +1912,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
           sender_policy: 'list',
           allowed_senders: ['alice@example.com', '@partner.test'],
           sender_name: 'Design team',
+          address_name: 'deck-review',
         },
         filter_predicate: { 'email.subject': { op: 'contains', value: 'invoice' } },
         enabled: true,
@@ -1981,9 +1984,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
 
       expect(await screen.findByText('No emails yet. Send one to the address above.')).toBeInTheDocument();
       expect(screen.getByText(address)).toBeInTheDocument();
-      expect(
-        screen.queryByText('Flow generates the address when the trigger is saved: random, so nobody can guess it.'),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: 'Address name (optional)' })).not.toBeInTheDocument();
       expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Deck review');
       expect(screen.getByRole('radio', { name: 'Only these addresses and domains' })).toBeChecked();
       expect(screen.getByRole('textbox', { name: 'Sender name for replies' })).toHaveValue('Design team');
@@ -2014,13 +2015,14 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       const onSaved = vi.fn();
       const onClose = vi.fn();
       const newAddress = 'deck-review-p2q8z5w4ve@in.flow.example.com';
+      const editing = buildEmailTrigger({ email_inbox: buildEmailInbox({ address_name: 'decks' }) });
       const fetchSpy = answerFetch({
         [`GET ${emailsPath}`]: { emails: [] },
         [`POST ${triggerPath}/rotate_email_address`]: buildEmailTrigger({
           email_inbox: buildEmailInbox({ address: newAddress }),
         }),
       });
-      renderPage(<TriggerFormPanel {...baseProps({ editing: buildEmailTrigger(), onSaved, onClose })} />);
+      renderPage(<TriggerFormPanel {...baseProps({ editing, onSaved, onClose })} />);
 
       expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Change address' }));
@@ -2032,13 +2034,17 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       ).toBeInTheDocument();
       expect(fetchSpy).not.toHaveBeenCalledWith(expect.stringContaining('rotate_email_address'), expect.anything());
 
+      const addressName = within(dialog).getByRole('textbox', { name: 'Address name (optional)' });
+      expect(addressName).toHaveValue('decks');
+      await userEvent.clear(addressName);
+      await userEvent.type(addressName, 'deck-review');
       await userEvent.click(within(dialog).getByRole('button', { name: 'Change address' }));
 
       expect(await screen.findByText(newAddress)).toBeInTheDocument();
       expect(screen.queryByText(address)).not.toBeInTheDocument();
       expect(fetchSpy).toHaveBeenCalledWith(
         `${triggerPath}/rotate_email_address`,
-        expect.objectContaining({ method: 'POST' }),
+        expect.objectContaining({ method: 'POST', body: JSON.stringify({ address_name: 'deck-review' }) }),
       );
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

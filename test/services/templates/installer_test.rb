@@ -476,30 +476,13 @@ class Templates::InstallerTest < ActiveSupport::TestCase
     assert_equal [ [ "Releases", "REL", [ "Backlog" ] ], [ "Release train", "TRAIN", [ "Staging" ] ] ], board_layout(project)
   end
 
-  test "steps that publish pages get a new project with pages on, and an existing project a checklist item" do
-    create_page_tools
-    Pages::Urls.stubs(:enabled?).returns(true)
-    template = catalog_template(pages_package)
-
-    assert installer(template: template).apply.project.interactive_pages_enabled?
-
-    project = create(:project, company: @company, owner: @user)
-    result = installer(template: template, target: { project: project }, key: "k2").apply
-    assert_not project.reload.interactive_pages_enabled?, "a settings change is left to the checklist"
-    assert result.install.setup_items.exists?(kind: "pages", ref: "pages")
-
-    project.update!(interactive_pages_enabled: true)
-    assert_nil installer(template: template, target: { project: project }, key: "k3").plan.pages
-  end
-
-  test "without a pages domain, steps that publish pages install with a warning and pages off" do
+  test "without a pages domain, steps that publish pages install with a warning" do
     create_page_tools
     Pages::Urls.stubs(:enabled?).returns(false)
     template = catalog_template(pages_package)
 
     assert_includes installer(template: template).plan.warnings,
                     "This installation has no pages domain, so the steps that publish pages run without the page tools."
-    assert_not installer(template: template).apply.project.interactive_pages_enabled?
   end
 
   test "a route to a column the board lacks is warned about" do

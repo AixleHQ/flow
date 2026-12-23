@@ -321,6 +321,137 @@ class TriggerEngineTest < ActiveSupport::TestCase
     assert_equal 1, TriggerDispatch.count
   end
 
+  test "dispatch_pending leaves an event another router is routing" do
+    create(:trigger_binding,
+      project: @project, workflow: @workflow, created_by: @user,
+      event_type: "chat.message", filter_predicate: {})
+    event = create(:trigger_event, event_type: "chat.message", project: @project, relay_state: "dispatching",
+                                   source: "slack:test", data: slack_message)
+
+    WorkflowService.expects(:enqueue).never
+
+    assert_equal [], TriggerEngine.dispatch_pending(event)
+    assert_equal "dispatching", event.reload.relay_state
+  end
+
+  test "a help request routed again after a crash is answered once" do
+    Slack::HelpResponder.expects(:call).once.returns(true)
+
+    event = TriggerEngine.publish(
+      event_type: "chat.message", source: "slack:test",
+      data: slack_message("channel" => "C1", "text" => "<@B0T> /help"), project: @project, dedup_key: "evt-help-again"
+    )
+    # Left as a crash before the event was marked dispatched would leave it.
+    event.update_columns(relay_state: "pending")
+    TriggerEngine.dispatch_pending(event)
+
+    assert_equal "dispatched", event.reload.relay_state
+  end
+
+  test "a router that outlives its lease leaves the event to the router that took it over" do
+    board = create(:board, project: @project)
+    task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    event = create(:trigger_event, event_type: TriggerEngine::COLUMN_EVENT_TYPE, project: @project, board_task: task,
+                                   actor: @user, data: { "workflow_id" => @workflow.id }, relay_state: "pending")
+    taken_over_at = 1.minute.from_now.change(usec: 0)
+    # The router fails after its lease ran out and another router took the event.
+    outlived = lambda do |_event|
+      TriggerEvent.where(id: event.id).update_all(relay_state: "dispatching", relay_claimed_at: taken_over_at)
+      raise StandardError, "database gone"
+    end
+    started = ->(**) { build(:workflow_run) }
+
+    WorkflowService.stub(:enqueue, started) do
+      Chat.stub(:scrubbed_attributes, outlived) { TriggerEngine.dispatch_pending(event) }
+    end
+
+    event.reload
+    assert_equal [ "dispatching", 0, taken_over_at ], [ event.relay_state, event.relay_attempts, event.relay_claimed_at ]
+
+    # The router finishes after the other one took the event over.
+    finished = lambda do |**|
+      TriggerEvent.where(id: event.id).update_all(relay_state: "dispatching", relay_claimed_at: taken_over_at)
+      build(:workflow_run)
+    end
+    event.update_columns(relay_state: "pending")
+    TriggerDispatch.delete_all
+
+    WorkflowService.stub(:enqueue, finished) { TriggerEngine.dispatch_pending(event) }
+
+    assert_equal [ "dispatching", nil ], event.reload.values_at(:relay_state, :dispatched_at)
+  end
+
+  test "a message that is no command is routed to its trigger without a reply claim" do
+    create(:trigger_binding,
+      project: @project, workflow: @workflow, created_by: @user,
+      event_type: "chat.message", filter_predicate: { "channel" => "C1" })
+
+    WorkflowService.expects(:enqueue).once.returns(build(:workflow_run))
+
+    TriggerEngine.publish(
+      event_type: "chat.message", source: "slack:test",
+      data: slack_message("channel" => "C1", "text" => "ship it"), project: @project, dedup_key: "evt-no-command"
+    )
+
+    assert_empty TriggerDispatch.where(source: TriggerEngine::CHAT_REPLY_SOURCE)
+  end
+
+  test "routing keeps what a personal data erasure wrote into the event meanwhile" do
+    board = create(:board, project: @project)
+    task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    event = create(:trigger_event, event_type: TriggerEngine::COLUMN_EVENT_TYPE, project: @project, board_task: task,
+                                   actor: @user, relay_state: "pending",
+                                   data: { "workflow_id" => @workflow.id, "author" => "Pat Example" })
+    erased = { "workflow_id" => @workflow.id, "author" => "Former user" }
+    erasing = lambda do |**|
+      TriggerEvent.where(id: event.id).update_all(data: erased)
+      build(:workflow_run)
+    end
+
+    WorkflowService.stub(:enqueue, erasing) { TriggerEngine.dispatch_pending(event) }
+
+    assert_equal [ "dispatched", erased ], event.reload.values_at(:relay_state, :data)
+  end
+
+  test "two routers on one help request at a time answer it once" do
+    event = nil
+    answers = 0
+    help = lambda do |_event|
+      answers += 1
+      # A second router takes the event while the first is still answering.
+      event.update_columns(relay_state: "pending")
+      TriggerEngine.dispatch_pending(TriggerEvent.find(event.id))
+      true
+    end
+
+    Slack::HelpResponder.stub(:call, help) do
+      event = TriggerEngine.record_event(
+        event_type: "chat.message", source: "slack:test", project: @project,
+        data: slack_message("channel" => "C1", "text" => "<@B0T> /help")
+      )
+      TriggerEngine.dispatch_pending(event)
+    end
+
+    assert_equal 1, answers
+    assert_equal "dispatched", event.reload.relay_state
+  end
+
+  test "an answer that raises is retried, and answered once it goes through" do
+    Slack::HelpResponder.expects(:call).twice.raises(StandardError, "Slack unavailable").then.returns(true)
+
+    event = TriggerEngine.publish(
+      event_type: "chat.message", source: "slack:test",
+      data: slack_message("channel" => "C1", "text" => "<@B0T> /help"), project: @project, dedup_key: "evt-help-raises"
+    )
+    assert_equal [ "pending", 1 ], event.reload.values_at(:relay_state, :relay_attempts)
+    assert_equal 0, TriggerDispatch.count
+
+    TriggerEngine.dispatch_pending(event)
+
+    assert_equal "dispatched", event.reload.relay_state
+    assert_equal [ TriggerEngine::CHAT_REPLY_SOURCE ], TriggerDispatch.pluck(:source)
+  end
+
   test "fire_workflow resumes a dispatch left matched-but-unstarted (crash recovery)" do
     event = create(:trigger_event, event_type: TriggerEngine::COLUMN_EVENT_TYPE, project: @project)
     # Simulate a crash after the ledger insert but before WorkflowService.start:

@@ -102,8 +102,8 @@ class WorkflowRun < ApplicationRecord
   RELAY_GRACE = 2.minutes
 
   # Stop re-dispatching a run whose start keeps failing, so one poison run cannot
-  # churn forever. Same ceiling as TriggerEvent: ~33h at the grace cadence, which
-  # rides out a long outage without burying it.
+  # churn forever. ~33h at the grace cadence (a claim blocks the run for
+  # RELAY_GRACE), which rides out a long outage without burying it.
   RELAY_MAX_ATTEMPTS = 1000
 
   # What the relay re-drives. Deliberately narrower than "relay_state pending":

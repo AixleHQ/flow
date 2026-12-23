@@ -7,7 +7,7 @@ module InternalTools
     setup do
       @company = create(:company)
       @owner = create(:user, company: @company, name: "Dana Kim")
-      @project = create(:project, company: @company, owner: @owner, interactive_pages_enabled: true)
+      @project = create(:project, company: @company, owner: @owner)
       @board = create(:board, project: @project)
       @task = create(:board_task, board: @board, board_column: create(:board_column, board: @board))
       @workflow = create(:workflow, scope: @project)

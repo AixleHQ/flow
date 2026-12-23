@@ -19,6 +19,7 @@ class Web::Company::Integrations::GithubSetupController < Web::Company::Applicat
   # GitHub calls this endpoint without app-action context; authorization is
   # enforced in-action via `accessible_by?` + the signed-state user pin.
   skip_before_action :dynamic_authorize!, only: :github_setup
+  connect_deadline only: :github_setup
 
   REQUESTED = "Your request for the GitHub App went to the organization's owners. Once one of them approves it, " \
               "choose Connect → GitHub → The app is already installed on my organization."

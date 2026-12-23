@@ -1,0 +1,12 @@
+.card {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--app-border-default);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-bg-paper);
+}
+
+.reviewRow + .reviewRow {
+  border-top: 1px solid var(--app-border-default);
+}

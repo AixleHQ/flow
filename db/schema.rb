@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_174346) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1473,8 +1473,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.boolean "enabled", default: true, null: false
     t.text "encrypted_env"
     t.text "encrypted_headers"
-    t.jsonb "env", default: {}
-    t.jsonb "headers", default: {}
     t.string "kind", default: "custom", null: false
     t.string "name", null: false
     t.bigint "project_id"
@@ -1655,6 +1653,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.integer "conversation", default: 1, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "notes", default: [], null: false
+    t.integer "reply_to_n"
     t.index ["page_id", "n"], name: "index_page_messages_on_page_id_and_n", unique: true
     t.index ["page_id", "state"], name: "index_page_messages_on_page_id_and_state"
     t.index ["page_id"], name: "index_page_messages_on_page_id"
@@ -1749,7 +1749,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.integer "message_seq", default: 0, null: false
     t.integer "conversation_number", default: 1, null: false
     t.integer "session_failures", default: 0, null: false
-    t.datetime "expires_at", null: false
+    t.datetime "expires_at"
     t.datetime "taken_down_at"
     t.string "taken_down_reason"
     t.datetime "created_at", null: false
@@ -1758,6 +1758,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.integer "app_generation", default: 0, null: false
     t.string "paused_reason"
     t.boolean "shared_with_company", default: false, null: false
+    t.boolean "password_access", default: true, null: false
     t.index ["author_session_id"], name: "index_pages_on_author_session_id"
     t.index ["author_step_run_id"], name: "index_pages_on_author_step_run_id"
     t.index ["board_task_id"], name: "index_pages_on_board_task_id"
@@ -1850,7 +1851,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.datetime "updated_at", null: false
     t.string "worker_priority", default: "normal", null: false
     t.string "queue_order", default: "arrival", null: false
-    t.boolean "interactive_pages_enabled", default: false, null: false
     t.string "visibility", default: "company_admins", null: false
     t.integer "last_task_number", default: 0, null: false
     t.index ["company_id", "name"], name: "index_projects_on_company_id_and_name", unique: true
@@ -1908,6 +1908,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.bigint "company_id"
     t.datetime "created_at", null: false
     t.text "description"
+    t.text "encrypted_webhook_secret"
     t.string "external_id"
     t.string "external_organization_id"
     t.string "external_project_id"
@@ -1922,14 +1923,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.string "scope_type", null: false
     t.string "source_branch", default: "main", null: false
     t.datetime "updated_at", null: false
-    t.string "webhook_secret"
     t.index ["company_id"], name: "index_repositories_on_company_id"
     t.index ["integration_id"], name: "index_repositories_on_integration_id"
     t.index ["project_id"], name: "index_repositories_on_project_id"
     t.index ["scope_type", "scope_id", "external_organization_id", "external_project_id", "external_id"], name: "idx_repositories_external_identity", unique: true, where: "(external_id IS NOT NULL)"
     t.index ["scope_type", "scope_id", "full_name"], name: "idx_repositories_scope_full_name", unique: true
     t.index ["scope_type", "scope_id"], name: "index_repositories_on_scope_type_and_scope_id"
-    t.index ["webhook_secret"], name: "index_repositories_on_webhook_secret", unique: true
   end
 
   add_check_constraint "repositories", "project_id IS NULL AND company_id IS NULL OR scope_type::text = 'Project'::text AND project_id = scope_id AND company_id IS NOT NULL", name: "repositories_tenant_columns", validate: false
@@ -2669,7 +2668,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.datetime "finishing_at"
     t.text "initial_prompt"
     t.bigint "input_tokens", default: 0, null: false
-    t.string "mcp_key"
     t.jsonb "metadata", default: {}
     t.string "mode", default: "interactive"
     t.string "models", default: [], null: false, array: true
@@ -2702,7 +2700,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.index ["configured_agent_id"], name: "index_terminal_sessions_on_configured_agent_id"
     t.index ["finished_at"], name: "index_terminal_sessions_on_finished_at"
     t.index ["id", "company_id"], name: "index_terminal_sessions_on_id_and_company_id", unique: true
-    t.index ["mcp_key"], name: "index_terminal_sessions_on_mcp_key", unique: true
     t.index ["project_id"], name: "index_terminal_sessions_on_project_id"
     t.index ["purge_requested_at"], name: "index_terminal_sessions_on_purge_requested_at", where: "(purge_requested_at IS NOT NULL)"
     t.index ["restore_expires_at"], name: "index_terminal_sessions_on_restore_expires_at", where: "(restore_expires_at IS NOT NULL)"
@@ -2937,9 +2934,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_140526) do
     t.string "dedup_key"
     t.datetime "dispatched_at"
     t.string "event_type", null: false
+    t.datetime "next_attempt_at"
     t.datetime "occurred_at"
     t.bigint "project_id"
     t.integer "relay_attempts", default: 0, null: false
+    t.datetime "relay_claimed_at"
     t.string "relay_error"
     t.string "relay_state", default: "dispatched", null: false
     t.string "source"

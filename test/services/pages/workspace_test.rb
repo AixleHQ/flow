@@ -7,7 +7,7 @@ module Pages
     setup do
       company = create(:company)
       @owner = create(:user, company: company)
-      @project = create(:project, company: company, owner: @owner, interactive_pages_enabled: true)
+      @project = create(:project, company: company, owner: @owner)
       @page = create(:page, :published, project: @project, owner: @owner, chat_enabled: true)
       @session = create(:terminal_session, :agent_session, user: @owner, project: @project, mode: "interactive",
                                                            agent_type: "claude_code", metadata: { "page_id" => @page.id })

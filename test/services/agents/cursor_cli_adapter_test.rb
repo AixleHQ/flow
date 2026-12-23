@@ -226,7 +226,7 @@ module Agents
       assert_equal "npx", servers["playwright"]["command"]
       assert_equal [ "@playwright/mcp@#{Agents::BaseAdapter::PLAYWRIGHT_MCP_VERSION}", "--headless" ],
                    servers["playwright"]["args"]
-      assert_equal({ "PLAYWRIGHT_BROWSERS_PATH" => "/opt/playwright-browsers", "KEY" => "v" },
+      assert_equal({ "PLAYWRIGHT_BROWSERS_PATH" => "/opt/playwright-browsers", "PLAYWRIGHT_MCP_SANDBOX" => "false", "KEY" => "v" },
                    servers["playwright"]["env"])
       refute servers["playwright"].key?("url")
 

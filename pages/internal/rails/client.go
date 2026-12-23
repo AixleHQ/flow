@@ -68,19 +68,21 @@ type Review struct {
 // Page is the answer of `GET /api/v1/internal/pages/<id>`. Fields the struct does not
 // name are ignored, so a newer app is not refused by an older service.
 type Page struct {
-	PublicID        string    `json:"public_id"`
-	Title           string    `json:"title"`
-	State           string    `json:"state"`
-	PasswordVersion int       `json:"password_version"`
-	Chat            bool      `json:"chat"`
-	LatestVersion   int       `json:"latest_version"`
-	Versions        []Version `json:"versions"`
-	Status          string    `json:"status"`
-	Waiting         int       `json:"waiting"`
-	Review          *Review   `json:"review"`
-	App             bool      `json:"app"`
-	AppGeneration   int       `json:"app_generation"`
-	AppAvailable    bool      `json:"app_available"`
+	PublicID        string `json:"public_id"`
+	Title           string `json:"title"`
+	State           string `json:"state"`
+	PasswordVersion int    `json:"password_version"`
+	// FlowURL is set on a page that takes no password: where it opens in Flow.
+	FlowURL       string    `json:"flow_url"`
+	Chat          bool      `json:"chat"`
+	LatestVersion int       `json:"latest_version"`
+	Versions      []Version `json:"versions"`
+	Status        string    `json:"status"`
+	Waiting       int       `json:"waiting"`
+	Review        *Review   `json:"review"`
+	App           bool      `json:"app"`
+	AppGeneration int       `json:"app_generation"`
+	AppAvailable  bool      `json:"app_available"`
 }
 
 // HasVersion says whether n is one of the page's canvas versions.
@@ -110,13 +112,18 @@ func (p Page) HasDocument(file string) bool {
 
 // Message is one entry of a page's transcript.
 type Message struct {
-	N             int64  `json:"n"`
-	Role          string `json:"role"`
-	Author        string `json:"author"`
-	Body          string `json:"body"`
-	Via           string `json:"via"`
-	CanvasVersion *int   `json:"canvas_version"`
-	At            string `json:"at"`
+	N      int64  `json:"n"`
+	Role   string `json:"role"`
+	Author string `json:"author"`
+	Body   string `json:"body"`
+	// Text is the body without the comments, which Notes holds; ReplyTo is the message
+	// whose thread this one belongs to.
+	Text          *string      `json:"text,omitempty"`
+	Notes         []ReviewNote `json:"notes,omitempty"`
+	ReplyTo       *int64       `json:"reply_to,omitempty"`
+	Via           string       `json:"via"`
+	CanvasVersion *int         `json:"canvas_version"`
+	At            string       `json:"at"`
 }
 
 // NewMessage is a visitor's message.
@@ -125,6 +132,7 @@ type NewMessage struct {
 	Text          string       `json:"text"`
 	Via           string       `json:"via"`
 	Notes         []ReviewNote `json:"notes,omitempty"`
+	ReplyTo       int64        `json:"reply_to,omitempty"`
 	CanvasVersion int          `json:"canvas_version,omitempty"`
 	IP            string       `json:"ip"`
 }

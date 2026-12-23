@@ -20,6 +20,8 @@ module Api
         end
 
         def unlock
+          return head :forbidden unless @page.password_access?
+
           case Pages::UnlockThrottle.attempt(@page, params[:ip]) { @page.password_matches?(params[:password].to_s) }
           when :locked then head :too_many_requests
           when :wrong then head :unauthorized
@@ -46,7 +48,7 @@ module Api
 
           message = @page.messages.create!(
             n: @page.next_message_number!, role: "visitor", author_name: params[:name].to_s.strip.truncate(VISITOR_NAME_MAX).presence,
-            body: body, via: params[:via].to_s == "canvas" ? "canvas" : "page", state: "queued",
+            body: body, notes: notes, reply_to_n: Pages::Threads.root(@page, params[:reply_to]), via: params[:via].to_s == "canvas" ? "canvas" : "page", state: "queued",
             canvas_version: params[:canvas_version].presence&.to_i, conversation: @page.conversation_number
           )
           Pages::Events.message(message)
@@ -101,7 +103,7 @@ module Api
         def load_page
           @page = Page.find_by(public_id: params[:public_id].to_s.downcase)
           return head :not_found unless @page
-          head :gone unless @page.served? && Pages::Availability.enabled_for?(@page.project)
+          head :gone unless @page.served? && Pages::Urls.enabled?
         end
       end
     end

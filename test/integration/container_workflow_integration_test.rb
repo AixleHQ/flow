@@ -36,6 +36,7 @@ class ContainerWorkflowIntegrationTest < ActiveSupport::TestCase
 
             session = build_session(strategy, agent_type, mode)
             agent_lists_its_tools_on_launch(runtime, session)
+            claude_login_lands_after_launch(runtime) if strategy == "auth_setup" && agent_type == "claude_code"
             state = run_phases_for_session(session)
             session.reload
 
@@ -179,6 +180,14 @@ class ContainerWorkflowIntegrationTest < ActiveSupport::TestCase
   # waits for that (AgentSessionStrategy#submit_prompt_once_tools_listed!).
   def agent_lists_its_tools_on_launch(runtime, session)
     runtime.on_next_exec("respawn-pane") { Sessions::ToolsListed.record!(session.reload) }
+  end
+
+  # The fake starts with the login already on disk, where the setup files seeded before
+  # the launch would replace it. The CLI writes it once the user has signed in.
+  def claude_login_lands_after_launch(runtime)
+    path = "/home/claude/.claude.json"
+    login = runtime.read_file(nil, path)
+    runtime.on_next_exec("tmux send-keys -t agent claude") { runtime.write_file(nil, path, login) }
   end
 
   def run_phases_for_session(session)

@@ -44,7 +44,7 @@ class Webhooks::GitlabControllerTest < ActionController::TestCase
   end
 
   test "rejects request when repository has no webhook_secret" do
-    @repository.update_column(:webhook_secret, nil)
+    @repository.update!(webhook_secret: nil)
     post_json(pipeline_payload(status: "success"), token: @webhook_secret)
     assert_response :unauthorized
   end
@@ -63,6 +63,30 @@ class Webhooks::GitlabControllerTest < ActionController::TestCase
       args: [ { repository_id: other.id, pipeline_id: 7000, status: "success" } ]) do
       post_json(pipeline_payload(status: "success", pipeline_id: 7000), token: other_secret, event: "Pipeline Hook")
     end
+  end
+
+  test "a repository whose secret cannot be decrypted does not fail the deliveries of the others naming the project" do
+    other_company = create(:company)
+    other_user = create(:user, company: other_company)
+    other_secret = "b" * 64
+    other = create(:repository, full_name: "group/app", webhook_secret: other_secret,
+                                scope: create(:project, company: other_company, owner: other_user),
+                                integration: create(:integration, :gitlab, :active, company: other_company,
+                                                                                     connected_by: other_user))
+    @repository.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+
+    assert_enqueued_with(job: ResolveGitlabPipelineJob,
+      args: [ { repository_id: other.id, pipeline_id: 7000, status: "success" } ]) do
+      post_json(pipeline_payload(status: "success", pipeline_id: 7000), token: other_secret, event: "Pipeline Hook")
+    end
+    assert_response :ok
+  end
+
+  test "rejects a delivery to a repository whose secret cannot be decrypted" do
+    @repository.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+
+    assert_no_enqueued_jobs { post_json(pipeline_payload(status: "success"), token: @webhook_secret) }
+    assert_response :unauthorized
   end
 
   test "accepts request with correct token" do

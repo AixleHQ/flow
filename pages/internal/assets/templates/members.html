@@ -1,0 +1,21 @@
+{{define "members.html"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Page in Flow</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/_flow/static/shell.css">
+</head>
+<body class="unlock-body">
+<main class="card">
+  <span class="brand-mark" aria-hidden="true"></span>
+  <h1>This page opens in Flow</h1>
+  <p class="muted">It takes no password. Sign in to Flow with an account that can open it.</p>
+  <a class="btn primary" href="{{.FlowURL}}">Open in Flow</a>
+  {{if .ReportHref}}<p class="report-line"><a href="{{.ReportHref}}">Report this page</a></p>{{end}}
+</main>
+</body>
+</html>
+{{end}}

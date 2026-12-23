@@ -181,7 +181,6 @@ class TerminalSession < ApplicationRecord
 
   # Callbacks
   before_create :generate_route_token
-  after_create :store_mcp_key_for_older_pods
 
   broadcasts_to ->(s) { s }, on: :update
   broadcasts_to ->(s) { s.step_run.workflow_run }, on: :update, if: :step_run
@@ -420,10 +419,9 @@ class TerminalSession < ApplicationRecord
     end
   end
 
-  # The key the session's container holds for the aixle-tools MCP server. A
-  # session launched before keys were derived keeps the random one it was given.
+  # The key the session's container holds for the aixle-tools MCP server.
   def mcp_key
-    self[:mcp_key].presence || (MCP::SessionKey.generate(self) if persisted?)
+    MCP::SessionKey.generate(self) if persisted?
   end
 
   # May `viewer` open this session — its live terminal/editor while it runs, or
@@ -745,13 +743,6 @@ class TerminalSession < ApplicationRecord
 
   def generate_route_token
     self.route_token ||= SecureRandom.hex(16)
-  end
-
-  # Written only so pods still running the previous release, which read the key
-  # from this column, can launch and serve a session created by this one. Drop
-  # with the column once that release is gone.
-  def store_mcp_key_for_older_pods
-    update_column(:mcp_key, MCP::SessionKey.generate(self)) if self[:mcp_key].blank?
   end
 
   # The lists that show this session hear that it changed, and nothing else: one

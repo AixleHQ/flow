@@ -9,7 +9,7 @@ class Web::Company::PagesAuthorizationTest < ActionDispatch::IntegrationTest
 
   setup do
     setup_company_authz_personas
-    project = create(:project, company: @company, owner: @owner, interactive_pages_enabled: true)
+    project = create(:project, company: @company, owner: @owner)
     @page = create(:page, :published, project: project, shared_with_company: true)
 
     enable_agencies!

@@ -1,6 +1,9 @@
 import type { Page } from '@/types/generated';
 
+import { plural } from 'shared/resources/reviews/reviewNotes';
 import type { StatusTone } from 'shared/ui/StatusBadge';
+
+import { isExpired } from './pageExpiry';
 
 export interface SetupStep {
   id: number;
@@ -26,10 +29,35 @@ export function chatStatus(page: Page): { label: string; tone: StatusTone } {
   return page.waiting > 0 ? { ...status, label: `${status.label} · ${page.waiting} waiting` } : status;
 }
 
+// What the agent is doing about the conversation, in the words the page's own chat uses
+// (`agentLine` in pages/internal/assets/static/shell.js).
+export function chatActivity(page: Page): string | null {
+  if (!page.live || !page.chatEnabled) return null;
+  switch (page.chatStatus) {
+    case 'none':
+      return 'Your first message starts the agent.';
+    case 'starting':
+      return 'The agent is starting…';
+    case 'waking':
+      return 'The agent is waking up…';
+    case 'suspended':
+      return 'Agent asleep. Your message wakes it.';
+    case 'working':
+      return page.waiting > 0
+        ? `The agent is working… ${plural(page.waiting, 'message')} waiting.`
+        : 'The agent is working…';
+    case 'ready':
+      if (page.waiting > 0) return 'The agent is about to read your message…';
+      return `Agent ready.${page.latestVersion > 0 ? ' A change you ask for here is made right away.' : ''}`;
+    default:
+      return null;
+  }
+}
+
 export function pageState(page: Page, now: Date = new Date()): { label: string; tone: StatusTone } {
   if (page.takenDownAt) return { label: 'Taken down', tone: 'danger' };
   if (page.state === 'off') return { label: 'Disabled', tone: 'neutral' };
-  if (new Date(page.expiresAt).getTime() <= now.getTime()) return { label: 'Expired', tone: 'neutral' };
+  if (isExpired(page.expiresAt, now)) return { label: 'Expired', tone: 'neutral' };
   if (page.state === 'paused') return { label: 'Paused', tone: 'warning' };
   return { label: 'Live', tone: 'success' };
 }

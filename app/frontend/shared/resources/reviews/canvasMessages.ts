@@ -1,3 +1,5 @@
+import type { PageReviewSubmission } from '@/types/generated';
+
 import { isNoteLabel, type NoteLabel, quoted } from 'shared/resources/reviews/reviewNotes';
 
 export const MAX_NOTES = 200;
@@ -21,6 +23,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const str = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '');
 
 export const needsText = (label: NoteLabel) => label === 'change' || label === 'question';
+
+export const isIncomplete = (note: CanvasNote) => needsText(note.label) && !note.text.trim();
 
 function anchorFrom(value: unknown, { trusted }: { trusted: boolean }): CanvasAnchor | null {
   if (!isRecord(value)) return null;
@@ -73,6 +77,16 @@ export function noteFromDraft(value: unknown): CanvasNote | null {
   return { label: value.label, text: str(value.text, MAX_TEXT), anchor: anchorFrom(value.anchor, { trusted: true }) };
 }
 
+/** A note the server stores, in the shape the canvas knows places by. */
+export function noteFromServer(note: PageReviewSubmission['notes'][number]): CanvasNote {
+  const { flowId, ...rest } = note.anchor ?? {};
+  return {
+    label: note.label,
+    text: note.text ?? '',
+    anchor: anchorFrom({ ...rest, flow_id: flowId }, { trusted: true }),
+  };
+}
+
 const fileName = (path: string) => path.split('/').pop() ?? path;
 
 export const anchorLabel = (anchor: CanvasAnchor) => {
@@ -82,15 +96,15 @@ export const anchorLabel = (anchor: CanvasAnchor) => {
 
 export type FrameEvent =
   | { kind: 'info'; annotations: boolean; revealed: boolean }
-  | { kind: 'open'; url: string }
+  | { kind: 'open'; url: string; external: boolean }
   | { kind: 'show'; file: string };
 
 /**
  * What the canvas toolkit tells its frame besides notes: whether the page marks annotations
  * (`data-flow-annotation`), a link the person followed that the sandboxed frame cannot open, and
- * one of the page's documents to show. A link is only taken to `allowedOrigin` (Flow itself).
+ * one of the page's documents to show. A web link anywhere but `flowOrigin` is `external`.
  */
-export function frameEventFrom(data: unknown, allowedOrigin: string): FrameEvent | null {
+export function frameEventFrom(data: unknown, flowOrigin: string): FrameEvent | null {
   if (!isRecord(data) || data.type !== 'flow:canvas') return null;
   if (data.kind === 'info') {
     return { kind: 'info', annotations: data.annotations === true, revealed: data.revealed === true };
@@ -102,7 +116,8 @@ export function frameEventFrom(data: unknown, allowedOrigin: string): FrameEvent
   if (data.kind !== 'open' || typeof data.url !== 'string') return null;
   try {
     const url = new URL(data.url);
-    return url.origin === allowedOrigin ? { kind: 'open', url: url.href } : null;
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return { kind: 'open', url: url.href, external: url.origin !== flowOrigin };
   } catch {
     return null;
   }

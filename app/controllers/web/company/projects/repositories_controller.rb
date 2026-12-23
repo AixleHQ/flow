@@ -25,17 +25,20 @@ class Web::Company::Projects::RepositoriesController < Web::Company::Projects::A
         # project, and a rename would break every stored reference. So the
         # picker carries an `externalId` for those and the attach path resolves
         # on it.
-        props[:available_repos] = RepositoryService.for(integration).list_available.map do |r|
-          { fullName: r[:full_name], displayName: Repository.display_name(r[:full_name]),
-            defaultBranch: r[:default_branch], externalId: r[:external_id] }.compact
-        end
+        # Lazy, so the branch picker's partial reload does not list the repositories again
+        # and spend the request's time for provider calls on them.
+        listing = -> { @listing ||= picker_repositories(integration) }
+        props[:available_repos] = -> { listing.call.first }
+        props[:available_repos_error] = -> { listing.call.last }
 
         if params[:repo].present?
           lookup = if integration.azure_devops? then params[:external_id].presence
           elsif integration.bitbucket? then params[:external_id].presence || params[:repo]
           else params[:repo]
           end
-          props[:available_branches], props[:available_branches_error] = picker_branches(integration, lookup)
+          branches = -> { @branches ||= picker_branches(integration, lookup) }
+          props[:available_branches] = -> { branches.call.first }
+          props[:available_branches_error] = -> { branches.call.last }
         end
       end
     end
@@ -44,7 +47,7 @@ class Web::Company::Projects::RepositoriesController < Web::Company::Projects::A
     # nothing ever answered it, so the picker stayed empty.
     if params[:edit_repo_id].present?
       repo = repositories.find { |r| r.id == params[:edit_repo_id].to_i }
-      props[:edit_branches] = repo ? branches_of(repo) : []
+      props[:edit_branches] = -> { repo ? branches_of(repo) : [] }
     end
 
     render inertia: "Projects/Repositories/RepositoriesPage", props: props
@@ -99,13 +102,28 @@ class Web::Company::Projects::RepositoriesController < Web::Company::Projects::A
 
   private
 
+  # The repositories to pick from, and why the list may be short when the code host could
+  # not be asked: an empty list with no reason reads as "this connection reaches nothing".
+  def picker_repositories(integration)
+    [ picker_rows(RepositoryService.for(integration).list_available), nil ]
+  rescue RepositoryService::ListingFailed => e
+    [ picker_rows(e.partial), e.message ]
+  end
+
+  def picker_rows(repositories)
+    repositories.map do |r|
+      { fullName: r[:full_name], displayName: Repository.display_name(r[:full_name]),
+        defaultBranch: r[:default_branch], externalId: r[:external_id] }.compact
+    end
+  end
+
   # The branches, and the code host's reason when it refused to list them: the picker
   # otherwise stays empty with nothing to say why.
   def picker_branches(integration, lookup)
     return [ [], nil ] if lookup.blank?
 
     [ RepositoryService.for(integration).list_branches(lookup), nil ]
-  rescue RepositoryService::AccessRefused => e
+  rescue RepositoryService::AccessRefused, RepositoryService::ListingFailed => e
     [ [], e.message ]
   end
 
@@ -122,7 +140,7 @@ class Web::Company::Projects::RepositoriesController < Web::Company::Projects::A
     else
       service.list_branches(repo.full_name)
     end
-  rescue RepositoryService::AccessRefused
+  rescue RepositoryService::AccessRefused, RepositoryService::ListingFailed
     []
   end
 

@@ -113,6 +113,7 @@ module Jira
       Faraday.new(url: host) do |f|
         f.options.open_timeout = AppConfig.open_timeout
         f.options.timeout = AppConfig.read_timeout
+        f.use Http::Deadline::Middleware, whole: true
         f.adapter Faraday.default_adapter
       end
     end

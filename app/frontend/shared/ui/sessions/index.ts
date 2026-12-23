@@ -3,6 +3,7 @@ export { AgentLogo } from './AgentLogo';
 export { ConsoleFrame } from './ConsoleFrame';
 export { DetailHeader, type Crumb, type HeaderStat } from './DetailHeader';
 export { LiveTerminal } from './LiveTerminal';
+export { LoginGuideLink, loginGuidePath } from './LoginGuideLink';
 export { ModeTag } from './ModeTag';
 export { RestoreSessionButton } from './RestoreSessionButton';
 export { FormSection, ModeCards, RuntimeTiles } from './SelectableTiles';

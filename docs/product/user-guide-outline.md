@@ -346,7 +346,8 @@ What reaches you without opening a project.
 - **What you do.** Open a page from the project's **Pages** section or from its
   task; share its link and password; turn its chat on, with a step whose setup
   the page agent takes or with none (the agent then works from the brief);
-  review a page from **Reviews** by marking places on it and giving a verdict.
+  review a page listed in **Needs review** by marking places on it, asking its
+  agent about them and giving a verdict.
 - *Afterwards:* the page keeps every version; a review's feedback goes to the
   session that asked, and a member's verdict moves a waiting task to the column
   the step named, or runs its column's workflow again.

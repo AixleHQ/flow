@@ -6,23 +6,20 @@ module Gitlab
   # code host still goes through the gitlab gem (Gitlab::TokenService).
   #
   # The host is the deployment's (GITLAB_ENDPOINT), never one a request names.
-  # Callers pass paths whose ids they encoded. Only a read is retried: a write
-  # that failed on the server may have landed.
-  class Rest
-    MAX_RETRIES = 2
+  # Callers pass paths whose ids they encoded.
+  class Rest < Http::VendorClient
     MAX_PAGES = 10
 
     def self.for(integration)
       new(token: integration.credentials_data["personal_access_token"])
     end
 
-    def initialize(token:, endpoint: Host.api_endpoint, retry_delay: 0.3, logger: Rails.logger)
+    def initialize(token:, endpoint: Host.api_endpoint, retry_delay: 0.3, sleeper: Kernel.method(:sleep), logger: Rails.logger)
       raise Trackers::Error.new("This GitLab connection holds no token", code: "not_authorized") if token.blank?
 
+      super(retry_delay: retry_delay, sleeper: sleeper, logger: logger)
       @token = token
       @endpoint = endpoint.to_s.chomp("/")
-      @retry_delay = retry_delay
-      @logger = logger
     end
 
     def get(path, params = {}) = request(:get, path, params: params)
@@ -55,30 +52,24 @@ module Gitlab
 
     private
 
-    def request(method, path, params: {}, body: nil, with_headers: false, attempt: 0)
-      response = connection.run_request(method, path_for(path), body && body.to_json, headers(body)) do |req|
-        req.params.update(params.compact.transform_keys(&:to_s)) if params.present?
+    # The path only in the log: query strings carry search text.
+    def request(method, path, params: {}, body: nil, with_headers: false)
+      response = call("#{method.to_s.upcase} #{path.split('?').first}", write: method != :get) do
+        connection.run_request(method, path_for(path), body && body.to_json, headers(body)) do |req|
+          req.params.update(params.compact.transform_keys(&:to_s)) if params.present?
+        end
       end
-      log(method, path, response)
-      if response.success?
-        parsed = response.body.present? ? JSON.parse(response.body) : {}
-        return with_headers ? [ parsed, response.headers ] : parsed
-      end
-
-      if method == :get && (response.status >= 500 || response.status == 429) && attempt < MAX_RETRIES
-        sleep(@retry_delay * (2**attempt))
-        return request(method, path, params: params, body: body, with_headers: with_headers, attempt: attempt + 1)
-      end
-      raise error_for(method, response)
-    rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
-      raise Trackers::Error::OutcomeUnknown, "GitLab did not answer (#{e.class})" unless method == :get
-
-      raise Trackers::Error.new("GitLab did not answer (#{e.class})", code: "timeout")
+      parsed = response.body.present? ? JSON.parse(response.body) : {}
+      with_headers ? [ parsed, response.headers ] : parsed
     rescue JSON::ParserError
       raise Trackers::Error.new("GitLab answered with something other than JSON — check GITLAB_ENDPOINT", code: "provider_error")
     end
 
-    def error_for(method, response)
+    def vendor = "GitLab"
+    def timeout_error(message) = Trackers::Error.new(message, code: "timeout")
+    def outcome_unknown(message) = Trackers::Error::OutcomeUnknown.new(message)
+
+    def error_for(response)
       message = provider_message(response)
       case response.status
       when 401 then Trackers::Error.new("GitLab rejected this connection's token", code: "not_authorized")
@@ -88,10 +79,7 @@ module Gitlab
       when 429 then Trackers::Error.new("GitLab is rate limiting this connection", code: "rate_limited",
                                                                                   details: { retry_after: response.headers["retry-after"] })
       when 400..499 then Trackers::Error.new(message || "GitLab refused the request (#{response.status})", code: "validation_failed")
-      else
-        return Trackers::Error::OutcomeUnknown.new("GitLab failed (#{response.status}) on a write") unless method == :get
-
-        Trackers::Error.new("GitLab failed (#{response.status})", code: "provider_error")
+      else Trackers::Error.new("GitLab failed (#{response.status})", code: "provider_error")
       end
     end
 
@@ -118,23 +106,14 @@ module Gitlab
     def auth = { "Authorization" => "Bearer #{@token}" }
 
     def connection
-      @connection ||= Faraday.new(url: @endpoint.sub(%r{(https?://[^/]+).*}, '\1')) do |f|
-        f.options.open_timeout = AppConfig.open_timeout
-        f.options.timeout = AppConfig.read_timeout
-        # No redirect middleware: a followed redirect would resend the token.
-        f.adapter Faraday.default_adapter
-      end
+      @connection ||= self.class.connection(url: @endpoint.sub(%r{(https?://[^/]+).*}, '\1'), open_timeout: AppConfig.open_timeout,
+                                            timeout: AppConfig.read_timeout)
     end
 
     def files
       host = URI.parse(@endpoint).host
       @files ||= Trackers::FileTransfer.new(name: "GitLab", hosts: [ host ], open_timeout: AppConfig.open_timeout,
                                             trusted_hosts: [ host ], logger: @logger)
-    end
-
-    # The path only: query strings carry search text.
-    def log(method, path, response)
-      @logger.info("[Gitlab::Rest] #{method.to_s.upcase} #{path.split('?').first} status=#{response.status}")
     end
   end
 end

@@ -92,7 +92,12 @@ describe('Projects/Board/BoardPage', () => {
   // Column collapse state is persisted to localStorage (`board:<id>:collapsedColumns`) and is NOT
   // reset between tests by the harness, so a prior collapse-all/collapse-one test would otherwise
   // leave later tests starting with columns collapsed (their task cards hidden). Clear it each test.
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    // Toasts outlive a test, and past Mantine's limit of five a new one waits in the queue unseen.
+    notifications.clean();
+    notifications.cleanQueue();
+  });
 
   it('shows the preset picker empty state when the project has no board yet', () => {
     renderAuthedPage(<BoardPage />, {
@@ -3994,6 +3999,54 @@ describe('Projects/Board/BoardPage', () => {
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Move to/i })).toBeInTheDocument();
+  });
+
+  it('unarchives only the archived tasks of a mixed selection', async () => {
+    const archived = makeTask({ id: 42, title: 'Old finished task', boardColumnId: 200, position: 5, archived: true });
+    const fetchSpy = stubColumnTasks([...populatedProps.tasks, archived]);
+    const answerColumns = fetchSpy.getMockImplementation()!;
+    fetchSpy.mockImplementation(async (input, init) =>
+      String(input).includes('bulk_actions')
+        ? jsonResponse({ succeeded: [42], skipped: [] })
+        : answerColumns(input, init),
+    );
+    renderAuthedPage(<BoardPage />, { props: populatedProps });
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Archived' }));
+    await screen.findByText('Old finished task');
+    await armBulkMode();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Wire up authentication' }));
+    expect(screen.queryByRole('button', { name: 'Unarchive' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Old finished task' }));
+    expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Unarchive' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Unarchive tasks' });
+    expect(within(confirm).getByText('Unarchive 1 task?')).toBeInTheDocument();
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Unarchive' }));
+
+    expect(await screen.findByText('Unarchived 1 task.')).toBeInTheDocument();
+    expect(sentBodies(fetchSpy, 'POST /api/v1/projects/7/tasks/bulk_actions')).toEqual([
+      { action_type: 'unarchive', task_ids: [42] },
+    ]);
+
+    fetchSpy.mockRestore();
+  });
+
+  it('offers Unarchive in place of Archive when every selected task is archived', async () => {
+    const archived = makeTask({ id: 42, title: 'Old finished task', boardColumnId: 200, position: 5, archived: true });
+    const fetchSpy = stubColumnTasks([...populatedProps.tasks, archived]);
+    renderAuthedPage(<BoardPage />, { props: populatedProps });
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Archived' }));
+    await screen.findByText('Old finished task');
+    await armBulkMode();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Old finished task' }));
+
+    expect(screen.getByRole('button', { name: 'Unarchive' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument();
+
+    fetchSpy.mockRestore();
   });
 
   it('offers every priority a task can have, critical included, in bulk', async () => {

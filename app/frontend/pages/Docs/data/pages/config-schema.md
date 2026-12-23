@@ -288,8 +288,8 @@ stored on the integration row, not environment variables.
 Pages that run JavaScript, with a chat answered by a page agent and reviews
 (docs/design/interactive-pages.md). The `pages` service serves them on a registrable
 domain of their own; the app links to it and answers its internal calls. With
-`PAGES_DOMAIN` or `PAGES_SIGNING_KEY` blank there are no interactive pages, and the projects' switches
-stay off.
+`PAGES_DOMAIN` or `PAGES_SIGNING_KEY` blank there are no interactive pages; with
+both set, every project has them.
 
 | Variable               | Required | Default | Purpose |
 | ---------------------- | -------- | ------- | ------- |
@@ -297,7 +297,7 @@ stay off.
 | `PAGES_SCHEME`         | no       | `https` (development: `http`) | The scheme of page links. `http` only with `PAGES_INSECURE=1` on the service, which takes its scheme from that. |
 | `PAGES_INTERNAL_TOKEN` | with `PAGES_DOMAIN` | none (development: `dev-pages-internal-token`) | The bearer `pages` presents on its calls to `/api/v1/internal/pages/*`, which refuse every call while it is blank. Set the same value on both. |
 | `PAGES_SIGNING_KEY`    | with `PAGES_DOMAIN` | none (development: `dev-pages-signing-key`) | The HMAC key of signed canvas URLs, access cookies and live app entries, shared with `pages`. 16 characters or more: the service refuses a shorter one (`openssl rand -hex 32`). |
-| `PAGES_EXPIRY_DAYS`    | no       | `30`    | How long a page lives before a person renews it. |
+| `PAGES_EXPIRY_DAYS`    | no       | `30`    | How many days a page is served when it was made without an expiry date of its own. |
 
 The `pages` service has variables of its own (the app's URL, Redis, where it
 reads page files from, its listen addresses and rate limit), listed in
@@ -311,7 +311,7 @@ Two more settings decide whether a page works in full inside Flow:
 - **`PAGES_APP_ORIGIN` on the service**: the app's origin, such as
   `https://flow.example.com`. The service lets only a page's own address and this
   origin frame the page's canvas and App tab. Unset, pages work at their own
-  address, but Flow's page and review screens show neither the canvas nor the App
+  address, but Flow's page screen shows neither the canvas nor the App
   tab, so members can neither comment nor review there. The development profile
   sets it.
 - **The App tab on Kubernetes.** The service proxies a page's App tab to its page

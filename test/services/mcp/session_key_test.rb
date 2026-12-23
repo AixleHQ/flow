@@ -27,10 +27,13 @@ class MCP::SessionKeyTest < ActiveSupport::TestCase
     assert_not_equal Agents::SessionKey.generate(@session), key.split(".", 2).last
   end
 
-  test "a session keeps the key it holds, and new ones are handed the derived key" do
+  test "a session is handed the derived key, and the table has no column to store one in" do
     assert_equal MCP::SessionKey.generate(@session), @session.reload.mcp_key
+    assert_not_includes TerminalSession.column_names, "mcp_key"
+  end
 
-    @session.update_column(:mcp_key, "legacy-random-key")
-    assert_equal "legacy-random-key", @session.reload.mcp_key
+  test "only a derived key is accepted" do
+    assert_nil MCP::SessionKey.lookup("a-random-key")
+    assert_equal @session, MCP::SessionKey.lookup(@session.mcp_key)
   end
 end

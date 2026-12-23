@@ -55,6 +55,8 @@ gem "administrate-field-jsonb"
 # so we now declare a pipeline directly (Propshaft serves the gem's prebuilt
 # CSS/JS without a compile step). See administrate docs/migrating-to-v1.md.
 gem "propshaft"
+# Renders the Markdown an agent writes in an email reply.
+gem "commonmarker"
 gem "config"
 gem "enumerize"
 gem "gitlab"

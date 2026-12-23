@@ -130,6 +130,20 @@ class Web::Company::Projects::AzureDevopsFederatedTest < ActionDispatch::Integra
     assert_equal "Your Entra app (#{@client_id.first(8)}…)", integration.settings["identity_display_name"]
   end
 
+  test "connect is not cut off at the page limit while a slow Azure still answers" do
+    stub_azure
+    stub_request(:get, %r{#{AZURE_API_HOST}/contoso/_apis/git/repositories}).to_return(lambda { |_request|
+      Current.provider_deadline -= Http::Deadline.web_limit
+      { status: 302, headers: { "WWW-Authenticate" => "Bearer authorization_uri=#{AZURE_TOKEN_HOST}/#{@tenant}" } }
+    })
+
+    post azure_devops_federated_connect_company_project_integrations_path(@project),
+         params: { organization: "contoso", client_id: @client_id, project_ids: [ @azure_project_id ] }, as: :json
+
+    assert_response :success
+    assert_equal [ @azure_project_id ], AzureDevopsInstallation.find(response.parsed_body["installationId"]).allowed_project_ids
+  end
+
   test "connect without any project is refused" do
     stub_azure
 

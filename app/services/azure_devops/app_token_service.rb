@@ -175,6 +175,7 @@ module AzureDevops
       @connection ||= Faraday.new(url: AppConfig.login_host) do |f|
         f.options.open_timeout = AppConfig.open_timeout
         f.options.timeout = AppConfig.read_timeout
+        f.use Http::Deadline::Middleware
         f.adapter Faraday.default_adapter
       end
     end

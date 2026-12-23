@@ -567,7 +567,7 @@ class MCPServerTest < ActiveSupport::TestCase
   end
 
   def stored_row(server)
-    MCPServer.connection.select_one("SELECT headers, env, encrypted_headers, encrypted_env FROM mcp_servers WHERE id = #{server.id}")
+    MCPServer.connection.select_one("SELECT encrypted_headers, encrypted_env FROM mcp_servers WHERE id = #{server.id}")
   end
 
   test "header and env values are stored encrypted, never as plaintext" do
@@ -575,8 +575,6 @@ class MCPServerTest < ActiveSupport::TestCase
     server.update!(env: { "API_KEY" => "env-s3cret" })
 
     row = stored_row(server)
-    assert_equal({}, JSON.parse(row["headers"]))
-    assert_equal({}, JSON.parse(row["env"]))
     assert_not_includes row["encrypted_headers"], "s3cret-token"
     assert_not_includes row["encrypted_env"], "env-s3cret"
     assert_equal({ "Authorization" => "Bearer s3cret-token" }, server.reload.headers)
@@ -591,13 +589,6 @@ class MCPServerTest < ActiveSupport::TestCase
     assert_raises(Encryptable::DecryptionError) { server.reload.env }
   ensure
     Settings.encryption[:bind_purpose] = false
-  end
-
-  test "a plaintext copy written by older code is the newest and wins" do
-    server = create(:mcp_server, scope: @project, headers: { "Authorization" => "Bearer old" })
-    server.update_columns(headers: { "Authorization" => "Bearer written-by-old-code" })
-
-    assert_equal({ "Authorization" => "Bearer written-by-old-code" }, server.reload.headers)
   end
 
   test "moving to another origin drops the stored values and the OAuth connections" do
@@ -651,20 +642,6 @@ class MCPServerTest < ActiveSupport::TestCase
     server.update!(env: { "DB" => "postgres://config_item:DB_USER@host" })
 
     assert_equal %w[API_TOKEN DB_USER], server.reload.config_item_refs
-  end
-
-  test "purging encrypts what older code left as plaintext and clears every plaintext copy" do
-    server = create(:mcp_server, scope: @project)
-    server.update_columns(headers: { "Authorization" => "Bearer legacy" }, env: { "K" => "legacy-env" })
-
-    assert_equal 1, MCPServer.purge_plaintext_secrets!
-
-    row = stored_row(server)
-    assert_equal({}, JSON.parse(row["headers"]))
-    assert_equal({}, JSON.parse(row["env"]))
-    assert_equal({ "Authorization" => "Bearer legacy" }, server.reload.headers)
-    assert_equal({ "K" => "legacy-env" }, server.env)
-    assert_equal 0, MCPServer.purge_plaintext_secrets!
   end
 
   test "the masked views show which keys are set, never the values" do

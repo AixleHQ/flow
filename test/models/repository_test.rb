@@ -256,4 +256,53 @@ class RepositoryTest < ActiveSupport::TestCase
     assert build(:repository, scope: project,
                               integration: create(:integration, company: project.company, project: project)).valid?
   end
+
+  test "the webhook secret is stored encrypted, and the table has no plaintext column" do
+    repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
+
+    assert_not_includes Repository.column_names, "webhook_secret"
+    assert_not_includes repository.reload.encrypted_webhook_secret, "hook-secret"
+    assert_equal "hook-secret", repository.webhook_secret
+  end
+
+  test "clearing the webhook secret clears the stored one" do
+    repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
+
+    repository.update!(webhook_secret: nil)
+
+    assert_nil repository.reload.webhook_secret
+    assert_nil repository.encrypted_webhook_secret
+  end
+
+  test "a webhook secret no configured key can read raises, never reads as no secret" do
+    repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
+    repository.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+
+    assert_raises(Encryptable::DecryptionError) { repository.reload.webhook_secret }
+  end
+
+  test "webhook_secret? says whether a hook was registered, without decrypting" do
+    hooked = create(:repository, scope: @project, webhook_secret: "hook-secret")
+    hooked.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+
+    assert hooked.reload.webhook_secret?
+    assert_not create(:repository, full_name: "group/none", scope: @project).webhook_secret?
+  end
+
+  test "webhook_secret_matches? is true for the row's own secret only" do
+    repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
+
+    assert repository.webhook_secret_matches?("hook-secret")
+    assert_not repository.webhook_secret_matches?("other-secret")
+    assert_not repository.webhook_secret_matches?("")
+    assert_not repository.webhook_secret_matches?(nil)
+    assert_not create(:repository, full_name: "group/none", scope: @project).webhook_secret_matches?("")
+  end
+
+  test "webhook_secret_matches? is false, not an error, for a secret no configured key can read" do
+    repository = create(:repository, scope: @project, webhook_secret: "hook-secret")
+    repository.update_columns(encrypted_webhook_secret: "not-a-ciphertext")
+
+    assert_not repository.reload.webhook_secret_matches?("hook-secret")
+  end
 end

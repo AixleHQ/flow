@@ -36,12 +36,6 @@ class MCPServer < ApplicationRecord
   # at rest, and they belong to the destination they were entered for: when the
   # origin (http/sse) or the launch line (stdio) changes, every value not supplied
   # again in the same save is dropped, and so are the server's OAuth connections.
-  #
-  # The `headers`/`env` jsonb columns hold plaintext written before encryption,
-  # or by a process still on the old code during a rollout. Every write here
-  # empties them, so a non-empty one is the newest copy and wins; once nothing
-  # runs the old code, `bin/rails maintenance:purge_plaintext_mcp_secrets` encrypts
-  # and clears what is left.
   SECRET_FIELDS = %i[headers env].freeze
   CONFIG_ITEM_REFERENCE = /config_item:(\w+)/
 
@@ -176,19 +170,6 @@ class MCPServer < ApplicationRecord
     !transport_stdio? && url.present? && ContainerRuntime::CallbackUrls.hosted(:mcp_proxy).present?
   end
 
-  def self.purge_plaintext_secrets!
-    purged = 0
-    find_each do |server|
-      legacy = SECRET_FIELDS.select { |field| server[field].present? }
-      next if legacy.empty?
-
-      legacy.each { |field| server.public_send(:"#{field}=", server[field]) }
-      server.save!(validate: false, touch: false)
-      purged += 1
-    end
-    purged
-  end
-
   def reload(*)
     @secret_maps = nil
     @assigned_secret_fields = nil
@@ -308,12 +289,8 @@ class MCPServer < ApplicationRecord
   def secret_map(field)
     @secret_maps ||= {}
     @secret_maps[field] ||= begin
-      legacy = self[field]
       cipher = self[:"encrypted_#{field}"]
-      if legacy.present? then legacy.to_h
-      elsif cipher.present? then JSON.parse(decrypt_secret(cipher, column: "encrypted_#{field}"))
-      else {}
-      end
+      cipher.present? ? JSON.parse(decrypt_secret(cipher, column: "encrypted_#{field}")) : {}
     end
     @secret_maps[field].deep_dup
   end
@@ -325,7 +302,6 @@ class MCPServer < ApplicationRecord
     (@assigned_secret_fields ||= Set.new) << field
     @secret_maps&.delete(field)
     self[:"encrypted_#{field}"] = map.empty? ? nil : encrypt_secret(map.to_json, column: "encrypted_#{field}")
-    self[field] = {}
   end
 
   def forget_secrets_for_new_destination
@@ -333,7 +309,6 @@ class MCPServer < ApplicationRecord
       next if @assigned_secret_fields&.include?(field)
 
       self[:"encrypted_#{field}"] = nil
-      self[field] = {}
       @secret_maps&.delete(field)
     end
     # The tool list read for limits described the old destination's server.

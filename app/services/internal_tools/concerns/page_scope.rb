@@ -26,7 +26,7 @@ module InternalTools
       end
 
       def page_unavailable
-        refusal = project && Pages::Availability.refusal(project)
+        refusal = project && Pages::Availability.refusal
         refusal || "No page with that id that this session can edit"
       end
 
