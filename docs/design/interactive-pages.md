@@ -578,7 +578,8 @@ new session on the Sessions screen. Each page is given with one access:
 - *Edit:* the same folder, writable; `page_publish(page)` publishes it as the
   page's next version.
 - Neither reaches the page's password, its chat setting or its agent's
-  settings: those are a person's, on the page (decision 11).
+  settings: those are a person's, on the page (decision 11). Sharing with the
+  company is the exception, for a step's session (§6.13).
 - The chat transcript goes only to the page's own agent. The content of a page
   with chat is shaped by what visitors asked for, so another session reading
   it gets it marked as text from outside, as it gets an email or a webhook
@@ -1119,6 +1120,9 @@ a page stays its project's, and a project can show it to the whole company.
   in the page's settings and `shared_with_company` on `update_page`. Whoever may
   change the page's settings may change it: they can already hand its password to
   anyone, and sharing reaches fewer people, all of them signed in to Flow.
+  A step sets it with `shared_with_company` on `page_create` and `page_publish`, so
+  a scheduled report needs no person to share it. A page agent is refused:
+  visitors steer it, and they must not decide who else reads the page.
 - **The list.** *Pages* in the company's sidebar (`/company/<slug>/pages`) lists
   the shared pages of the company's projects that are not archived, for every
   member of the company and not for an agency's people
