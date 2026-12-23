@@ -46,6 +46,22 @@ class EmailTriggers::AuthenticationTest < ActiveSupport::TestCase
     assert_not authenticated?(comment)
   end
 
+  # The signer chooses the local part of its DKIM identity, which may be quoted too.
+  test "an address inside the quoted local part of a DKIM identity is not the signing domain" do
+    assert_not authenticated?('amazonses.com; dkim=pass header.i="ada@example.com"@attacker.test; dmarc=none')
+    assert_not authenticated?('amazonses.com; dkim=pass header.i="ada@example.com" @attacker.test; dmarc=none')
+    assert_not authenticated?('amazonses.com; dkim=pass header.i=ada@example.com @attacker.test; dmarc=none')
+    assert_not authenticated?('amazonses.com; dkim=pass header.i="x header.d=example.com"@attacker.test; dmarc=none')
+    assert authenticated?('amazonses.com; dkim=pass header.i="ada@attacker.test"@example.com; dmarc=none')
+  end
+
+  test "a signature with the properties other mail servers add still counts" do
+    header = 'amazonses.com; dkim=pass (2048-bit key; unprotected) header.d=example.com header.i=@example.com ' \
+             'header.a=rsa-sha256 header.s=sel1 header.b="Ab+/c="; dmarc=none'
+
+    assert authenticated?(header)
+  end
+
   test "a DMARC fail is not outweighed by a passing signature" do
     header = "amazonses.com; dkim=pass header.d=example.com; dmarc=fail"
 

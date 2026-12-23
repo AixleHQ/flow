@@ -11,6 +11,9 @@ module EmailTriggers
     FAIL = "FAIL"
     SES_AUTHSERV_ID = "amazonses.com"
 
+    # A value may be part quoted and part not: `"a@b"@example.com` is one address.
+    PROPERTY = /([a-z0-9.-]+)\s*=\s*((?:"(?:\\.|[^"\\])*"|[^\s"])+)/i
+
     Result = Struct.new(:mechanism, :result, :properties, keyword_init: true)
 
     def initialize(mail:, verdicts:, authserv_id:)
@@ -59,10 +62,16 @@ module EmailTriggers
         match = clause.strip.match(/\A([a-z0-9-]+)\s*=\s*([a-z]+)(.*)\z/im)
         next unless match
 
-        properties = match[3].scan(/([a-z0-9.-]+)\s*=\s*("(?:\\.|[^"\\])*"|\S+)/i)
-                             .to_h { |key, val| [ key.downcase, val.delete('"') ] }
-        Result.new(mechanism: match[1].downcase, result: match[2].downcase, properties: properties)
+        Result.new(mechanism: match[1].downcase, result: match[2].downcase, properties: properties_of(match[3]))
       end
+    end
+
+    # None when some of the text is not a property: a value read only in part could
+    # name a domain the MTA did not.
+    def properties_of(text)
+      return {} if text.gsub(PROPERTY, "").present?
+
+      text.scan(PROPERTY).to_h { |key, value| [ key.downcase, value ] }
     end
 
     # The header's clauses, without its comments. A ";" inside a quoted string or
@@ -99,9 +108,12 @@ module EmailTriggers
       clauses
     end
 
+    # The signer writes the local part of header.i, and a quoted one may hold an "@":
+    # only what follows the last "@" outside the quotes is the domain.
     def signing_domain(result)
-      value = result.properties["header.d"].presence || result.properties["header.i"].to_s
-      value.split("@").last.to_s.downcase
+      domain = result.properties["header.d"].presence&.delete('"')
+      domain ||= result.properties["header.i"].to_s.gsub(/"(?:\\.|[^"\\])*"/, "").split("@").last
+      domain.to_s.downcase
     end
 
     def aligned?(signing, from_domain)
