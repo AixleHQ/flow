@@ -724,6 +724,23 @@ class AgentCredentialTest < ActiveSupport::TestCase
     assert_equal "active", cred.reload.status
   end
 
+  test "renew! keeps the login active however often only its designOauth block fails to refresh" do
+    cred = create(:agent_credential, user: @user, agent_type: "claude_code", config_data: {
+      "claudeAiOauth" => { "accessToken" => "base-a", "refreshToken" => "base-r",
+                           "expiresAt" => (8.hours.from_now.to_f * 1000).to_i },
+      "designOauth" => { "accessToken" => "d-a", "refreshToken" => "d-r", "clientId" => "design-client",
+                         "expiresAt" => (5.minutes.from_now.to_f * 1000).to_i }
+    })
+    stub_request(:post, Agents::ClaudeCodeAdapter::OAUTH_TOKEN_URL).to_return(status: 500, body: "boom")
+
+    assert_no_enqueued_emails do
+      (AgentCredential::MAX_REFRESH_FAILURES + 1).times { cred.renew!(source: :sweep) }
+    end
+
+    assert_equal [ "active", 0, "designOauth refresh failed" ],
+                 [ cred.reload.status, cred.refresh_failure_count, cred.refresh_error ]
+  end
+
   # One blip is usually gone by the next sweep. A run of them long enough to condemn the
   # credential may be ours, and is reported once — not again on every attempt after it.
   test "renew! reports a transient failure only on the one that condemns the credential" do
