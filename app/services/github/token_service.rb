@@ -84,6 +84,28 @@ module Github
       raise AuthenticationError, "Failed to count the installation's repositories: #{e.message}"
     end
 
+    # Those of the repositories with these ids that the installation still covers, as
+    # [ { "id", "name" } ] under their current names.
+    def installation_repositories(ids)
+      token = TOKENS.read("#{installation_id}:") || mint_installation_token("#{installation_id}:")
+      client = Octokit::Client.new(access_token: token)
+      found = []
+      page = 1
+      loop do
+        listed = client.get("installation/repositories", per_page: 100, page: page)
+        rows = Array(listed[:repositories])
+        found.concat(rows.select { |row| ids.include?(row[:id].to_i) })
+        break if found.size >= ids.size || rows.empty? || page * 100 >= listed[:total_count].to_i
+
+        page += 1
+      end
+      found.map { |row| { "id" => row[:id].to_i, "name" => row[:name].to_s } }
+    rescue Octokit::ServerError, *UNANSWERED => e
+      raise UnavailableError, "GitHub did not answer: #{e.message}"
+    rescue Octokit::Error => e
+      raise AuthenticationError, "Failed to list the installation's repositories: #{e.message}"
+    end
+
     def verify_installation
       jwt = generate_jwt
       client = Octokit::Client.new(bearer_token: jwt)

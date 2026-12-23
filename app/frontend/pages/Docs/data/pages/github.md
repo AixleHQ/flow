@@ -580,7 +580,9 @@ can push to only some connects those: the others cannot be attached, their
 events are ignored, and Flow asks GitHub for no token that covers them. A
 repository they can only read is one of the others. Such a connection cannot use
 GitHub Projects either, since a project belongs to the whole organization.
-Connecting it again, as someone who can push to more, widens it. This is also how a second company connects an organization that already has the app:
+Connecting it again, as someone who can push to more, widens it. Someone who can
+push to less never narrows a working connection: it keeps what it covered. To
+narrow it, remove it and connect again. This is also how a second company connects an organization that already has the app:
 **Configure** on GitHub, save, authorize. It also adds
 **The app is already installed on my organization** to **Connect GitHub**, for
 people who cannot change the installation on GitHub

@@ -274,6 +274,10 @@ class Integration < ApplicationRecord
     settings&.dig("account_login")
   end
 
+  # Set while connecting: the connection already covered repositories that the person
+  # connecting it again cannot push to, and still does.
+  attr_accessor :github_scope_kept
+
   # The repositories an App connection is narrowed to, as [ { "id", "name" } ],
   # when the person who linked it can push to only part of the installation
   # (Github::IntegrationService#create). nil: the whole installation.
