@@ -58,7 +58,7 @@ governance, community health — carry none.
 - **Tasks**: a board card that could not be drawn and showed only its number and title comes back as the full card once the task changes or the board refreshes. It used to stay that way until the page was reloaded.
 - **Sign-in & onboarding**: rate limits on sign-in and on Flow's other endpoints count a request however its address is written.
 - **Sign-in & onboarding**: a first sign-in creates an account only for an email address its provider proved, or one at a domain the Microsoft tenant owns.
-- **Sessions & Runs**: someone a session is shared with read-only can no longer open its terminal, IDE or upload on Kubernetes.
+- **Sessions & Runs**: someone a session is shared with read-only can no longer open its terminal, IDE or upload on Kubernetes. Flow repairs each project namespace's `terminal-auth` middleware within ten minutes of an update, without waiting for its next session.
 - **Pages**: a page's content can no longer register a service worker.
 - **Agents**: Flow no longer stores the Claude Code or Antigravity tokens a session's container reports, and renews those logins itself. If a container refreshes a Claude Code login without going through Flow, that login has to be connected again.
 - **Triggers & gates**: an email whose DMARC check failed no longer counts as coming from an authenticated sender.
