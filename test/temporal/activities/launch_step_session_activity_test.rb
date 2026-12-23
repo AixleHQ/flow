@@ -6,6 +6,7 @@ module Activities
   module Workflow
     class LaunchStepSessionActivityTest < ActiveSupport::TestCase
       include ActiveJob::TestHelper
+      include BetweenQueries
 
       setup do
         @company = create(:company)
@@ -51,6 +52,16 @@ module Activities
         assert error.non_retryable
         assert_equal TemporalExceptions::BENIGN, error.category
         assert_match(/login has expired/, @step_run.reload.error_message)
+      end
+
+      test "a step skipped while its launch was refused does not fail" do
+        create(:agent_credential, :errored, user: @user, company: @company, agent_type: "claude_code")
+
+        result = after_loading_step_runs(-> { StepRun.find(@step_run.id).mark_skipped!("Not needed") }) do
+          run_activity(LaunchStepSessionActivity, { "step_run_id" => @step_run.id })
+        end
+
+        assert_equal({ "terminal_session_id" => nil, "step_run_id" => @step_run.id }, result)
       end
 
       test "a run cancelled before its step launched is an expected, final error" do

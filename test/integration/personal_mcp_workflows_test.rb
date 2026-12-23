@@ -852,18 +852,15 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     assert_equal %w[running skipped], [ a.reload.state, b.reload.state ]
   end
 
-  test "retry_step_run starts the failed step again on its open run" do
-    TemporalService.stubs(:workflow_open?).returns(true)
-    TemporalService.stubs(:send_signal).returns({ ok: true })
+  test "retry_step_run refuses a run that is still going" do
     run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
     step = @workflow.steps.create!(name: "S", position: 1)
-    failed = create(:step_run, workflow_run: run, step: step, state: "failed")
+    create(:step_run, workflow_run: run, step: step, state: "failed")
     create(:step_run, workflow_run: run, step: @workflow.steps.create!(name: "Next", position: 2))
 
-    retried = payload(call_tool("retry_step_run", { project_id: @project.id, run_id: run.id }))
+    assert error?(call_tool("retry_step_run", { project_id: @project.id, run_id: run.id }))
 
-    assert_equal [ run.id, failed.id ], retried.values_at("run_id", "retried_step_run_id")
-    assert_equal %w[failed pending], run.step_runs.where(step: step).order(:id).pluck(:state)
+    assert_equal %w[failed], run.step_runs.where(step: step).order(:id).pluck(:state)
   end
 
   test "list_agents lists project agents" do

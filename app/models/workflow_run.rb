@@ -279,10 +279,10 @@ class WorkflowRun < ApplicationRecord
   # meanwhile keeps none.
   def fail_with_reason!(reason)
     with_lock do
-      next false unless may_fail?
+      next false unless may_fail? || may_fail_before_start?
 
       update!(failure_reason: reason) if reason.present? && failure_reason.blank?
-      fail!
+      pending? ? fail_before_start! : fail!
     end
   end
 

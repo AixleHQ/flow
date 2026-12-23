@@ -88,7 +88,6 @@ module ProjectTeams
       run = publish
       run.update_columns(state: "failed")
       AgentCredential.find_by!(user: @anna).update_column(:quota_exhausted_until, 1.hour.from_now)
-      TemporalService.stubs(:workflow_open?).returns(false)
 
       result = WorkflowService.retry_step(step_run: run.step_runs.sole)
 

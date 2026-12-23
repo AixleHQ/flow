@@ -16,9 +16,12 @@ governance, community health — carry none.
 ### Fixed
 
 - **Workflows**: a run that finishes while it is being cancelled keeps the outcome it reached first. A late cancel used to overwrite a completed run, record "cancelled" on its task and tell its owner both that it finished and that it was cancelled.
-- **Workflows**: `skip_step_run` over the personal MCP server skips the step the run is on. It used to skip the run's last step while an earlier one was running, and `retry_step_run` answered "No retryable step" for a run still going after a step failed. Both take an optional `step_run_id`, which `skip_step_run` needs when several steps run side by side.
+- **Workflows**: `skip_step_run` over the personal MCP server skips the step the run is on. It used to skip the run's last step while an earlier one was running. It takes an optional `step_run_id`, needed when several steps run side by side.
+- **Workflows**: retrying a run that is still going is refused with that reason. `retry_step_run` over the personal MCP server starts a new run once the run has failed.
 - **Workflows**: skipping a step that has already ended is refused, and says so, instead of overwriting the step's result. A step whose run was cancelled while it was finishing stays cancelled.
 - **Workflows**: skipping a running step stops its session. The agent used to keep working, and spending credits, for up to a day after its step was skipped.
+- **Workflows**: a run whose execution breaks before its first step ends as failed. It used to stay pending forever.
+- **Workflows**: a step skipped before the run reached it no longer fails the run when an input it requires is missing.
 
 ### Removed
 

@@ -5,6 +5,8 @@ module Activities
     class PrepareStepActivity < ::Activities::Base
       def run(input)
         step_run = StepRun.find(input.step_run_id)
+        # Skipped before the run reached it, or failed by a first try whose result was lost.
+        return settled_result(step_run) if step_run.skipped? || step_run.failed?
 
         references = check_references(step_run)
         return fail_step(step_run, "Reference check failed", references) if references.any?
@@ -16,26 +18,29 @@ module Activities
         # workspace and its context about those files are all made after this.
         ::Trackers::IssueFileCopy.new(step_run.workflow_run).await
         step_run.mark_running!
-        step_run.create_sub_step_runs!
+        return settled_result(step_run) if step_run.skipped?
 
-        {
-          "step_run_id" => step_run.id,
-          "step_id" => step_run.step_id,
-          "workflow_run_id" => step_run.workflow_run_id
-        }
+        step_run.create_sub_step_runs!
+        step_result(step_run)
       end
 
       private
 
+      def step_result(step_run)
+        { "step_run_id" => step_run.id, "step_id" => step_run.step_id, "workflow_run_id" => step_run.workflow_run_id }
+      end
+
+      def failed_result(step_run, errors)
+        step_result(step_run).merge("failed" => true, "validation_errors" => errors)
+      end
+
+      def settled_result(step_run)
+        step_run.failed? ? failed_result(step_run, [ step_run.error_message ].compact) : step_result(step_run)
+      end
+
       def fail_step(step_run, label, errors)
         step_run.mark_failed!("#{label}: #{errors.join(', ')}")
-        {
-          "step_run_id" => step_run.id,
-          "step_id" => step_run.step_id,
-          "workflow_run_id" => step_run.workflow_run_id,
-          "failed" => true,
-          "validation_errors" => errors
-        }
+        step_run.skipped? ? step_result(step_run) : failed_result(step_run, errors)
       end
 
       # A reference the agent would read as "[missing reference]" fails the step

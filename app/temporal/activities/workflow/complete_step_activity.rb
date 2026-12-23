@@ -6,7 +6,7 @@ module Activities
       def run(input)
         step_run = StepRun.find(input.step_run_id)
         # Skip cancels the session, which must not read below as the step's failure.
-        return { "step_run_id" => step_run.id, "valid" => true } if step_run.skipped?
+        return skipped_result(step_run) if step_run.skipped?
 
         session = step_run.terminal_session
 
@@ -34,26 +34,17 @@ module Activities
           auth = detect_auth_error(session)
           return auth_failure_result(step_run, auth) if auth.auth_error?
 
-          step_run.mark_failed!(session.error_message.presence || "Session #{session.state}")
-          return { "step_run_id" => step_run.id, "valid" => false, "failed" => true }
+          return fail_step(step_run, session.error_message.presence || "Session #{session.state}")
         end
 
-        if step_run.error_message.present?
-          step_run.mark_failed!(step_run.error_message)
-          return { "step_run_id" => step_run.id, "valid" => false, "failed" => true }
-        end
+        return fail_step(step_run, step_run.error_message) if step_run.error_message.present?
 
         assets = collected_assets(step_run)
         validation = validate_outputs(step_run, assets)
 
         unless validation.valid?
-          step_run.mark_failed!("Output validation failed: #{validation.errors.join(', ')}")
-          return {
-            "step_run_id" => step_run.id,
-            "validation_errors" => validation.errors,
-            "valid" => false,
-            "failed" => true
-          }
+          return fail_step(step_run, "Output validation failed: #{validation.errors.join(', ')}",
+                           details: { "validation_errors" => validation.errors })
         end
 
         record_person_completion(step_run, session) if step_run.mark_completed!
@@ -68,6 +59,18 @@ module Activities
       end
 
       private
+
+      def skipped_result(step_run)
+        { "step_run_id" => step_run.id, "valid" => true }
+      end
+
+      # A step skipped while it was being completed is not a failure of the run.
+      def fail_step(step_run, message, error_category: nil, details: {})
+        step_run.mark_failed!(message, error_category: error_category)
+        return skipped_result(step_run) if step_run.skipped?
+
+        { "step_run_id" => step_run.id, "valid" => false, "failed" => true }.merge(details)
+      end
 
       # A step that needs a person names who finished it on the task, the record of who
       # approved what until the company audit trail exists (docs/design/interactive-pages.md §6.9).
@@ -182,7 +185,10 @@ module Activities
       def quota_failure_result(step_run, session, detection, hold: true)
         # The credential that hit the quota is the one this session ran on: its company's.
         credential = SessionCompany.agent_credentials_for(session).find_by(agent_type: session&.agent_type)
-        step_run.mark_failed!(detection.message, error_category: :quota_exceeded)
+        result = fail_step(step_run, detection.message, error_category: :quota_exceeded,
+                                                        details: { "quota_error" => true })
+        return result if step_run.skipped?
+
         step_run.workflow_run.mark_quota_failed!(credential_id: credential&.id)
         hold_credential(credential, detection) if hold
         ProjectTeams::QuotaEvent.publish(step_run.workflow_run, credential)
@@ -191,12 +197,7 @@ module Activities
                                                     step_name: step_run.step&.name,
                                                     agent_name: session&.configured_agent&.name ||
                                                                 session&.agent_type.to_s.titleize.presence)
-        {
-          "step_run_id" => step_run.id,
-          "valid" => false,
-          "failed" => true,
-          "quota_error" => true
-        }
+        result
       end
 
       # Best effort: a hold that could not be worked out must not turn a quota
@@ -212,8 +213,8 @@ module Activities
       # re-authenticated by the time this lands, and the refresh sweep owns that verdict.
       # What matters here is that the step says why it failed.
       def auth_failure_result(step_run, detection)
-        step_run.mark_failed!("Agent authentication failed: #{detection.message}", error_category: :auth_expired)
-        { "step_run_id" => step_run.id, "valid" => false, "failed" => true, "auth_error" => true }
+        fail_step(step_run, "Agent authentication failed: #{detection.message}",
+                  error_category: :auth_expired, details: { "auth_error" => true })
       end
 
       def collected_assets(step_run)

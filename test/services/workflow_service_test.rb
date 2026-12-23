@@ -291,6 +291,33 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     assert_equal "running", step_run.reload.state
   end
 
+  test "fail finishes stopping the steps of a run that has already failed" do
+    board = create(:board, project: @project)
+    task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    run = create(:workflow_run, :failed, workflow: @workflow, project: @project, user: @user, board_task: task)
+    step_run = create(:step_run, :running, workflow_run: run, step: @step1)
+
+    assert_no_difference("BoardActivity.where(event_type: :workflow_failed).count") do
+      WorkflowService.fail(run: run)
+    end
+
+    assert_equal "failed", step_run.reload.state
+  end
+
+  test "fail ends a run that never got to start, with its steps and a record on the task" do
+    board = create(:board, project: @project)
+    task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, board_task: task)
+    step_run = create(:step_run, workflow_run: run, step: @step1)
+
+    assert_difference("BoardActivity.where(event_type: :workflow_failed).count", 1) do
+      WorkflowService.fail(run: run, reason: "step_failed")
+    end
+
+    assert_equal %w[failed step_failed], [ run.reload.state, run.failure_reason ]
+    assert_equal "cancelled", step_run.reload.state
+  end
+
   test "fail records the reason on the run it fails" do
     run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
 
@@ -514,28 +541,20 @@ class WorkflowServiceTest < ActiveSupport::TestCase
 
   # == retry_step ==
 
-  test "retry_step creates new step_run and sends signal when the workflow execution is still open" do
-    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
-    step_run = create(:step_run, workflow_run: run, step: @step1, state: "failed", error_message: "Some error")
-
-    TemporalService.stubs(:workflow_open?).with("workflow-execution-#{run.id}").returns(true)
-    TemporalService.expects(:send_signal).with(
-      "workflow-execution-#{run.id}", "step_retried",
-      has_entries("old_step_run_id" => step_run.id, "new_step_run_id" => anything)
-    ).once.returns(ok: true)
+  test "retry_step refuses a run that is still going" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
+    step_run = create(:step_run, :failed, workflow_run: run, step: @step1)
+    TemporalService.expects(:send_signal).never
 
     result = nil
-    assert_difference("StepRun.count", 1) do
+    assert_no_difference([ "WorkflowRun.count", "StepRun.count" ]) do
       result = WorkflowService.retry_step(step_run: step_run)
     end
-    assert result[:ok]
 
-    new_step_run = run.step_runs.where(step: @step1).order(:created_at).last
-    assert_equal "pending", new_step_run.state
-    assert_not_equal step_run.id, new_step_run.id
+    assert_equal({ ok: false, error: "Only a failed run can be retried." }, result)
   end
 
-  test "retry_step starts a brand-new run reusing the original run's params when the workflow execution has already closed" do
+  test "retry_step starts a new run reusing the failed run's params" do
     asset = create(:asset, scope: @project)
     repository = create(:repository, scope: @project, integration: create(:integration, company: @company))
     run = create(:workflow_run, :failed, workflow: @workflow, project: @project, user: @user,
@@ -544,7 +563,6 @@ class WorkflowServiceTest < ActiveSupport::TestCase
       shared_context: { "requested_model" => "opus" })
     step_run = create(:step_run, workflow_run: run, step: @step1, state: "failed", error_message: "Some error")
 
-    TemporalService.stubs(:workflow_open?).with("workflow-execution-#{run.id}").returns(false)
     TemporalService.expects(:send_signal).never
     TemporalWorkflowRegistry.expects(:start_workflow_execution).once.returns(ok: true)
 
@@ -580,7 +598,6 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     run = create(:workflow_run, :failed, workflow: @workflow, project: @project, user: @user, board_task: task)
     step_run = create(:step_run, workflow_run: run, step: @step1, state: "failed")
 
-    TemporalService.stubs(:workflow_open?).returns(false)
     TemporalWorkflowRegistry.stubs(:start_workflow_execution).returns(ok: true)
 
     result = WorkflowService.retry_step(step_run: step_run)
@@ -595,7 +612,6 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     run = create(:workflow_run, :failed, workflow: @workflow, project: @project, user: @user, mode: "non_interactive")
     step_run = create(:step_run, workflow_run: run, step: @step1, state: "failed")
 
-    TemporalService.stubs(:workflow_open?).returns(false)
     TemporalWorkflowRegistry.expects(:start_workflow_execution).never
 
     result = nil
@@ -605,11 +621,10 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     refute(result[:ok])
   end
 
-  test "retry_step refuses to retry a closed run that isn't failed" do
+  test "retry_step refuses a cancelled run" do
     run = create(:workflow_run, :cancelled, workflow: @workflow, project: @project, user: @user)
     step_run = create(:step_run, workflow_run: run, step: @step1, state: "failed")
 
-    TemporalService.stubs(:workflow_open?).with("workflow-execution-#{run.id}").returns(false)
     TemporalWorkflowRegistry.expects(:start_workflow_execution).never
 
     result = nil
@@ -617,21 +632,6 @@ class WorkflowServiceTest < ActiveSupport::TestCase
       result = WorkflowService.retry_step(step_run: step_run)
     end
     refute(result[:ok])
-  end
-
-  test "retry_step discards the new step_run when the signal fails to send" do
-    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
-    step_run = create(:step_run, workflow_run: run, step: @step1, state: "failed", error_message: "Some error")
-
-    TemporalService.stubs(:workflow_open?).with("workflow-execution-#{run.id}").returns(true)
-    TemporalService.stubs(:send_signal).returns(ok: false, error: "boom")
-
-    result = nil
-    assert_no_difference("StepRun.count") do
-      result = WorkflowService.retry_step(step_run: step_run)
-    end
-    refute(result[:ok])
-    assert_match(/boom/, result[:error])
   end
 
   # == skip_step ==
@@ -658,6 +658,18 @@ class WorkflowServiceTest < ActiveSupport::TestCase
 
     assert_equal({ ok: false, error: "This step has already ended." }, result)
     assert_equal "completed", step_run.reload.state
+  end
+
+  test "skip_step refuses a failed step, so its run can still be retried" do
+    run = create(:workflow_run, :failed, workflow: @workflow, project: @project, user: @user)
+    step_run = create(:step_run, :failed, workflow_run: run, step: @step1)
+    TemporalService.expects(:send_signal).never
+
+    result = WorkflowService.skip_step(step_run: step_run, reason: "Not needed")
+
+    assert_equal({ ok: false, error: "This step has already ended." }, result)
+    assert_equal "failed", step_run.reload.state
+    assert step_run.retryable?
   end
 
   test "skip_step stops the session of the step it skips" do
@@ -704,6 +716,30 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     assert_equal "suspended", session.reload.state
   end
 
+  test "skip_step resumes a run paused for the skipped step's login" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
+    session, step_run = running_step_with_session(run, @step1)
+    Sessions::AuthPause.new(session).pause!("Login expired")
+    assert_equal "paused", run.reload.state
+    TemporalService.stubs(:send_signal).returns(ok: true)
+
+    WorkflowService.skip_step(step_run: step_run, reason: "Not needed")
+
+    assert_equal "running", run.reload.state
+    assert_equal "cancelled", session.reload.state
+  end
+
+  test "skip_step keeps the run paused while another step waits for a login" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
+    paused = [ @step1, @step2 ].map { |step| running_step_with_session(run, step) }
+    paused.each { |session, _| Sessions::AuthPause.new(session).pause!("Login expired") }
+    TemporalService.stubs(:send_signal).returns(ok: true)
+
+    WorkflowService.skip_step(step_run: paused.first.last, reason: "Not needed")
+
+    assert_equal "paused", run.reload.state
+  end
+
   # == notify_container_finished ==
 
   test "notify_container_finished sends signal to workflow execution" do
@@ -734,5 +770,12 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     Sentry.expects(:capture_exception).never
 
     WorkflowService.notify_container_finished(step_run: step_run)
+  end
+
+  private
+
+  def running_step_with_session(run, step)
+    session = create(:terminal_session, user: @user, project: @project, session_type: "workflow_step", state: "ready")
+    [ session, create(:step_run, workflow_run: run, step: step, state: "running", terminal_session: session) ]
   end
 end

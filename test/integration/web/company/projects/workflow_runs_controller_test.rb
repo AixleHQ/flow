@@ -126,7 +126,6 @@ class Web::Company::Projects::WorkflowRunsControllerTest < ActionDispatch::Integ
   test "retry_step on a failed run starts a new run and redirects to it" do
     run = create(:workflow_run, :failed, workflow: @workflow, project: @project, user: @user)
     step_run = create(:step_run, :failed, workflow_run: run)
-    TemporalService.stubs(:workflow_open?).returns(false)
     TemporalWorkflowRegistry.stubs(:start_workflow_execution).returns(ok: true)
 
     assert_difference("WorkflowRun.count", 1) do

@@ -34,8 +34,9 @@ module WorkflowRunStateMachine
         transitions from: %i[running paused], to: :failed, after: %i[on_completed announce_failed notify_failed]
       end
 
-      # A run refused before it was dispatched: its runner cannot take it
-      # (WorkflowService.fail_on_runner_refusal). It never ran, so it never starts.
+      # A run that never ran, so it never starts: its runner cannot take it
+      # (WorkflowService.fail_on_runner_refusal), or its execution crashed before
+      # it could mark the run running (WorkflowRun#fail_with_reason!).
       event :fail_before_start, after: :record_budget_spend do
         transitions from: :pending, to: :failed, after: %i[on_completed announce_failed notify_failed]
       end

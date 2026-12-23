@@ -5,6 +5,8 @@ require "test_helper"
 module Activities
   module Workflow
     class CompleteStepActivityTest < ActiveSupport::TestCase
+      include BetweenQueries
+
       # The step's error_category and the run's failure_reason for a quota stop, kept
       # split so this file never matches a quota pattern itself (task #195).
       QUOTA_CATEGORY = [ "quota", "_exc", "eeded" ].join
@@ -41,6 +43,35 @@ module Activities
         assert result["valid"]
         assert_nil result["failed"]
         assert_equal "skipped", step_run.reload.state
+      end
+
+      test "a step skipped while its aborted session was being read does not fail" do
+        session = create(:terminal_session, :failed, user: @user, agent_type: "claude_code", error_message: "boom")
+        step_run = create(:step_run, :running, workflow_run: @run, step: @step, terminal_session: session)
+
+        result = after_loading_step_runs(-> { StepRun.find(step_run.id).mark_skipped!("Not needed") }) do
+          run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
+        end
+
+        assert result["valid"]
+        assert_nil result["failed"]
+        assert_equal "skipped", step_run.reload.state
+      end
+
+      test "a step skipped while its quota stop was being read does not fail the run on quota" do
+        session = create(:terminal_session, :failed, user: @user, agent_type: "claude_code",
+          error_message: "Your credit balance is too low to complete this request")
+        step_run = create(:step_run, :running, workflow_run: @run, step: @step, terminal_session: session)
+
+        result = after_loading_step_runs(-> { StepRun.find(step_run.id).mark_skipped!("Not needed") }) do
+          run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
+        end
+
+        assert result["valid"]
+        assert_nil result["failed"]
+        assert_nil result["quota_error"]
+        assert_equal "skipped", step_run.reload.state
+        assert_nil @run.reload.failure_reason
       end
 
       # --- quota error path ---

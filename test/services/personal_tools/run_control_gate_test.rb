@@ -16,7 +16,6 @@ module PersonalTools
     setup do
       # TemporalService is the app-owned boundary to the Temporal gem — faked so
       # an ALLOWED call signals nothing instead of reaching a server.
-      TemporalService.stubs(:workflow_open?).returns(true)
       TemporalService.stubs(:send_signal).returns({ ok: true })
 
       @company = create(:company)

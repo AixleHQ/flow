@@ -11,17 +11,21 @@ module Activities
         { "terminal_session_id" => session.id, "step_run_id" => step_run.id }
       rescue AgentCredential::PreflightError => e
         step_run.mark_failed!(e.message)
+        return no_session(step_run) if step_run.skipped?
+
         # The owner reads this on the step; renewing the login is theirs to do.
         raise Temporalio::Error::ApplicationError.new(e.message, type: "PreflightError", non_retryable: true,
                                                       category: TemporalExceptions::BENIGN)
       rescue Runners::Errors::Refused => e
         # The runner is the workflow's to change; a retry finds the same runner.
         WorkflowService.fail_step_on_runner_refusal(step_run: step_run, refusal: e)
+        return no_session(step_run) if step_run.skipped?
+
         raise Temporalio::Error::ApplicationError.new(e.message, type: "RunnerRefused", non_retryable: true,
                                                       category: TemporalExceptions::BENIGN)
       rescue SessionAdmissionService::Stopped => e
         # Skipped before its session launched: the run moves on, so this is not a failure.
-        return { "terminal_session_id" => nil, "step_run_id" => step_run.id } if step_run.reload.skipped?
+        return no_session(step_run) if step_run.reload.skipped?
 
         # The run was cancelled, or its company stopped, before this step launched;
         # a retry finds the same thing.
@@ -29,6 +33,10 @@ module Activities
       end
 
       private
+
+      def no_session(step_run)
+        { "terminal_session_id" => nil, "step_run_id" => step_run.id }
+      end
 
       # The same rule as PrepareStepListActivity and WorkflowExecutionWorkflow#auto_advance?: a
       # step that does not advance on its own waits for its owner to approve, skip or retry.
