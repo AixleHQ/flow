@@ -865,15 +865,16 @@ export default function Dashboard({
             <>
               <dt>Billable hours</dt>
               <dd>
-                The hours Stripe and AWS Marketplace took from the meter, read from its ledger: only the time a payer
-                was billed for. AWS rounds each hour down to whole minutes and Stripe a bill down to whole hours, so a
-                bill can come out slightly lower.
+                The hours Stripe and AWS Marketplace took from the meter, the last usage of a subscription that ended
+                included: only the time a payer was billed for. AWS rounds each hour down to whole minutes and Stripe a
+                bill down to whole hours, so a bill can come out slightly lower.
               </dd>
               <dt>Trial, managed and not billed hours</dt>
               <dd>
                 The rest of the worker hours, by the billing class of each hour: on a trial, managed by Aixle, or not
-                billed. Not billed is a company running free without being managed, which should never happen, or the
-                part of an hour before a company started paying. With billable hours they add up to the worker hours.
+                billed. Not billed is a company running free without being managed, which should never happen. The part
+                of an hour before a company started paying is trial. With billable hours they add up to the worker
+                hours.
               </dd>
               <dt>Expected revenue</dt>
               <dd>

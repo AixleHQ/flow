@@ -229,6 +229,21 @@ class Usage::TenantReportTest < ActiveSupport::TestCase
     assert_equal 3_600, day[:trial_seconds]
   end
 
+  test "the trial part of the hours around a first payment is trial, not unbilled" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    CompanyBillingStateChange.where(company: @acme).delete_all
+    CompanyBillingStateChange.record!(company_id: @acme.id, billing_state: "trialing", occurred_at: @day - 5.days)
+    CompanyBillingStateChange.record!(company_id: @acme.id, billing_state: "active", occurred_at: @day + 10.hours + 5.minutes)
+    hour(@acme, @day + 8.hours, offered_seconds: 3_600, billing_class: "trial")
+    hour(@acme, @day + 9.hours, offered_seconds: 3_600)
+    hour(@acme, @day + 10.hours, offered_seconds: 3_600)
+    hour(@acme, @day + 11.hours, offered_seconds: 3_600)
+
+    day = Usage::TenantReport.new(now: @day + 1.day).to_h[:days].sole
+
+    assert_equal 7_500, day[:trial_seconds]
+  end
+
   test "what we bill is in neither a self-hosted report nor an agency's" do
     hour(@acme, @day + 10.hours, offered_seconds: 3_600)
     CapacityMeterReport.create!(provider: "stripe", period_start: @day + 10.hours, quantity_seconds: 3_600,
