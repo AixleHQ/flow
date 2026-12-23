@@ -393,7 +393,9 @@ task, so tagged comments carry structured hand-offs.
 - Pages (when the installation has a pages domain): `page_create`
   (a page from a workspace folder, or with no canvas, expiring in 30 days unless
   `expires_at` says another day or `never`; brings `page_publish`, which
-  publishes the next version of a page the session may edit), `page_chat_enable`
+  publishes the next version of a page the session may edit; on both,
+  `shared_with_company: true` lists the page for the whole company, which a page agent
+  may not do), `page_chat_enable`
   (turns a page's chat on, its page agent set up from this step), `request_review`
   (opens a review of a page; in an automatic step whose run has a board task it
   puts a review gate on the task, routed by `on_pass` / `on_fail`; elsewhere the
