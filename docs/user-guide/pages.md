@@ -310,7 +310,11 @@ A page made from a board task belongs to that task. Its page agent starts with t
 task's title, description, column, priority, tags and assignee, the way a workflow
 step does. The board tools its setup step has reach that task and no other:
 `board_get_task` and `board_get_comments` read it, `board_add_comment` comments on
-it. A setup step without them leaves the agent with the task's text only.
+it, and `board_move_task` moves it to another column, which starts that column's
+workflow as a step's move does. Anyone who can write in the chat can ask for any of
+these: give the setup step `board_move_task` only if every visitor may move the task
+and start those workflows. A setup step without these tools leaves the agent with the
+task's text only.
 
 ### Who it runs as
 
