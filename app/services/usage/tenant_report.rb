@@ -45,11 +45,13 @@ module Usage
 
     LEDGER_ENTRY = "CROSS JOIN LATERAL jsonb_each_text(capacity_meter_reports.breakdown) AS entry(company_id, seconds)"
 
-    # Meter::Stripe#deliver leaves a company without a Stripe customer unbilled
-    # on the row. Not the rollup's class, which is set once for the whole hour:
-    # the hour a company starts or stops paying in is billed for part of it.
-    STRIPE_CUSTOMER = "EXISTS (SELECT 1 FROM companies WHERE companies.id = entry.company_id::bigint " \
-                      "AND companies.stripe_customer_id IS NOT NULL)"
+    # The event Stripe took for the company (Meter::Stripe#deliver), in any state
+    # of the row. Never whether the company has a customer now: an hour sent
+    # before it had one was billed to nobody. A row from before receipts were
+    # kept counts where it says it left no company unbilled.
+    STRIPE_RECEIPTED = "(capacity_meter_reports.receipts ->> entry.company_id IS NOT NULL " \
+                       "OR (capacity_meter_reports.receipts = '{}' AND capacity_meter_reports.state = 'reported' " \
+                       "AND capacity_meter_reports.external_id LIKE '%:unbilled=0'))"
 
     # AWS's own receipt for the company's licence (Meter::AwsMarketplaceSaas#receipts),
     # in any state of the row: receipts are written before a refusal of another
@@ -110,7 +112,7 @@ module Usage
     # before a company started paying is offered and never billed.
     def billed_seconds
       {
-        billed_stripe_seconds: ledger(Billing::Meter::Stripe).where(state: "reported").where(STRIPE_CUSTOMER),
+        billed_stripe_seconds: ledger(Billing::Meter::Stripe).where(STRIPE_RECEIPTED),
         billed_aws_seconds: ledger(Billing::Meter::AwsMarketplaceSaas).where(RECEIPTED)
       }.each_with_object({}) do |(column, scope), billed|
         day = Arel.sql("(date_trunc('day', capacity_meter_reports.period_start))::date")
