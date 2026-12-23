@@ -83,18 +83,14 @@ class Repository < ApplicationRecord
     where(full_name: repo_full_name, scope_type: "Project").pluck(:scope_id).uniq
   end
 
-  # The `webhook_secret` column holds plaintext written before encryption, or by
-  # a pod still on the previous release during a rollout. Every write here
-  # empties it, so a non-empty one is the newest copy and wins. Nothing may
-  # query it: the next release drops it while pods of this one still run.
   def webhook_secret
-    plaintext_webhook_secret.presence || decrypt_secret(encrypted_webhook_secret, column: "encrypted_webhook_secret")
+    decrypt_secret(encrypted_webhook_secret, column: "encrypted_webhook_secret")
   end
 
   # Whether this row registered a hook. Decrypts nothing, so an unreadable secret
   # still counts: its hook exists in GitLab and has to be removable.
   def webhook_secret?
-    plaintext_webhook_secret.present? || encrypted_webhook_secret.present?
+    encrypted_webhook_secret.present?
   end
 
   # Whether a delivery carrying `token` is this row's. A secret no configured key
@@ -111,7 +107,6 @@ class Repository < ApplicationRecord
 
   def webhook_secret=(value)
     self.encrypted_webhook_secret = encrypt_secret(value.presence&.to_s, column: "encrypted_webhook_secret")
-    self[:webhook_secret] = nil if has_attribute?(:webhook_secret)
   end
 
   def picker_name
@@ -194,10 +189,6 @@ class Repository < ApplicationRecord
   end
 
   private
-
-  def plaintext_webhook_secret
-    self[:webhook_secret] if has_attribute?(:webhook_secret)
-  end
 
   def set_clone_url
     case integration.provider.to_s

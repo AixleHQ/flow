@@ -21,12 +21,6 @@ namespace :maintenance do
     end
   end
 
-  desc "Encrypt MCP header/env values still held as plaintext and clear the plaintext copies. Run once nothing runs code older than the encryption change."
-  task purge_plaintext_mcp_secrets: :environment do
-    count = MCPServer.purge_plaintext_secrets!
-    puts "[purge_plaintext_mcp_secrets] encrypted and cleared the plaintext copies of #{count} MCP server(s)"
-  end
-
   desc "Store the files of registry skills installed before skills kept them, so their sessions stop fetching " \
        "upstream's current copy. Rate-limited upstream (60 downloads/hour): run again for the rest. LIMIT=50."
   task snapshot_skills: :environment do

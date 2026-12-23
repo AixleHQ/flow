@@ -116,7 +116,7 @@ module Api
           end
 
           test "a dead OAuth credential asks a person to connect it again" do
-            @server.update_columns(auth_type: "oauth", headers: {})
+            @server.update_columns(auth_type: "oauth", encrypted_headers: nil)
             Oauth::TokenService.stubs(:access_token_for).raises(Oauth::ReauthRequired.new(nil))
 
             authorize_call
