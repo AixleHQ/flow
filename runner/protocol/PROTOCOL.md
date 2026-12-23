@@ -95,6 +95,12 @@ A refusal is a JSON object of two strings:
 ```
 
 `error` is the machine-readable code and the contract. `message` is for people and may change.
+
+A runner reads the code from `code`, and from `error` when there is no `code`, and ignores the
+fields it does not know. The gateway sends `error` alone for now: runners up to 0.7.2 read a code
+only from an object of exactly `error` and `message`, so any third field, `code` included, makes
+them miss the code and treat the refusal by its status alone.
+
 These are the only refusals without this shape (an answer the callback proxy forwards, §5.8, is
 the platform endpoint's own, not a refusal):
 
