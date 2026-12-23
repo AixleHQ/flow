@@ -660,6 +660,50 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     assert_equal "completed", step_run.reload.state
   end
 
+  test "skip_step stops the session of the step it skips" do
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
+    session = create(:terminal_session, user: @user, project: @project, session_type: "workflow_step")
+    step_run = create(:step_run, workflow_run: run, step: @step1, state: "running", terminal_session: session)
+    admission = SessionAdmissionService.enqueue!(session)
+    SessionAdmissionService.drain!
+    admission.reload.update!(launch_state: "claimed", claimed_at: Time.current)
+    TemporalService.stubs(:send_signal).returns(ok: true)
+    TemporalService.expects(:cancel_workflow).with(session.workflow_id).once.returns(ok: true)
+
+    result = WorkflowService.skip_step(step_run: step_run, reason: "Not needed")
+
+    assert_equal({ ok: true }, result)
+    assert_equal "skipped", step_run.reload.state
+    assert_equal "cancelled", session.reload.state
+    assert_equal "running", run.reload.state
+  end
+
+  test "skip_step skips the step when its session can't be stopped" do
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
+    session = create(:terminal_session, user: @user, project: @project, session_type: "workflow_step", state: "ready")
+    step_run = create(:step_run, workflow_run: run, step: @step1, state: "running", terminal_session: session)
+    TemporalService.stubs(:send_signal).returns(ok: true)
+    Sessions::Lifecycle.expects(:cancel).once.raises(StandardError, "down")
+
+    result = WorkflowService.skip_step(step_run: step_run, reason: "Not needed")
+
+    assert_equal({ ok: true }, result)
+    assert_equal "skipped", step_run.reload.state
+  end
+
+  test "skip_step leaves a suspended session to its own cleanup" do
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
+    session = create(:terminal_session, user: @user, project: @project, session_type: "workflow_step",
+                                        state: "suspended")
+    step_run = create(:step_run, workflow_run: run, step: @step1, state: "suspended", terminal_session: session)
+    TemporalService.stubs(:send_signal).returns(ok: true)
+
+    WorkflowService.skip_step(step_run: step_run, reason: "Not needed")
+
+    assert_equal "skipped", step_run.reload.state
+    assert_equal "suspended", session.reload.state
+  end
+
   # == notify_container_finished ==
 
   test "notify_container_finished sends signal to workflow execution" do

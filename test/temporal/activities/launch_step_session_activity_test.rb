@@ -66,6 +66,17 @@ module Activities
         assert_nil @step_run.reload.terminal_session
       end
 
+      test "a step skipped before it launched gets no session and does not fail" do
+        create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+        @step_run.mark_skipped!("Not needed")
+
+        result = assert_no_difference(-> { TerminalSession.count }) do
+          run_activity(LaunchStepSessionActivity, { "step_run_id" => @step_run.id })
+        end
+
+        assert_equal({ "terminal_session_id" => nil, "step_run_id" => @step_run.id }, result)
+      end
+
       test "a refused runner fails the step and the run's reason, comments on the task, and is not retried" do
         create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
         runner = create(:runner, company: @company, created_by: @user, name: "Prod VPC")

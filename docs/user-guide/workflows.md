@@ -192,7 +192,7 @@ For a step that should wait for a human:
 
 1. Set `allow_non_interactive: false` on the step.
 2. The step's session starts and stays open for you to work in.
-3. On the run page, **Finish session** ends it: the step's outputs are collected, and the step completes, or fails when an output it requires is missing. **Suspend** keeps the session for later; a suspended step can be restored or skipped. Over the personal MCP server, `stop_session` finishes the session and `skip_step_run` skips the step.
+3. On the run page, **Finish session** ends it: the step's outputs are collected, and the step completes, or fails when an output it requires is missing. **Suspend** keeps the session for later; a suspended step can be restored or skipped. Over the personal MCP server, `stop_session` finishes the session and `skip_step_run` skips the step and stops its session.
 
 The API endpoints for a run's steps:
 

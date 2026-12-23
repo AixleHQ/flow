@@ -944,6 +944,17 @@ class SessionServiceTest < ActiveSupport::TestCase
     assert_nil built.session_admission
   end
 
+  test "a step skipped after its session was built cancels that session instead of queueing it" do
+    step_run = workflow_step_run
+    built = SessionService.build_for_workflow_step(step_run: step_run)
+    step_run.mark_skipped!("Not needed")
+
+    assert_raises(SessionAdmissionService::Stopped) { SessionService.create_for_workflow_step(step_run: step_run) }
+
+    assert_equal "cancelled", built.reload.state
+    assert_nil built.session_admission
+  end
+
   # == preflight_oauth! with near-expiry token refresh ==
 
   test "preflight_oauth! calls refresh_if_expiring_soon for a token expiring within PRE_START_SKEW" do

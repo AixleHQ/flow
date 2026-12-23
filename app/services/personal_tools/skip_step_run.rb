@@ -4,7 +4,7 @@ module PersonalTools
   class SkipStepRun < Base
     tool do
       display_name "Skip Step Run"
-      description "Skip the step a workflow run is on, or the one step_run_id names."
+      description "Skip the step a workflow run is on, or the one step_run_id names, and stop its session."
       audience :user
       tags :workflows
       param :project_id, type: :integer, description: "Project id.", required: true

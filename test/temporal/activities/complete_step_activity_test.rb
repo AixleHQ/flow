@@ -32,6 +32,17 @@ module Activities
         assert_equal "cancelled", step_run.reload.state
       end
 
+      test "a skipped step whose session was cancelled does not fail" do
+        session = create(:terminal_session, user: @user, agent_type: "claude_code", state: "cancelled")
+        step_run = create(:step_run, workflow_run: @run, step: @step, terminal_session: session, state: "skipped")
+
+        result = run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
+
+        assert result["valid"]
+        assert_nil result["failed"]
+        assert_equal "skipped", step_run.reload.state
+      end
+
       # --- quota error path ---
 
       test "detects quota error from failed session and marks step with error_category" do

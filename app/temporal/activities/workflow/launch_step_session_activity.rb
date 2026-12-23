@@ -20,6 +20,9 @@ module Activities
         raise Temporalio::Error::ApplicationError.new(e.message, type: "RunnerRefused", non_retryable: true,
                                                       category: TemporalExceptions::BENIGN)
       rescue SessionAdmissionService::Stopped => e
+        # Skipped before its session launched: the run moves on, so this is not a failure.
+        return { "terminal_session_id" => nil, "step_run_id" => step_run.id } if step_run.reload.skipped?
+
         # The run was cancelled, or its company stopped, before this step launched;
         # a retry finds the same thing.
         raise TemporalExceptions.non_retryable(e, benign: true)

@@ -159,6 +159,7 @@ class SessionService
         step_run.terminal_session || begin
           run = step_run.workflow_run
           raise SessionAdmissionService::Stopped, "Workflow cancelled" if run.stopped?
+          raise SessionAdmissionService::Stopped, "Step skipped" if step_run.skipped?
           preflight_company_active!(run.project&.company)
           # Before the build, like the credential preflight: a refused runner
           # leaves no session behind (LaunchStepSessionActivity fails the step).
@@ -251,6 +252,7 @@ class SessionService
     def admit_step_session!(step_run, session)
       SessionAdmissionService.transaction do
         step_run.workflow_run.lock!
+        raise SessionAdmissionService::Stopped, "Step skipped" if step_run.reload.skipped?
         Sessions::Lifecycle.enqueue(session)
       end
     rescue SessionAdmissionService::Stopped

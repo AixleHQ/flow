@@ -5,6 +5,9 @@ module Activities
     class CompleteStepActivity < ::Activities::Base
       def run(input)
         step_run = StepRun.find(input.step_run_id)
+        # Skip cancels the session, which must not read below as the step's failure.
+        return { "step_run_id" => step_run.id, "valid" => true } if step_run.skipped?
+
         session = step_run.terminal_session
 
         if held_at_launch?(session)

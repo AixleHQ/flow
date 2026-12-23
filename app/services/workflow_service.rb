@@ -270,6 +270,7 @@ class WorkflowService
 
       report_step_action("step_run_skipped", step_run)
       send_signal(step_run.workflow_run, "step_skipped", step_run.id)
+      stop_skipped_session(step_run)
       { ok: true }
     end
 
@@ -307,6 +308,15 @@ class WorkflowService
 
     def refused_decision
       { ok: false, error: "This step has already ended." }
+    end
+
+    # The step is already skipped and its run moves on, so a session that could not be
+    # stopped is logged and left to the stale-session sweep.
+    def stop_skipped_session(step_run)
+      session = step_run.terminal_session
+      Sessions::Lifecycle.cancel(session) if session&.active?
+    rescue StandardError => e
+      Rails.logger.warn("[WorkflowService] Failed to stop the session of skipped step_run ##{step_run.id}: #{e.message}")
     end
 
     def report_step_action(event, step_run)
