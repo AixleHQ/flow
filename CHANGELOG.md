@@ -21,6 +21,7 @@ governance, community health — carry none.
 ### Changed
 
 - **Tasks**: when an agent moves a task into a column and its automatic workflow does not start, `board_move_task` now says why, as `board_create_task` does.
+- **Integrations**: where the deployment checks who connects a GitHub installation, the connection covers the repositories that person can push to, no longer the ones they can only read. Someone with read access alone cannot connect it. Existing connections keep what they cover until they are connected again.
 
 ### Fixed
 

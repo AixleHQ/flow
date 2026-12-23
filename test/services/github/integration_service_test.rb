@@ -257,7 +257,7 @@ module Github
       integration = linked_by_someone_who_reaches([])
 
       assert_not integration.persisted?
-      assert_match(/cannot reach any repository/, integration.settings["error"])
+      assert_match(/cannot push to any repository/, integration.settings["error"])
     end
 
     test "when the installation's size cannot be read, nothing is linked" do

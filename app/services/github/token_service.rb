@@ -59,7 +59,7 @@ module Github
     #   account and cannot be narrowed per call. Callers pass it for the App
     #   case and do not have to branch.
     #
-    # A connection linked by someone who reaches only part of the installation
+    # A connection linked by someone who can push to only part of the installation
     # keeps that part as its scope (Github::IntegrationService#create): it gets
     # no token for a repository outside it, and its "all repositories" token
     # covers the scope and nothing else.
@@ -144,7 +144,7 @@ module Github
       outside = names.reject { |name| scope.any? { |entry| entry["name"].to_s.casecmp?(name) } }
       if outside.any?
         raise AuthenticationError, "This GitHub connection does not cover #{outside.to_sentence}: " \
-                                   "it was linked by someone who cannot reach it on GitHub"
+                                   "it was linked by someone who cannot push to it on GitHub"
       end
 
       narrowed = names.any? ? { repositories: names.sort } : { repository_ids: scope.pluck("id").sort }

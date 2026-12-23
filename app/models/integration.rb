@@ -275,7 +275,7 @@ class Integration < ApplicationRecord
   end
 
   # The repositories an App connection is narrowed to, as [ { "id", "name" } ],
-  # when the person who linked it reaches only part of the installation
+  # when the person who linked it can push to only part of the installation
   # (Github::IntegrationService#create). nil: the whole installation.
   def github_repository_scope
     Array(settings&.dig("repository_scope")).presence

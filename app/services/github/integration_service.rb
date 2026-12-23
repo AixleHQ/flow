@@ -3,7 +3,7 @@
 module Github
   class IntegrationService
     ScopeRefused = Class.new(StandardError)
-    UNCONFIRMED_REACH = "Could not confirm which repositories of this GitHub installation you can reach"
+    UNCONFIRMED_REACH = "Could not confirm which repositories of this GitHub installation you can push to"
 
     class ConfigurationError < StandardError; end
     class AuthenticationError < StandardError; end
@@ -224,16 +224,15 @@ module Github
       ).compact
     end
 
-    # Seeing an installation proves the person can reach something in it, not
-    # all of it. Someone who reaches only part of it links a connection that
-    # covers that part; nil when they reach every repository, so that
+    # Someone who can push to only part of the installation links a connection
+    # that covers that part; nil when they can push to every repository, so that
     # repositories added to the installation later are covered too.
     def repository_scope(integration, ownership, installation_id)
       reach = ownership.reach(installation_id)
       return nil if reach["total"] >= installation_repository_count(integration)
-      raise ScopeRefused, "You cannot reach any repository of this GitHub installation" if reach["total"].zero?
+      raise ScopeRefused, "You cannot push to any repository of this GitHub installation" if reach["total"].zero?
       unless reach["repositories"]
-        raise ScopeRefused, "You reach only part of this GitHub installation, and more than " \
+        raise ScopeRefused, "You can push to only part of this GitHub installation, and to more than " \
                             "#{Github::InstallationOwnership::MAX_LISTED} repositories of it. Ask an owner of the GitHub organization to link it"
       end
 

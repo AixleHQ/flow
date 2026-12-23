@@ -24,8 +24,8 @@ module Github
   # by whoever forges the setup callback first.
   class InstallationOwnership
     AUTHORIZE_URL = "https://github.com/login/oauth/authorize"
-    # One installation token can be narrowed to at most this many repositories, so a
-    # longer list of what the person reaches is never needed, only its length.
+    # One installation token can be narrowed to at most this many repositories, so of a
+    # longer list only the length is kept.
     MAX_LISTED = 500
     PAGE = 100
 
@@ -60,10 +60,10 @@ module Github
       @installations ||= fetch_installations
     end
 
-    # What the person reaches of one installation: { "total" => n, "repositories" =>
-    # [ { "id", "name" } ] }, the list nil past MAX_LISTED. Seeing an installation does
-    # not mean reaching all of it: a collaborator on one repository of an organization
-    # sees the organization's installation too.
+    # What the person can push to in one installation: { "total" => n, "repositories" =>
+    # [ { "id", "name" } ] }, the list nil past MAX_LISTED. Seeing an installation, or
+    # reading its repositories, is not enough: the connection writes with the App's own
+    # permissions, and every member of an organization may read all of it by default.
     def reach(installation_id)
       listed = installations.find { |installation| installation["id"] == installation_id.to_i }
       return listed["reach"] || raise(Error, "unlisted") if listed&.key?("reach")
@@ -109,15 +109,21 @@ module Github
     def user_client = @user_client ||= Octokit::Client.new(access_token: access_token)
 
     def fetch_reach(installation_id)
-      first = user_client.find_installation_repositories_for_user(installation_id, per_page: PAGE, page: 1)
-      total = first[:total_count].to_i
-      return { "total" => total, "repositories" => nil } if total > MAX_LISTED
+      writable = []
+      page = 1
+      loop do
+        listed = user_client.find_installation_repositories_for_user(installation_id, per_page: PAGE, page: page)
+        rows = Array(listed[:repositories])
+        pushable = rows.select { |repository| repository.dig(:permissions, :push) == true }
+        writable.concat(pushable)
+        # Past the limit only all of the installation can be linked, and this is not all of it.
+        break if writable.size > MAX_LISTED && pushable.size < rows.size
+        break if rows.empty? || page * PAGE >= listed[:total_count].to_i
 
-      rows = Array(first[:repositories])
-      (2..(total.to_f / PAGE).ceil).each do |page|
-        rows += Array(user_client.find_installation_repositories_for_user(installation_id, per_page: PAGE, page: page)[:repositories])
+        page += 1
       end
-      { "total" => total, "repositories" => rows.map { |repository| { "id" => repository[:id].to_i, "name" => repository[:name].to_s } } }
+      { "total" => writable.size,
+        "repositories" => (writable.map { |repository| { "id" => repository[:id].to_i, "name" => repository[:name].to_s } } if writable.size <= MAX_LISTED) }
     rescue Octokit::Error, Faraday::Error => e
       Rails.logger.warn("[Github::InstallationOwnership] listing repositories failed: #{e.class}")
       raise Error, e.class.name

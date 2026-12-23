@@ -63,9 +63,9 @@ never sends them back to Flow. They link it instead:
    straight away; from several, pick the one under
    **Choose the GitHub installation** and select **Connect**.
 
-Anyone GitHub lists as able to see the installation can link it, such as a
-member of the organization with access to its repositories. After you request
-the app, Flow says so when GitHub sends you back; once an owner approves the
+Anyone who can push to at least one of the installation's repositories can link
+it, and the connection then covers those they can push to. After you request the
+app, Flow says so when GitHub sends you back; once an owner approves the
 request, link it as above. The option is there on a deployment that checks
 installations against the person who connects them
 ([Who may connect an installation](#who-may-connect-an-installation)).
@@ -571,16 +571,16 @@ An installation then connects only for a GitHub user who can see it, and one
 organization can be connected from several companies. After installing or
 configuring the app on GitHub, the person is asked to authorize it, the first
 time only, and Flow checks with GitHub that they can see the installation. Seeing
-it is not reaching all of it: a collaborator on one repository sees the whole
-organization's installation. So the connection covers what that person reaches.
-Someone who reaches every repository of the installation, as an organization
-owner does, connects all of it, repositories added later included. Someone who
-reaches only some connects those: the others cannot be attached, their events
-are ignored, and Flow asks GitHub for no token that covers them. Such a
-connection cannot use GitHub Projects either, since a project belongs to the
-whole organization. Connecting it again, as someone who reaches more, widens it.
-This
-is also how a second company connects an organization that already has the app:
+it is not enough: a collaborator on one repository sees the whole organization's
+installation, and Flow pushes and opens pull requests with the app's own
+permissions. So the connection covers the repositories that person can push to.
+Someone who can push to every repository of the installation, as an organization
+owner can, connects all of it, repositories added later included. Someone who
+can push to only some connects those: the others cannot be attached, their
+events are ignored, and Flow asks GitHub for no token that covers them. A
+repository they can only read is one of the others. Such a connection cannot use
+GitHub Projects either, since a project belongs to the whole organization.
+Connecting it again, as someone who can push to more, widens it. This is also how a second company connects an organization that already has the app:
 **Configure** on GitHub, save, authorize. It also adds
 **The app is already installed on my organization** to **Connect GitHub**, for
 people who cannot change the installation on GitHub
@@ -618,9 +618,9 @@ authorization step.
 | *"GitHub did not list your installations — connect GitHub again."* | You declined the authorization on GitHub, or GitHub did not answer | Connect again |
 | *"The list of installations expired — link the GitHub App again."* | More than ten minutes passed before you picked an installation | Link it again |
 | *"This GitHub installation is already connected to another workspace"* | Another company holds this installation | The operator can enable user authorization ([above](#who-may-connect-an-installation)) |
-| *"You cannot reach any repository of this GitHub installation"* | You can see the installation but none of its repositories | Ask for access to the repositories on GitHub, or have an owner connect it |
-| *"Could not confirm which repositories of this GitHub installation you can reach"* | GitHub did not answer while Flow was checking | Connect it again |
-| *"This GitHub connection does not cover …: it was linked by someone who cannot reach it on GitHub"* | The connection covers only the repositories its linker reaches | Have someone who reaches the repository connect the installation again |
+| *"You cannot push to any repository of this GitHub installation"* | You can see the installation, but have no write access to any of its repositories | Ask for write access to the repositories on GitHub, or have an owner connect it |
+| *"Could not confirm which repositories of this GitHub installation you can push to"* | GitHub did not answer while Flow was checking | Connect it again |
+| *"This GitHub connection does not cover …: it was linked by someone who cannot push to it on GitHub"* | The connection covers only the repositories its linker can push to | Have someone who can push to the repository connect the installation again |
 | *"Could not confirm you have access to this GitHub installation"* | The GitHub user who finished the install cannot see it, or the app's user authorization is off while its client credentials are set | Install as someone who can see it; operator: turn the authorization on |
 | A row in error, named *GitHub (unverified)* if it never verified, with *"Failed to verify installation: …"*, *"GitHub App ID not configured"*, *"GitHub App private key not configured …"*, *"GitHub App private key file not found at …"* or *"Invalid PEM format"* | The deployment's app configuration | Fix it, then select the row's **Test connection** |
 | A row in error with *"The GitHub App was uninstalled on GitHub. …"*, or *"GitHub has no installation … of this app — it was uninstalled"* | The app was uninstalled from that account | Install it again — that is a new connection — and remove this one |
