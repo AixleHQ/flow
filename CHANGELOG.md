@@ -13,6 +13,32 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Changed
+
+- Sentry receives less from the Rails app and the Temporal worker: no Rails log lines, no values written into SQL statements, no query strings, and `[token]` in place of a path segment that works as a credential (sign-in, reset, invitation, share and chat account links, webhook addresses). For operators: Sentry Logs keep one entry per web request, so a search or alert built there on Rails log lines has to move to the application logs.
+- **Wrappers**: a custom tool receives only the arguments its input schema declares, plus `repository_id` and `BRANCH`. In a command with a here-document, `$(…)` or backticks, a `{{placeholder}}` takes only a plain word: quote the parameter's variable there instead (`"$RANGE"`).
+
+### Fixed
+
+- **Sign-in & onboarding**: rate limits on sign-in and on Flow's other endpoints count a request however its address is written.
+- **Sign-in & onboarding**: a first sign-in creates an account only for an email address its provider proved, or one at a domain the Microsoft tenant owns.
+- **Sessions & Runs**: someone a session is shared with read-only can no longer open its terminal, IDE or upload on Kubernetes. Flow repairs each project namespace's `terminal-auth` middleware within ten minutes of an update, without waiting for its next session.
+- **Pages**: a page's content can no longer register a service worker.
+- **Agents**: Flow no longer stores the Claude Code or Antigravity tokens a session's container reports, and renews those logins itself. If a container refreshes a Claude Code login without going through Flow, that login has to be connected again.
+- **Triggers & gates**: an email whose DMARC check failed no longer counts as coming from an authenticated sender.
+- **Company members**: when a member is removed or leaves, a project open only to the company's owners goes to another owner. While the company has no other owner, it stays with the person who left, with its triggers off and its runs cancelled.
+- **Pages**: a page's live app no longer opens for a link or a connection from before its password changed or password access was switched off. Opened from Flow, it now lasts an hour, after which **Reload app** opens it again.
+- **Integrations**: a GitHub App connection covers only the repositories the person who linked it can reach on GitHub, where the deployment checks who connects an installation (`GITHUB_APP_VERIFY_INSTALLATION_OWNER`). Such a connection cannot use GitHub Projects; connections made before are unchanged.
+- **Triggers & gates**: an email that names an existing thread joins it only when its sender wrote in that thread or was written to in it.
+- **Reviews**: a page's review is closed from its chat only on a message a person typed after the review opened.
+- **Pages**: wrong page passwords are counted per IPv6 /64.
+- **Templates**: publishing a template that names another project's tool, MCP server or file no longer shows that resource's name.
+- **Company settings**: the notice after saving a project's workers no longer shows the real name of a project hidden from you.
+- **Sessions & Runs**: a session's terminal, IDE, file panel and read-only view can no longer register a service worker in the viewer's browser.
+- **Sign-in & onboarding**: in the product tour, the step "A company name" now highlights the Create task form as soon as its drawer has opened, instead of leaving it dimmed until the window was resized.
+
+## [2.4.0] - 2026-12-23
+
 ### Added
 
 - **Triggers & gates**: an email trigger's address can start with a name you choose, such as `deck-review-k7f3q9m2xa@in.flow.aixle.com`. Ten random characters still follow it, so nobody can guess the address. Set **Address name** when you add the trigger, or in **Change address** on an existing one; personal MCP clients pass `address_name` in `email`. Without a name the address is random, as before.
@@ -35,10 +61,8 @@ governance, community health — carry none.
 - Local setup: `make setup` no longer prints every SQL statement while it seeds the database, and it ends with where to sign in.
 - TRADEMARK.md no longer names the project's former codename.
 - `/api/v1` and the web app's other JSON requests answer an error with `code`, `message` and, when it carries data, `details`, instead of `error` or `errors`. "Errors" in the API reference lists the codes.
-- **Sessions & Runs**: the key a session's agent uses to reach Flow's own tools is no longer stored in the database. It is worked out when needed, and the stored copies are cleared on upgrade.
 - **Integrations**: the secret of a GitLab webhook that Flow registers on a repository is now stored encrypted, like the other integration credentials. Existing hooks keep working; the plaintext copy of their secrets stays for this release, so that a rolling upgrade loses no delivery, and the next release removes it.
-- Sentry receives less from the Rails app and the Temporal worker: no Rails log lines, no values written into SQL statements, no query strings, and `[token]` in place of a path segment that works as a credential (sign-in, reset, invitation, share and chat account links, webhook addresses). For operators: Sentry Logs keep one entry per web request, so a search or alert built there on Rails log lines has to move to the application logs.
-- **Wrappers**: a custom tool receives only the arguments its input schema declares, plus `repository_id` and `BRANCH`. In a command with a here-document, `$(…)` or backticks, a `{{placeholder}}` takes only a plain word: quote the parameter's variable there instead (`"$RANGE"`).
+- **Sessions & Runs**: the key a session's agent uses to reach Flow's own tools is no longer stored in the database. It is worked out when needed, and the stored copies are cleared on upgrade.
 
 ### Fixed
 
@@ -55,22 +79,9 @@ governance, community health — carry none.
 - **Integrations**: a Jira, Azure DevOps, Bitbucket or GitLab that is throttling or not answering no longer holds a page for minutes. A web request now waits at most 5 seconds in all between retries of a provider call, and a GitLab 429 is not waited out on a page; **Test connection** and the **Repository** picker report the failure instead. The **Repository** picker says "… is rate limiting this connection" or "… did not answer" where it used to show an empty list; for GitHub and Azure DevOps it keeps the repositories it had read, and for Azure DevOps it stops at the first project that fails instead of trying every one. **Test connection** no longer marks an Azure DevOps connection as failed because Azure was throttling or not answering, and names a GitLab rate limit instead of blaming `GITLAB_ENDPOINT`. Connecting an Azure DevOps organization the company already uses says when Azure is throttling or not answering instead of offering no projects. Background work waits as before.
 - **Integrations**: a page that calls a code host or tracker now spends about 30 seconds in all on those calls, so a slow or silent GitHub, GitLab, Azure DevOps, Bitbucket, Jira or Linear cannot hold it for minutes; what is left after that fails as the provider not answering. The **Repository** picker says when GitHub is rate limiting or did not answer instead of showing an empty list, and **Source branch** of the add dialog says so for every code host instead of offering no branches. An agent's tool call, connecting, editing or testing a connection, and inspecting an Azure DevOps organization get 90 seconds in all for their provider calls, so a tool call ends before the agent's MCP client gives up on it. A token refresh is never cut short, so a Jira, GitLab or Linear connection does not lose its rotated refresh token.
 - **Sessions & Runs**: a session no longer fails to start when one connection to the Kubernetes API is lost on the way. Flow tries that call again, up to three times, and gives up on a connection after 5 seconds instead of 60.
+- **Workflows**: a run started over the personal MCP server without a `mode` runs each step the way the step is set, instead of making every step wait for a person. Such a run could sit at an empty prompt for hours and hold a worker. Pass `mode: interactive` to get the old behavior.
 - **Tasks**: a board card that could not be drawn and showed only its number and title comes back as the full card once the task changes or the board refreshes. It used to stay that way until the page was reloaded.
-- **Sign-in & onboarding**: rate limits on sign-in and on Flow's other endpoints count a request however its address is written.
-- **Sign-in & onboarding**: a first sign-in creates an account only for an email address its provider proved, or one at a domain the Microsoft tenant owns.
-- **Sessions & Runs**: someone a session is shared with read-only can no longer open its terminal, IDE or upload on Kubernetes. Flow repairs each project namespace's `terminal-auth` middleware within ten minutes of an update, without waiting for its next session.
-- **Pages**: a page's content can no longer register a service worker.
-- **Agents**: Flow no longer stores the Claude Code or Antigravity tokens a session's container reports, and renews those logins itself. If a container refreshes a Claude Code login without going through Flow, that login has to be connected again.
-- **Triggers & gates**: an email whose DMARC check failed no longer counts as coming from an authenticated sender.
-- **Company members**: when a member is removed or leaves, a project open only to the company's owners goes to another owner. While the company has no other owner, it stays with the person who left, with its triggers off and its runs cancelled.
-- **Pages**: a page's live app no longer opens for a link or a connection from before its password changed or password access was switched off. Opened from Flow, it now lasts an hour, after which **Reload app** opens it again.
-- **Integrations**: a GitHub App connection covers only the repositories the person who linked it can reach on GitHub, where the deployment checks who connects an installation (`GITHUB_APP_VERIFY_INSTALLATION_OWNER`). Such a connection cannot use GitHub Projects; connections made before are unchanged.
-- **Triggers & gates**: an email that names an existing thread joins it only when its sender wrote in that thread or was written to in it.
-- **Reviews**: a page's review is closed from its chat only on a message a person typed after the review opened.
-- **Pages**: wrong page passwords are counted per IPv6 /64.
-- **Templates**: publishing a template that names another project's tool, MCP server or file no longer shows that resource's name.
-- **Company settings**: the notice after saving a project's workers no longer shows the real name of a project hidden from you.
-- **Sessions & Runs**: a session's terminal, IDE, file panel and read-only view can no longer register a service worker in the viewer's browser.
+- **Triggers & gates**: during an outage, triggers that keep failing no longer hold up newer ones: a failing trigger event is retried after 1, 2, 4 … minutes, at most an hour apart, and given up about a day after its first failure, while newer events go first. Before, up to 50 failing events took every retry pass until each had failed 1,000 times. Two overlapping retry passes no longer route the same event, and a chat message retried after a crash is not answered a second time.
 
 ## [2.3.0] - 2026-12-19
 
@@ -119,7 +130,6 @@ governance, community health — carry none.
 - **Workflows**: a step on an agent account already stopped at its usage limit now fails as soon as it gets a worker, before its agent starts, with a message that names the account, its owner and when the hold ends (*Kiro CLI account limit reached: …'s account is on hold until …*). Before, it started the agent, only for the provider to refuse it minutes later. A team still hands the run to its next member, and the owner gets the Inbox item a quota stop sends. A Claude Code account held after its 5-hour or weekly limit is no longer held until a full per-model weekly resets.
 - **Integrations**: a member who is not an owner of a GitHub organization can now connect the GitHub App an owner installed there: **Connect → GitHub → The app is already installed on my organization** asks GitHub which installations of the app they can see and connects the one they pick. Before, GitHub never sent them back to Flow, and the project stayed with no GitHub connection. Flow also says what to do when GitHub returns someone who only requested the app.
 - **Integrations**: connecting one Linear workspace through Aixle's Linear app in several projects, even in different companies, no longer disconnects the others. Linear keeps one installation of an app per workspace and replaces its authorization on every connect, so each connect used to leave every other connection to that workspace on *"Linear no longer accepts this connection's authorization"*. Now they all share the latest authorization, and the ones that broke this way come back by themselves.
-- **Triggers & gates**: during an outage, triggers that keep failing no longer hold up newer ones: a failing trigger event is retried after 1, 2, 4 … minutes, at most an hour apart, and given up about a day after its first failure, while newer events go first. Before, up to 50 failing events took every retry pass until each had failed 1,000 times. Two overlapping retry passes no longer route the same event, and a chat message retried after a crash is not answered a second time.
 - **Connectors**: an installation served over plain http (local development, a self-hosted install without TLS) can now connect an MCP server whose OAuth server accepts client ID metadata documents. Flow registers with the server instead, since such a document must be served over https. Before, every authorization failed there. A client left from an earlier failed attempt is replaced on the next connect.
 - **Integrations**: a Slack workspace that stops answering no longer holds a request or a run for a minute or more: calls to Slack give up after 15 seconds, and an agent is told that a message Slack did not confirm may still have been posted.
 - **Integrations**: a file from Slack or Teams whose download is cut off is no longer saved to the project as if it were whole. A Slack download is tried again up to twice before the file is left out.
@@ -367,7 +377,6 @@ governance, community health — carry none.
 - **Reviews**: each feedback records the page version its reviewer had open. The review screen shows it beside the feedback and says when the page has moved on since the review was opened ("opened on version 1 · showing version 2"), and the feedback an agent reads names it per reviewer, so a verdict given on an older version is no longer taken for the latest.
 - **Pages**: a page whose setup step has a GitHub, GitLab, Bitbucket or Azure DevOps repository starts its page agent. The start was refused with "Integrations contains integrations of a provider that cannot be attached".
 - **Pages**: a page whose agent cannot start is paused, with the reason on its screen in Flow and **Turn back on**, instead of showing the chat as starting for ever. Turning it back on sends the agent the messages that waited.
-- **Sign-in & onboarding**: in the product tour, the step "A company name" now highlights the Create task form as soon as its drawer has opened, instead of leaving it dimmed until the window was resized.
 - **Skills**: A hand-written skill that a template installs with scripts now brings those scripts into sessions, not only its `SKILL.md`.
 - **Reviews**: feedback on a review opened by an interactive session on a runtime other than Claude Code now reaches the session.
 - **Templates**: installing a template into a new project whose name has an underscore no longer fails with "Slug only allows lowercase letters, numbers, and hyphens"; the underscore becomes a hyphen in the project's slug.
@@ -2486,7 +2495,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.3.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.4.0...develop
+[2.4.0]: https://github.com/AixleHQ/flow/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/AixleHQ/flow/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/AixleHQ/flow/compare/v2.1.2...v2.2.0
 [2.1.2]: https://github.com/AixleHQ/flow/compare/v2.1.1...v2.1.2
