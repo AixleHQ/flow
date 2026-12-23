@@ -158,9 +158,9 @@ In a chat:
 
 | Action | When |
 | --- | --- |
-| **Approve & continue** | A session is waiting for a person, because **Auto-run available** is off on it |
-| **Retry** | A session failed, or is waiting on input and should have another go |
-| **Skip** | A session should not run. You are asked for a reason, which stays on the record |
+| **Finish session** | A session is waiting for a person, because **Auto-run available** is off on it, and its work is done. The run goes on to the next sessions |
+| **Retry session** | The run has ended and a session in it failed |
+| **Skip** | A suspended session is no longer needed, and the run should go on without it. You are asked for a reason, which stays on the record |
 | **Cancel run** | The whole run should stop. Offered only while it is still active |
 
 If a run stopped because the workspace hit a usage limit, the run says so in a

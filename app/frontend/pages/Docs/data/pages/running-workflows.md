@@ -73,10 +73,11 @@ must not finish without a step, say so in the session's instructions.
 ## Approval sessions
 
 Turn **Auto-run available** off on a session, and the run stops there and
-waits. The waiting session shows **Approve & continue** in
+waits. The session itself starts, so you can talk to its agent and check its
+work; the next sessions start once you press **Finish session** in
 [Sessions & Runs](/docs/sessions-and-runs). Use it where the cost of being
-wrong is higher than the cost of waiting: merging, releasing, anything that
-touches customers.
+wrong is higher than the cost of waiting, and put the risky part (merging,
+releasing, anything that touches customers) in the session after it.
 
 ## Reusing a workflow
 

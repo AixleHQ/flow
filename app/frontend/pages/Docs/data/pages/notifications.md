@@ -46,10 +46,10 @@ the same thing twice.
 
 ### Items that wait for you
 
-Some items ask you to do something: approve a step, review a page, sign in again, reconnect,
+Some items ask you to do something: finish a step's session, review a page, sign in again, reconnect,
 answer a join request. They show a button (**Review**, **Open run**, **Reconnect**) and stay in the
 **Needs your action** tab until the thing is done. Whoever does it, it is done for everyone: when
-a teammate approves the step, or another admin answers the join request, your item turns grey and
+a teammate finishes the step's session, or another admin answers the join request, your item turns grey and
 says who did it.
 
 ### Repeats
