@@ -199,41 +199,23 @@ scrapes the auth files and saves a sliced `AgentCredential`.
 | **claude.ai OAuth** (subscription) | Bearer + oauth beta header | `claudeAiOauth` in `.credentials.json` | yes (`platform.claude.com/v1/oauth/token`) |
 | **Claude Platform** (Console login, CLI ≥ 2.1.281) | Bearer + oauth beta header | `platformOauth` (tokens) + `platformProfile` (org/workspace/client) — rendered to `~/.config/anthropic/{credentials,configs}/default.json`, both **0600** and agent-owned (the CLI refuses a group/world-readable credentials file) | yes (`api.anthropic.com/v1/oauth/token`, JSON body, profile's `client_id`) |
 | **platform.claude.com** (Console API key, older CLIs) | `x-api-key` | `primaryApiKey` in `.claude.json` | no (long-lived key) |
-| **`/design-login`** | OAuth, *layered on* claude.ai | `designOauth` in `.credentials.json` | yes (own `clientId`) |
 | **Amazon Bedrock** | AWS (IAM Identity Center role credentials, or a Bedrock API key / long-term keys from Claude Code's wizard) | `awsBedrock` block (region, profile, credential source) | Identity Center: yes, server-side at vending time; keys: no |
 | **Vertex** | GCP ADC via **env** | **not modeled** (deferred) | — |
 
 The interactive `claude` login already covers **both** claude.ai and platform.claude.com (the user chooses
 inside Claude Code's own TUI), so the profile's **Authenticate** button simply launches `claude /login` — we do
 NOT present our own method chooser. `auth_setup_files` marks the first-run wizard done and `/workspace` trusted,
-so the terminal opens on the login method instead of a theme picker; as with design (below), the command is sent
-after those files are written. The login method (and, in Claude's native menu, the 3rd-party/Bedrock
+so the terminal opens on the login method instead of a theme picker; the auth container
+starts `bash`, and the command is sent after those files are written. The login method (and, in Claude's native menu, the 3rd-party/Bedrock
 option) is picked inside the terminal.
 
-Only the OAuth blocks (`claudeAiOauth`, `platformOauth`, `designOauth`) expire and refresh — `token_expires_at` reads only
-those, so API-key and Bedrock credentials get `expires_at = nil` (always active, never swept). `AgentCredentialResource#connection_status` (active/expiring/expired, derived from the **base login's** expiry —
-`metadata.login_expires_at`, written beside `expires_at` by `sync_expires_at` — never from an add-on like `designOauth`;
-`expires_at` stays the soonest block expiry because it is what the sweep selects on)
+Only the OAuth blocks (`claudeAiOauth`, `platformOauth`) expire and refresh — `token_expires_at` reads only
+those, so API-key and Bedrock credentials get `expires_at = nil` (always active, never swept). `AgentCredentialResource#connection_status` (active/expiring/expired, derived from the login's expiry —
+`metadata.login_expires_at`, written beside `expires_at` by `sync_expires_at`; `expires_at` is what the sweep selects on)
 drives the badge on the profile page.
 
 Codex/Cursor tokens are JWTs — `token_expires_at` decodes their `exp` (`BaseAdapter#jwt_exp_ms`) so the sweep
 selects them; their `refresh!` persists under `BaseAdapter#persist_refreshed!` (lock + rotation guard).
-
-### `/design-login` (design auth)
-The **Claude Design** add-on in the Claude Code runtime's details panel on the profile (its **Connect** or **Reconnect** button, shown when the credential has a base
-login — `claudeAiOauth`, `platformOauth` or `primaryApiKey`; Bedrock users can't design-login) opens the auth modal in `authKind: "design"`
-mode. Backend (`AgentAuthStrategy`, keyed on `session.metadata["auth_kind"] == "design"`):
-1. `before_exec` **injects the user's existing base credential** (minus `designOauth`) so the CLI starts
-   logged in (`auth_setup_files_for`). Because the base auth container's entrypoint launches `TTYD_CMD` at
-   container start (before `before_exec`), design uses `ttyd_command = "bash"` and `#exec` launches the
-   adapter's `auth_launch_commands_for` — `claude /design-login`, so the CLI starts already running the
-   command — with `send_tmux_sequence` *after* the creds are seeded; otherwise `claude` would race ahead of
-   the creds and show a fresh login.
-2. Env `AUTH_REQUIRED_KEYS = designOauth.accessToken` (`auth_required_keys_for`; the watcher needs no
-   change — it's key-agnostic), because the base token is present from the start and must not be mistaken
-   for completion.
-3. The user approves in the browser → `designOauth` lands in `.credentials.json`.
-4. `before_cleanup` gates completion on `auth_complete_for?` and saves the merged blob (base + design).
 
 ### Amazon Bedrock
 Bedrock lives on the `claude_code` `AgentCredential`, not in the OAuth token engine: an `awsBedrock` block

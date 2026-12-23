@@ -367,33 +367,6 @@
   color: var(--app-text-secondary);
 }
 
-.addon {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
-
-.addonHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  align-self: stretch;
-  gap: 4px 8px;
-}
-
-.addonAction {
-  margin-left: auto;
-}
-
-.addonName {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--app-text-primary);
-}
-
 /* Below this width the card cannot hold name, status and action on one line. The text block and the
    status-and-action block dissolve into the grid, so the status can sit under the name and the
    action on a line of its own, without rendering either twice. Row gaps are margins, because an

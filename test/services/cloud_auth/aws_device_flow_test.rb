@@ -140,19 +140,16 @@ module CloudAuth
     end
 
     # Bedrock becomes THE inference credential, so an Anthropic-side login goes: Claude Code
-    # would ignore it anyway, and keeping it makes the active provider unknowable. Design
-    # authorizes separately and stays.
-    test "finish replaces an anthropic-side login and keeps the design token" do
+    # would ignore it anyway, and keeping it makes the active provider unknowable.
+    test "finish replaces an anthropic-side login" do
       AgentCredential.from_artifacts(@user.id, @company.id, "claude_code", {
-        "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-base" },
-        "designOauth" => { "accessToken" => "sk-ant-design" }
+        "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-base" }
       })
 
       config = complete_flow.config_data
 
       assert config["awsBedrock"].present?
       assert_nil config["claudeAiOauth"]
-      assert_equal "sk-ant-design", config.dig("designOauth", "accessToken")
     end
 
     # A model pinned against the previous account does not exist in a new one, and

@@ -233,7 +233,7 @@ module Api
       def session_params
         params.require(:terminal_session).permit(
           :project_id, :session_type, :agent_type, :configured_agent_id, :mode,
-          :initial_prompt, :requested_model, :reasoning_effort, :auth_kind, :runner_id, :interface,
+          :initial_prompt, :requested_model, :reasoning_effort, :runner_id, :interface,
           tool_ids: [], skill_ids: [], mcp_server_ids: [],
           input_asset_ids: [], repository_ids: [], config_item_ids: [], integration_ids: [], tracker_ids: [],
           page_ids: [], edit_page_ids: [],
