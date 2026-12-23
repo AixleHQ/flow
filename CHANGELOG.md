@@ -13,6 +13,14 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Pages**: a page's agent can move the page's own task to another column, and that column's workflow starts, when its setup step has `board_move_task`. This applies to existing pages too: if a page's setup step already has the tool, anyone who can write in its chat can now ask for a move.
+
+### Changed
+
+- **Tasks**: when an agent moves a task into a column and its automatic workflow does not start, `board_move_task` now says why, as `board_create_task` does.
+
 ### Removed
 
 - For operators: the plaintext columns that held GitLab webhook secrets, connector header and env values, and session keys are dropped, and `bin/rails maintenance:purge_plaintext_mcp_secrets` with them: the migration encrypts whatever plaintext is left first. A rolling upgrade has to finish rolling out the previous release first: its older pods still read those columns. Once this release has migrated the database, it cannot be rolled back to an earlier one.

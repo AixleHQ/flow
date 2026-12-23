@@ -1527,9 +1527,12 @@ the sections above:
   to 20,000 characters). The design kept the task behind a switch; the task is what
   such a page is about, and an agent answering on it without the task answered
   blind. The switch (*Task access*) is gone too: the board tools the setup step
-  has, `board_get_task`, `board_get_comments` and `board_add_comment`, reach its
-  page's task only, as a workflow step's reach its run's; every other board tool
-  still needs a workflow run and refuses it.
+  has, `board_get_task`, `board_get_comments`, `board_add_comment` and
+  `board_move_task`, reach its page's task only; every other board tool still needs
+  a workflow run and refuses it. A move starts the destination column's workflow, as
+  a step's move does, for the task's assignee when they can own runs and for the
+  page's owner otherwise. Anyone who can write in the chat can ask for it, the canvas
+  included: whoever gave the setup step the tool decided that.
 - **A failing page agent.** A page whose agent session fails twice in a row is
   paused, and its owner is told by email; turning the page on again resets the
   count.
