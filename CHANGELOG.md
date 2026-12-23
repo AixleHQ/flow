@@ -21,6 +21,7 @@ governance, community health — carry none.
 - **Workflows**: skipping a step that has already ended is refused, and says so, instead of overwriting the step's result. A step whose run was cancelled while it was finishing stays cancelled.
 - **Workflows**: skipping a running step stops its session. The agent used to keep working, and spending credits, for up to a day after its step was skipped.
 - **Workflows**: a run whose execution breaks before its first step ends as failed. It used to stay pending forever.
+- **Workflows**: a step whose session could not be launched ends as failed and says why. It used to stay running, even after its run had finished.
 - **Workflows**: a step skipped before the run reached it no longer fails the run when an input it requires is missing.
 
 ### Removed

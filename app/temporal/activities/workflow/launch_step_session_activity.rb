@@ -27,15 +27,45 @@ module Activities
         # Skipped before its session launched: the run moves on, so this is not a failure.
         return no_session(step_run) if step_run.reload.skipped?
 
+        give_up(step_run, e) unless step_run.workflow_run.reload.stopped?
         # The run was cancelled, or its company stopped, before this step launched;
         # a retry finds the same thing.
         raise TemporalExceptions.non_retryable(e, benign: true)
+      rescue Temporalio::Error::CanceledError
+        raise
+      rescue StandardError => e
+        if step_run && last_try?(e)
+          give_up(step_run, e)
+          return no_session(step_run) if step_run.skipped?
+        end
+        raise
       end
 
       private
 
       def no_session(step_run)
         { "terminal_session_id" => nil, "step_run_id" => step_run.id }
+      end
+
+      # Activities::Base makes the two record errors final on any try.
+      def last_try?(error)
+        return true if error.is_a?(ActiveRecord::RecordNotFound) || error.is_a?(ActiveRecord::RecordInvalid)
+
+        info = Temporalio::Activity::Context.current.info
+        limit = info.retry_policy&.max_attempts.to_i
+        limit.positive? && info.attempt >= limit
+      end
+
+      # Nothing else ends this step, and a session an earlier try left in the queue
+      # would still be launched. A failure here must not hide the launch error.
+      def give_up(step_run, error)
+        message = "The step's session could not be launched: #{error.message}"
+        return unless step_run.reload.mark_failed!(message)
+
+        session = step_run.terminal_session
+        Sessions::Lifecycle.fail(session, error_message: message) if session && !session.ended?
+      rescue StandardError => e
+        log(:error, "step_run ##{step_run.id} not closed: #{e.message}")
       end
 
       # The same rule as PrepareStepListActivity and WorkflowExecutionWorkflow#auto_advance?: a

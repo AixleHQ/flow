@@ -77,6 +77,98 @@ module Activities
         assert_nil @step_run.reload.terminal_session
       end
 
+      test "a launch that fails on its last try fails the step and its queued session" do
+        @step_run.mark_running!
+        TemporalService.stubs(:send_signal).returns(ok: true)
+        create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+        SessionLaunchRelay.stubs(:dispatch).raises(StandardError, "relay down")
+
+        error = assert_raises(StandardError) do
+          run_activity(LaunchStepSessionActivity, { "step_run_id" => @step_run.id }, attempt: 5, max_attempts: 5)
+        end
+
+        assert_match(/relay down/, error.message)
+        message = "The step's session could not be launched: relay down"
+        assert_equal [ "failed", message ], [ @step_run.reload.state, @step_run.error_message ]
+        assert_equal "failed", @step_run.terminal_session.state
+        assert @step_run.terminal_session.session_admission.released_at.present?
+        assert_equal "running", @run.reload.state
+      end
+
+      test "a launch that fails with tries left leaves the step to the next one" do
+        @step_run.mark_running!
+        TemporalService.stubs(:send_signal).returns(ok: true)
+        create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+        SessionLaunchRelay.stubs(:dispatch).raises(StandardError, "relay down")
+
+        assert_raises(StandardError) do
+          run_activity(LaunchStepSessionActivity, { "step_run_id" => @step_run.id }, attempt: 4, max_attempts: 5)
+        end
+
+        session = @step_run.reload.terminal_session
+        assert_equal [ "running", "queued" ], [ @step_run.state, session.state ]
+
+        SessionLaunchRelay.unstub(:dispatch)
+        result = run_activity(LaunchStepSessionActivity, { "step_run_id" => @step_run.id }, attempt: 5, max_attempts: 5)
+
+        assert_equal session.id, result["terminal_session_id"]
+      end
+
+      test "a launch refused because the company is suspended fails the step" do
+        @step_run.mark_running!
+        TemporalService.stubs(:send_signal).returns(ok: true)
+        @company.update_column(:state, "suspended")
+
+        error = assert_raises(Temporalio::Error::ApplicationError) do
+          run_activity(LaunchStepSessionActivity, { "step_run_id" => @step_run.id }, attempt: 1)
+        end
+
+        assert error.non_retryable
+        assert_equal "failed", @step_run.reload.state
+        assert_match(/cannot run sessions/, @step_run.error_message)
+      end
+
+      test "a launch refused because the run was cancelled leaves the step to the cancel" do
+        @step_run.mark_running!
+        TemporalService.stubs(:send_signal).returns(ok: true)
+        @run.update!(stop_requested_at: Time.current)
+
+        assert_raises(Temporalio::Error::ApplicationError) do
+          run_activity(LaunchStepSessionActivity, { "step_run_id" => @step_run.id })
+        end
+
+        assert_equal "running", @step_run.reload.state
+      end
+
+      test "a step skipped while its last launch try fails does not fail the run" do
+        @step_run.mark_running!
+        TemporalService.stubs(:send_signal).returns(ok: true)
+        create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+        SessionLaunchRelay.stubs(:dispatch)
+                          .with { StepRun.find(@step_run.id).mark_skipped!("Not needed") || true }
+                          .raises(StandardError, "relay down")
+
+        result = run_activity(LaunchStepSessionActivity, { "step_run_id" => @step_run.id }, attempt: 5, max_attempts: 5)
+
+        assert_equal({ "terminal_session_id" => nil, "step_run_id" => @step_run.id }, result)
+        assert_equal "skipped", @step_run.reload.state
+      end
+
+      test "an invalid record while the session is built fails the step on the first try" do
+        @step_run.mark_running!
+        TemporalService.stubs(:send_signal).returns(ok: true)
+        create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+        Versions::LaunchRecord.stubs(:record!).raises(ActiveRecord::RecordInvalid)
+
+        error = assert_raises(Temporalio::Error::ApplicationError) do
+          run_activity(LaunchStepSessionActivity, { "step_run_id" => @step_run.id }, attempt: 1, max_attempts: 5)
+        end
+
+        assert error.non_retryable
+        assert_equal "failed", @step_run.reload.state
+        assert_nil @step_run.terminal_session
+      end
+
       test "a step skipped before it launched gets no session and does not fail" do
         create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
         @step_run.mark_skipped!("Not needed")
