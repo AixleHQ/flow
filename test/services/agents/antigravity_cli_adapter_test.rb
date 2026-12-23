@@ -87,7 +87,7 @@ module Agents
     end
 
     test "drives the auth terminal through the bare CLI, same as every other adapter" do
-      assert_equal [], @adapter.auth_launch_commands_for("agent")
+      assert_equal [], @adapter.auth_launch_commands
     end
 
     test "runs automatic sessions in the TUI, the prompt submitted by -i" do

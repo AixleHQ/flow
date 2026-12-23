@@ -43,7 +43,7 @@ Four mechanisms, each independently correct, none aware of the others:
 
 | Runtime | Credential | Expiry known (`token_expires_at`) | Server-side `refresh!` | Who renews in practice | Gap |
 |---|---|---|---|---|---|
-| `claude_code` | `claudeAiOauth` or `platformOauth` (+ `platformProfile`) + `designOauth` + optional `primaryApiKey` | yes, soonest block | **yes** (`platform.claude.com/v1/oauth/token`; `platformOauth` via `api.anthropic.com/v1/oauth/token`; rotates) | us + the CLI in every container | multi-holder rotation |
+| `claude_code` | `claudeAiOauth` or `platformOauth` (+ `platformProfile`) + optional `primaryApiKey` | yes | **yes** (`platform.claude.com/v1/oauth/token`; `platformOauth` via `api.anthropic.com/v1/oauth/token`; rotates) | us + the CLI in every container | multi-holder rotation |
 | `codex` | `tokens.{access,refresh,id}` | yes (JWT `exp`) | **yes** | us + container | — |
 | `cursor_cli` | `accessToken` + `refreshToken` | yes (JWT `exp`, 60 days) | **yes** — `api2.cursor.sh/oauth/token`, the endpoint the desktop IDE itself uses | us | fixed 2026-09-18; see §Cursor below |
 | `kiro_cli` | SQLite `auth_kv` rows | yes | **yes** — Kiro social endpoint, or AWS SSO OIDC `CreateToken` for Builder ID / IdC | us + container | an IdC login dies at the directory's session cap (8h measured) whatever we do — see §3.2. Rotation is per login family: Builder ID / IdC `static`, social `rotating` (§7) |
@@ -383,8 +383,7 @@ vendor directly spends the stored refresh token, and that login has to be made a
 Only after Layer 2 is running and its event log (below) says whether rotation collisions still
 happen. The probes are already specified in
 `technical-container-token-brokering-research-2026-09-05.md` §"What to measure before
-choosing": design-token ageing first (probe 4), then the `apiKeyHelper` header probe (1) and
-the `ANTHROPIC_AUTH_TOKEN` probe (2). For anything the platform runs unattended, the API-key
+choosing": the `apiKeyHelper` header probe (1) and the `ANTHROPIC_AUTH_TOKEN` probe (2). For anything the platform runs unattended, the API-key
 path remains the strategic answer — an API key has no refresh token, so there is nothing to
 race.
 
@@ -435,13 +434,9 @@ rebuild; the tracked-domain changes are app-side and take effect on the next ses
   A condemned credential no longer renders as active.
 - **A mailer on escalation** (done): `AgentCredentialMailer#refresh_failed`, sent once on
   the crossing into `error`, with the reason and a link to the profile.
-- **An add-on never condemns the login** (done). Sessions run on the base login, so a
-  `designOauth` block that cannot be refreshed is recorded in `refresh_error` and does not count
-  towards `MAX_REFRESH_FAILURES`, whatever the vendor answered. Before, only an `invalid_grant`
-  was treated this way: when the vendor withdrew the OAuth client Claude Code ships for Design,
-  three `Client with id … not found` answers put a healthy login into `error`, and a new sign-in,
-  which keeps the Design block, lasted three sweeps. That answer now clears the Design tokens as
-  an `invalid_grant` does.
+- **No add-on grants** (done). A credential holds one login. The `designOauth` grant of
+  standalone Claude Design, which could condemn the login it was layered onto, went when the
+  vendor closed the product; a merge drops one that an older container writes back.
 - **Sweep counters per agent type** (`refreshed`, `not_needed`, `held`, `errors`) with two
   alerts: any agent erroring for N consecutive ticks, and an agent whose `held` ratio stays at
   100% (the lease is stuck — the exact shape of B2).

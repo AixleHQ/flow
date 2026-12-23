@@ -250,18 +250,6 @@ describe('Profile/Show', () => {
     );
   });
 
-  it('offers Claude Design in the runtime details for a Claude credential with a claude.ai OAuth token', async () => {
-    const credential = buildCredential({ agentType: 'claude_code', configKeys: ['claudeAiOauth'] });
-    const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
-    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
-
-    expect(screen.queryByText('Claude Design')).not.toBeInTheDocument();
-    const details = within(await openDetails('Claude Code'));
-
-    expect(details.getByText('Claude Design')).toBeInTheDocument();
-    expect(details.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
-  });
-
   it('shows the runtime details on a mouse hover and hides them when the pointer leaves', async () => {
     const credential = buildCredential({ agentType: 'claude_code' });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
@@ -299,48 +287,6 @@ describe('Profile/Show', () => {
 
     await userEvent.pointer({ keys: '[TouchA]', target: trigger });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  });
-
-  it('offers Reconnect, and says Claude Design is connected, once a designOauth block exists', async () => {
-    const credential = buildCredential({ agentType: 'claude_code', configKeys: ['claudeAiOauth', 'designOauth'] });
-    const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
-    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
-
-    const details = within(await openDetails('Claude Code'));
-
-    expect(details.getByRole('button', { name: 'Reconnect' })).toBeInTheDocument();
-    expect(details.getByText('Connected')).toBeInTheDocument();
-  });
-
-  it('offers Claude Design for a Console (managed-key) Claude credential too', async () => {
-    // /design-login layers on either base — claude.ai OR the platform.claude.com key.
-    const credential = buildCredential({ agentType: 'claude_code', configKeys: ['primaryApiKey'] });
-    const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
-    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
-
-    const details = within(await openDetails('Claude Code'));
-
-    expect(details.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
-  });
-
-  it('offers Claude Design for a Claude Platform login', async () => {
-    const credential = buildCredential({ agentType: 'claude_code', configKeys: ['platformOauth', 'platformProfile'] });
-    const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
-    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
-
-    const details = within(await openDetails('Claude Code'));
-
-    expect(details.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
-  });
-
-  it('offers no Claude Design for a Claude credential with no base login at all', async () => {
-    const credential = buildCredential({ agentType: 'claude_code', configKeys: [] });
-    const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
-    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
-
-    const details = within(await openDetails('Claude Code'));
-
-    expect(details.queryByText('Claude Design')).not.toBeInTheDocument();
   });
 
   describe('reordering runtimes', () => {
@@ -401,18 +347,6 @@ describe('Profile/Show', () => {
       expect(await screen.findByText('Failed to save the order')).toBeInTheDocument();
       expect(screen.queryByText('Order saved')).not.toBeInTheDocument();
     });
-  });
-
-  it('opens the Design login from the runtime details', async () => {
-    authSessionFetch();
-    const credential = buildCredential({ agentType: 'claude_code', configKeys: ['claudeAiOauth'] });
-    const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
-    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
-
-    const details = within(await openDetails('Claude Code'));
-    await userEvent.click(details.getByRole('button', { name: 'Connect' }));
-
-    expect(await screen.findByText('Connect Design for Claude Code')).toBeInTheDocument();
   });
 
   it('shows an "Expiring soon" badge for an agent credential nearing token expiry', () => {
