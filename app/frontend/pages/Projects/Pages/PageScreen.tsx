@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Alert, Anchor, Badge, Button, Group, SegmentedControl, Select, Stack, Tabs, Text } from '@mantine/core';
+import { Alert, Button, Group, Modal, SegmentedControl, Select, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
   IconAlertTriangle,
@@ -12,25 +12,25 @@ import {
   IconRefresh,
   IconSettings,
 } from '@tabler/icons-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
-import type { Page, PageMessage, PageReview, PageReviewSubmission, PageVersion, Project } from '@/types/generated';
+import type { Page, PageMessage, PageVersion, Project } from '@/types/generated';
 
 import { notifyApiFailure } from 'shared/lib/apiFetch';
 import { canvasLinkSuffix, frameableCanvasUrl } from 'shared/lib/canvasFrame';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
-import { type CanvasAnchor, noteFromCanvas } from 'shared/resources/reviews/canvasMessages';
+import { type CanvasAnchor, type CanvasNote, noteFromCanvas } from 'shared/resources/reviews/canvasMessages';
 import { CanvasViewControls } from 'shared/resources/reviews/CanvasViewControls';
-import { chatDraftKey, useNoteDraft } from 'shared/resources/reviews/noteDraft';
-import { ReviewNote } from 'shared/resources/reviews/ReviewNote';
-import { ReviewSubmissionList } from 'shared/resources/reviews/ReviewSubmissionList';
-import { type CanvasDocument, useCanvasDocuments } from 'shared/resources/reviews/useCanvasDocuments';
+import { pageDraftKey, useNoteDraft } from 'shared/resources/reviews/noteDraft';
+import { REVIEW_VERDICTS } from 'shared/resources/reviews/reviewNotes';
+import { type CanvasDocument, PAGE_VIEW, useCanvasDocuments } from 'shared/resources/reviews/useCanvasDocuments';
 import {
+  chatCompanyProjectPagePath,
   companyProjectPagePath,
   companyProjectPagesPath,
-  companyProjectReviewPath,
   messagesCompanyProjectPagePath,
+  pageLinkPath,
   suspendCompanyProjectPagePath,
   wakeCompanyProjectPagePath,
 } from 'shared/routes';
@@ -42,13 +42,14 @@ import { persistentProjectLayoutNoPadding, setPageLayout } from '../ProjectLayou
 
 import { chatTextFromCanvas } from './canvasChat';
 import { PageAppFrame } from './PageAppFrame';
-import { PageChat } from './PageChat';
+import { PageDiscussion } from './PageDiscussion';
 import { requestPagePassword } from './pagePassword';
 import classes from './PageScreen.module.css';
 import { type PageReach, PageSettingsDrawer } from './PageSettingsDrawer';
 import { chatStatus, pageState, RUNNING_STATUSES, type SetupStep } from './pageStatus';
-
-type OpenReview = PageReview & { submissions: PageReviewSubmission[] };
+import { canvasMarks, pageStream, type ShownReview } from './pageStream';
+import { notesParam, postDraft } from './postDraft';
+import { isAtWork, type ReviewWork } from './reviewOutcome';
 
 interface Props extends SharedProps {
   project: Project;
@@ -59,46 +60,28 @@ interface Props extends SharedProps {
   canvasUrl: string | null;
   canvasOrigin: string;
   documents: CanvasDocument[];
-  openReview: OpenReview | null;
+  reviews: ShownReview[];
+  reviewWork: ReviewWork | null;
   reach: PageReach | null;
   steps?: SetupStep[];
+  expiryDays: number;
   cableStream: string;
 }
 
-const LIVE_PROPS = ['page', 'messages', 'versions', 'open_review', 'canvas_version', 'canvas_url', 'documents'];
+const LIVE_PROPS = [
+  'page',
+  'messages',
+  'versions',
+  'reviews',
+  'review_work',
+  'canvas_version',
+  'canvas_url',
+  'documents',
+];
+const WORK_POLL_MS = 10_000;
+// How long after a review closed a run on its feedback is still expected to start.
+const WORK_EXPECTED_MS = 10 * 60_000;
 const visit = { preserveScroll: true, preserveState: true } as const;
-
-function ReviewPanel({
-  projectId,
-  review,
-  onHighlight,
-}: {
-  projectId: number;
-  review: OpenReview;
-  onHighlight: (anchor: CanvasAnchor) => void;
-}) {
-  return (
-    <div className={classes.reviewPanel}>
-      <Stack gap="sm">
-        <Group justify="space-between" gap="xs">
-          <Text size="sm" fw={600}>
-            Open review of version {review.pageVersion}
-          </Text>
-          <Anchor component={Link} href={companyProjectReviewPath(projectId, review.id)} size="sm">
-            Review it
-          </Anchor>
-        </Group>
-        {review.gated && review.boardTaskNumber !== null && (
-          <Badge variant="outline" color="orange" tt="none" w="fit-content">
-            Holds task #{review.boardTaskNumber}
-          </Badge>
-        )}
-        {review.note && <ReviewNote source={review.note} />}
-        <ReviewSubmissionList submissions={review.submissions} onHighlight={onHighlight} />
-      </Stack>
-    </div>
-  );
-}
 
 const PageScreen = () => {
   const {
@@ -111,26 +94,35 @@ const PageScreen = () => {
     canvasUrl,
     canvasOrigin,
     documents,
-    openReview,
+    reviews,
+    reviewWork,
     reach,
     steps,
+    expiryDays,
     cableStream,
   } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
+  const [focusReview] = useState(() => Number(new URLSearchParams(window.location.search).get('review')) || null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [copying, setCopying] = useState(false);
-  const [tab, setTab] = useState<string | null>('chat');
   const [requestedView, setRequestedView] = useState<'canvas' | 'app'>('canvas');
   const [appOpened, setAppOpened] = useState(false);
   const [appReload, setAppReload] = useState(0);
   const hasCanvas = page.latestVersion > 0;
   const view = page.app && (!hasCanvas || requestedView === 'app') ? 'app' : 'canvas';
   const focusCanvas = useRef(false);
+  const review = reviews.find((r) => r.state === 'open') ?? null;
+  const draft = useNoteDraft(pageDraftKey(currentUser?.id, page.id), { active: canExecute });
+  const { addNote, notes } = draft;
 
   // A refresh re-signs the canvas URL; keep the frame on its address until the version changes,
-  // so a chat message does not reload the drawing under the reader.
+  // so a chat message does not reload the drawing under the reader. A version published while the
+  // member has unsent notes waits for them: the notes are about the one they are reading.
   const [frame, setFrame] = useState({ version: canvasVersion, url: canvasUrl, documents });
-  if (frame.version !== canvasVersion || (frame.url === null) !== (canvasUrl === null)) {
+  const [accepted, setAccepted] = useState(canvasVersion);
+  const published = frame.version !== null && canvasVersion !== null && canvasVersion > frame.version;
+  const held = published && notes.length > 0 && accepted !== canvasVersion;
+  if (!held && (frame.version !== canvasVersion || (frame.url === null) !== (canvasUrl === null))) {
     setFrame({ version: canvasVersion, url: canvasUrl, documents });
   }
   const frameUrl = frameableCanvasUrl(frame.url, canvasOrigin);
@@ -158,49 +150,124 @@ const PageScreen = () => {
     setRequestedView(next === 'app' ? 'app' : 'canvas');
   };
 
-  // The canvas's own controls (flow.send / choose / set) write to the chat as this member at once,
-  // marked "via canvas"; a comment waits in the chat until the member sends their message, so a
-  // round of comments makes one redraw (docs/design/interactive-pages.md §6.5).
-  const chatOpen = canExecute && page.live && page.chatEnabled;
-  const showSide = page.chatEnabled || messages.length > 0 || openReview !== null;
-  const draft = useNoteDraft(chatDraftKey(currentUser?.id, page.id), { active: chatOpen });
-  const { addNote } = draft;
-  const [commenting, setCommenting] = useState(false);
-  const canComment = chatOpen && view === 'canvas' && frameUrl !== null;
-  const commentMode = commenting && canComment;
+  // Nothing tells the page that a run started or ended, so while one is expected it asks.
+  const closedAt = reviewWork && reviews[0]?.closedAt;
+  const working = isAtWork(reviewWork);
   useEffect(() => {
-    if (!chatOpen) return;
+    if (!closedAt) return;
+    const timer = setInterval(() => {
+      if (document.hidden || (!working && Date.now() - Date.parse(closedAt) > WORK_EXPECTED_MS)) return;
+      router.reload({ only: ['reviews', 'review_work'] });
+    }, WORK_POLL_MS);
+    return () => clearInterval(timer);
+  }, [closedAt, working]);
+
+  // A question about a place goes to the agent at once while chat is on. Any other note waits: for
+  // the member to finish the open review, or to send their message, so a round of comments makes
+  // one redraw. Without a review the canvas's own controls (flow.send / choose / set) write to the
+  // chat at once, marked "via canvas" (docs/design/interactive-pages.md §6.5).
+  const chatOpen = canExecute && page.live && page.chatEnabled;
+  const reviewing = canExecute && review !== null;
+  const showSide = page.chatEnabled || messages.length > 0 || reviews.length > 0 || notes.length > 0;
+  const canComment = (chatOpen || reviewing) && view === 'canvas' && frameUrl !== null;
+  const canAsk = chatOpen || (reviewing && page.live && 'confirm');
+  const [question, setQuestion] = useState<CanvasNote | null>(null);
+  const [asking, setAsking] = useState(false);
+  // Reviewing is commenting, so the mode starts on with a review; the member's choice holds until
+  // the next one.
+  const [choice, setChoice] = useState<{ review: number | null; on: boolean } | null>(null);
+  const reviewId = review?.id ?? null;
+  const commentMode = canComment && (choice?.review === reviewId ? choice.on : reviewing);
+  const frameVersion = frame.version;
+  useEffect(() => {
+    if (!chatOpen && !reviewing) return;
     const onMessage = (event: MessageEvent) => {
       const source = iframeRef.current?.contentWindow;
       if (!source || event.source !== source || event.origin !== canvasOrigin) return;
-      const text = chatTextFromCanvas(event.data);
+      const text = reviewing ? null : chatTextFromCanvas(event.data);
       if (text) {
         router.post(
           messagesCompanyProjectPagePath(project.id, page.id),
-          { text, canvas_version: canvasVersion, via: 'canvas' },
+          { text, canvas_version: frameVersion, via: 'canvas' },
           { preserveScroll: true, preserveState: true },
         );
         return;
       }
-      const comment = noteFromCanvas(event.data);
-      if (!comment) return;
-      addNote(placeNote(comment));
-      setTab('chat');
+      const proposed = noteFromCanvas(event.data);
+      if (!proposed) return;
+      const note = placeNote(proposed);
+      if (note.label !== 'question' || !note.anchor || !canAsk) addNote(note);
+      else if (canAsk === 'confirm') setQuestion(note);
+      else {
+        postDraft(
+          messagesCompanyProjectPagePath(project.id, page.id),
+          { text: '', notes: notesParam([note]), canvas_version: frameVersion },
+          { onRefused: () => addNote(note) },
+        );
+      }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [chatOpen, canvasOrigin, canvasVersion, project.id, page.id, addNote, placeNote]);
+  }, [chatOpen, reviewing, canAsk, canvasOrigin, frameVersion, project.id, page.id, addNote, placeNote]);
 
-  const postToCanvas = (message: object) => iframeRef.current?.contentWindow?.postMessage(message, canvasOrigin);
+  const keepQuestion = () => {
+    if (question) addNote(question);
+    setQuestion(null);
+  };
+  const turnChatOnAndAsk = () => {
+    if (!question) return;
+    setAsking(true);
+    const refused = () => {
+      keepQuestion();
+      setAsking(false);
+    };
+    postDraft(
+      chatCompanyProjectPagePath(project.id, page.id),
+      { enabled: true },
+      {
+        onSent: () =>
+          postDraft(
+            messagesCompanyProjectPagePath(project.id, page.id),
+            { text: '', notes: notesParam([question]), canvas_version: frameVersion },
+            {
+              onSent: () => {
+                setQuestion(null);
+                setAsking(false);
+              },
+              onRefused: refused,
+            },
+          ),
+        onRefused: refused,
+      },
+    );
+  };
+
+  const stream = useMemo(() => pageStream(messages, reviews), [messages, reviews]);
+  const file = canvasView.current === PAGE_VIEW ? null : canvasView.current;
+  const canvasState = useMemo(
+    () => [
+      { type: 'flow:comment-mode', on: commentMode, review: reviewing, ask: canAsk },
+      { type: 'flow:marks', marks: canvasMarks(stream, notes, { version: frameVersion, file }) },
+    ],
+    [commentMode, reviewing, canAsk, stream, notes, frameVersion, file],
+  );
   useEffect(() => {
-    iframeRef.current?.contentWindow?.postMessage({ type: 'flow:comment-mode', on: commentMode }, canvasOrigin);
-  }, [commentMode, canvasOrigin]);
+    canvasState.forEach((message) => iframeRef.current?.contentWindow?.postMessage(message, canvasOrigin));
+  }, [canvasState, canvasOrigin]);
+
+  const noteCounts: Record<string, number> = {};
+  for (const n of notes) {
+    const on = n.anchor?.file ?? PAGE_VIEW;
+    noteCounts[on] = (noteCounts[on] ?? 0) + 1;
+  }
 
   const chat = chatStatus(page);
   const state = pageState(page);
+  const verdict = reviewWork && reviews[0]?.verdict ? REVIEW_VERDICTS[reviews[0].verdict] : null;
 
   const showVersion = (n: number) => {
     setRequestedView('canvas');
+    setAccepted(n);
     router.get(
       `${companyProjectPagePath(project.id, page.id)}${linkSuffix}`,
       n === page.latestVersion ? {} : { v: n },
@@ -214,9 +281,14 @@ const PageScreen = () => {
   const copyLink = async () => {
     setCopying(true);
     try {
-      const { link } = await requestPagePassword(project.id, page.id);
+      const link = page.passwordAccess
+        ? (await requestPagePassword(project.id, page.id)).link
+        : `${window.location.origin}${pageLinkPath(page.publicId)}`;
       await navigator.clipboard.writeText(link);
-      notifications.show({ color: 'green', message: 'Link with password copied' });
+      notifications.show({
+        color: 'green',
+        message: page.passwordAccess ? 'Link with password copied' : 'Link copied',
+      });
     } catch (error) {
       notifyApiFailure(error, 'The link could not be copied. Settings shows it.');
     } finally {
@@ -249,6 +321,8 @@ const PageScreen = () => {
                 <Text component="h1" fw={600} size="md" truncate m={0}>
                   {page.title}
                 </Text>
+                {review && <StatusBadge tone="warning">Needs review</StatusBadge>}
+                {!review && verdict && <StatusBadge tone={verdict.tone}>{verdict.label}</StatusBadge>}
                 <StatusBadge tone={chat.tone}>{chat.label}</StatusBadge>
                 {state.label !== 'Live' && <StatusBadge tone={state.tone}>{state.label}</StatusBadge>}
               </Group>
@@ -288,7 +362,7 @@ const PageScreen = () => {
                 onClick={copyLink}
                 loading={copying}
               >
-                Copy link with password
+                {page.passwordAccess ? 'Copy link with password' : 'Copy link'}
               </Button>
             )}
             <Button
@@ -347,7 +421,7 @@ const PageScreen = () => {
                   )}
                   {view === 'canvas' && hasCanvas && (
                     <Text size="xs" c="dimmed">
-                      {canvasVersion ? `Version ${canvasVersion} of ${page.latestVersion}` : 'No version yet'}
+                      {frameVersion ? `Version ${frameVersion} of ${page.latestVersion}` : 'No version yet'}
                     </Text>
                   )}
                   {view === 'canvas' && frameUrl && (
@@ -358,16 +432,12 @@ const PageScreen = () => {
                       annotations={canvasView.annotations}
                       clean={canvasView.clean}
                       onClean={canvasView.showClean}
+                      noteCounts={noteCounts}
                     />
                   )}
                   {view === 'app' && !hasCanvas && (
                     <Text size="xs" c="dimmed">
                       Live app
-                    </Text>
-                  )}
-                  {commentMode && (
-                    <Text size="xs" c="dimmed">
-                      Click an element or select text to comment on it.
                     </Text>
                   )}
                 </Group>
@@ -383,14 +453,15 @@ const PageScreen = () => {
                   </Button>
                 )}
                 {view === 'canvas' && (
-                  <Group gap="xs" wrap="nowrap">
+                  <Group gap="xs" wrap="nowrap" justify="flex-end" style={{ flex: 1, minWidth: 0 }}>
                     {canComment && (
                       <Button
-                        variant={commentMode ? 'filled' : 'default'}
+                        variant={commentMode ? 'light' : 'default'}
                         size="xs"
                         leftSection={<IconMessageCircle size={14} />}
                         aria-pressed={commentMode}
-                        onClick={() => setCommenting((on) => !on)}
+                        style={{ flexShrink: 0 }}
+                        onClick={() => setChoice({ review: reviewId, on: !commentMode })}
                       >
                         Comment
                       </Button>
@@ -399,15 +470,31 @@ const PageScreen = () => {
                       <Select
                         aria-label="Version"
                         size="xs"
-                        w={180}
+                        style={{ flex: '0 1 180px', minWidth: 0 }}
                         data={versionOptions}
-                        value={canvasVersion ? String(canvasVersion) : null}
+                        value={frameVersion ? String(frameVersion) : null}
                         onChange={(value) => value && showVersion(Number(value))}
                         allowDeselect={false}
                       />
                     )}
                   </Group>
                 )}
+              </div>
+            )}
+            {held && (
+              <div className={classes.offer} role="status">
+                <Text size="sm" fw={600}>
+                  Version {canvasVersion} is ready
+                </Text>
+                <Text size="xs" c="dimmed">
+                  Your notes are about version {frameVersion}.
+                </Text>
+                <Button size="xs" onClick={() => setAccepted(canvasVersion)}>
+                  Show version {canvasVersion}
+                </Button>
+                <Button size="xs" variant="default" onClick={() => frameVersion && showVersion(frameVersion)}>
+                  Stay on {frameVersion}
+                </Button>
               </div>
             )}
             {frameUrl && canvasView.src ? (
@@ -421,7 +508,9 @@ const PageScreen = () => {
                 sandbox="allow-scripts allow-same-origin"
                 className={classes.frame}
                 onLoad={() => {
-                  if (commentMode) postToCanvas({ type: 'flow:comment-mode', on: true });
+                  canvasState.forEach((message) =>
+                    iframeRef.current?.contentWindow?.postMessage(message, canvasOrigin),
+                  );
                   canvasView.onLoad();
                 }}
               />
@@ -446,43 +535,44 @@ const PageScreen = () => {
           </section>
 
           {showSide && (
-            <aside className={classes.side} aria-label="Chat">
-              <Tabs value={tab} onChange={setTab} classNames={{ root: classes.sideTabs, panel: classes.sidePanel }}>
-                <Tabs.List>
-                  <Tabs.Tab value="chat">Chat</Tabs.Tab>
-                  {openReview && <Tabs.Tab value="review">Review ({openReview.submissions.length})</Tabs.Tab>}
-                </Tabs.List>
-                <Tabs.Panel value="chat">
-                  <PageChat
-                    projectId={project.id}
-                    page={page}
-                    messages={messages}
-                    canvasVersion={canvasVersion}
-                    canWrite={canExecute}
-                    draft={draft}
-                    onShowVersion={showVersion}
-                    onHighlight={(anchor) => {
-                      setRequestedView('canvas');
-                      canvasView.highlight(anchor);
-                    }}
-                  />
-                </Tabs.Panel>
-                {openReview && (
-                  <Tabs.Panel value="review">
-                    <ReviewPanel
-                      projectId={project.id}
-                      review={openReview}
-                      onHighlight={(anchor) => {
-                        setRequestedView('canvas');
-                        canvasView.highlight(anchor);
-                      }}
-                    />
-                  </Tabs.Panel>
-                )}
-              </Tabs>
+            <aside className={classes.side} aria-label="Discussion">
+              <PageDiscussion
+                projectId={project.id}
+                page={page}
+                stream={stream}
+                reviews={reviews}
+                work={reviewWork}
+                version={frameVersion}
+                canExecute={canExecute}
+                canComment={canComment}
+                draft={draft}
+                focusReview={focusReview}
+                onHighlight={(anchor: CanvasAnchor) => {
+                  setRequestedView('canvas');
+                  canvasView.highlight(anchor);
+                }}
+                onShowVersion={showVersion}
+              />
             </aside>
           )}
         </div>
+
+        <Modal opened={question !== null} onClose={keepQuestion} title="Chat is off on this page">
+          <Stack gap="md">
+            <Text size="sm">
+              To answer, the agent needs the page&apos;s chat. Turning it on runs the page agent as you; it holds one
+              worker while its session runs, and everyone who can open the page can write to it.
+            </Text>
+            <Group justify="flex-end" gap="xs">
+              <Button variant="default" onClick={keepQuestion} disabled={asking}>
+                Add to review
+              </Button>
+              <Button onClick={turnChatOnAndAsk} loading={asking}>
+                Turn chat on and ask
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
 
         <PageSettingsDrawer
           opened={settingsOpen}
@@ -492,6 +582,7 @@ const PageScreen = () => {
           steps={steps ?? []}
           reach={reach}
           canEdit={canExecute}
+          expiryDays={expiryDays}
         />
       </div>
     </>

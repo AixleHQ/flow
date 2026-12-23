@@ -145,7 +145,7 @@ describe('AddRepositoryModal', () => {
     // With exactly one integration, the component auto-selects it on open and loads its repos.
     await waitFor(() =>
       expect(router.reload).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { integration_id: '7' }, only: ['available_repos'] }),
+        expect.objectContaining({ data: { integration_id: '7' }, only: ['available_repos', 'available_repos_error'] }),
       ),
     );
   });
@@ -265,7 +265,7 @@ describe('AddRepositoryModal', () => {
     expect(await screen.findByRole('textbox', { name: /purpose/i })).toHaveValue('');
     await waitFor(() => expect(router.reload).toHaveBeenCalledTimes(2));
     expect(router.reload).toHaveBeenLastCalledWith(
-      expect.objectContaining({ data: { integration_id: '7' }, only: ['available_repos'] }),
+      expect.objectContaining({ data: { integration_id: '7' }, only: ['available_repos', 'available_repos_error'] }),
     );
   });
 
@@ -378,7 +378,7 @@ describe('AddRepositoryModal', () => {
     await userEvent.click(await screen.findByRole('option', { name: 'Acme Org (GitHub)' }));
 
     expect(router.reload).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { integration_id: '7' }, only: ['available_repos'] }),
+      expect.objectContaining({ data: { integration_id: '7' }, only: ['available_repos', 'available_repos_error'] }),
     );
     // While repos are loading the picker shows the loading placeholder (mock never finishes reload).
     expect(screen.getByPlaceholderText('Loading repositories...')).toBeInTheDocument();
@@ -439,6 +439,55 @@ describe('AddRepositoryModal', () => {
     expect(
       await screen.findByPlaceholderText('Every repository this integration reaches is already in this project'),
     ).toBeDisabled();
+  });
+
+  it('says why the list is empty when the code host could not be asked, instead of "reaches no repositories"', async () => {
+    vi.mocked(router.reload).mockImplementation((opts) => {
+      (opts as { onFinish?: () => void } | undefined)?.onFinish?.();
+    });
+    const reason =
+      'GitLab is rate limiting this connection, so no repositories could be listed. Try again in a minute.';
+    renderPage(
+      <AddRepositoryModal
+        opened
+        onClose={vi.fn()}
+        basePath="/projects/1/repositories"
+        existingRepoNames={new Set<string>()}
+      />,
+      { props: { integrations: [integration], availableRepos: [], availableReposError: reason } },
+    );
+
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('This integration reaches no repositories')).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /^repository/i })).toBeDisabled();
+  });
+
+  it('offers the repositories it did read next to the reason the list is incomplete', async () => {
+    vi.mocked(router.reload).mockImplementation((opts) => {
+      (opts as { onFinish?: () => void } | undefined)?.onFinish?.();
+    });
+    const reason = 'Azure DevOps did not answer, so the list is incomplete. Try again in a minute.';
+    renderPage(
+      <AddRepositoryModal
+        opened
+        onClose={vi.fn()}
+        basePath="/projects/1/repositories"
+        existingRepoNames={new Set<string>()}
+      />,
+      {
+        props: {
+          integrations: [integration],
+          availableRepos: [{ fullName: 'acme/api', defaultBranch: 'main' }],
+          availableReposError: reason,
+        },
+      },
+    );
+
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+    const repoField = screen.getByRole('combobox', { name: /^repository/i });
+    await waitFor(() => expect(repoField).toBeEnabled());
+    await userEvent.click(repoField);
+    expect(await screen.findByRole('option', { name: 'acme/api' })).toBeInTheDocument();
   });
 
   it('keeps the chosen integration when it is picked again', async () => {

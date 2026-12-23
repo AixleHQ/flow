@@ -54,6 +54,18 @@ class McpControllerTest < ActionDispatch::IntegrationTest
     body.dig("result", "tools")
   end
 
+  # ── provider calls ──
+
+  test "an agent's tool call gets the MCP deadline for provider calls and no limit on waiting between retries" do
+    seen = nil
+    record = ->(*) { seen = { left: Http::Deadline.left, retry_wait_left: Current.retry_wait_left } }
+
+    ActiveSupport::Notifications.subscribed(record, "process_action.action_controller") { rpc("tools/list") }
+
+    assert_in_delta Http::Deadline.mcp_limit, seen[:left], 5
+    assert_nil seen[:retry_wait_left]
+  end
+
   # ── auth ──
 
   test "rejects requests without a valid session key" do
@@ -91,13 +103,12 @@ class McpControllerTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
-  # Sessions launched before keys were derived hold a random key in their container.
-  test "a session launched with a stored random key still authenticates" do
-    @session.update_column(:mcp_key, "legacy-random-key")
+  test "a key stored for a session by an earlier release opens nothing" do
+    TerminalSession.connection.execute("UPDATE terminal_sessions SET mcp_key = 'stored-random-key' WHERE id = #{@session.id}")
 
-    rpc("tools/list", key: "legacy-random-key")
+    rpc("tools/list", key: "stored-random-key")
 
-    assert_response :success
+    assert_response :unauthorized
   end
 
   test "an ended session's key is refused" do

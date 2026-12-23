@@ -7,19 +7,20 @@ module Bitbucket
   # workspace, slug or `{uuid}` from a caller cannot add a path separator or a
   # query. Pagination follows only the `page` parameter of Bitbucket's `next`
   # link, re-asked on our own path: no provider-supplied URL is ever fetched.
-  class Client
-    MAX_RETRIES = 2
+  class Client < Http::VendorClient
     BASE_PATH = "/2.0"
+
+    REDIRECTS = [ 301, 302, 303, 307, 308 ].freeze
+    MAX_REDIRECTS = 2
 
     Redirected = Data.define(:path)
     Response = Data.define(:status, :body, :headers)
 
     attr_reader :credential
 
-    def initialize(credential:, logger: Rails.logger, sleeper: ->(seconds) { sleep(seconds) })
+    def initialize(credential:, logger: Rails.logger, sleeper: Kernel.method(:sleep))
+      super(sleeper: sleeper, logger: logger)
       @credential = credential
-      @logger = logger
-      @sleeper = sleeper
     end
 
     def get(*segments, params: {}) = request(:get, segments, params: params)
@@ -56,78 +57,62 @@ module Bitbucket
 
     private
 
-    def request(method, segments, params:, body: nil, raw: false, attempt: 0)
+    def request(method, segments, params:, body: nil, raw: false, redirects: 0)
       path = build_path(segments)
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      response = connection.run_request(method, path, body&.to_json, headers(body)) do |req|
-        req.params.update(params.compact.transform_keys(&:to_s))
+      response = call("#{method.to_s.upcase} #{path}", write: method != :get) do
+        connection.run_request(method, path, body&.to_json, headers(body)) do |req|
+          req.params.update(params.compact.transform_keys(&:to_s))
+        end
       end
-      log(method, path, response, started)
+      return follow_redirect(response, method, raw, redirects) if REDIRECTS.include?(response.status)
 
-      case response.status
-      when 200..299
-        raw ? Response.new(status: response.status, body: parse(response), headers: response.headers.to_h) : parse(response)
-      when 301, 302, 303, 307, 308 then follow_redirect(response, method, raw, attempt)
-      when 401 then retry_unauthorized(method, segments, params, body, raw, attempt)
-      when 403 then raise Error::PermissionDenied, message_of(response, "Bitbucket denied this operation")
-      when 404 then raise Error::NotFound
-      when 409 then raise Error::Conflict, message_of(response)
-      when 429 then retry_throttled(response, method, segments, params, body, raw, attempt)
-      when 400, 422 then raise Error::ValidationFailed.new(message_of(response), details: fields_of(response))
-      when 500..599 then retry_server_error(response, method, segments, params, body, raw, attempt)
-      else raise Error.new(message_of(response), code: "provider_error", status: response.status)
-      end
-    rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
-      # The transport cannot say whether a write landed, and calling one that
-      # did "failed" is how duplicates get made.
-      raise Error::OutcomeUnknown, "Bitbucket did not answer (#{e.class.name.demodulize})" unless method == :get
-
-      raise Error.new("Bitbucket could not be reached (#{e.class.name.demodulize})", code: "timeout")
+      raw ? Response.new(status: response.status, body: parse(response), headers: response.headers.to_h) : parse(response)
     end
 
     # Bitbucket answers some reads with a redirect to another path on its own API
     # host — a pull request's diffstat and diff do. Such a read is followed; a
     # redirect anywhere else is refused, because the request carries the token.
-    def follow_redirect(response, method, raw, attempt)
+    def follow_redirect(response, method, raw, redirects)
       location = URI.parse(response.headers["location"].to_s)
       on_api = "#{location.scheme}://#{location.host}" == AppConfig::API_HOST && location.path.start_with?("#{BASE_PATH}/")
-      unless method == :get && on_api && attempt < MAX_RETRIES
+      unless method == :get && on_api && redirects < MAX_REDIRECTS
         raise Error.new("Bitbucket redirected this request away from its API", code: "provider_error", status: response.status)
       end
 
       request(:get, Redirected.new(path: location.path), params: Rack::Utils.parse_query(location.query.to_s),
-                                                         raw: raw, attempt: attempt + 1)
+                                                         raw: raw, redirects: redirects + 1)
     rescue URI::InvalidURIError
       raise Error.new("Bitbucket redirected this request to an unreadable address", code: "provider_error", status: response.status)
     end
 
+    def classify(response) = REDIRECTS.include?(response.status) ? :ok : super
+
+    def vendor = "Bitbucket"
+    def request_id_header = "x-request-id"
+    def timeout_error(message) = Error.new(message, code: "timeout")
+    def outcome_unknown(message) = Error::OutcomeUnknown.new(message)
+
     # One retry, and only with a different credential: a second 401 is Bitbucket
     # refusing the identity, not the token.
-    def retry_unauthorized(method, segments, params, body, raw, attempt)
-      fresh = credential.refresh if attempt.zero?
-      raise Error::NotAuthorized, "Bitbucket rejected this connection's credential" unless fresh
-
+    def reauthorize
+      fresh = credential.refresh or return false
       @credential = fresh
-      request(method, segments, params: params, body: body, raw: raw, attempt: attempt + 1)
+      true
     end
 
-    def retry_throttled(response, method, segments, params, body, raw, attempt)
-      retry_after = response.headers["retry-after"].to_f
-      if method != :get || attempt >= MAX_RETRIES
-        raise Error::RateLimited.new("Bitbucket is rate-limiting this connection", retry_after: retry_after.positive? ? retry_after : nil)
+    def error_for(response)
+      case response.status
+      when 401 then Error::NotAuthorized.new("Bitbucket rejected this connection's credential")
+      when 403 then Error::PermissionDenied.new(message_of(response, "Bitbucket denied this operation"))
+      when 404 then Error::NotFound.new
+      when 409 then Error::Conflict.new(message_of(response))
+      when 429
+        retry_after = retry_after(response)
+        Error::RateLimited.new("Bitbucket is rate-limiting this connection", retry_after: retry_after.positive? ? retry_after : nil)
+      when 400, 422 then Error::ValidationFailed.new(message_of(response), details: fields_of(response))
+      when 500..599 then Error.new("Bitbucket returned #{response.status}", code: "provider_error", status: response.status)
+      else Error.new(message_of(response), code: "provider_error", status: response.status)
       end
-
-      @sleeper.call(retry_after.clamp(0.5, 30))
-      request(method, segments, params: params, body: body, raw: raw, attempt: attempt + 1)
-    end
-
-    # Only a read is retried: a write that got a 5xx may have been applied.
-    def retry_server_error(response, method, segments, params, body, raw, attempt)
-      raise Error::OutcomeUnknown, "Bitbucket returned #{response.status} on a write" unless method == :get
-      raise Error.new("Bitbucket returned #{response.status}", code: "provider_error", status: response.status) if attempt >= MAX_RETRIES
-
-      @sleeper.call((0.3 * (2**attempt)) + rand(0.0..0.2))
-      request(method, segments, params: params, body: body, raw: raw, attempt: attempt + 1)
     end
 
     def build_path(segments)
@@ -178,22 +163,12 @@ module Bitbucket
     end
 
     def connection
-      @connection ||= Faraday.new(url: AppConfig::API_HOST) do |f|
-        f.options.open_timeout = AppConfig.open_timeout
-        f.options.timeout = AppConfig.read_timeout
-        # Bitbucket repeats a parameter for several values (`state=OPEN&state=MERGED`)
-        # and ignores Rails' `state[]=` form.
+      # Bitbucket repeats a parameter for several values (`state=OPEN&state=MERGED`)
+      # and ignores Rails' `state[]=` form.
+      @connection ||= self.class.connection(url: AppConfig::API_HOST, open_timeout: AppConfig.open_timeout,
+                                            timeout: AppConfig.read_timeout) do |f|
         f.options.params_encoder = Faraday::FlatParamsEncoder
-        # No redirect middleware: a followed redirect would resend the token to
-        # whatever host Bitbucket named.
-        f.adapter Faraday.default_adapter
       end
-    end
-
-    def log(method, path, response, started)
-      ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round
-      @logger.info("[Bitbucket::Client] #{method.to_s.upcase} #{path} status=#{response.status} ms=#{ms} " \
-                   "request_id=#{response.headers['x-request-id']}")
     end
   end
 end

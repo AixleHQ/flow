@@ -3,10 +3,12 @@
 //
 //   flow.send(text), flow.choose(option), flow.set(name, value)
 //
-// and a comment mode the shell turns on: click an element, or select text, pick a
-// reaction and write a comment. It hides what the page marks `data-flow-annotation` when
-// the frame asks for the clean view, and always in print, and hands a click on a link to
-// Flow or the page's shell to the frame, which a canvas cannot open itself. Everything
+// and a comment mode the shell turns on: click an element, or select text, say whether it
+// is a question, a change, something to keep or to remove, and write a comment. In that
+// mode it also marks the places the frame names (`flow:marks`): what was asked, and the
+// notes of a review. It hides what the page marks `data-flow-annotation` when
+// the frame asks for the clean view, and always in print, and hands a click on a link out
+// of the canvas to the frame, which a canvas cannot open itself. Everything
 // goes to the parent frame by postMessage; the shell (Flow's code) decides what to do
 // with it. The toolkit's own UI lives in a shadow
 // root, so the page's CSS does not reach it. The root is open: a closed one kept browser
@@ -22,10 +24,10 @@
   const ALLOWED_ORIGINS = /*FLOW_ALLOWED_ORIGINS*/[];
   const MAX_QUOTE = 300;
   const REACTIONS = [
-    { label: "like", emoji: "👍", text: "Keep this", placeholder: "What works here? (optional)" },
-    { label: "change", emoji: "✏️", text: "Change this", placeholder: "What should change?" },
-    { label: "question", emoji: "❓", text: "Explain", placeholder: "What is unclear?" },
-    { label: "remove", emoji: "🗑", text: "Remove", placeholder: "Why remove it? (optional)" },
+    { label: "question", text: "Question", placeholder: "Your question" },
+    { label: "change", text: "Change", placeholder: "What should change?" },
+    { label: "like", text: "Keep", placeholder: "What works here? (optional)" },
+    { label: "remove", text: "Remove", placeholder: "Why remove it? (optional)" },
   ];
   const TEXT_REQUIRED = { change: true, question: true };
 
@@ -278,10 +280,10 @@
   if (document.readyState === "complete") watchAnnotations();
   else window.addEventListener("load", watchAnnotations, { once: true });
 
-  // A sandboxed canvas can neither open a tab nor leave its frame. A frame that shows the
-  // version's documents says so with `flow:documents`: a link to one of them then asks the
-  // frame to show it in the viewer, and, on Flow's own screens (`open`), a link to Flow goes
-  // to the frame, which opens it in a new tab. Without that message links behave as always.
+  // A sandboxed canvas can neither open a tab nor leave its frame. The frame sends
+  // `flow:documents`: a link to one of the version's documents then asks the frame to show
+  // it in the viewer, and, where `open` is set, a web link to another origin goes to the
+  // frame, which opens it in a new tab. Without that message links behave as always.
   let hosted = null;
 
   function linkOf(target) {
@@ -289,7 +291,8 @@
     if (!a) return null;
     try {
       const url = new URL(a.getAttribute("href"), location.href);
-      return ALLOWED_ORIGINS.includes(url.origin) ? url.href : null;
+      const web = url.protocol === "http:" || url.protocol === "https:";
+      return web && url.origin !== location.origin ? url.href : null;
     } catch (_) {
       return null;
     }
@@ -338,23 +341,42 @@
     :host { all: initial; }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
     [hidden] { display: none !important; }
-    .outline { position: fixed; pointer-events: none; border: 2px solid #f97316; border-radius: 4px; background: rgba(249, 115, 22, .08); transition: all .06s; }
+    .outline { position: fixed; pointer-events: none; border: 2px dashed #c2410c; border-radius: 6px; background: rgba(249, 115, 22, .06); transition: all .06s; }
+    .tip, .mark span { font-size: 12px; line-height: 17px; font-weight: 600; border-radius: 99px; padding: 1px 9px; color: #fff; white-space: nowrap; }
+    .tip { position: absolute; right: -2px; top: -12px; background: #c2410c; }
+    .outline.low .tip { top: 4px; right: 4px; }
+    .mark { position: fixed; pointer-events: none; border: 2px solid var(--c); border-radius: 6px; }
+    .mark div { position: absolute; right: -2px; top: -12px; display: flex; gap: 4px; }
+    @media print { .mark { display: none; } }
+    @media (hover: none) { .tip { display: none; } }
     .flash { position: fixed; pointer-events: none; border: 3px solid #f97316; border-radius: 6px; animation: flash 1.6s ease-out forwards; }
     @keyframes flash { 0% { opacity: 0; box-shadow: 0 0 0 0 rgba(249,115,22,.6); } 15% { opacity: 1; } 60% { box-shadow: 0 0 0 10px rgba(249,115,22,0); } 100% { opacity: 0; } }
     .sel { position: fixed; padding: 4px 10px; border: 0; border-radius: 999px; background: #1f2328; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
-    .box { position: fixed; width: 300px; padding: 12px; border: 1px solid #d0d7de; border-radius: 10px; background: #fff; color: #1f2328;
+    .box { position: fixed; width: min(420px, calc(100vw - 16px)); padding: 14px; border: 1px solid #d0d7de; border-radius: 10px; background: #fff; color: #1f2328;
            font-size: 13px; line-height: 1.45; box-shadow: 0 10px 30px rgba(31,35,40,.18); }
-    .quote { margin: 0 0 8px; padding-left: 8px; border-left: 2px solid #d0d7de; color: #59636e; font-size: 12px; max-height: 3.2em; overflow: hidden; }
-    .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
-    .chip { padding: 3px 8px; border: 1px solid #d0d7de; border-radius: 999px; background: #fff; color: #1f2328; font-size: 12px; cursor: pointer; }
-    .chip[aria-checked="true"] { border-color: #f97316; background: #fff4ec; color: #c2410c; font-weight: 600; }
+    .quote { margin: 0 0 10px; font-size: 12px; line-height: 17px; max-height: 34px; overflow: hidden; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .chip { height: 32px; padding: 0 11px; border: 1px solid #c4ccd4; border-radius: 999px; background: #fff; color: #1f2328; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .chip[aria-checked="true"] { border-color: #c2410c; background: #fff4ec; color: #b93c0a; }
     textarea { display: block; width: 100%; min-height: 64px; padding: 6px 8px; border: 1px solid #d0d7de; border-radius: 6px; font-size: 13px; color: #1f2328; resize: vertical; }
     textarea:focus, button:focus-visible { outline: none; border-color: #f97316; box-shadow: 0 0 0 3px rgba(249,115,22,.2); }
-    .row { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
-    .row button { height: 28px; padding: 0 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+    .hint { flex: 1; margin: 0; color: #59636e; font-size: 12px; line-height: 17px; }
+    .row button { flex: none; height: 34px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
     .cancel { border: 1px solid #d0d7de; background: #fff; color: #1f2328; }
-    .add { border: 1px solid #f97316; background: #f97316; color: #fff; }
+    .add { border: 1px solid #c2410c; background: #c2410c; color: #fff; }
     .add:disabled { opacity: .5; cursor: not-allowed; }
+    /* iOS zooms the whole page in on a focused field whose text is smaller than 16px. */
+    @media (pointer: coarse) { textarea { font-size: 16px; } }
+    @media (max-width: 600px) {
+      .box { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-height: 100%; overflow: auto; padding: 16px 14px;
+             border-width: 1px 0 0; border-radius: 16px 16px 0 0; box-shadow: 0 -10px 30px rgba(31,35,40,.18); }
+      .quote { font-size: 14px; line-height: 20px; max-height: 40px; font-weight: 600; }
+      .chip { height: 44px; padding: 0 13px; }
+      .row { flex-wrap: wrap; }
+      .hint { flex: 1 0 100%; }
+      .row button { flex: 1; height: 44px; }
+    }
   `;
 
   function ensureUI() {
@@ -370,16 +392,20 @@
       for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
       return e;
     };
+    const marksBox = make("div", "");
     const outline = make("div", "outline", { hidden: "" });
+    const tip = make("div", "tip");
+    tip.textContent = "Click to comment";
+    outline.append(tip);
     const flash = make("div", "flash", { hidden: "" });
     const sel = make("button", "sel", { type: "button", hidden: "" });
     sel.textContent = "Comment";
     const box = make("div", "box", { role: "dialog", "aria-label": "Comment", hidden: "" });
     const quote = make("p", "quote");
-    const chips = make("div", "chips", { role: "radiogroup", "aria-label": "Reaction" });
+    const chips = make("div", "chips", { role: "radiogroup", "aria-label": "Kind of comment" });
     const chipButtons = REACTIONS.map((r) => {
       const b = make("button", "chip", { type: "button", role: "radio", "aria-checked": "false", "data-label": r.label });
-      b.textContent = r.emoji + " " + r.text;
+      b.textContent = r.text;
       chips.append(b);
       return b;
     });
@@ -388,13 +414,13 @@
     const cancel = make("button", "cancel", { type: "button" });
     cancel.textContent = "Cancel";
     const add = make("button", "add", { type: "button" });
-    add.textContent = "Add comment";
-    row.append(cancel, add);
+    const hint = make("p", "hint");
+    row.append(hint, cancel, add);
     box.append(quote, chips, textarea, row);
-    root.append(style, outline, flash, sel, box);
+    root.append(style, marksBox, outline, flash, sel, box);
     document.documentElement.appendChild(host);
 
-    ui = { outline, flash, sel, box, quote, chipButtons, textarea, cancel, add };
+    ui = { marksBox, hint, outline, flash, sel, box, quote, chipButtons, textarea, cancel, add };
     chipButtons.forEach((b) => b.addEventListener("click", () => setLabel(b.dataset.label)));
     textarea.addEventListener("input", validate);
     cancel.addEventListener("click", closeBox);
@@ -411,6 +437,10 @@
   // ---- comment mode -----------------------------------------------------------------
 
   let on = false;
+  // What the frame does with a comment: `review` holds it for a review, `ask` sends a
+  // question to the page's agent at once ("confirm": after the frame has asked).
+  let review = false;
+  let ask = false;
   let pending = null;
   let label = "change";
   let pendingRange = null;
@@ -423,7 +453,16 @@
     const r = REACTIONS.find((x) => x.label === value);
     ui.chipButtons.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.label === value)));
     ui.textarea.placeholder = r.placeholder;
+    renderAction();
     validate();
+  }
+
+  function renderAction() {
+    const held = review ? "Add to review" : "Add comment";
+    const asks = label === "question" && ask;
+    ui.add.textContent = asks ? (ask === "confirm" ? "Ask agent…" : "Ask agent") : held;
+    if (asks) ui.hint.textContent = ask === "confirm" ? "Chat is off on this page: you choose next." : "Goes to the agent now." + (review ? " Your notes stay." : "");
+    else ui.hint.textContent = review ? "Waits until you finish the review." : "Waits until you send it.";
   }
 
   function validate() {
@@ -436,15 +475,16 @@
     ui.sel.hidden = true;
     ui.outline.hidden = true;
     const text = anchor.quote && anchor.quote.length > 140 ? anchor.quote.slice(0, 140) + "…" : anchor.quote;
-    ui.quote.textContent = text ? (/^["'“‘«„]/.test(text) ? text : "“" + text + "”") : anchor.selector;
+    ui.quote.textContent = "Comment on " + (text ? (/^["'“‘«„]/.test(text) ? text : "“" + text + "”") : anchor.selector);
     ui.textarea.value = "";
     setLabel("change");
     ui.box.hidden = false;
-    const w = 300;
+    const w = ui.box.offsetWidth;
     const h = ui.box.offsetHeight || 200;
     ui.box.style.left = Math.max(8, Math.min(x, window.innerWidth - w - 8)) + "px";
     ui.box.style.top = Math.max(8, Math.min(y + 10, window.innerHeight - h - 8)) + "px";
-    ui.textarea.focus();
+    // On a phone the keyboard would cover the kinds before the person has seen them.
+    if (!window.matchMedia("(hover: none)").matches) ui.textarea.focus();
   }
 
   function closeBox() {
@@ -479,8 +519,90 @@
     frame = requestAnimationFrame(() => {
       const r = target.getBoundingClientRect();
       Object.assign(ui.outline.style, { left: r.left - 2 + "px", top: r.top - 2 + "px", width: r.width + 4 + "px", height: r.height + 4 + "px" });
+      ui.outline.classList.toggle("low", r.top < 14 || drawn.some((d) => d.target === target));
       ui.outline.hidden = false;
     });
+  }
+
+  // ---- marks ------------------------------------------------------------------------
+
+  const COLORS = { like: "#1a7f37", question: "#0860c4", change: "#8a5a00", remove: "#cf222e" };
+  let marks = [];
+  let drawn = [];
+  let lost = false;
+  let marksFrame = 0;
+  let marksTimer = null;
+
+  function drawMarks() {
+    drawn = [];
+    lost = false;
+    if (!on || !ui) {
+      if (ui) ui.marksBox.replaceChildren();
+      return;
+    }
+    const byTarget = new Map();
+    for (const m of marks) {
+      const target = findAnchor(m.anchor);
+      if (!target) {
+        lost = true;
+        continue;
+      }
+      const known = byTarget.get(target) || new Map();
+      known.set(m.text, m.label);
+      byTarget.set(target, known);
+    }
+    for (const [target, labels] of byTarget) {
+      const box = document.createElement("div");
+      box.className = "mark";
+      const chips = document.createElement("div");
+      for (const [text, kind] of labels) {
+        const chip = document.createElement("span");
+        chip.textContent = text;
+        chip.style.background = COLORS[kind];
+        chips.append(chip);
+        box.style.setProperty("--c", COLORS[kind]);
+      }
+      box.append(chips);
+      drawn.push({ target, box });
+    }
+    ui.marksBox.replaceChildren(...drawn.map((d) => d.box));
+    placeMarks();
+  }
+
+  function placeMarks() {
+    for (const { target, box } of drawn) {
+      const r = target.getBoundingClientRect();
+      box.hidden = !r.width || !r.height;
+      Object.assign(box.style, { left: r.left - 4 + "px", top: r.top - 4 + "px", width: r.width + 8 + "px", height: r.height + 8 + "px" });
+    }
+  }
+
+  function moveMarks() {
+    cancelAnimationFrame(marksFrame);
+    marksFrame = requestAnimationFrame(placeMarks);
+  }
+
+  // A page redrawn by its own script moves or replaces what is marked without a scroll.
+  function watchMarks() {
+    clearInterval(marksTimer);
+    marksTimer = null;
+    window.removeEventListener("resize", moveMarks);
+    if (on && marks.length) {
+      window.addEventListener("resize", moveMarks);
+      let tries = 0;
+      marksTimer = setInterval(() => {
+        const missing = lost && ++tries < 20;
+        if (missing || drawn.some((d) => !d.target.isConnected)) drawMarks();
+        else placeMarks();
+      }, 1000);
+    }
+    drawMarks();
+  }
+
+  function setMarks(list) {
+    marks = (Array.isArray(list) ? list : []).slice(0, 300)
+      .filter((m) => m && m.anchor && COLORS[m.label] && typeof m.text === "string");
+    if (on) watchMarks();
   }
 
   // While comment mode is on the page's own handlers see no pointer events. Presses are
@@ -543,6 +665,7 @@
 
   function onScroll() {
     if (ui) ui.outline.hidden = true;
+    if (drawn.length) moveMarks();
   }
 
   const LISTENERS = [
@@ -565,6 +688,7 @@
       ui.sel.hidden = true;
       pendingRange = null;
     }
+    watchMarks();
   }
 
   // A page drawn by its own script (and Flow's document viewer) may not hold the place yet
@@ -599,7 +723,12 @@
     if (e.source !== window.parent || e.source === window || !ALLOWED_ORIGINS.includes(e.origin)) return;
     const d = e.data;
     if (!d || typeof d !== "object") return;
-    if (d.type === "flow:comment-mode") setMode(!!d.on);
+    if (d.type === "flow:comment-mode") {
+      review = !!d.review;
+      ask = d.ask === "confirm" ? "confirm" : !!d.ask;
+      setMode(!!d.on);
+      if (ui && !ui.box.hidden) renderAction();
+    } else if (d.type === "flow:marks") setMarks(d.marks);
     else if (d.type === "flow:highlight") highlight(d.anchor);
     else if (d.type === "flow:view") setView(d.view);
     else if (d.type === "flow:documents") {

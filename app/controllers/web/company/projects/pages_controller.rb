@@ -5,23 +5,27 @@
 # the app with the Flow session, and only the canvas is framed, through a signed URL.
 class Web::Company::Projects::PagesController < Web::Company::Projects::ApplicationController
   MESSAGES_SHOWN = 300
+  REVIEWS_SHOWN = 10
+  REVIEWS_LISTED = 200
 
   before_action :require_pages_available, only: %i[create]
   before_action :load_page, except: %i[index create]
 
   def index
-    pages = Page.where(project: current_project).includes(:owner, :current_session, setup_step: :workflow)
+    pages = Page.where(project: current_project).includes(:owner, :current_session, :board_task, setup_step: :workflow)
                 .order(updated_at: :desc)
     render inertia: "Projects/Pages/PagesPage", props: {
       pages: pages.map { |page| PageResource.new(page).to_h },
-      available: Pages::Availability.enabled_for?(current_project),
-      unavailable_reason: Pages::Availability.refusal(current_project),
-      steps: -> { setup_steps }
+      available: Pages::Urls.enabled?,
+      unavailable_reason: Pages::Availability.refusal,
+      reviews: review_rows,
+      steps: -> { setup_steps },
+      expiry_days: Settings.pages.expiry_days.to_i
     }
   end
 
   def show
-    read_notifications_about(@page.open_review)
+    read_notifications_about(*reviews_shown)
     version = selected_version
     render inertia: "Projects/Pages/PageScreen", props: {
       page: PageResource.new(@page).to_h,
@@ -31,16 +35,19 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
       canvas_url: version && Pages::Urls.canvas_url(@page, version.number),
       canvas_origin: Pages::Urls.canvas_origin(@page),
       documents: version ? Pages::Documents.props(@page, version) : [],
-      open_review: -> { review_props(@page.open_review) },
+      reviews: -> { reviews_shown.map { |review| review_props(review) } },
+      review_work: -> { review_work },
       reach: -> { reach },
       steps: -> { setup_steps },
+      expiry_days: Settings.pages.expiry_days.to_i,
       cable_stream: inertia_cable_stream(@page)
     }
   end
 
   def create
     page = Page.new(project: current_project, title: params[:title].to_s.strip, brief: params[:brief].to_s.strip.presence,
-                    owner: current_user, created_by: current_user, setup_step: project_step(params[:setup_step_id]))
+                    owner: current_user, created_by: current_user, setup_step: project_step(params[:setup_step_id]),
+                    **Pages::Expiry.attrs(params))
     page.chat_enabled = ActiveModel::Type::Boolean.new.cast(params[:chat_enabled]) || false
     page.chat_enabled_via = "person" if page.chat_enabled
     if page.save
@@ -48,22 +55,29 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
     else
       redirect_to company_project_pages_path(current_project), alert: page.errors.full_messages.to_sentence
     end
+  rescue Pages::Expiry::Invalid => e
+    redirect_to company_project_pages_path(current_project), alert: e.message
   end
 
   def update
-    attrs = params.permit(:title, :brief, :suspend_after_minutes, :state, :shared_with_company).to_h
+    attrs = params.permit(:title, :brief, :suspend_after_minutes, :state, :shared_with_company, :password_access).to_h
     attrs["suspend_after_minutes"] = attrs["suspend_after_minutes"].presence&.to_i if attrs.key?("suspend_after_minutes")
     attrs["setup_step"] = project_step(params[:setup_step_id]) if params.key?(:setup_step_id)
+    attrs.merge!(Pages::Expiry.attrs(params))
     if Pages::PageSettings.update(@page, attrs)
       redirect_back fallback_location: page_path, notice: "Page updated"
     else
       redirect_back fallback_location: page_path, alert: @page.errors.full_messages.to_sentence
     end
+  rescue Pages::Expiry::Invalid => e
+    redirect_back fallback_location: page_path, alert: e.message
   end
 
   # Show, regenerate or set the password (§6.3). Answers JSON: the password never
   # rides in Inertia props.
   def password
+    return render_api_error(:conflict, "password_access_off", "This page opens in Flow only") unless @page.password_access?
+
     case params[:op].to_s
     when "regenerate" then @page.regenerate_password!
     when "set"
@@ -114,11 +128,6 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
     redirect_back fallback_location: page_path, notice: "The conversation starts over"
   end
 
-  def renew
-    @page.update!(expires_at: Settings.pages.expiry_days.to_i.days.from_now)
-    redirect_back fallback_location: page_path, notice: "Page renewed until #{@page.expires_at.to_date.to_fs(:long)}"
-  end
-
   # Disable: the page stops being served and its agent stops. Turning it back on is an update.
   def destroy
     @page.update!(state: "off")
@@ -136,7 +145,8 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
     return redirect_back(fallback_location: page_path, alert: refusal) if refusal
 
     message = @page.messages.create(n: @page.next_message_number!, role: "member", author_name: current_user.name,
-                                    user: current_user, body: Pages::Comments.body(text, notes),
+                                    user: current_user, body: Pages::Comments.body(text, notes), notes: notes,
+                                    reply_to_n: Pages::Threads.root(@page, params[:reply_to]),
                                     via: params[:via] == "canvas" ? "canvas" : "flow",
                                     state: "queued",
                                     canvas_version: params[:canvas_version].presence&.to_i,
@@ -159,7 +169,7 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   end
 
   def require_pages_available
-    refusal = Pages::Availability.refusal(current_project)
+    refusal = Pages::Availability.refusal
     redirect_to company_project_pages_path(current_project), alert: refusal if refusal
   end
 
@@ -186,9 +196,45 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
     project_steps.map { |step| { id: step.id, name: step.name, workflow_name: step.workflow.name, workflow_id: step.workflow_id } }
   end
 
-  def review_props(review)
-    return nil unless review
+  # The newest reviews of the page, and the one a link names.
+  def reviews_shown
+    @reviews_shown ||= begin
+      reviews = @page.reviews.includes(:requested_by, :closed_by, :board_task, :submissions, step_run: :step,
+                                       gate: %i[on_pass_column on_fail_column])
+      shown = reviews.order(created_at: :desc).limit(REVIEWS_SHOWN).to_a
+      named = params[:review].present? && shown.none? { |review| review.id == params[:review].to_i }
+      shown += reviews.where(id: params[:review]).to_a if named
+      shown
+    end
+  end
 
+  # What works on the feedback of the review closed last: a run on its task, or the
+  # interactive session that asked. Nil once a version is newer than the verdict.
+  def review_work
+    review = reviews_shown.first
+    return nil if review.nil? || review.open?
+    return nil if review.closed_at && @page.latest && @page.latest.created_at > review.closed_at
+
+    run = review.board_task&.workflow_runs&.active&.order(created_at: :desc)&.first
+    column = review.board_task&.board_column&.name
+    { run_id: run&.id, session_id: (review.session_id if review.session_reachable?), task_column: column }
+  end
+
+  def review_rows
+    reviews = PageReview.where(project: current_project)
+                        .includes(:page, :requested_by, :closed_by, :board_task, :submissions, step_run: :step,
+                                  gate: %i[on_pass_column on_fail_column])
+                        .order(created_at: :desc).limit(REVIEWS_LISTED)
+    reviews.map do |review|
+      from_visitors = review.submissions.reject(&:verified?)
+      PageReviewResource.new(review).to_h.merge(
+        reviewed_by_me: review.submissions.any? { |submission| submission.user_id == current_user.id },
+        visitor_reviews: from_visitors.size, visitor_verdict: from_visitors.last&.verdict&.to_s
+      )
+    end
+  end
+
+  def review_props(review)
     PageReviewResource.new(review).to_h.merge(
       submissions: review.submissions.map { |submission| PageReviewSubmissionResource.new(submission).to_h }
     )

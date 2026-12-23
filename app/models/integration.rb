@@ -530,7 +530,9 @@ class Integration < ApplicationRecord
   end
 
   def unregister_ci_webhooks
-    Array(@ci_webhook_repositories).each { |repository| Repositories::CiWebhook.unregister(repository) }
+    Http::Deadline.for_cleanup do
+      Array(@ci_webhook_repositories).each { |repository| Repositories::CiWebhook.unregister(repository) }
+    end
   end
 
   def collect_gitlab_tracker_hooks
@@ -541,11 +543,11 @@ class Integration < ApplicationRecord
   end
 
   def remove_gitlab_tracker_hooks
-    Trackers::Gitlab::Subscriptions.release(token: @gitlab_token, hooks: @gitlab_tracker_hooks)
+    Http::Deadline.for_cleanup { Trackers::Gitlab::Subscriptions.release(token: @gitlab_token, hooks: @gitlab_tracker_hooks) }
   end
 
   def revoke_gitlab_service_account_token
-    Gitlab::ServiceAccountToken.revoke(@gitlab_token) if @gitlab_service_account
+    Http::Deadline.for_cleanup { Gitlab::ServiceAccountToken.revoke(@gitlab_token) } if @gitlab_service_account
   end
 
   def collect_linear_webhooks
@@ -557,7 +559,7 @@ class Integration < ApplicationRecord
   end
 
   def remove_linear_webhooks
-    Trackers::Linear::Subscriptions.release(api_key: @linear_api_key, webhook_ids: @linear_webhook_ids)
+    Http::Deadline.for_cleanup { Trackers::Linear::Subscriptions.release(api_key: @linear_api_key, webhook_ids: @linear_webhook_ids) }
   end
 
   def collect_azure_service_hooks
@@ -568,7 +570,7 @@ class Integration < ApplicationRecord
   def remove_azure_service_hooks
     return if @azure_service_hooks.blank?
 
-    AzureDevops::SubscriptionService.new(self).release(@azure_service_hooks)
+    Http::Deadline.for_cleanup { AzureDevops::SubscriptionService.new(self).release(@azure_service_hooks) }
   end
 
   # Deleted rather than disabled: the endpoint is what ties the tenant to this

@@ -18,6 +18,7 @@ import companyWorkspace from './company-workspace.md?raw';
 import configSchema from './config-schema.md?raw';
 import configuration from './configuration.md?raw';
 import configuringSso from './configuring-sso.md?raw';
+import connectingAgents from './connecting-agents.md?raw';
 import emailTriggers from './email-triggers.md?raw';
 import examples from './examples.md?raw';
 import gettingStarted from './getting-started.md?raw';
@@ -111,6 +112,12 @@ export const DOC_PAGES: Record<string, DocPage & { toc: TocItem[] }> = {
     section: 'Using Flow',
     content: gettingStarted,
     toc: extractToc(gettingStarted),
+  },
+  'connecting-agents': {
+    title: 'Connecting an agent',
+    section: 'Using Flow',
+    content: connectingAgents,
+    toc: extractToc(connectingAgents),
   },
   'project-home': {
     title: 'Project home & settings',

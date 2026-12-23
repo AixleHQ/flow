@@ -79,13 +79,20 @@ interface AvailableRepo {
 interface PageProps {
   integrations?: Integration[];
   availableRepos?: AvailableRepo[];
+  availableReposError?: string | null;
   availableBranches?: string[];
   availableBranchesError?: string | null;
   [key: string]: unknown;
 }
 
 export const AddRepositoryModal: FC<Props> = ({ opened, onClose, basePath, existingRepoNames }) => {
-  const { integrations = [], availableRepos, availableBranches, availableBranchesError } = usePage<PageProps>().props;
+  const {
+    integrations = [],
+    availableRepos,
+    availableReposError,
+    availableBranches,
+    availableBranchesError,
+  } = usePage<PageProps>().props;
   const [loading, setLoading] = useState(false);
   const [loadingRepos, setLoadingRepos] = useState(false);
   const [loadingBranches, setLoadingBranches] = useState(false);
@@ -120,7 +127,11 @@ export const AddRepositoryModal: FC<Props> = ({ opened, onClose, basePath, exist
     [availableRepos, existingRepoNames],
   );
   const noRepoReason =
-    !form.values.integrationId || loadingRepos || availableRepos === undefined || repoOptions.length > 0
+    !form.values.integrationId ||
+    loadingRepos ||
+    availableRepos === undefined ||
+    repoOptions.length > 0 ||
+    availableReposError
       ? null
       : availableRepos.length > 0
         ? 'Every repository this integration reaches is already in this project'
@@ -130,7 +141,7 @@ export const AddRepositoryModal: FC<Props> = ({ opened, onClose, basePath, exist
     setLoadingRepos(true);
     router.reload({
       data: { integration_id: integrationId },
-      only: ['available_repos'],
+      only: ['available_repos', 'available_repos_error'],
       preserveUrl: true,
       onFinish: () => setLoadingRepos(false),
     });
@@ -309,11 +320,16 @@ export const AddRepositoryModal: FC<Props> = ({ opened, onClose, basePath, exist
                 value={form.values.fullName}
                 onChange={handleRepoChange}
                 allowDeselect={false}
-                error={form.errors.fullName}
+                error={form.errors.fullName ?? (loadingRepos ? undefined : availableReposError)}
                 rightSection={loadingRepos ? <Loader size={16} /> : undefined}
                 required
                 placeholder={noRepoReason ?? (loadingRepos ? 'Loading repositories...' : 'Select repository...')}
-                disabled={!form.values.integrationId || loadingRepos || noRepoReason !== null}
+                disabled={
+                  !form.values.integrationId ||
+                  loadingRepos ||
+                  noRepoReason !== null ||
+                  (Boolean(availableReposError) && repoOptions.length === 0)
+                }
               />
               {isAzure && (
                 <Text size="xs" c="dimmed">

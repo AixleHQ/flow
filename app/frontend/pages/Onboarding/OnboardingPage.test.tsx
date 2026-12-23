@@ -502,6 +502,9 @@ describe('Onboarding/OnboardingPage', () => {
     expect(await screen.findByRole('group', { name: 'Agent Authentication Terminal' })).toBeInTheDocument();
     await waitFor(() => expect(FakeWebSocket.latest()?.url).toBe('wss://term.example/ws'));
     expect(screen.getByText('Complete authentication in the terminal above')).toBeInTheDocument();
+    const guide = screen.getByRole('link', { name: 'Need help? See how to sign in' });
+    expect(guide).toHaveAttribute('href', '/docs/connecting-agents#claude-code');
+    expect(guide).toHaveAttribute('target', '_blank');
   });
 
   it('finishes the logins this tab opened when the user leaves the connect agents step', async () => {

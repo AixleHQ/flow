@@ -9,7 +9,11 @@ module PersonalTools
       tags :workflows
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
-      param :mode, type: :string, description: "Run mode: interactive or non_interactive.", enum: %w[interactive non_interactive]
+      param :mode, type: :string, enum: %w[interactive non_interactive],
+                   description: "Leave it out to run each step the way it is set: a step with allow_non_interactive " \
+                                "runs on its own, any other waits for a person. `non_interactive` refuses a workflow " \
+                                "with a step that needs a person. `interactive` makes every step wait for a person " \
+                                "in its terminal, holding a worker until then: only for a user who will be there."
       param :idempotency_key, type: :string,
             description: "Any string unique to this launch, such as a UUID you generate once. Calling again with the " \
                          "same key returns the run the first call started instead of starting another, so pass it " \
@@ -34,7 +38,7 @@ module PersonalTools
       begin
         run = WorkflowService.start(
           workflow: workflow, project: project, user: user, source: :mcp, idempotency_key: key,
-          mode: (params[:mode].presence || "interactive").to_sym,
+          mode: params[:mode].presence&.to_sym || default_mode(workflow),
           **runner_pick
         )
       rescue ActiveRecord::RecordNotUnique
@@ -48,6 +52,10 @@ module PersonalTools
     end
 
     private
+
+    def default_mode(workflow)
+      workflow.steps.not_deleted.all?(&:allow_non_interactive) ? :non_interactive : :mixed
+    end
 
     def runner_pick = params.key?(:runner_id) ? { runner_id: params[:runner_id] } : {}
 

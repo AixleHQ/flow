@@ -66,21 +66,23 @@ class OutboxRelayTest < ActiveSupport::TestCase
     WorkflowService.expects(:enqueue).once.returns(build(:workflow_run))
 
     OutboxRelay.drain
-    # Force it back to pending to simulate a relay that crashed after starting the
-    # run but before marking the event dispatched; the re-dispatch must not re-fire.
-    event.update_columns(relay_state: "pending")
-    OutboxRelay.drain
+    # Left as a relay that crashed after starting the run but before marking the
+    # event dispatched would leave it; the re-dispatch must not re-fire.
+    event.update_columns(relay_state: "dispatching")
+    travel(TriggerEvent::RELAY_LEASE + 1.second) { OutboxRelay.drain }
 
     assert_equal 1, TriggerDispatch.count
     assert_equal "dispatched", event.reload.relay_state
   end
 
-  test "drain skips events that have exhausted their relay attempts" do
-    pending_column_event(created_at: 5.minutes.ago, attempts: TriggerEvent::RELAY_MAX_ATTEMPTS)
+  test "drain gives up on events already out of attempts instead of leaving them pending" do
+    event = pending_column_event(created_at: 5.minutes.ago, attempts: TriggerEvent::RELAY_MAX_ATTEMPTS + 90)
 
     WorkflowService.expects(:enqueue).never
 
-    assert_equal 0, OutboxRelay.drain[:swept]
+    result = OutboxRelay.drain
+    assert_equal [ 0, 1 ], result.values_at(:swept, :retired)
+    assert_equal "failed", event.reload.relay_state
   end
 
   test "a failing dispatch is retried with an incremented attempt and left pending" do
@@ -94,5 +96,74 @@ class OutboxRelayTest < ActiveSupport::TestCase
     assert_equal "pending", event.relay_state
     assert_equal 1, event.relay_attempts
     assert_equal "database down", event.relay_error
+  end
+
+  test "a drain running while another is routing an event leaves that event alone" do
+    event = pending_column_event(created_at: 5.minutes.ago)
+    starts = 0
+    overlapping = nil
+    enqueue = lambda do |**|
+      starts += 1
+      # Past the grace window, still inside the first drain's lease: the moment a
+      # retried relay activity would start while the timed-out one still runs.
+      overlapping ||= OutboxRelay.drain(now: TriggerEvent::RELAY_LEASE.from_now - 1.second)
+      build(:workflow_run)
+    end
+
+    WorkflowService.stub(:enqueue, enqueue) { OutboxRelay.drain }
+
+    assert_equal 1, starts
+    assert_equal 0, overlapping[:swept]
+    assert_equal "dispatched", event.reload.relay_state
+  end
+
+  test "an event whose router died is routed again once its lease runs out" do
+    event = pending_column_event(created_at: 10.minutes.ago)
+    event.update_columns(relay_state: "dispatching", relay_claimed_at: TriggerEvent::RELAY_LEASE.ago + 1.minute)
+
+    WorkflowService.expects(:enqueue).once.returns(build(:workflow_run))
+
+    assert_equal 0, OutboxRelay.drain[:swept]
+    travel(2.minutes) { assert_equal 1, OutboxRelay.drain[:dispatched] }
+    assert_equal "dispatched", event.reload.relay_state
+  end
+
+  test "a failing event waits longer after each failure" do
+    event = pending_column_event(created_at: 5.minutes.ago)
+    WorkflowService.stubs(:enqueue).raises(StandardError, "database down")
+
+    freeze_time do
+      OutboxRelay.drain
+      assert_equal 1.minute.from_now, event.reload.next_attempt_at
+
+      travel(30.seconds)
+      assert_equal 0, OutboxRelay.drain[:swept]
+
+      travel(30.seconds)
+      OutboxRelay.drain
+      assert_equal [ 2, 2.minutes.from_now ], event.reload.values_at(:relay_attempts, :next_attempt_at)
+    end
+  end
+
+  test "a full sweep of failing events does not keep a newer event from being relayed" do
+    failing_task = create(:board_task, board: @board, board_column: @column)
+    failing = create_list(:trigger_event, OutboxRelay::DEFAULT_LIMIT,
+      event_type: TriggerEngine::COLUMN_EVENT_TYPE, source: "column_workflow_binding:1",
+      data: { "workflow_id" => @workflow.id }, project: @project, board_task: failing_task, actor: @user,
+      relay_state: "pending", created_at: 10.minutes.ago)
+    newer = pending_column_event(created_at: 5.minutes.ago)
+    enqueue = lambda do |task:, **|
+      raise StandardError, "queue down" if task == failing_task
+
+      build(:workflow_run)
+    end
+
+    WorkflowService.stub(:enqueue, enqueue) do
+      assert_equal 0, OutboxRelay.drain[:dispatched]
+      travel(1.minute) { OutboxRelay.drain }
+    end
+
+    assert_equal "dispatched", newer.reload.relay_state
+    assert(failing.all? { |event| event.reload.relay_attempts.between?(1, 2) })
   end
 end

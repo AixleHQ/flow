@@ -27,10 +27,22 @@ class MCP::SessionKeyTest < ActiveSupport::TestCase
     assert_not_equal Agents::SessionKey.generate(@session), key.split(".", 2).last
   end
 
-  test "a session keeps the key it holds, and new ones are handed the derived key" do
+  test "a session is handed the derived key, and nothing is stored for it" do
     assert_equal MCP::SessionKey.generate(@session), @session.reload.mcp_key
+    assert_nil stored_key
+  end
 
-    @session.update_column(:mcp_key, "legacy-random-key")
-    assert_equal "legacy-random-key", @session.reload.mcp_key
+  test "a key an earlier release stored is neither handed out nor accepted" do
+    TerminalSession.connection.execute("UPDATE terminal_sessions SET mcp_key = 'stored-random-key' WHERE id = #{@session.id}")
+
+    assert_equal MCP::SessionKey.generate(@session), @session.reload.mcp_key
+    assert_nil MCP::SessionKey.lookup("stored-random-key")
+    assert_equal @session, MCP::SessionKey.lookup(@session.mcp_key)
+  end
+
+  private
+
+  def stored_key
+    TerminalSession.connection.select_value("SELECT mcp_key FROM terminal_sessions WHERE id = #{@session.id}")
   end
 end

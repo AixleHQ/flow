@@ -70,7 +70,6 @@ interface Plan {
   projectBoards: BoardRef[];
   columns: PlanColumn[];
   workflowConflicts: WorkflowConflict[];
-  pages: 'enable' | 'checklist' | null;
   warnings: string[];
   checklist: { kind: string; ref: string }[];
 }
@@ -355,11 +354,6 @@ const InstallPage = () => {
                   {warning}
                 </Alert>
               ))}
-              {plan.pages === 'enable' && (
-                <Text size="sm" c="var(--app-text-secondary)">
-                  Interactive pages are turned on in the new project, so its steps can publish pages.
-                </Text>
-              )}
               {template.runsThirdPartyImages && (
                 <Alert color="yellow" icon={<IconAlertTriangle size={16} />} p="sm">
                   This template runs a third-party container image and third-party prompt text.

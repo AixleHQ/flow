@@ -776,7 +776,7 @@ module Agents
       refute_includes other_section, "omit_tools_from"
     end
 
-    test "mcp_config emits the baked Playwright browsers path for stdio servers (task #340)" do
+    test "mcp_config emits the Playwright browsers path and sandbox setting for stdio servers (task #340)" do
       # Codex does not forward the container environment to STDIO MCP servers, so the
       # browsers path must be written into config.toml explicitly or the Playwright
       # MCP cannot find the baked Chrome for Testing and fails with
@@ -794,9 +794,8 @@ module Agents
       # Build the expected env fragment through the adapter's own TOML escaper so
       # the assertion stays correct regardless of how special characters (the
       # hyphen in the path, spaces in the command) are escaped.
-      key = @adapter.toml_string("PLAYWRIGHT_BROWSERS_PATH")
-      val = @adapter.toml_string("/opt/playwright-browsers")
-      assert_includes toml, "env = { #{key} = #{val} }"
+      env = BaseAdapter::MCP_STDIO_BASE_ENV.map { |key, val| "#{@adapter.toml_string(key)} = #{@adapter.toml_string(val)}" }
+      assert_includes toml, "env = { #{env.join(', ')} }"
     end
 
     test "mcp_config pins the Playwright MCP command to the baked version (task #340)" do

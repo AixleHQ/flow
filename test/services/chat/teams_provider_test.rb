@@ -36,6 +36,14 @@ class Chat::TeamsProviderTest < ActiveSupport::TestCase
     assert_equal @teams.id, data["integration_id"]
   end
 
+  test "only /run and /status asked of the bot are commands" do
+    event = ->(text) { build(:trigger_event, chat_provider: "teams", data: { "text" => text, "targeted" => true }) }
+
+    assert Chat.command?(event.call("/status"))
+    assert Chat.command?(event.call("run deploy"))
+    assert_not Chat.command?(event.call("deploy staging"))
+  end
+
   test "a message links back to itself the way Teams documents deep links" do
     integration = Integration.create!(provider: :teams, company: @company, connected_by: @user, name: "Contoso", status: :active)
     @endpoint.update!(config: { "integration_id" => integration.id })

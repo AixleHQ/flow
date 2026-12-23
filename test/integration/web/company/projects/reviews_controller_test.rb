@@ -18,52 +18,18 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
 
   teardown { Bullet.enable = true }
 
-  test "index lists the project's reviews and which the member has reviewed" do
-    reviewed = create(:page_review, page: create(:page, :published, project: @project))
-    create(:page_review_submission, page_review: reviewed, user: @user, verified: true)
-
+  test "the addresses reviews had of their own lead to the page: a closed one opens on the version it was about" do
     get company_project_reviews_path(@project)
-
-    assert_inertia_page "Projects/Reviews/ReviewsPage"
-    assert_inertia_props do |props|
-      by_id = props[:reviews].index_by { |review| review[:id] }
-      assert_equal [ false, true ], [ by_id[@review.id][:reviewedByMe], by_id[reviewed.id][:reviewedByMe] ]
-    end
-  end
-
-  test "show frames the page from its own origin and lets a member close a gated review" do
-    get company_project_review_path(@project, @review)
-
-    assert_inertia_page "Projects/Reviews/ReviewScreen"
-    assert_inertia_props do |props|
-      assert props[:canClose]
-      assert props[:canvasUrl].start_with?("https://#{@page.public_id}-c.pages.test/v/1/")
-      assert_equal 1, props[:canvasVersion]
-      assert_equal "Check Q3", props[:review][:note]
-    end
-    assert_not_includes response.body, @page.password
-  end
-
-  test "show lists the reviewed version's documents, each with its viewer's address on the canvas origin" do
-    @page.latest.update!(manifest: [ { "path" => "index.html" }, { "path" => "documents/report.docx" } ])
+    assert_redirected_to company_project_pages_path(@project, tab: "needs-review")
 
     get company_project_review_path(@project, @review)
+    assert_redirected_to company_project_page_path(@project, @page, review: @review.id)
 
-    assert_inertia_props do |props|
-      document = props[:documents].sole
-      assert_equal [ "documents/report.docx", "report.docx", "docx" ], document.values_at(:path, :name, :kind)
-      assert document[:url].start_with?("https://#{@page.public_id}-c.pages.test/v/1/")
-      assert document[:url].end_with?("/documents/report.docx?view=document")
-    end
-  end
-
-  test "opening a review reads what the Inbox said about it" do
-    item = create(:notification, user: @user, company: @company, project: @project, kind: "review.requested",
-                                 subject: @review, params: { "review_id" => @review.id, "page_title" => "Launch plan" })
-
+    @review.update!(state: "completed")
+    create(:page_version, page: @page, number: 2)
+    @page.update!(latest_version: 2)
     get company_project_review_path(@project, @review)
-
-    assert_not item.reload.unread?
+    assert_redirected_to company_project_page_path(@project, @page, review: @review.id, v: 1)
   end
 
   test "a member's verdict closes a gated review and resolves the gate; notes keep their anchors" do
@@ -109,7 +75,7 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
     post reopen_company_project_review_path(@project, @review)
 
     reopened = @page.reload.open_review
-    assert_redirected_to company_project_review_path(@project, reopened)
+    assert_redirected_to company_project_page_path(@project, @page, review: reopened.id)
     assert_equal [ "Check Q3", session, "interactive" ], [ reopened.note, reopened.session, reopened.mode ]
   end
 
@@ -159,22 +125,15 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
     post submit_company_project_review_path(@project, interactive), params: { verdict: "none", note: "Shorter intro" }
     assert_equal "Review submitted. It goes to the session that asked.", flash[:notice]
 
-    get company_project_review_path(@project, interactive)
+    get company_project_page_path(@project, @page)
     assert_inertia_props do |props|
-      assert_equal %w[delivered waiting], props[:submissions].pluck(:delivery)
-      assert_equal "2026-12-09T17:51:00Z", props[:submissions].first[:deliveredAt]
+      submissions = props[:reviews].find { |review| review[:id] == interactive.id }[:submissions]
+      assert_equal %w[delivered waiting], submissions.pluck(:delivery)
+      assert_equal "2026-12-09T17:51:00Z", submissions.first[:deliveredAt]
     end
 
     ready.update_column(:state, "finished")
     post submit_company_project_review_path(@project, interactive), params: { verdict: "none", note: "And the outro" }
     assert_equal "Review saved, but the session that asked has ended: no agent gets it.", flash[:notice]
-  end
-
-  test "a review closed when its session ended says so" do
-    @review.update!(state: "completed", closed_reason: "session_ended", closed_at: Time.current)
-
-    get company_project_review_path(@project, @review)
-
-    assert_inertia_props { |props| assert_equal "session_ended", props[:review][:closedReason] }
   end
 end

@@ -1,13 +1,16 @@
 # frozen_string_literal: true
 
 # An address an email trigger listens on: `<local_part>@<inbound domain>`
-# (docs/design/email-triggers.md §5.1). The local part is random and is the
-# capability; changing the address issues a new one and the old stops at once.
+# (docs/design/email-triggers.md §5.1). The local part is random, or a name
+# someone chose and a random ending. The random characters are the capability;
+# changing the address issues new ones and the old address stops at once.
 class EmailInbox < ApplicationRecord
   extend Enumerize
 
   RANDOM_LENGTH = 16
+  NAMED_RANDOM_LENGTH = 10
   RANDOM_ALPHABET = [ *"a".."z", *"2".."7" ].freeze
+  MAX_ADDRESS_NAME = 40
   LOCAL_PART = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
   MAX_ALLOWED_SENDERS = 200
   ALLOWED_SENDER = /\A(?:[^@\s]+@|@)[a-z0-9.-]+\.[a-z]{2,}\z/i
@@ -20,6 +23,8 @@ class EmailInbox < ApplicationRecord
   enumerize :sender_policy, in: %i[anyone members list], default: :anyone, predicates: { prefix: true }
 
   validates :local_part, presence: true, uniqueness: true, length: { maximum: 64 }, format: { with: LOCAL_PART }
+  validates :address_name, length: { maximum: MAX_ADDRESS_NAME }, allow_nil: true,
+                           format: { with: LOCAL_PART, message: "can hold only a-z, 0-9 and single hyphens between them" }
   validates :sender_name, length: { maximum: 100 }
   validate :allowed_senders_well_formed
 
@@ -43,8 +48,22 @@ class EmailInbox < ApplicationRecord
     "#{local_part}@#{EmailTriggers::Config.domain}"
   end
 
-  def rotate_address!
-    update!(local_part: self.class.unused_local_part)
+  # The chosen part of the address, nil when all of it is random. Only a named
+  # address has a hyphen, so the local part itself says which it is.
+  def address_name
+    return @address_name if defined?(@address_name)
+
+    local_part.to_s.rpartition("-").first.presence
+  end
+
+  def address_name=(name)
+    @address_name = name.to_s.strip.downcase.presence
+  end
+
+  def rotate_address!(name: address_name)
+    self.address_name = name
+    self.local_part = self.class.unused_local_part(address_name)
+    save!
   end
 
   def replies_paused?
@@ -73,9 +92,10 @@ class EmailInbox < ApplicationRecord
     end
   end
 
-  def self.unused_local_part
+  def self.unused_local_part(name = nil)
     loop do
-      candidate = Array.new(RANDOM_LENGTH) { RANDOM_ALPHABET[SecureRandom.random_number(RANDOM_ALPHABET.size)] }.join
+      random = Array.new(name ? NAMED_RANDOM_LENGTH : RANDOM_LENGTH) { RANDOM_ALPHABET[SecureRandom.random_number(RANDOM_ALPHABET.size)] }.join
+      candidate = [ name, random ].compact.join("-")
       break candidate unless exists?(local_part: candidate)
     end
   end
@@ -83,7 +103,7 @@ class EmailInbox < ApplicationRecord
   private
 
   def assign_local_part
-    self.local_part = self.class.unused_local_part if local_part.blank?
+    self.local_part = self.class.unused_local_part(address_name) if local_part.blank?
   end
 
   def listed?(address)

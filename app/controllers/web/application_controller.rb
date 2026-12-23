@@ -4,6 +4,7 @@ class Web::ApplicationController < ApplicationController
   include AuthConcern
   include PaginationConcern
   include ApiErrorRendering
+  include ProviderCallBudget
 
   wrap_parameters false
 

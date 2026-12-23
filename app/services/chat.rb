@@ -39,6 +39,13 @@ module Chat
     PROVIDERS[key.to_s]&.constantize
   end
 
+  # The update that drops a chat event's file links once nothing needs them;
+  # empty for any other event, whose data is then left as it is in the database.
+  def scrubbed_attributes(event)
+    provider = provider_for(event)
+    provider ? { data: provider.scrub(event.data) } : {}
+  end
+
   # The provider whose own receiver produced this event. A generic webhook
   # chooses its whole payload, so a provider named in the data counts only when
   # the event's source is that provider's receiver.
@@ -74,7 +81,11 @@ module Chat
     provider_for(event)&.answer_private(event) || false
   end
 
-  # A command the messenger answers itself (Teams' run and status): true once answered.
+  # A command the messenger answers itself (Teams' run and status).
+  def command?(event)
+    provider_for(event)&.command?(event) || false
+  end
+
   def answer_command(event)
     provider_for(event)&.answer_command(event) || false
   end

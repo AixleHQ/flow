@@ -44,6 +44,15 @@ module Github
         ).stringify_keys
         integration.status = :active
       rescue Github::TokenService::ConfigurationError, Github::TokenService::AuthenticationError => e
+        # GitHub not answering says nothing about a connection that already works: the
+        # row keeps its status and settings, and only the record handed back says why.
+        if e.is_a?(Github::TokenService::UnavailableError) && integration.persisted?
+          integration.reload
+          integration.status = :error
+          integration.settings = integration.settings.to_h.merge("error" => e.message)
+          return integration
+        end
+
         integration.name = "GitHub (unverified)" if integration.name.blank?
         integration.status = :error
         integration.settings = { auth_mode: "app", error: e.message }

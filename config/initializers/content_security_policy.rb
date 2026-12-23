@@ -27,7 +27,7 @@ csp_report_uri =
 # "any https URL"; the one inline script the app layout needs carries the per-request nonce.
 own_hosts = [ :self, Settings.asset_host.presence ].compact
 
-# Flow's page and review screens frame a page's canvas from its own origin on the pages
+# Flow's page screen frames a page's canvas from its own origin on the pages
 # domain (docs/design/interactive-pages.md §6.6). Pages::Urls#frame_src says the same,
 # but app code cannot be autoloaded while initializers run.
 pages_frame_src =

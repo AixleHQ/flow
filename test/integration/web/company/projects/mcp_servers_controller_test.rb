@@ -157,6 +157,19 @@ class Web::Company::Projects::MCPServersControllerTest < ActionDispatch::Integra
     assert_not_includes inertia.props[:mcpServers].pluck(:id), server.id
   end
 
+  test "the index loads archived OAuth servers without a query per row" do
+    2.times { create_archived_oauth_server }
+    few = oauth_queries_on_index
+
+    3.times { create_archived_oauth_server }
+    many = oauth_queries_on_index
+
+    assert_equal few, many
+    assert_equal 5, inertia.props[:archivedServers].size
+    assert_equal [ "active" ], inertia.props[:archivedServers].pluck(:oauthStatus).uniq
+    assert_equal [ true ], inertia.props[:archivedServers].pluck(:oauthClientSecretPresent).uniq
+  end
+
   # ---------------------------------------------- connector catalog (same page)
   # The catalog is a second way to add an MCP server, not a separate screen, so
   # it is served with this page and browsed from it.
@@ -267,5 +280,26 @@ class Web::Company::Projects::MCPServersControllerTest < ActionDispatch::Integra
         (row[:oauth_client_secret_present] || row[:oauthClientSecretPresent]) == true
     end
     assert_no_match(/sh_operator/, @response.body)
+  end
+
+  private
+
+  # A shared-scope OAuth server with an operator's client and a live credential:
+  # every association MCPServerResource reads on a row.
+  def create_archived_oauth_server
+    server = create(:mcp_server, :custom, scope: @project, auth_type: :oauth, archived_at: 1.day.ago)
+    client = OauthClient.create!(source: OauthClient::SOURCE_MANUAL, mcp_server: server,
+                                 client_id: "cl_#{SecureRandom.hex(4)}", client_secret: "secret")
+    create(:oauth_credential, owner: @project, oauth_client: client, mcp_server: server,
+                              provider: "mcp:mcp.example.com", resource: server.url)
+  end
+
+  def oauth_queries_on_index
+    count = 0
+    counter = lambda do |*, payload|
+      count += 1 if !payload[:cached] && payload[:sql].to_s.match?(/FROM "oauth_(clients|credentials)"/)
+    end
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get company_project_mcp_servers_path(@project) }
+    count
   end
 end

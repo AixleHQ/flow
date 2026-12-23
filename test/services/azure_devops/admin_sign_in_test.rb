@@ -44,6 +44,14 @@ module AzureDevops
       assert_equal "Bearer #{delegated_token}", credential.authorization
     end
 
+    test "the code is exchanged with whatever time the page has left, since it can be spent only once" do
+      stub_request(:post, "#{AZURE_TOKEN_HOST}/#{@tenant}/oauth2/v2.0/token")
+        .to_return(status: 200, body: { access_token: delegated_token, token_type: "Bearer" }.to_json)
+      Current.provider_deadline = Http::Deadline.now + 1
+
+      assert AdminSignIn.exchange!(code: "c1", tenant_id: @tenant, code_verifier: "v1").sign_in?
+    end
+
     test "a refused code says why" do
       stub_request(:post, "#{AZURE_TOKEN_HOST}/#{@tenant}/oauth2/v2.0/token")
         .to_return(status: 400, body: { error: "invalid_grant", error_description: "AADSTS70008: The code has expired.\r\nTrace ID: x" }.to_json)

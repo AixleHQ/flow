@@ -36,9 +36,11 @@ it with `share_asset`.
 
 ## Turning pages on
 
-Pages are off until both of these hold.
+Every project has pages once the installation has a pages domain; there is nothing to
+turn on in a project. Without the domain no page is served, no new page can be made,
+and the page tools refuse with that reason.
 
-**The installation has a pages domain.** Pages run JavaScript, so they are never
+Pages run JavaScript, so they are never
 served from the app's own domain. An operator runs the `pages` service on a
 registrable domain of its own (for example `acme-pages.com` for an app at
 `flow.acme.com`), with a wildcard DNS record and certificate for `*.<domain>`, and:
@@ -46,7 +48,7 @@ registrable domain of its own (for example `acme-pages.com` for an app at
 - sets `PAGES_DOMAIN`, `PAGES_INTERNAL_TOKEN` and `PAGES_SIGNING_KEY` to the same
   values on the app and on the service;
 - sets `PAGES_APP_ORIGIN` on the service to the app's origin. Without it Flow's page
-  and review screens show neither the canvas nor the App tab;
+  screen shows neither the canvas nor the App tab;
 - on Kubernetes, runs the service in the `K8S_NAMESPACE` namespace (the app's own,
   not the namespaces agent pods run in) with the label `app: pages`. Without it the
   App tab cannot reach a page agent.
@@ -57,22 +59,15 @@ service's own variables are listed, are in
 `docker compose --profile pages up -d pages` serves `*.pages.localhost:4006` with
 the app's defaults.
 
-**The project allows pages.** Anyone who can change the project's settings turns
-on **Allow pages in this project** under **Interactive pages** in the project's
-**Settings**. With it off, no page of the project is served, no new page can be
-made, and the page tools refuse with that reason. On an installation without a
-pages domain the switch is greyed out.
-
 ## Who can do what
 
 | What | Who |
 | --- | --- |
-| Turn on **Allow pages in this project** | Anyone who can change the project's settings (not viewers) |
-| See **Pages** and **Reviews**; open a page's screen, its versions, chat and reviews | Every member of the project, viewers included |
-| **New page**; write in the chat and **Comment**; **Start**, **Wake** and **Suspend** the page agent; open the **App** tab in Flow; submit a review in Flow, or **Accept verdict** on a visitor's feedback; **Open again** on a closed review | Members who can write in the project: employees and admins on it, not viewers |
-| **Settings**: title, brief, setup step and **Suspend after**; the chat switch; **Show to everyone in the company**; the password and **Copy link with password**; **Renew**, **Reset conversation**, **Disable** and **Turn back on** | Members who can write in the project, on every page of it, not only the pages they made |
+| See **Pages**; open a page's screen, its versions, chat and reviews | Every member of the project, viewers included |
+| **New page**; write in the chat and **Comment**; **Start**, **Wake** and **Suspend** the page agent; open the **App** tab in Flow; submit a review in Flow, or **Accept this verdict** on a visitor's feedback; **Open the review again** | Members who can write in the project: employees and admins on it, not viewers |
+| **Settings**: title, brief, setup step and **Suspend after**; the chat switch; **Show to everyone in the company**; **Open with a password**, the password and **Copy link with password**; when the page expires; **Reset conversation**, **Disable** and **Turn back on** | Members who can write in the project, on every page of it, not only the pages they made |
 | See **Pages** in the company's sidebar and read the pages shared there | Every member of the company, viewers included, but not people from a partner agency |
-| Open the page from its link; write in its chat; comment; use the App tab; submit a review | Anyone with the password. On the page they are visitors: they give a name, shown as unverified |
+| Open the page from its link; write in its chat; comment; use the App tab; submit a review | Anyone with the password, unless **Open with a password** is off. On the page they are visitors: they give a name, shown as unverified |
 | Take a page down | A platform admin |
 
 Members open a page in Flow without its password. Viewers see its settings
@@ -90,6 +85,10 @@ serves. `page_create` returns the page's id and address, never its password: a
 person hands the password out. It also returns the page's screen in Flow
 (`flow_url`) and, in a workflow step, the task's and the run's (`task_url`,
 `run_url`), for links a member opens.
+
+The page expires after 30 days unless the agent passes `expires_at`: a day, a time or
+`never` ([Expiry and retention](#expiry-and-retention)). Say in the step's
+instructions how long the page is needed.
 
 Attach `page_create` to the step like any tool. It brings `page_publish` with it
 (`page_publish` cannot be attached on its own), and the `flow-canvas` skill, which
@@ -112,7 +111,9 @@ with `request_review`. Each is attached on its own. An interactive session given
 - **Setup step**, optional: the workflow step the page agent takes its agent,
   instructions, tools and skills from. The step itself does not run. Without one the
   agent has only the brief and the page ([No setup step](#no-setup-step));
-- **Turn chat on**. The agent runs as you.
+- **Turn chat on**. The agent runs as you;
+- **Expires on**, the last day the page is served, 30 days from now unless you pick
+  another, or **Never expires**.
 
 **Create page** opens the page's screen. A page made by hand has no canvas yet:
 ask its agent to draw one in the chat, press **Start** for an agent that serves an
@@ -124,18 +125,21 @@ The personal MCP makes and changes pages as you, with the same rights as the
 Pages section:
 
 - `create_page`: a title, a brief, the canvas as `html` (one self-contained HTML
-  file) or `upload_id` (a folder), the chat switch and an optional setup step. The
+  file) or `upload_id` (a folder), the chat switch, an optional setup step and when the
+  page expires (`expires_at`: a day, a time or `never`). The
   page is yours, as one made with **New page** is;
 - `create_page_upload`: a URL to PUT a folder to, packed as a gzipped tar
   (`tar -czf page.tgz -C <folder> .`), for `create_page` or `publish_page_version`;
 - `publish_page_version`: the next version of a page's canvas, from `html` or an upload;
 - `update_page`: title, brief, setup step, chat, **Suspend after**, turning the page
-  off or back on, a new password, and sharing it with the company
-  (`shared_with_company`);
+  off or back on, a new password, whether it opens with a password
+  (`password_access`), when it expires (`expires_at`), and sharing it with the
+  company (`shared_with_company`);
 - `get_page` and `list_pages`: a page, and a project's pages.
 
 `create_page`, `publish_page_version`, `update_page` and `get_page` return the page
-with its password and its link with password, as **Page settings** shows them. The
+with its password and its link with password, as **Page settings** shows them; both
+are empty on a page that opens in Flow only. The
 Aixle Builder is not given these tools.
 
 ### Pages as inputs
@@ -159,9 +163,16 @@ picks pages, and their access, in its form.
 
 ## The Pages section
 
-**Pages** lists the project's pages, with their chat status, who their agent
-**Runs as**, their latest version, when they expire, and their state: **Live**,
-**Paused**, **Expired**, **Disabled** or **Taken down**.
+**Pages** has three tabs, and the number beside it in the sidebar counts the pages
+that wait for a review:
+
+- **Needs review**: pages with an open [review](#reviews), the task each one holds,
+  what visitors said, and whether you have reviewed it. The section opens here while
+  there is one.
+- **All pages**: every page, with its chat status, who its agent **Runs as**, its
+  latest version, when it expires, and its state: **Live**, **Paused**, **Expired**,
+  **Disabled** or **Taken down**.
+- **Reviewed**: closed reviews with their verdicts.
 
 A page's screen shows:
 
@@ -169,8 +180,10 @@ A page's screen shows:
   and, when the version has [documents](#documents), a picker for them, and its
   **App** tab while its page agent serves an app. A page without a canvas opens on
   its app, or on its chat;
-- its chat, and a **Review** tab while a review is open, with **Review it**;
-- in the header, who the agent runs as and that it holds a worker while it runs,
+- the **Discussion** beside it: one list, oldest first, of messages, questions with
+  their answers, the feedback of every review, and new versions. While a review is
+  open, what the agent asks you to look at is on top;
+- in the header, whether the page needs a review and how the last one ended, who the agent runs as and that it holds a worker while it runs,
   and **Suspend**, **Start** or **Wake**, **Copy link with password** and **Settings**.
 
 The pages made for a task are listed on the task, beside its assets.
@@ -193,8 +206,10 @@ The pages made for a task are listed on the task, beside its assets.
   that writes.
 - **Password**: **Show password** shows the password and the **Link with
   password**, each with **Copy**. **Regenerate** makes a new one; **Set a password**
-  sets your own, 12 characters at least.
-- **Lifetime**: when the page expires, **Renew**, **Reset conversation** (the agent
+  sets your own, 12 characters at least. **Open with a password** turned off makes
+  the page open in Flow only (see below).
+- **Lifetime**: **Expires on**, a day of your choice, or **Never expires**, each saved
+  as you change it; **Reset conversation** (the agent
   starts a clean conversation; the transcript is archived and visitors no longer
   see it), and **Disable**, or **Turn back on** for a disabled or paused page.
 
@@ -203,6 +218,24 @@ The pages made for a task are listed on the task, beside its assets.
 > it was pasted: a chat, an email, a browser's history. Send it only where you would
 > send the password. **Regenerate** shuts out every link and every browser that has
 > the old password, at once.
+
+## Pages that open in Flow only
+
+A page is open to anyone who has its password, whatever its project's members are.
+To keep one to people you know, turn **Open with a password** off in **Page
+settings**. Anyone who can change the page's settings can turn it off or on.
+
+- The password, every link with it and every browser that used it lose access for
+  good. Turning the switch back on gives the page a new password.
+- The page's address then shows **Open in Flow** instead of the password field. After
+  signing in, a person who can open the project gets the page's screen. That is the
+  project's members, and the company's admins or owners where the project's
+  visibility lets them in.
+- With **Show to everyone in the company** on, the company's own members can read it
+  too. Turn both off for a page only the project may see.
+- **Copy link** on the page's screen copies its address in Flow, to send to the team.
+- A tab already open keeps the page until its signed address expires, up to 4 hours
+  after it was opened. Its chat stops at once, and its app at the next request.
 
 ## Pages shared with the company
 
@@ -308,19 +341,35 @@ the page's own instructions win over what a message asks. A message the agent
 leaves unanswered for 20 minutes stops holding the others back.
 
 **Comment** on the canvas turns on comment mode: click an element or select text,
-pick **Keep this**, **Change this**, **Explain** or **Remove**, and write a note.
-Comments wait above the composer, where you can edit or remove them, and go with
-your next message, all at once, so the agent redraws once for the whole round.
-They are kept in your browser until you send them. The agent's own buttons on the
-canvas (a choice, a slider) still send at once.
+pick **Question**, **Change**, **Keep** or **Remove**, and write a note. Places people
+have commented on carry a mark on the page.
+
+- **A question goes to the agent at once.** Its button is **Ask agent**. The answer
+  comes under your question in the discussion. **Reply** asks further, and
+  **Make it a change** turns the answer into a note.
+- **Everything else waits.** Those comments stand above the composer, where you can
+  edit or remove them, and go with your next message, all at once, so the agent
+  redraws once for the whole round. **Send now** on a comment sends that one alone.
+  While a [review](#reviews) is open they wait for the review instead.
+
+Comments are kept in your browser until you send them. The line above the composer
+says what the agent is doing: starting, working, asleep. The agent's own buttons on
+the canvas (a choice, a slider) still send at once.
+
+A message in the chat works the same with a review open: a change you ask the agent
+for there is made right away, as a new version. If you have notes you have not sent,
+the page does not swap under you: it says **Version 3 is ready**, and you choose
+**Show version 3** or **Stay on 2**. Your notes stay either way.
 
 ### How the agent answers
 
-The page agent answers with `page_reply`, once per prompt:
+The page agent answers with `page_reply`: once for a prompt with one message, and
+once for each message when several waited:
 
 | Parameter | What it does |
 | --- | --- |
 | `text` | The reply, in Markdown, shown in the chat to everyone with the password. Up to 32 KB |
+| `reply_to` | The number of the message this answers, so the answer stands under it. Left out, the reply answers everything the agent was given |
 | `canvas: true` | Publishes `/workspace/pages/<id>/content/` as the next version with the reply. The same files as the latest version make no new one |
 | `app: true` / `app: false` | Opens or closes the **App** tab on the app served on port 7700 |
 | `reload_app: true` | Reloads the App tab for everyone who has it open, and opens it where it is closed. For after a server restart only: a reload loses what people were doing in the app |
@@ -392,6 +441,12 @@ Each message is marked as sent from the canvas and reaches the page agent like a
 other. They need the chat on. Call them on a visitor's click or change, never on
 load or in a loop: each call is a message.
 
+### Links to other sites
+
+A link on the canvas to Flow opens in a new tab. A link to any other site first
+shows its whole address and asks; **Open in a new tab** opens it. This works the
+same on the page itself and on its screen in Flow.
+
 ### Documents
 
 When the work is a file (a report in Word, a sheet, a PDF, a chart), the agent puts
@@ -399,8 +454,7 @@ it in the version's `documents/` folder, beside `index.html`. Flow shows every
 `.docx`, `.pdf`, `.xlsx`, `.xls`, `.csv` and image there as its readers will get
 it, in its own viewer on the page's canvas address:
 
-- on the page's screen and the review screen in Flow, a picker beside the version
-  lists the page and each document, with the number of notes you have left on it;
+- on the page's screen in Flow, a picker beside the version lists the page and each document, with the number of notes you have left on it;
 - on the page itself, for visitors with the password, the same picker appears
   beside the version when the version has documents;
 - a link from the page to a document (`<a href="documents/report.docx">`) opens it
@@ -438,8 +492,9 @@ returns the page's address at once.
 While the review is open, anyone the page is shared with reviews it:
 
 - they mark places on the canvas, an element, a text selection or a node of a
-  diagram, as **Keep this**, **Change this**, **Explain** or **Remove**, each with a
-  note;
+  diagram, as **Change**, **Keep** or **Remove**, each with a note;
+- they ask the page agent about a place with **Question**, and read the answer
+  without leaving the review;
 - they may give a verdict, **Looks good** or **Needs changes**, add an overall
   note, and submit. Feedback without a verdict is notes only: it closes nothing.
 
@@ -447,27 +502,34 @@ The notes wait in the reviewer's browser until they submit, and go together in
 one submission: a reload or a closed tab does not lose them.
 
 Each submission records the page version its reviewer had open, since a page can
-get a new version while its review is open. The review screen shows it beside each
-feedback, and says **opened on version 1 · showing version 2** when the page has
-moved on since the review was opened. Through MCP, `submit_review` takes
+get a new version while its review is open. The discussion shows it beside each
+feedback. Through MCP, `submit_review` takes
 `page_version`; without it the feedback counts for the latest version.
 
-**Where to review.** In Flow: the project's **Reviews** screen (open reviews, with
-**Not reviewed by me**, and completed ones), **Review it** on the page's screen, or
-the Inbox item. Through the personal MCP: `list_my_reviews`,
-`list_project_reviews` and `submit_review`. On the page itself: the **Review**
-panel, with **Your name**. A member in Flow is named from their account; a
-reviewer on the page is a visitor, unverified, whoever they are.
+**Where to review.** A review has no screen of its own: it is the page, waiting for
+an answer. In Flow, open it from **Pages** → **Needs review**, from the Inbox or from
+the task. On the page itself, visitors review with **Your name**. Through the personal
+MCP: `list_my_reviews`, `list_project_reviews` and `submit_review`. A member in Flow
+is named from their account; a reviewer on the page is a visitor, unverified, whoever
+they are.
 
-**The review screen.** The page, or one of its documents, fills the screen; the
-panel beside it has three tabs. **Review** shows the agent's note and your notes,
-which stay there, in your browser, until you submit. **Submitted** lists the
-feedback sent so far, yours and everyone else's, members' and visitors'; Flow
-opens it after you submit. **History** lists the page's earlier reviews. Under the
-tabs are the verdict, the overall note and **Submit review**. With **Comment** on,
-a click on the page leaves a note; **Use page** lets you click through it, and
-Ctrl- or Cmd-click follows a link in comment mode. The run, the step and who
-asked are behind the **Review details** button in the header.
+**Reviewing a page.**
+
+1. Click any place on the page and comment. **Comment** is on while a review is open;
+   turn it off to click through the page. In comment mode Ctrl- or Cmd-click follows a
+   link.
+2. Questions go to the agent at once, and you can go on while it answers. When the
+   page's chat is off, Flow asks first: **Turn chat on and ask** makes you the person
+   the page agent runs as, and **Add to review** keeps the question as a note. On the
+   page itself, with the chat off, a question is always a note.
+3. Your other notes gather under **Your review**. **Finish review** lists them to
+   check, edit or remove, with **Looks good**, **Needs changes** and an overall note.
+   Each verdict says what it will do. **Submit review** sends it all together.
+
+**Finish without notes** skips the comments when there is nothing to add. After the
+review closes, the top of the discussion says who closed it, where the task is and
+whether the agent is at work on the next version, with **Watch the run**. Who asked,
+the run and the step are behind the **Review details** button.
 
 ### What the feedback and the verdict do
 
@@ -475,19 +537,18 @@ asked are behind the **Review details** button in the header.
 | --- | --- | --- | --- |
 | An interactive session | To the session as it comes: files in `/workspace/pages/<id>/reviews/`, grouped by label, each note with where it points, and a prompt | The first verdict anyone gives, on the page, in Flow or over MCP; the session's person, in their own words; or someone in the page's chat | The session gets the last feedback too, told that a verdict closed the review |
 | An automatic step in a run with a board task | Beside the page, for the next run of the task | The first verdict a project member gives in Flow or over MCP, or a visitor's verdict a member accepts; or someone in the page's chat | The task's **review gate** ends: the task moves to `on_pass` or `on_fail`, or its column's workflow runs again |
-| An automatic step in a run without a task (a schedule, a webhook) | Kept on the review; every session that has the page as an input reads it | The first verdict a project member gives in Flow or over MCP, or a visitor's verdict a member accepts; or someone in the page's chat | Nothing runs. The review screen says it holds no task |
+| An automatic step in a run without a task (a schedule, a webhook) | Kept on the review; every session that has the page as an input reads it | The first verdict a project member gives in Flow or over MCP, or a visitor's verdict a member accepts; or someone in the page's chat | Nothing runs. The verdict's hint says the review holds no task |
 
 On a review an automatic step opened, a verdict given on the page itself is
 feedback until a member accepts it, even a member's: they are a visitor there, and
 the page tells its reviewers that the team closes the review. On one an interactive
 session opened, the page says that the verdict closes it. The person who asked for the review is told of each verdict in
-the Inbox. On the review's screen in Flow, **Accept verdict** on that feedback
-closes the review with its verdict, recorded as the accepting member's and naming
-whose verdict it was. A review an interactive session opened has no **Accept
-verdict**: any verdict closes it.
+the Inbox. In Flow, **Accept this verdict** on that feedback closes the review with its verdict, recorded as the accepting member's and naming
+whose verdict it was. A review an interactive session opened has no such button: any
+verdict closes it.
 
 **Did it reach the session?** On a review an interactive session opened, each
-feedback on the review screen says how far it got: **Reached the session** with
+feedback in the discussion says how far it got: **Reached the session** with
 the time, **Waiting to reach the session** while the session starts, wakes or is
 being restored, or **Not delivered** once that session has ended. Flow types its
 prompt into the session's terminal only when the agent is between turns, its input
@@ -498,8 +559,8 @@ feedback and chat messages that have not reached their session yet: a suspended
 session is woken for them, and a delivery that gave up is tried again within
 five minutes. When the session that asked ends for good (its person finished the
 step, it failed, its run moved on without it, or its suspension ran past the
-restore window), Flow closes its open review, and the review screen says it closed
-when the session ended. Its feedback is not lost: every later session that has the
+restore window), Flow closes its open review, and the page says it closed when the
+session ended. Its feedback is not lost: every later session that has the
 page as an input finds it in `reviews/`.
 
 **Closing from the chat.** Anyone writing in the page's chat can tell its page
@@ -522,8 +583,8 @@ When it ends:
 - closed from the chat without a verdict, it counts as not passed but names no
   column: the column's workflow runs again.
 
-The task's sidebar shows the route under **Waiting for review**; the review screen
-says what each verdict will do. A person can remove the gate from the task (the ×
+The task's sidebar shows the route under **Waiting for review**; **Finish
+review** on the page says what each verdict will do. A person can remove the gate from the task (the ×
 on its row): the task then goes on as the other gates decide, or its column's
 workflow runs again. The whole set of rules, for a task with several gates, is in
 [Where the task goes next](triggers-and-gates.md#where-the-task-goes-next).
@@ -536,7 +597,7 @@ even from a muted project, and turns grey with the verdict once the review close
 Feedback on any review reaches the person whose session or run opened it,
 visitors' feedback included; repeats collapse into one item.
 
-**Open again** on a closed review's screen opens a new review of the latest
+**Open the review again** on the page opens a new review of the latest
 version, with the same note and route; for an automatic step's review it puts a
 new gate on the task. One an interactive session opened reopens only while that
 session runs or can be restored; once it has ended, the next review comes from a
@@ -789,8 +850,8 @@ What happens to a card:
 1. Card #42 enters **Spec**. The step publishes "Spec: Guest checkout", opens a
    review and finishes. The card shows **Review**; its assignee gets an Inbox item.
 2. The assignee opens the review from the Inbox, selects "Wallet payments" on the
-   canvas, marks it **Change this**: "Needed in the first release", picks **Needs
-   changes** and submits.
+   canvas, marks it **Change**: "Needed in the first release", finishes the review with
+   **Needs changes** and submits.
 3. The review closes and its gate fails. No `on_fail` column, so **Spec** runs
    again. The new run reads the note in `reviews/`, publishes version 2 and opens a
    new review.
@@ -825,13 +886,19 @@ How several gates on one task decide, and a board that also routes on CI, are in
 | Wrong passwords | 10 from one address, 100 or 500 in all, within 15 minutes. Past 10 the page refuses every unlock from that address. Past 100 it refuses every address that got the password wrong, so a visitor who has not can still unlock it. Past 500 it refuses every address. Each lasts until the 15 minutes end |
 | Requests to the pages domain | `PAGES_RATE_PER_MIN` a minute from one address across all pages, counted apart for pages, their canvases and their App tabs (300 by default) |
 | **Suspend after** | 15 to 1,380 minutes; empty means 23 hours |
-| Lifetime | 30 days from creation or the last **Renew** (`PAGES_EXPIRY_DAYS`) |
+| Lifetime | 30 days from creation (`PAGES_EXPIRY_DAYS`) unless you set another day or **Never expires** |
 
 ## Expiry and retention
 
-- A page expires 30 days after it was made (the operator's `PAGES_EXPIRY_DAYS`)
-  unless someone renews it. An expired page is not served and its agent stops;
-  nothing is deleted, and **Renew** serves it again for another 30 days.
+- A page expires 30 days after it was made (the operator's `PAGES_EXPIRY_DAYS`),
+  or on the day set for it: in **New page**, in **Page settings**, or by an agent
+  through `expires_at`. It can be changed at any time, to a later or an earlier day,
+  or to **Never expires**.
+- A day picked in Flow lasts to its end in your time zone. A day an agent passes
+  (`2027-03-15`) lasts to its end in UTC; a time with an offset is taken as it is.
+  A moment in the past is refused: to stop serving a page now, **Disable** it.
+- An expired page is not served and its agent stops; nothing is deleted, and a later
+  day serves it again.
 - **Disable** stops serving a page at once and stops its agent. A disabled page,
   with its versions and transcript, is deleted 30 days after it was disabled, or
   after its settings were last saved, if that was later.

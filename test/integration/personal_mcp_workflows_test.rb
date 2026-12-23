@@ -664,6 +664,39 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     assert_nil detail["retried_from_run_id"]
   end
 
+  test "trigger_workflow without a mode runs a workflow whose steps all allow it unattended" do
+    create(:agent_credential, user: @user, company: @company)
+    mock_workflow_execution_start
+    create(:step, workflow: @workflow, allow_non_interactive: true)
+    create(:step, workflow: @workflow, allow_non_interactive: false, deleted_at: Time.current)
+
+    started = payload(call_tool("trigger_workflow", { project_id: @project.id, workflow_id: @workflow.id }))
+
+    assert_equal "non_interactive", WorkflowRun.find(started["run_id"]).mode
+  end
+
+  test "trigger_workflow without a mode waits only on the steps that need a person" do
+    create(:agent_credential, user: @user, company: @company)
+    mock_workflow_execution_start
+    create(:step, workflow: @workflow, allow_non_interactive: true)
+    create(:step, workflow: @workflow, allow_non_interactive: false)
+
+    started = payload(call_tool("trigger_workflow", { project_id: @project.id, workflow_id: @workflow.id }))
+
+    assert_equal "mixed", WorkflowRun.find(started["run_id"]).mode
+  end
+
+  test "trigger_workflow keeps an interactive mode the caller asks for" do
+    create(:agent_credential, user: @user, company: @company)
+    mock_workflow_execution_start
+    create(:step, workflow: @workflow, allow_non_interactive: true)
+
+    started = payload(call_tool("trigger_workflow",
+                                { project_id: @project.id, workflow_id: @workflow.id, mode: "interactive" }))
+
+    assert_equal "interactive", WorkflowRun.find(started["run_id"]).mode
+  end
+
   test "trigger_workflow refuses an idempotency_key already spent on another workflow" do
     create(:agent_credential, user: @user, company: @company)
     mock_workflow_execution_start

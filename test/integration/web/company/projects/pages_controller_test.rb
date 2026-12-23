@@ -8,7 +8,7 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
   setup do
     @company = create(:company)
     @user = create(:user, :admin, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD, name: "Dana Kim")
-    @project = create(:project, company: @company, owner: @user, interactive_pages_enabled: true)
+    @project = create(:project, company: @company, owner: @user)
     @step = create(:step, workflow: create(:workflow, scope: @project), name: "Draft plan")
     @page = create(:page, :published, project: @project, owner: @user, title: "Launch plan")
     Bullet.enable = false
@@ -30,14 +30,14 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_not_includes response.body, @page.password
   end
 
-  test "index says why pages are unavailable while the project has them off" do
-    @project.update!(interactive_pages_enabled: false)
+  test "index says why pages are unavailable without a pages domain" do
+    Settings.pages.stubs(:domain).returns("")
 
     get company_project_pages_path(@project)
 
     assert_inertia_props do |props|
       assert_equal false, props[:available] # rubocop:disable Minitest/RefuteFalse
-      assert_match(/off for this project/, props[:unavailableReason])
+      assert_match(/no pages domain/, props[:unavailableReason])
     end
   end
 
@@ -67,6 +67,55 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_inertia_props { |props| assert_includes props[:reach][:tools], "review_complete" }
   end
 
+  test "index lists the project's reviews, which the member has reviewed and what visitors said" do
+    asked = create(:page_review, page: @page)
+    create(:page_review_submission, page_review: asked, reviewer_name: "Pat", verified: false, verdict: "needs_changes")
+    reviewed = create(:page_review, page: create(:page, :published, project: @project), state: "completed")
+    create(:page_review_submission, page_review: reviewed, user: @user, verified: true)
+
+    get company_project_pages_path(@project)
+
+    assert_inertia_props do |props|
+      by_id = props[:reviews].index_by { |review| review[:id] }
+      assert_equal [ false, 1, "needs_changes" ], by_id[asked.id].values_at(:reviewedByMe, :visitorReviews, :visitorVerdict)
+      assert_equal [ true, 0, nil ], by_id[reviewed.id].values_at(:reviewedByMe, :visitorReviews, :visitorVerdict)
+    end
+  end
+
+  test "show carries the page's reviews with their feedback, newest first, and the older one a link names" do
+    old = create(:page_review, page: @page, state: "completed", created_at: 2.years.ago, closed_reason: "session_ended")
+    10.times { |i| create(:page_review, page: @page, state: "completed", created_at: (i + 2).days.ago) }
+    open = create(:page_review, :gated, page: @page, note: "Check Q3")
+    create(:page_review_submission, page_review: open, reviewer_name: "Pat", verified: false)
+
+    get company_project_page_path(@project, @page)
+    assert_inertia_props do |props|
+      assert_equal [ 10, open.id, "Check Q3" ], [ props[:reviews].size, props[:reviews].first[:id], props[:reviews].first[:note] ]
+      assert_equal [ "Pat" ], props[:reviews].first[:submissions].pluck(:reviewerName)
+      assert_nil props[:reviewWork]
+    end
+
+    get company_project_page_path(@project, @page, review: old.id)
+    assert_inertia_props { |props| assert_equal [ old.id, "session_ended" ], props[:reviews].last.values_at(:id, :closedReason) }
+  end
+
+  test "show says what works on the feedback of a closed review until a newer version is out" do
+    column = create(:board_column, board: create(:board, project: @project), name: "In Progress")
+    task = create(:board_task, board_column: column)
+    create(:page_review, :gated, page: @page, board_task: task, state: "completed", verdict: "changes_requested", closed_at: 1.minute.from_now)
+    run = create(:workflow_run, :running, workflow: create(:workflow, scope: @project), project: @project, user: @user, board_task: task)
+
+    get company_project_page_path(@project, @page)
+    assert_inertia_props do |props|
+      assert_equal({ runId: run.id, sessionId: nil, taskColumn: "In Progress" }, props[:reviewWork].to_h.symbolize_keys)
+    end
+
+    create(:page_version, page: @page, number: 2, created_at: 2.minutes.from_now)
+    @page.update!(latest_version: 2)
+    get company_project_page_path(@project, @page)
+    assert_inertia_props { |props| assert_nil props[:reviewWork] }
+  end
+
   test "a page of another project is not found" do
     get company_project_page_path(@project, create(:page, :published))
 
@@ -91,14 +140,14 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_equal [ true, "person", @step ], [ quote.chat_enabled?, quote.chat_enabled_via, quote.setup_step ]
   end
 
-  test "create is refused while pages are off for the project" do
-    @project.update!(interactive_pages_enabled: false)
+  test "create is refused without a pages domain" do
+    Settings.pages.stubs(:domain).returns("")
 
     assert_no_difference -> { Page.count } do
       post company_project_pages_path(@project), params: { title: "Pricing" }
     end
     assert_redirected_to company_project_pages_path(@project)
-    assert_match(/off for this project/, flash[:alert])
+    assert_match(/no pages domain/, flash[:alert])
   end
 
   test "update changes the settings, and turning a page off stops its agent" do
@@ -149,6 +198,18 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
 
     post password_company_project_page_path(@project, @page), params: { op: "set", password: "a-long-shared-secret" }
     assert @page.reload.password_matches?("a-long-shared-secret")
+  end
+
+  test "a page set to open in Flow only gives its password to nobody, and still opens here" do
+    patch company_project_page_path(@project, @page), params: { password_access: "false" }
+    assert_not @page.reload.password_access?
+
+    post password_company_project_page_path(@project, @page)
+    assert_response :conflict
+    assert_not_includes response.body, @page.password
+
+    get company_project_page_path(@project, @page)
+    assert_response :success
   end
 
   test "the App tab gets an entry link to the live app only while the page agent serves one" do
@@ -241,6 +302,19 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     BODY
   end
 
+  test "a message keeps its comments, and goes under the message it answers" do
+    asked = create(:page_message, page: @page)
+    @page.update!(chat_enabled: true, message_seq: asked.n)
+
+    post messages_company_project_page_path(@project, @page), params: {
+      text: "Here", notes: [ { label: "question", text: "Why?", anchor: { flowId: "price" } } ], reply_to: asked.n
+    }
+
+    message = @page.messages.last
+    assert_equal [ "Here", asked.n ], [ message.text, message.reply_to_n ]
+    assert_equal [ { "label" => "question", "text" => "Why?", "anchor" => { "flow_id" => "price" } } ], message.notes
+  end
+
   test "comments alone make a message; a comment that is not one, or too many, are refused" do
     @page.update!(chat_enabled: true, setup_step: @step)
     path = messages_company_project_page_path(@project, @page)
@@ -316,14 +390,40 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_empty @page.messages
   end
 
-  test "renew, reset and disable" do
-    @page.update!(expires_at: 2.days.from_now)
+  test "the expiry is set at creation and changed later, never into the past" do
+    travel_to Time.utc(2026, 3, 10, 12) do
+      post company_project_pages_path(@project), params: { title: "Client portal", expires_at: "never" }
+      page = Page.find_by!(title: "Client portal")
+      assert_nil page.expires_at
 
-    freeze_time do
-      post renew_company_project_page_path(@project, @page)
-      assert_equal Settings.pages.expiry_days.to_i.days.from_now, @page.reload.expires_at
+      get company_project_pages_path(@project)
+      assert_inertia_props { |props| assert_equal Settings.pages.expiry_days.to_i, props[:expiryDays] }
+
+      patch company_project_page_path(@project, page), params: { expires_at: "2026-09-01T15:59:59Z" }
+      assert_equal Time.utc(2026, 9, 1, 15, 59, 59), page.reload.expires_at
+      patch company_project_page_path(@project, page), params: { title: "Portal" }
+      assert_equal Time.utc(2026, 9, 1, 15, 59, 59), page.reload.expires_at
+
+      patch company_project_page_path(@project, page), params: { expires_at: "2026-03-01" }
+      assert_match(/must be in the future/, flash[:alert])
+      assert_equal Time.utc(2026, 9, 1, 15, 59, 59), page.reload.expires_at
+
+      assert_no_difference -> { Page.count } do
+        post company_project_pages_path(@project), params: { title: "Late", expires_at: "2026-03-01" }
+      end
+      assert_match(/must be in the future/, flash[:alert])
     end
+  end
 
+  test "a later expiry serves an expired page again" do
+    @page.update!(expires_at: 1.day.ago)
+
+    patch company_project_page_path(@project, @page), params: { expires_at: 5.days.from_now.iso8601 }
+
+    assert @page.reload.live?
+  end
+
+  test "reset and disable" do
     post reset_company_project_page_path(@project, @page)
     assert_equal 2, @page.reload.conversation_number
 

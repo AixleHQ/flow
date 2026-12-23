@@ -125,7 +125,7 @@ func TestTheCanvasToolkit(t *testing.T) {
 	if !strings.Contains(body, `const ALLOWED_ORIGINS = ["https://abcdefghij.aixle.page","https://flow.aixle.com"];`) {
 		t.Fatal("the allowed origins are not written in")
 	}
-	for _, want := range []string{"flow:canvas", "flow:comment-mode", "flow:highlight", "attachShadow", "postMessage"} {
+	for _, want := range []string{"flow:canvas", "flow:comment-mode", "flow:marks", "flow:highlight", "attachShadow", "postMessage"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the toolkit has no %s", want)
 		}

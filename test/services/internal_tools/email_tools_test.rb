@@ -34,7 +34,7 @@ class InternalTools::EmailToolsTest < ActiveSupport::TestCase
     klass.new(params: params, session: session).execute
   end
 
-  test "a reply answers the sender in the thread, from the address, as plain text" do
+  test "a reply answers the sender in the thread, from the address" do
     result = nil
     assert_emails(1) { result = run_tool(InternalTools::EmailReply, text: "Looks good.") }
 
@@ -44,10 +44,23 @@ class InternalTools::EmailToolsTest < ActiveSupport::TestCase
     assert_equal "Deals <#{@inbox.address}>", sent[:from].value
     assert_equal [ "root@example.com", "auto-replied" ], [ sent.in_reply_to, sent["Auto-Submitted"].value ]
     assert_match(/\Aflow\.[0-9a-f-]+@in\.flow\.test\z/, sent.message_id)
-    assert_equal "Looks good.", sent.body.decoded.strip
+    assert_equal "Looks good.", sent.text_part.decoded.strip
     record = @inbox.email_messages.outbound.sole
     assert_equal [ "sent", "root@example.com", sent.message_id ], record.values_at(:status, :thread_key, :message_id)
     assert_equal sent.message_id, JSON.parse(result[:stdout])["message_id"]
+  end
+
+  test "a reply is sent formatted from its Markdown, next to the Markdown itself and its files" do
+    text = "## Verdict\n\n- [Deck](https://example.com/a/very/long/path)"
+
+    run_tool(InternalTools::EmailReply, text: text, files: [ { content: "a,b", filename: "numbers.csv" } ])
+
+    sent = ActionMailer::Base.deliveries.last
+    assert_equal text, sent.text_part.decoded.gsub("\r\n", "\n").strip
+    html = Nokogiri::HTML5(sent.html_part.decoded)
+    assert_equal [ "Verdict", "Deck", "https://example.com/a/very/long/path" ],
+                 [ html.at_css("h2").text, html.at_css("li a").text, html.at_css("li a")["href"] ]
+    assert_equal [ "numbers.csv" ], sent.attachments.map(&:filename)
   end
 
   test "through SES a reply carries the tag its delivery events come back with" do
@@ -83,7 +96,8 @@ class InternalTools::EmailToolsTest < ActiveSupport::TestCase
 
     run_tool(InternalTools::EmailReply, text: "the token is s3cr3t-value-123", session: session_for(@email, config_items: [ item ]))
 
-    assert_not_includes ActionMailer::Base.deliveries.last.body.decoded, "s3cr3t-value-123"
+    assert_not_includes ActionMailer::Base.deliveries.last.text_part.decoded, "s3cr3t-value-123"
+    assert_not_includes ActionMailer::Base.deliveries.last.html_part.decoded, "s3cr3t-value-123"
   end
 
   test "an unauthenticated sender gets no reply: the address may be forged" do

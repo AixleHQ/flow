@@ -3,6 +3,7 @@ import type { EmailSenderPolicy, Trigger, TriggerEmail, TriggerEmailOutcome } fr
 
 export interface EmailTriggerValue {
   name: string;
+  addressName: string;
   senderPolicy: EmailSenderPolicy;
   allowedSenders: string[];
   senderName: string;
@@ -62,6 +63,7 @@ export function emailValueFromTrigger(trigger: Trigger | null, defaultColumnId: 
   const inbox = trigger?.email_inbox;
   return {
     name: trigger?.name ?? '',
+    addressName: inbox?.address_name ?? '',
     senderPolicy: inbox?.sender_policy ?? 'anyone',
     allowedSenders: inbox?.allowed_senders ?? [],
     senderName: inbox?.sender_name ?? '',
@@ -72,7 +74,18 @@ export function emailValueFromTrigger(trigger: Trigger | null, defaultColumnId: 
   };
 }
 
-// The address is chosen once: an edit sends no prefix, and Change address is what gives a new one.
+// The server takes a-z, 0-9 and single hyphens, 40 characters at most. A trailing
+// hyphen stays while typing, or "deck-review" could not be typed.
+export const typedAddressName = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-/, '')
+    .slice(0, 40);
+
+export const addressNameOf = (typed: string) => typed.replace(/-$/, '');
+
+// An edit sends no address name: Change address is what gives a new address.
 export function emailTriggerPayload(value: EmailTriggerValue, isEdit: boolean): Record<string, unknown> {
   const name = value.name.trim();
   const senderName = value.senderName.trim();
@@ -91,6 +104,8 @@ export function emailTriggerPayload(value: EmailTriggerValue, isEdit: boolean): 
   } else {
     if (name) payload.name = name;
     if (senderName) email.sender_name = senderName;
+    const addressName = addressNameOf(value.addressName);
+    if (addressName) email.address_name = addressName;
   }
   if (value.subjectPolicy !== 'none') {
     payload.subject_column_id = value.subjectColumnId;
