@@ -477,6 +477,12 @@ module ContainerRuntime
       true
     end
 
+    attr_writer :terminal_auth_reconciliation
+
+    def reconcile_terminal_auth_middlewares
+      @terminal_auth_reconciliation || super
+    end
+
     private
 
     # Command router — maps the handful of shell commands the strategies run to
