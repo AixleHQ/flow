@@ -429,6 +429,29 @@ module ContainerRuntime
       false
     end
 
+    # A session start repairs only its own namespace's middleware, so without this
+    # a namespace whose sessions keep running would keep a stale one.
+    def reconcile_terminal_auth_middlewares
+      middlewares = read_with_retry do
+        traefik_client.get_entities(
+          "Middleware", "middlewares",
+          field_selector: "metadata.name=#{traefik_auth_middleware}",
+          label_selector: "aixle.com/runtime-origin=#{runtime_namespace}"
+        )
+      end
+      stale = middlewares.reject { |middleware| current_terminal_auth_middleware?(middleware) }
+
+      failed = stale.count do |middleware|
+        repair_terminal_auth_middleware(middleware.metadata.namespace)
+        false
+      rescue StandardError => e
+        Rails.logger.warn("[KubernetesRuntime] Failed to repair #{traefik_auth_middleware} in #{middleware.metadata.namespace}: #{e.message}")
+        true
+      end
+
+      { checked: middlewares.size, repaired: stale.size - failed, failed: failed }
+    end
+
     private
 
     def list_session_objects(kind, plural, client_key, strict: false)
@@ -1638,12 +1661,16 @@ module ContainerRuntime
         end
       end
 
-      forward_auth = existing.spec&.forwardAuth
-      return existing if forward_auth&.authResponseHeadersRegex == TERMINAL_AUTH_RESPONSE_HEADERS_REGEX &&
-                         Array(forward_auth&.addAuthCookiesToResponse) == TERMINAL_AUTH_RESPONSE_COOKIES &&
-                         forward_auth&.trustForwardHeader != true
+      return existing if current_terminal_auth_middleware?(existing)
 
       repair_terminal_auth_middleware(namespace)
+    end
+
+    def current_terminal_auth_middleware?(middleware)
+      forward_auth = middleware.spec&.forwardAuth
+      forward_auth&.authResponseHeadersRegex == TERMINAL_AUTH_RESPONSE_HEADERS_REGEX &&
+        Array(forward_auth&.addAuthCookiesToResponse) == TERMINAL_AUTH_RESPONSE_COOKIES &&
+        forward_auth&.trustForwardHeader != true
     end
 
     # The deployed runtime role may create and delete middlewares but not patch
@@ -1663,7 +1690,9 @@ module ContainerRuntime
 
       Rails.logger.warn("[KubernetesRuntime] Replacing #{traefik_auth_middleware} in #{namespace}: patch refused (#{e.error_code})")
       traefik_client.delete_entity("middlewares", traefik_auth_middleware, namespace)
-      traefik_client.create_entity("Middleware", "middlewares", build_terminal_auth_middleware(namespace))
+      retry_transient(CREATE_ATTEMPTS) do
+        traefik_client.create_entity("Middleware", "middlewares", build_terminal_auth_middleware(namespace))
+      end
     end
 
     def ensure_runtime_network_policies(namespace)

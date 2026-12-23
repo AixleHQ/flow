@@ -240,7 +240,8 @@ The application must keep the same URL structure as today.
 1. Client requests `/t/{route_token}/tty/ws` or `/t/{route_token}/fs`.
 2. Traefik calls the ForwardAuth endpoint:
   - `GET /api/v1/internal/ws_auth`
-  - Headers include `X-Forwarded-Uri` with the original path.
+  - Headers include `X-Forwarded-Uri` with the original path, set by Traefik: the middleware has
+    `trustForwardHeader: false`, so a browser cannot name another surface than the one routed.
   - Cookies include the Rails session cookie (`_aixle_session`).
 3. `WsAuthController` validates:
   - User is authenticated
@@ -256,6 +257,9 @@ The application must keep the same URL structure as today.
 **Kubernetes requirement:**
 - IngressRoute must reference the same middleware as Docker labels do today.
 - The ForwardAuth endpoint must be reachable from Traefik (same cluster or reachable service).
+- Each project or user namespace has its own `terminal-auth`. A session start creates it or repairs
+  it, and `terminal_auth_reconciliation_workflow` repairs every stale one each ten minutes, so a
+  change to its spec reaches namespaces whose sessions keep running.
 
 ### ForwardAuth Reachability Options (PoC)
 
