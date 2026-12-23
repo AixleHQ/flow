@@ -106,8 +106,9 @@ What the controllers return — no envelope around the resource:
   the `Api/ErrorBodyShape` cop refuses such a body in `app/controllers`. The codes are listed in
   `docs/reference/api.md`, "Errors", and a code `/api/v1` sends that is missing there fails
   `DocumentationDriftTest`. The exceptions keep the format their
-  clients already parse: `/mcp` (JSON-RPC), the MCP OAuth endpoints (RFC 6749 and 7591), the
-  runner gateway `/runner/v1` and `/api/client/v1` (both `{ error: code, message }`).
+  clients already parse: `/mcp` (JSON-RPC) and the MCP OAuth endpoints (RFC 6749 and 7591).
+  The runner gateway `/runner/v1` answers `{ code, message }` to runners of version 0.8.0 or
+  above, and `{ error: code, message }` to older ones.
 - **Keys** are camelCase on the wire: Alba resources camelize their own keys.
 - **A resource mirrors its model.** Serialize a record's columns with `attributes`, so Typelizer infers the TypeScript types from the schema. Write `typelize` by hand only for a computed attribute. Do not reshape stored rows into another structure for the frontend and back: the frontend works with the rows as stored, and a write sends the row's own fields. Example: `TaskBudgetResource` and `TaskBudgetDefaultResource` (task budgets, `docs/design/task-budgets.md` §5).
 - **The API carries values; the frontend builds the text.** Labels, units and formatted amounts are built on the frontend with the shared formatters, so they can be translated in one place. The server builds text only for what it writes itself: system comments, notifications, tool errors. Example: a task budget's card and editor build "QA time: 25m / 30m" from the rows; the server writes only the refusal of a run.

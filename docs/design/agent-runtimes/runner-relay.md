@@ -599,6 +599,8 @@ In the relay:
    admit only Traefik and the platform's own pods, and checks it against the token as defence in depth.
 4. Map the surface to the port from the registry's `ports` (the five of §3.3), open a stream, proxy.
 
+The body of the edge's own refusals is `{ "code", "message" }`.
+
 **Why a session maps to a machine only through the platform.** A runner is never believed about *which
 session it holds*: its `HELLO` reply says nothing of it. If it were, a malicious machine of one company could claim another company's session and receive
 that session's viewers' traffic. The mapping comes from Rails (the ticket's `s` claim at connect, then

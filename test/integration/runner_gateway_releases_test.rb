@@ -46,13 +46,13 @@ class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
     pin
 
     get "/runner/v1/releases/1.4.0/linux-amd64"
-    assert_refused :not_found, "not_found"
+    assert_refused :not_found, "not_found", key: "error"
     get "/runner/v1/releases/1.5.0/darwin-arm64"
-    assert_refused :not_found, "not_found"
+    assert_refused :not_found, "not_found", key: "error"
     get "/runner/v1/releases/v1.5.0/linux-amd64"
-    assert_refused :bad_request, "invalid_request"
+    assert_refused :bad_request, "invalid_request", key: "error"
     get "/runner/v1/releases/1.5.0/linux"
-    assert_refused :bad_request, "invalid_request"
+    assert_refused :bad_request, "invalid_request", key: "error"
     assert_nil response.headers["X-Aixle-Runner-Sha256"]
   end
 
@@ -94,7 +94,7 @@ class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
                    "binaries" => { "linux-amd64" => { "sha256" => AMD64 }, "linux-arm64" => { "sha256" => ARM64 } } },
                  response.parsed_body)
     get "/runner/v1/releases/1.4.0/checksums"
-    assert_refused :not_found, "not_found"
+    assert_refused :not_found, "not_found", key: "error"
   end
 
   # The committed pins, not a stub: runner-v0.1.0 and the digests of its
@@ -110,7 +110,7 @@ class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
       assert_equal digest, response.headers["X-Aixle-Runner-Sha256"]
     end
     get "/runner/v1/releases/0.0.9/linux-amd64"
-    assert_refused :not_found, "not_found"
+    assert_refused :not_found, "not_found", key: "error"
   end
 
   # == the skew policy at register ==
@@ -172,7 +172,7 @@ class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
     assert_refused :bad_request, "unsupported_protocol"
     %w[01.2.3 1.2.3-01 1.2.3-..].each do |version|
       register(token, version: version)
-      assert_refused :bad_request, "invalid_runner_version"
+      assert_refused :bad_request, "invalid_runner_version", key: "error"
     end
     register(token, version: "1.5.0-rc.1+build.7")
     assert_response :created
@@ -294,8 +294,8 @@ class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
     get "/runner/v1/ops", params: { after: after, wait: wait }, headers: headers_for(pair["access_token"], version: version)
   end
 
-  def assert_refused(status, error)
+  def assert_refused(status, error, key: "code")
     assert_response status
-    assert_equal error, response.parsed_body["error"]
+    assert_equal error, response.parsed_body[key]
   end
 end

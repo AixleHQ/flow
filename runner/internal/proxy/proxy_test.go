@@ -176,7 +176,7 @@ func TestTheRelayPassesTheGatewaysRefusalOnAsItIs(t *testing.T) {
 	var refusal map[string]string
 	_ = json.NewDecoder(resp.Body).Decode(&refusal)
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden || resp.Header.Get(protocol.RefusalHeader) != "session_not_on_environment" || refusal["error"] != "session_not_on_environment" {
+	if resp.StatusCode != http.StatusForbidden || resp.Header.Get(protocol.RefusalHeader) != "session_not_on_environment" || refusal["code"] != "session_not_on_environment" {
 		t.Fatalf("%d %v %v", resp.StatusCode, resp.Header, refusal)
 	}
 }

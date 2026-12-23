@@ -36,6 +36,14 @@ const retryAfter = "2"
 // OpenVSCode runs with `--server-base-path /t/<token>/ide` (§7.2).
 func stripped(surface string) bool { return surface != "ide" }
 
+var edgeMessages = map[string]string{
+	"not_found":   "There is no session at this address.",
+	"forbidden":   "This address belongs to another session.",
+	"bad_request": "The address is malformed.",
+	"unavailable": "The session cannot be reached now. Try again.",
+	"bad_gateway": "The session's machine did not answer.",
+}
+
 type edgeKey struct{}
 
 // edgeTarget is what the edge handler decided for one request, for the proxy's Rewrite.
@@ -236,7 +244,7 @@ func (s *Server) edgeRefuse(w http.ResponseWriter, r *http.Request, status int, 
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]string{"error": code})
+	json.NewEncoder(w).Encode(map[string]string{"code": code, "message": edgeMessages[code]})
 }
 
 // newProxy builds a machine's transport and reverse proxy: the transport dials by

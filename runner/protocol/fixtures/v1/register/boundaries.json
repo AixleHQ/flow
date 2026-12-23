@@ -14,7 +14,7 @@
           "facts": {}
         }
       },
-      "response": {"status": 422, "body": {"error": "invalid_registration", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_registration", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -28,7 +28,7 @@
           "facts": {}
         }
       },
-      "response": {"status": 422, "body": {"error": "invalid_registration", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_registration", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -42,7 +42,7 @@
           "facts": {}
         }
       },
-      "response": {"status": 422, "body": {"error": "invalid_registration", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_registration", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -54,7 +54,7 @@
         },
         "body": {"name": "build-01", "os": "linux", "arch": "amd64", "facts": {}}
       },
-      "response": {"status": 422, "body": {"error": "invalid_registration", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_registration", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -119,7 +119,7 @@
         "token": "{{reg3}}",
         "body": {"name": "build-03", "os": 7}
       },
-      "response": {"status": 422, "body": {"error": "invalid_registration", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_registration", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -128,7 +128,7 @@
         "token": "{{reg3}}",
         "body": {"name": "build-03", "arch": true}
       },
-      "response": {"status": 422, "body": {"error": "invalid_registration", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_registration", "message": {"$type": "string"}}}
     }
   ]
 }

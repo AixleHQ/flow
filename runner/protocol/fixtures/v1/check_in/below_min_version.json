@@ -26,7 +26,7 @@
       "response": {
         "status": 400,
         "body": {
-          "error": "runner_version_unsupported",
+          "code": "runner_version_unsupported",
           "message": {
             "$type": "string"
           }
@@ -50,7 +50,7 @@
       "response": {
         "status": 401,
         "body": {
-          "error": "invalid_token",
+          "code": "invalid_token",
           "message": {
             "$type": "string"
           }

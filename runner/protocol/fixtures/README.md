@@ -177,7 +177,8 @@ are checked as `headers`, and the Go client must read them back.
 | `{"$var": "name"}` | a value equal to the variable's |
 
 Refusal bodies match `message` with `{"$type": "string"}`: the message is for people and may
-change, while `error` is the contract.
+change, while `code` is the contract (`error` for a request without a version of 0.8.0 or above,
+`PROTOCOL.md` §3).
 
 ### `capture`
 

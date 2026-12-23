@@ -8,7 +8,7 @@
         "token": "aracc_not-a-token",
         "headers": {"X-Aixle-Runner-Protocol": "2"}
       },
-      "response": {"status": 400, "body": {"error": "unsupported_protocol", "message": {"$type": "string"}}}
+      "response": {"status": 400, "body": {"code": "unsupported_protocol", "message": {"$type": "string"}}}
     },
     {
       "request": {

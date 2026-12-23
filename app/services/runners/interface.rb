@@ -77,6 +77,7 @@ module Runners
     def protocol_supported?(protocol) = Infrastructure::Gateway::Release.protocol_supported?(protocol)
     def protocol_supported = Infrastructure::Gateway::Release.protocol_supported
     def unsupported_version?(version) = Infrastructure::Gateway::Release.unsupported_version?(version)
+    def reads_refusal_code?(version) = Infrastructure::Gateway::Release.reads_refusal_code?(version)
     def below_recommended?(version) = Infrastructure::Gateway::Release.below_recommended?(version)
     def min_version = Infrastructure::Gateway::Release.min_version
     def recommended_version = Infrastructure::Gateway::Release.pins.recommended_version

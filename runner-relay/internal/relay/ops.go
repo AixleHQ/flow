@@ -196,7 +196,7 @@ func (o *opsService) serve(w http.ResponseWriter, r *http.Request) {
 
 func (o *opsService) handle(w http.ResponseWriter, r *http.Request) opsOutcome {
 	if o.s.Draining() {
-		return opsRefuse(w, OpsDrained, "The relay is restarting. Try again.")
+		return opsRefuse(w, r, OpsDrained, "The relay is restarting. Try again.")
 	}
 	ctx := r.Context()
 	started := o.hub.Now()
@@ -209,7 +209,7 @@ func (o *opsService) handle(w http.ResponseWriter, r *http.Request) opsOutcome {
 		return o.readFailed(w, r, err, "")
 	}
 	if first.Status >= 500 {
-		return unavailableOps(w, "")
+		return unavailableOps(w, r, "")
 	}
 	name, ok := wakeName(first.Wake)
 	if !q.hold || first.Status != http.StatusOK || !ok {
@@ -256,7 +256,7 @@ func (o *opsService) handle(w http.ResponseWriter, r *http.Request) opsOutcome {
 			return o.readFailed(w, r, err, env)
 		}
 		if second.Status >= 500 {
-			return unavailableOps(w, env)
+			return unavailableOps(w, r, env)
 		}
 		if _, ok := wakeName(second.Wake); second.Status != http.StatusOK || !ok {
 			writeOpsAnswer(w, second)
@@ -278,7 +278,7 @@ func (o *opsService) handle(w http.ResponseWriter, r *http.Request) opsOutcome {
 		return o.readFailed(w, r, err, env)
 	}
 	if final.Status >= 500 {
-		return unavailableOps(w, env)
+		return unavailableOps(w, r, env)
 	}
 	result := OpsTimedOut
 	switch reason {
@@ -338,7 +338,7 @@ func (o *opsService) shortPoll(w http.ResponseWriter, r *http.Request, req rails
 		return o.readFailed(w, r, err, env)
 	}
 	if a.Status >= 500 {
-		return unavailableOps(w, env)
+		return unavailableOps(w, r, env)
 	}
 	writeOpsAnswer(w, a)
 	return opsOutcome{OpsShortPoll, a.Status, env}
@@ -351,18 +351,18 @@ func (o *opsService) readFailed(w http.ResponseWriter, r *http.Request, err erro
 		return opsOutcome{OpsGone, 0, env}
 	}
 	o.s.log.Warn("the gateway did not answer an ops read", "environment", env, "error", err.Error())
-	return unavailableOps(w, env)
+	return unavailableOps(w, r, env)
 }
 
-func unavailableOps(w http.ResponseWriter, env string) opsOutcome {
-	out := proxyUnavailable(w, "The platform's gateway did not answer.")
+func unavailableOps(w http.ResponseWriter, r *http.Request, env string) opsOutcome {
+	out := proxyUnavailable(w, r, "The platform's gateway did not answer.")
 	return opsOutcome{OpsUnavailable, out.status, env}
 }
 
 // opsRefuse is `503 unavailable`, with the refusal header and a Retry-After: the relay is
 // draining.
-func opsRefuse(w http.ResponseWriter, result, message string) opsOutcome {
-	body, _ := json.Marshal(map[string]string{"error": "unavailable", "message": message})
+func opsRefuse(w http.ResponseWriter, r *http.Request, result, message string) opsOutcome {
+	body, _ := json.Marshal(refusalBody(r, "unavailable", message))
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Retry-After", "2")

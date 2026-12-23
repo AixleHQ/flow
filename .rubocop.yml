@@ -72,16 +72,14 @@ Database/BoardTaskNumberBypass:
     - "lib/**/*"
 
 # A JSON error is { code, message, details? } ("Errors" in docs/reference/api.md). Excluded
-# are the endpoints whose clients parse another shape: JSON-RPC on /mcp, OAuth on the MCP
-# authorization server, and the runner gateway and client API, read by released runners and apps.
+# are the endpoints whose clients parse another shape: JSON-RPC on /mcp and OAuth on the MCP
+# authorization server.
 Api/ErrorBodyShape:
   Include:
     - "app/controllers/**/*"
   Exclude:
     - "app/controllers/mcp_controller.rb"
     - "app/controllers/mcp_auth/**/*"
-    - "app/controllers/runner_gateway/**/*"
-    - "app/controllers/api/client/**/*"
 
 # Doctrine R6: no `any_instance` in new tests. The Exclude list below is the
 # pre-doctrine offender set, frozen on 2026-07-02 — it only ever shrinks.

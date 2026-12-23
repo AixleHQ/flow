@@ -318,7 +318,7 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
     register(token, headers: { "X-Aixle-Runner-Protocol" => nil })
     assert_refused :bad_request, "unsupported_protocol"
     register(token, headers: { "X-Aixle-Runner-Version" => "latest" })
-    assert_refused :bad_request, "invalid_runner_version"
+    assert_refused :bad_request, "invalid_runner_version", key: "error"
 
     assert_not RunnerCredential.find_by_token(token, kind: :registration).used?
   end
@@ -367,8 +367,8 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
     response.parsed_body
   end
 
-  def assert_refused(status, error)
+  def assert_refused(status, error, key: "code")
     assert_response status
-    assert_equal error, response.parsed_body["error"]
+    assert_equal error, response.parsed_body[key]
   end
 end

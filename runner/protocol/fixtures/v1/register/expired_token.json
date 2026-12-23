@@ -15,7 +15,7 @@
           "facts": {"docker": "27.1.0"}
         }
       },
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     }
   ]
 }

@@ -130,13 +130,14 @@ token. JSON in and out. The OpenAPI description is in `/api-docs`
 
 ### Errors
 
-Every error is `{"error": "<code>", "message": "<for a person>"}`.
+Every error is `{"code": "<code>", "message": "<for a person>"}`, plus `details`
+when there is data.
 
-| Status | `error` | When |
+| Status | `code` | When |
 |---|---|---|
 | 401 | `invalid_token` | no token, or it is unknown, expired or revoked (`WWW-Authenticate: Bearer error="invalid_token"`): refresh, then sign in again |
 | 403 | `insufficient_scope` | the grant has no `cli` scope |
-| 403 | `no_company_reach` | the person belongs to companies and the sign-in reaches none of them; everything but `/me` answers this, never an empty list, with the companies left out in `unreachable` (the shape of `meta.unreachable` below) |
+| 403 | `no_company_reach` | the person belongs to companies and the sign-in reaches none of them; everything but `/me` answers this, never an empty list, with the companies left out in `details.unreachable` (the shape of `meta.unreachable` below) |
 | 404 | `not_found` | not there, or outside what the sign-in reaches |
 | 400 | `invalid_filter`, `invalid_cursor`, `invalid_read`, `invalid_archived` | a parameter the API does not take |
 | 409 | `newer_unread` | an older Inbox item cannot be marked unread while a newer one about the same thing is |
