@@ -90,6 +90,13 @@ The page expires after 30 days unless the agent passes `expires_at`: a day, a ti
 `never` ([Expiry and retention](#expiry-and-retention)). Say in the step's
 instructions how long the page is needed.
 
+To list the page under **Pages** for the whole company
+([Pages shared with the company](#pages-shared-with-the-company)), say so in the step's
+instructions: the agent passes `shared_with_company: true` to `page_create`, or to
+`page_publish` for a page it already has. `false` on `page_publish` stops the sharing;
+without the parameter a new page is not shared and an existing one stays as it is. A
+page's own agent cannot change this, because visitors talk to it.
+
 Attach `page_create` to the step like any tool. It brings `page_publish` with it
 (`page_publish` cannot be attached on its own), and the `flow-canvas` skill, which
 tells the agent how to lay a page out, how to give reviewers anchors, and what a
@@ -241,7 +248,8 @@ settings**. Anyone who can change the page's settings can turn it off or on.
 
 **Show to everyone in the company**, in **Page settings**, lists the page under
 **Pages** in the company's sidebar, for every member of the company, whatever
-projects they are on. Anyone who can change the page's settings turns it on or off.
+projects they are on. Anyone who can change the page's settings turns it on or off, and
+so can a workflow step that makes or publishes the page ([By a step](#by-a-step)).
 
 - Clicking a page in that list opens it in a new tab on the pages domain. Flow
   checks that you are a member of the company and sends you to a signed address of

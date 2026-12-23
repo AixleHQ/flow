@@ -28,6 +28,10 @@ module InternalTools
                          description: "When the page stops being served: #{Pages::Expiry::FORMAT}. Leave it out " \
                                       "for #{Settings.pages.expiry_days} days from now, unless your instructions " \
                                       "say how long the page is needed."
+      param :shared_with_company, type: :boolean,
+                                  description: "Show the page to every member of the company, who read it signed in " \
+                                               "to Flow, without the password. Default false; pass true only when " \
+                                               "your instructions ask for it."
     end
 
     def execute
@@ -49,7 +53,8 @@ module InternalTools
       end
       SessionPage.create!(terminal_session: session, page: page, access: "edit")
       copy_into_workspace(page) if tarball
-      success(page_json(page.reload, expires_at: page.expires_at&.iso8601))
+      success(page_json(page.reload, expires_at: page.expires_at&.iso8601,
+                        shared_with_company: page.shared_with_company?))
     rescue Pages::Snapshot::Failed, Pages::Expiry::Invalid => e
       error(e.message)
     end
@@ -62,7 +67,8 @@ module InternalTools
         project: project, title: params[:title].to_s.strip.truncate(200), brief: params[:brief].to_s.strip.presence,
         owner: run&.user || session_user, created_by: session_user, author_session: session,
         author_step_run: step_run, workflow_run: run, board_task: run&.board_task,
-        setup_step: (step_run&.step unless draft_test_run?), **Pages::Expiry.attrs(params)
+        setup_step: (step_run&.step unless draft_test_run?),
+        shared_with_company: ActiveModel::Type::Boolean.new.cast(params[:shared_with_company]) || false, **Pages::Expiry.attrs(params)
       )
     end
 
