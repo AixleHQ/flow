@@ -41,23 +41,20 @@ module Usage
       managed_seconds: format(CLASS_SECONDS, billing_class: "managed")
     }.freeze
 
-    BILLED_COLUMNS = %i[billed_stripe_seconds billed_aws_seconds].freeze
-
-    LEDGER_ENTRY = "CROSS JOIN LATERAL jsonb_each_text(capacity_meter_reports.breakdown) AS entry(company_id, seconds)"
-
-    # Meter::Stripe#deliver leaves a company without a Stripe customer unbilled
-    # on the row. Not the rollup's class, which is set once for the whole hour:
-    # the hour a company starts or stops paying in is billed for part of it.
-    STRIPE_CUSTOMER = "EXISTS (SELECT 1 FROM companies WHERE companies.id = entry.company_id::bigint " \
-                      "AND companies.stripe_customer_id IS NOT NULL)"
-
-    # AWS's own receipt for the company's licence (Meter::AwsMarketplaceSaas#receipts),
-    # in any state of the row: receipts are written before a refusal of another
-    # licence fails it.
-    RECEIPTED = "EXISTS (SELECT 1 FROM marketplace_licenses " \
-                "WHERE marketplace_licenses.company_id = entry.company_id::bigint " \
-                "AND capacity_meter_reports.receipts ->> marketplace_licenses.license_arn " \
-                "NOT IN ('', '#{Billing::Meter::AwsMarketplaceSaas::DISPUTED}'))"
+    # The part of a `paying` hour its company was still on the trial for. A class
+    # is one for the whole hour, and the company's state some ten minutes after
+    # it, so the hour a trial converts in reads as paying from its start.
+    TRIAL_BEFORE_PAYING = <<~SQL.squish.freeze
+      JOIN (SELECT company_id, billing_state, occurred_at AS started_at,
+                   LEAD(occurred_at) OVER (PARTITION BY company_id ORDER BY occurred_at, id) AS ended_at
+            FROM company_billing_state_changes) trials
+        ON trials.company_id = company_usage_hours.company_id AND trials.billing_state = 'trialing'
+       AND trials.ended_at > company_usage_hours.period_start
+       AND trials.started_at < company_usage_hours.period_start + interval '1 hour'
+    SQL
+    TRIAL_BEFORE_PAYING_SECONDS =
+      "ROUND(SUM(EXTRACT(EPOCH FROM LEAST(trials.ended_at, company_usage_hours.period_start + interval '1 hour') " \
+      "- GREATEST(trials.started_at, company_usage_hours.period_start))) * #{Billing::Trial::WORKERS})::bigint".freeze
 
     # `agency`: the agency's own dashboard (docs/design/agency-partners.md §8.1) —
     # its clients only, for the days they were attached, without what is ours
@@ -101,28 +98,21 @@ module Usage
     end
 
     def with_billed(rows)
-      billed = billed_seconds
-      rows.map { |row| row.merge(BILLED_COLUMNS.index_with(0), billed.fetch([ row[:company_id], row[:day] ], {})) }
-    end
-
-    # What each provider accepted, from the ledger's share of it
-    # (CapacityMeter#claim) rather than offered seconds: the part of an hour
-    # before a company started paying is offered and never billed.
-    def billed_seconds
-      {
-        billed_stripe_seconds: ledger(Billing::Meter::Stripe).where(state: "reported").where(STRIPE_CUSTOMER),
-        billed_aws_seconds: ledger(Billing::Meter::AwsMarketplaceSaas).where(RECEIPTED)
-      }.each_with_object({}) do |(column, scope), billed|
-        day = Arel.sql("(date_trunc('day', capacity_meter_reports.period_start))::date")
-        company = Arel.sql("entry.company_id::bigint")
-        scope.group(company, day)
-             .pluck(company, day, Arel.sql("ROUND(SUM(entry.seconds::numeric))::bigint"))
-             .each { |company_id, date, seconds| (billed[[ company_id, date.iso8601 ]] ||= {})[column] = seconds }
+      billed = BilledSeconds.new(since: @since).by_company_and_day
+      trial = trial_seconds_before_paying
+      rows.map do |row|
+        key = [ row[:company_id], row[:day] ]
+        row.merge(billed.fetch(key, BilledSeconds::COLUMNS.index_with(0)),
+                  trial_seconds: row[:trial_seconds] + trial.fetch(key, 0))
       end
     end
 
-    def ledger(meter)
-      CapacityMeterReport.where(period_start: @since.., provider: meter.provider).joins(LEDGER_ENTRY)
+    def trial_seconds_before_paying
+      day = Arel.sql("(date_trunc('day', company_usage_hours.period_start))::date")
+      CompanyUsageHour.where(period_start: @since.., billing_class: "paying").joins(TRIAL_BEFORE_PAYING)
+                      .group("company_usage_hours.company_id", day)
+                      .pluck("company_usage_hours.company_id", day, Arel.sql(TRIAL_BEFORE_PAYING_SECONDS))
+                      .to_h { |company_id, date, seconds| [ [ company_id, date.iso8601 ], seconds ] }
     end
 
     # The model cost of the sessions the agency's own people ran in each client,
