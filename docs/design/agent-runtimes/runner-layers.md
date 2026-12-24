@@ -566,7 +566,8 @@ coder_prepare_repo       → Interface.prepare_repo!(…) → Core::Commands.pre
 ReapDeadWorkspacesActivity → Interface.reap_dead_workspaces → Core::DeadWorkspaceReaper.reap_all → WorkspaceService, HealthCheck, SshRunner, LockService
 SweepExpiredLocksActivity  → Interface.sweep_expired_locks! → Core::Allocator.sweep_expired_locks!         (wraps LockService)
 IntegrationCleanupService  → Interface.release_all_for_session(session) → Core::Allocator.release_all_for_session
-IntegrationsController     → Interface.integration_service(…) → Core::IntegrationService; Interface.suggest_prefix
+IntegrationsController        → Interface.integration_service(…) → Core::IntegrationService
+Integrations::CoderController → Interface.integration_service(…) → Core::IntegrationService; Interface.suggest_prefix
 coder.rake                 → Interface.valid_prefix?, .max_prefix_length, .own_workspaces, .prefix_matches?    (Infrastructure::Pool, WorkspaceService#list: read-only)
 Runners::Adapters::Coder   → Adapters::Coder::Workspaces (the seam, §11.4) → Interface.allocate | .delete | .workspace_status | .exec! | .integration_service
 ```
