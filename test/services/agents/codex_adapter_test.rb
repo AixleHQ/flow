@@ -763,6 +763,14 @@ module Agents
       assert_includes toml, 'url = "https://mcp.example.com"'
     end
 
+    test "mcp_config keys tables by the shared MCP protocol key" do
+      servers = [ OpenStruct.new(name: "Aixle Tools", transport: "http", url: "https://x/mcp", headers: {}) ]
+
+      toml = @adapter.mcp_config(servers)["/home/codex/.codex/config.toml"]
+
+      assert_match(/\[mcp_servers\."aixle_tools"\]/, toml)
+    end
+
     test "mcp_config keeps aixle-tools out of tool search and leaves other servers alone" do
       aixle = OpenStruct.new(name: "aixle-tools", transport: "streamable-http",
                              url: "https://flow.example.com/mcp", headers: {})

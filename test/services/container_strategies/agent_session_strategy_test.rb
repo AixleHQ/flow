@@ -765,6 +765,29 @@ module ContainerStrategies
       cleanup_runtime_overrides
     end
 
+    test "before_cleanup stores a token the agent rotated before it collects outputs and usage" do
+      fake = stub_container_runtime(agent_type: "cursor_cli")
+      credential = create(:agent_credential, user: @user, agent_type: "cursor_cli",
+                          config_data: { "accessToken" => cursor_token(1.hour.from_now), "refreshToken" => "rt-old" })
+      rotated = cursor_token(2.hours.from_now)
+      fake.fs["/home/cursor/.config/cursor/auth.json"] = { "accessToken" => rotated, "refreshToken" => "rt-new" }.to_json
+      @session.update!(agent_type: "cursor_cli")
+      strategy = build_strategy(agent_type: "cursor_cli", credential: credential)
+
+      stored_token = -> { AgentCredential.find(credential.id).config_data["accessToken"] }
+      seen = {}
+      fake.on_next_exec("find #{Asset::OUTPUT_DIR}") { seen[:outputs] = stored_token.call }
+      service = AgentCredentialsService.for("cursor_cli")
+      service.adapter.define_singleton_method(:collect_usage) { |*| seen[:usage] = stored_token.call }
+      AgentCredentialsService.stubs(:for).returns(service)
+
+      strategy.before_cleanup(container_id: "abc123")
+
+      assert_equal({ outputs: rotated, usage: rotated }, seen)
+    ensure
+      cleanup_runtime_overrides
+    end
+
     test "before_cleanup collects usage when adapter supports it" do
       strategy = build_strategy
       container_mock = mock("container")
@@ -1389,6 +1412,11 @@ module ContainerStrategies
       strategy.stubs(:persist_credential_metadata)
       strategy.stubs(:collect_usage)
       strategy
+    end
+
+    def cursor_token(exp)
+      [ { alg: "none" }, { sub: "auth0|user_1", exp: exp.to_i } ]
+        .map { |part| Base64.urlsafe_encode64(part.to_json, padding: false) }.push("sig").join(".")
     end
 
     # The command launch_agent_in_tmux types into the agent pane.

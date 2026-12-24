@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "base64"
+require "net/http"
 require "shellwords"
 
 module Agents
@@ -1078,6 +1079,21 @@ module Agents
     end
 
     protected
+
+    # 15 s to answer, no less: the vendor may already have replaced the refresh token when
+    # we stop waiting, and the answer is the only copy of the new one.
+    def post_token_refresh(url, params)
+      uri = URI(url)
+      request = Net::HTTP::Post.new(uri)
+      request.set_form_data(params)
+      Net::HTTP.start(uri.hostname, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 15) { |http| http.request(request) }
+    end
+
+    # The key a server gets in the CLI's MCP config. SessionContextService sets it unique
+    # within the session's list.
+    def mcp_server_key(server)
+      server.config_key.presence || MCPServer.config_key_for(server.name)
+    end
 
     # Unparseable input is {} — including nil, which JSON.parse raises TypeError on
     # rather than the ParserError this used to catch. Callers reach here with whatever

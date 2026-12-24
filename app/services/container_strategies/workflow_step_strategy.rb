@@ -9,45 +9,6 @@ module ContainerStrategies
   # mode (the agent receives its prompt from the step instructions).
   #
   class WorkflowStepStrategy < AgentSessionStrategy
-    # A suspended step keeps its outputs in the checkpoint: the session that restores it
-    # leaves them, and the step's downstream steps take them from there.
-    def before_cleanup(container_id: nil, suspend: false, **)
-      return {} if container_id.blank?
-
-      container = resolve_container(container_id)
-      session = TerminalSession.find(input[:session_id])
-      agent_service = AgentCredentialsService.for(input[:agent_type])
-
-      flush_agent_telemetry(container, session, agent_service.adapter)
-      logs_count, log_contents = collect_logs(container, session, agent_service)
-      Insights::Relay.capture_logs(session, log_contents, agent_service.adapter)
-      terminal = collect_terminal_output(container, session)
-      checkpoint = suspend && take_checkpoint(container, session, agent_service.adapter)
-      logs_count += terminal.count
-      record_conversation_ids(container, session, agent_service.adapter)
-      collect_usage(session, agent_service, log_contents)
-      persist_refreshed_credentials(container, session, agent_service)
-      # Only a runtime whose remaining quota is read from the CLI in the container
-      # (Antigravity) opts into metadata collection on a workflow step — see
-      # BaseAdapter#collect_credential_metadata_on_workflow_step?.
-      if agent_service.adapter.collect_credential_metadata_on_workflow_step?
-        persist_credential_metadata(container, SessionCompany.agent_credentials_for(session).find_by(agent_type: input[:agent_type]), agent_service, :session)
-      end
-
-      outputs = checkpoint ? Collection.none : collect_workflow_outputs(container_id)
-      outputs_count = outputs.count
-      report_uncollected_whole(session, terminal.uncollected + outputs.uncollected)
-
-      # Provider-agnostic teardown hook: every integration that holds
-      # session-scoped runtime state (Coder workspace locks today, others
-      # later) releases it here. The dispatcher lives in
-      # `IntegrationCleanupService` so this strategy stays integration-free.
-      IntegrationCleanupService.release_session_locks!(session)
-
-      Rails.logger.info("[WorkflowStepStrategy] Cleanup: #{logs_count} logs, #{outputs_count} workflow assets")
-      { logs_count: logs_count, outputs_count: outputs_count }
-    end
-
     def before_exec(container_id:, **)
       result = super
       inject_prior_step_outputs(container_id)
@@ -68,68 +29,31 @@ module ContainerStrategies
 
     private
 
-    # → ContainerStrategies::Collection
-    def collect_workflow_outputs(container_id)
-      session = TerminalSession.find(input[:session_id])
-      step_run = session.step_run
-      unless step_run
-        Rails.logger.info("[WorkflowStepStrategy] No step_run for session #{session.id}, skipping output collection")
-        return Collection.none
-      end
+    # Only a runtime whose remaining quota is read from the CLI in the container
+    # (Antigravity) opts in: see BaseAdapter#collect_credential_metadata_on_workflow_step?.
+    def collect_credential_metadata?(adapter) = adapter.collect_credential_metadata_on_workflow_step?
 
-      workflow_run = step_run.workflow_run
-      container = resolve_container(container_id)
-      output_dir = Asset::OUTPUT_DIR
+    def collect_outputs(container, session)
+      return super if session.step_run
 
-      result = runtime.exec(
-        container,
-        [ "/bin/sh", "-c", "find #{output_dir} -type f 2>/dev/null || true" ],
-        stdout: true, stderr: true
-      )
-      Rails.logger.info("[WorkflowStepStrategy] find exit=#{result[2]}, stdout=#{result[0].join.strip[0..200]}")
-      return Collection.none unless result[2].zero?
-
-      files = result[0].join.split("\n").reject(&:blank?)
-      Rails.logger.info("[WorkflowStepStrategy] Found #{files.size} output files for step_run=#{step_run.id}")
-      count = 0
-      uncollected = []
-
-      files.each do |file_path|
-        relative = file_path.sub("#{output_dir}/", "")
-        read = read_file_result_or_nil(container, file_path)
-        uncollected.concat(uncollected_note(file_path, read))
-        content = read&.content
-        if content.blank?
-          Rails.logger.warn("[WorkflowStepStrategy] Skipped output #{file_path}: #{content.nil? ? 'unreadable' : 'empty'}")
-          next
-        end
-
-        tmpfile = Tempfile.new([ "wf_output_", File.extname(relative) ])
-        tmpfile.binmode
-        tmpfile.write(content)
-        tmpfile.rewind
-
-        content_type = Marcel::MimeType.for(tmpfile, name: relative)
-
-        workflow_run.workflow_run_assets.create!(
-          name: relative,
-          produced_by_step_run: step_run,
-          content_type: content_type,
-          file_size: content.bytesize,
-          s3_key: "workflow_runs/#{workflow_run.id}/steps/#{step_run.id}/#{relative}",
-          file: tmpfile
-        )
-        count += 1
-      rescue StandardError => e
-        Rails.logger.warn("[WorkflowStepStrategy] Failed to collect output #{file_path}: #{e.message}")
-      ensure
-        tmpfile&.close!
-      end
-
-      Collection.of(count, uncollected)
-    rescue StandardError => e
-      Rails.logger.warn("[WorkflowStepStrategy] Output collection failed: #{e.message}")
+      Rails.logger.info("[WorkflowStepStrategy] No step_run for session #{session.id}, skipping output collection")
       Collection.none
+    end
+
+    # A step's outputs belong to its run, so there is no asset scope to resolve.
+    def resolve_output_scope(_session) = nil
+
+    def store_output(session, relative, tmpfile)
+      step_run = session.step_run
+      workflow_run = step_run.workflow_run
+      workflow_run.workflow_run_assets.create!(
+        name: relative,
+        produced_by_step_run: step_run,
+        content_type: Marcel::MimeType.for(tmpfile, name: relative),
+        file_size: tmpfile.size,
+        s3_key: "workflow_runs/#{workflow_run.id}/steps/#{step_run.id}/#{relative}",
+        file: tmpfile
+      )
     end
 
     def inject_prior_step_outputs(container_id)

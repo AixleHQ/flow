@@ -38,6 +38,7 @@ class MCPServer < ApplicationRecord
   # again in the same save is dropped, and so are the server's OAuth connections.
   SECRET_FIELDS = %i[headers env].freeze
   CONFIG_ITEM_REFERENCE = /config_item:(\w+)/
+  INTERNAL_CONFIG_KEY = "aixle-tools"
 
   encryption_key :config_items_key
   encrypted_column :encrypted_headers, :encrypted_env
@@ -63,6 +64,28 @@ class MCPServer < ApplicationRecord
   # NOT stored, so the name is kept verbatim as the user typed it.
   def self.config_key_for(raw)
     raw.to_s.strip.downcase.gsub(/[^a-z0-9_-]+/, "_").gsub(/\A[_-]+|[_-]+\z/, "")
+  end
+
+  # The key of each server in one session's list, by server id. Keys must be unique and
+  # non-empty: a JSON config would drop one of two servers with the same key, and a TOML
+  # config with a repeated table does not parse. The oldest server keeps the plain key, so
+  # adding a similar name later does not rename it.
+  # @return [Hash{Integer => String}]
+  def self.config_keys_for(servers)
+    ordered = servers.sort_by(&:id)
+    keys = {}
+    ordered.each do |server|
+      key = config_key_for(server.name)
+      keys[server.id] = key unless key.empty? || key == INTERNAL_CONFIG_KEY || keys.value?(key)
+    end
+    ordered.each do |server|
+      next if keys.key?(server.id)
+
+      key = "#{config_key_for(server.name).presence || 'server'}_#{server.id}"
+      key = "#{key}_#{server.id}" while keys.value?(key)
+      keys[server.id] = key
+    end
+    keys
   end
 
   # The MCP protocol key written to each agent's config: the JSON key in .mcp.json

@@ -174,13 +174,13 @@ module Agents
     end
 
     # MCP config: `[mcp_servers.<key>]` tables appended to ~/.grok/config.toml, keyed by
-    # the same protocol key every other runtime writes (MCPServer.config_key_for), so a
+    # the same protocol key every other runtime writes (#mcp_server_key), so a
     # server's tool namespace is identical across runtimes. STDIO servers take
     # command/args/env; remote servers take url/headers — the CLI infers the transport
     # from which of the two is present, so there is no type field.
     def mcp_config(servers)
       sections = servers.map do |s|
-        lines = [ "[mcp_servers.#{toml_string(MCPServer.config_key_for(s.name))}]" ]
+        lines = [ "[mcp_servers.#{toml_string(mcp_server_key(s))}]" ]
         if s.transport.to_s == "stdio"
           lines << "command = #{toml_string(s.command)}" if s.respond_to?(:command)
           if s.respond_to?(:args) && s.args.present?
@@ -447,7 +447,7 @@ module Agents
     end
 
     def refresh_entry(client_id, entry)
-      response = Net::HTTP.post_form(URI(XAI_TOKEN_URL), {
+      response = post_token_refresh(XAI_TOKEN_URL, {
         grant_type: "refresh_token", client_id: client_id, refresh_token: entry["refresh_token"]
       })
       body = parse_json(response.body)

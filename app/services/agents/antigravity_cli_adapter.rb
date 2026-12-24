@@ -135,7 +135,7 @@ module Agents
       refresh_token = credentials["refresh_token"]
       return { status: :error, detail: "no refresh token stored — sign in again", permanent: true } if refresh_token.blank?
 
-      response = Net::HTTP.post_form(URI(GOOGLE_TOKEN_URL), {
+      response = post_token_refresh(GOOGLE_TOKEN_URL, {
         grant_type: "refresh_token", refresh_token: refresh_token,
         client_id: oauth_client[:id], client_secret: oauth_client[:secret]
       })
@@ -438,8 +438,8 @@ module Agents
           config["serverUrl"] = server.url if server.url.present?
           config["headers"] = server.headers if server.headers.present?
         end
-        config["tools"] = AIXLE_TOOLS_EAGER if server.name == "aixle-tools"
-        [ MCPServer.config_key_for(server.name), config ]
+        config["tools"] = AIXLE_TOOLS_EAGER if mcp_server_key(server) == MCPServer::INTERNAL_CONFIG_KEY
+        [ mcp_server_key(server), config ]
       end
       { "#{home_dir}/.gemini/config/mcp_config.json" => { "mcpServers" => entries }.to_json }
     end

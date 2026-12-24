@@ -211,7 +211,7 @@ module Agents
     end
 
     test "generates Antigravity MCP schema" do
-      server = stub(name: "Remote API", transport: "http", url: "https://example.test/mcp", headers: { "X-Key" => "x" })
+      server = stub(name: "Remote API", config_key: nil, transport: "http", url: "https://example.test/mcp", headers: { "X-Key" => "x" })
       config = JSON.parse(@adapter.mcp_config([ server ]).values.first)
       entry = config.dig("mcpServers", MCPServer.config_key_for(server.name))
       assert_equal "https://example.test/mcp", entry["serverUrl"]
@@ -220,7 +220,7 @@ module Agents
     end
 
     test "loads finish_session up front so an automatic run can always end itself" do
-      server = stub(name: "aixle-tools", transport: "streamable-http", url: "https://example.test/mcp", headers: {})
+      server = stub(name: "aixle-tools", config_key: nil, transport: "streamable-http", url: "https://example.test/mcp", headers: {})
       entry = JSON.parse(@adapter.mcp_config([ server ]).values.first).dig("mcpServers", "aixle-tools")
 
       assert_equal({ "finish_session" => { "eager" => true } }, entry["tools"])
@@ -369,6 +369,21 @@ module Agents
       assert_equal "rt-1", stored["refresh_token"]
       assert_in_delta 1.hour.from_now.to_i, credential.expires_at.to_i, 5
       assert_equal "at-new", JSON.parse(@adapter.generate_config(stored).to_json).dig("token", "access_token")
+    end
+
+    test "refresh! gives up on a silent token endpoint after 5 s to connect and 15 s to answer" do
+      credential = consumer_credential
+      response = Net::HTTPOK.new("1.1", "200", "OK")
+      response.stubs(:body).returns({ access_token: "at-new", expires_in: 3600 }.to_json)
+      options = nil
+      start = lambda do |*_address, **given, &_block|
+        options = given
+        response
+      end
+
+      Net::HTTP.stub(:start, start) { assert_equal :refreshed, @adapter.refresh!(credential)[:status] }
+
+      assert_equal [ 5, 15 ], options.values_at(:open_timeout, :read_timeout)
     end
 
     test "refresh! treats a revoked grant as permanent" do

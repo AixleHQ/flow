@@ -217,7 +217,7 @@ module Agents
           entry["url"] = s.url if s.url.present?
           entry["headers"] = s.headers if s.headers.present? && s.headers.any?
         end
-        [ MCPServer.config_key_for(s.name), entry ]
+        [ mcp_server_key(s), entry ]
       end
       { mcp_config_path => { "mcpServers" => mcp_servers }.to_json }
     end

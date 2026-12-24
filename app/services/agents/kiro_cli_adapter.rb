@@ -549,7 +549,7 @@ module Agents
           entry["headers"] = s.headers if s.headers.present? && s.headers.any?
         end
         entry["disabled"] = false
-        acc[MCPServer.config_key_for(s.name)] = entry
+        acc[mcp_server_key(s)] = entry
       end
 
       { mcp_config_path => { "mcpServers" => mcp_servers }.to_json }

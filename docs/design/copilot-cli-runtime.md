@@ -539,7 +539,7 @@ worse here.
 }
 ```
 
-- Keys come from `MCPServer.config_key_for`, as for every runtime, so tool
+- Keys come from `Agents::BaseAdapter#mcp_server_key`, as for every runtime, so tool
   namespaces are identical across runtimes. STDIO servers get
   `#mcp_stdio_env` and `#mcp_stdio_args`. `tools: ["*"]` exposes every tool.
 - **Plain HTTP on an internal host** (`http://web:4002` locally,

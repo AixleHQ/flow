@@ -183,6 +183,32 @@ module ContainerStrategies
       assert_equal %w[gemini-weekly 3p-weekly], snapshot["windows"].map { |w| w["key"] }
     end
 
+    test "before_cleanup stores a token the agent rotated before it collects outputs and usage" do
+      fake = stub_container_runtime(agent_type: "cursor_cli")
+      credential = create(:agent_credential, user: @user, agent_type: "cursor_cli",
+                          config_data: { "accessToken" => cursor_token(1.hour.from_now), "refreshToken" => "rt-old" })
+      rotated = cursor_token(2.hours.from_now)
+      fake.fs["/home/cursor/.config/cursor/auth.json"] = { "accessToken" => rotated, "refreshToken" => "rt-new" }.to_json
+
+      workflow = create(:workflow, scope: @project)
+      step = create(:step, workflow: workflow, instructions: "Do the thing")
+      workflow_run = create(:workflow_run, workflow: workflow, project: @project, user: @user)
+      session = create(:terminal_session, session_type: "workflow_step", user: @user, project: @project, agent_type: "cursor_cli")
+      create(:step_run, workflow_run: workflow_run, step: step, terminal_session: session)
+      strategy = build_strategy(session: session, agent_type: "cursor_cli")
+
+      stored_token = -> { AgentCredential.find(credential.id).config_data["accessToken"] }
+      seen = {}
+      fake.on_next_exec("find #{Asset::OUTPUT_DIR}") { seen[:outputs] = stored_token.call }
+      service = AgentCredentialsService.for("cursor_cli")
+      service.adapter.define_singleton_method(:collect_usage) { |*| seen[:usage] = stored_token.call }
+      AgentCredentialsService.stubs(:for).returns(service)
+
+      strategy.before_cleanup(container_id: "abc123")
+
+      assert_equal({ outputs: rotated, usage: rotated }, seen)
+    end
+
     # == cleanup phase ==
 
     test "the run hears about a container that failed to start only once its session has failed" do
@@ -426,6 +452,11 @@ module ContainerStrategies
     end
 
     private
+
+    def cursor_token(exp)
+      [ { alg: "none" }, { sub: "auth0|user_1", exp: exp.to_i } ]
+        .map { |part| Base64.urlsafe_encode64(part.to_json, padding: false) }.push("sig").join(".")
+    end
 
     def minimal_strategy(agent_type: "claude_code")
       WorkflowStepStrategy.new(

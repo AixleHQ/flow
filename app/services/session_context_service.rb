@@ -133,10 +133,9 @@ class SessionContextService
     # Resolve MCP server names early — needed for pre-approving servers
     # in the credential config (e.g. Claude Code's enabledMcpjsonServers)
     resolved_servers = build_all_servers
-    # Normalized protocol keys (matches the .mcp.json keys the adapters write and
-    # the mcp__<key> tool-permission namespace). Must stay in sync with
-    # MCPServer.config_key_for used in each agent adapter's MCP config builder.
-    mcp_server_names = resolved_servers.map { |s| MCPServer.config_key_for(s.name) }
+    # Protocol keys: the adapters write these same keys into .mcp.json and its
+    # equivalents, and they are the mcp__<key> tool-permission namespace.
+    mcp_server_names = resolved_servers.map(&:config_key)
     # Register every resolved secret (header/env values incl. the injected OAuth
     # bearer, plus the session mcp_key) so they are scrubbed from the collected
     # /var/log/context.log artifact (oauth-unification §7). The real values still
@@ -214,7 +213,7 @@ class SessionContextService
   end
 
   def credential_workflow_config(credential, mcp_server_names = nil)
-    mcp_server_names ||= build_all_servers.map { |server| MCPServer.config_key_for(server.name) }
+    mcp_server_names ||= build_all_servers.map(&:config_key)
     # `otel_endpoint` is kept when nil: a runner session has no OTLP endpoint, and the
     # adapters that write one into a config file then write none.
     otel_endpoint = runtime.callback_url(:otel, session)
@@ -802,8 +801,11 @@ class SessionContextService
   # Combine internal Aixle MCP + resolved custom external servers.
   def build_all_servers(delivered: nil)
     effective_items = resolve_effective_config_items
-    external = resolve_mcp_servers
-                 .filter_map { |s| resolve_server_secrets(s, effective_items, delivered: delivered) }
+    servers = resolve_mcp_servers
+    keys = MCPServer.config_keys_for(servers)
+    external = servers.filter_map do |server|
+      resolve_server_secrets(server, effective_items, delivered: delivered)&.tap { |entry| entry.config_key = keys.fetch(server.id) }
+    end
 
     [ build_internal_mcp ] + external
   end
@@ -825,6 +827,7 @@ class SessionContextService
   def build_internal_mcp
     OpenStruct.new(
       name: "aixle-tools",
+      config_key: MCPServer::INTERNAL_CONFIG_KEY,
       url: runtime.callback_url(:mcp, session),
       transport: "streamable-http",
       headers: { "X-Session-Key" => session.mcp_key }

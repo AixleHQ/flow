@@ -69,6 +69,9 @@ module ContainerRuntime
     TRANSIENT_API_STATUSES = [ 0, 429, 500, 502, 503, 504 ].freeze
     # Net::HTTP raises these unwrapped, so they never become an HttpError.
     TRANSIENT_CONNECTION_ERRORS = [ Errno::ECONNREFUSED, Errno::ECONNRESET ].freeze
+    # What a lost exec connection raises. An exec that timed out is not here: its
+    # connection held, and a second try would double the wait.
+    EXEC_CONNECTION_ERRORS = [ SystemCallError, IOError, OpenSSL::SSL::SSLError ].freeze
     # Kubeclient waits 60 s for a connection by default, and it opens one per
     # request. A connection that will be made at all is made in milliseconds, so
     # one lost in the network must cost a call seconds, not the whole minute.
@@ -202,15 +205,15 @@ module ContainerRuntime
       return false if path.blank?
 
       handle = resolve_handle(id)
-      tar_io = build_tar_stream(path, content.to_s, mode: mode, uid: uid, gid: gid)
       cmd = [ "/bin/sh", "-c", "tar -xf - -C /" ]
-      _stdout, stderr, exit_code = exec_via_websocket(
-        handle,
-        cmd,
-        stdin_io: tar_io,
-        binary: true,
-        close_stdin_on_eof: true
-      )
+      _stdout, stderr, exit_code = retry_cut_stream do
+        tar_io = build_tar_stream(path, content.to_s, mode: mode, uid: uid, gid: gid)
+        begin
+          exec_via_websocket(handle, cmd, stdin_io: tar_io, binary: true, close_stdin_on_eof: true)
+        ensure
+          tar_io.close!
+        end
+      end
       return true if exit_code.to_i.zero?
 
       Rails.logger.warn("[KubernetesRuntime] write_file #{path} into #{handle.namespace}/#{handle.pod_name} " \
@@ -221,8 +224,6 @@ module ContainerRuntime
 
       Rails.logger.warn("[KubernetesRuntime] write_file failed for #{path}: #{e.message}")
       false
-    ensure
-      tar_io&.close!
     end
 
     def read_file(id, path)
@@ -509,7 +510,11 @@ module ContainerRuntime
       output = Tempfile.new("aixle-tar-read")
       output.binmode
       cmd = [ "/bin/sh", "-c", "tar -cf - -C / #{Shellwords.escape(normalized)}" ]
-      _stdout, _stderr, exit_code = exec_via_websocket(handle, cmd, stdout_io: output, binary: true)
+      _stdout, _stderr, exit_code = retry_cut_stream do
+        output.rewind
+        output.truncate(0)
+        exec_via_websocket(handle, cmd, stdout_io: output, binary: true)
+      end
 
       return "" unless exit_code.to_i.zero?
 
@@ -517,6 +522,13 @@ module ContainerRuntime
       output.read
     ensure
       output&.close!
+    end
+
+    # Only for an exec that is safe to run twice. A plain #exec is never repeated: its
+    # command may have run before the stream was cut.
+    def retry_cut_stream
+      result = yield
+      result[3] ? yield : result
     end
 
     def resolve_handle(id)
@@ -849,6 +861,7 @@ module ContainerRuntime
       stderr = +""
       exit_code = 0
       status_received = false
+      stream_cut = false
       done = false
       error = nil
       error_reported = false
@@ -993,13 +1006,14 @@ module ContainerRuntime
       elsif !status_received
         # v4 and v5 exec both send a Status on channel 3 before closing, Success
         # included, so a close without one is a cut stream, not a finished command.
-        # It still reports exit 0 (a write_file then reads as written): this
-        # measures how often that happens before it is made a failure.
         Rails.logger.warn("[KubernetesRuntime] Exec stream closed before its exit status: " \
                           "#{handle.namespace}/#{handle.pod_name} (stdin: #{stdin_io ? 'yes' : 'no'})")
+        stream_cut = true
+        exit_code = 1
+        stderr << "exec stream closed before its exit status"
       end
 
-      [ stdout, stderr, exit_code ]
+      [ stdout, stderr, exit_code, stream_cut ]
     rescue StandardError => e
       # Temporal cancels an activity by raising into its thread wherever it stands.
       # Answering that with a failed exec let a timed-out attempt carry on against a
@@ -1018,7 +1032,7 @@ module ContainerRuntime
         Rails.logger.warn("[KubernetesRuntime] Exec failed: #{e.message}")
       end
 
-      [ "", "", 1 ]
+      [ "", "", 1, EXEC_CONNECTION_ERRORS.any? { |klass| e.is_a?(klass) } ]
     end
 
     def handshake_error?(error)
