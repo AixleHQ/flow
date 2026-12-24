@@ -33,4 +33,30 @@ class Usage::TenantWaitsTest < ActiveSupport::TestCase
     assert_equal 0, waits.fetch(acme.company_id), "one slow session in twenty-one is past the 95th percentile"
     assert_equal 2.minutes, waits.fetch(globex.company_id), "the session admitted two days before is not counted"
   end
+
+  test "with each company's days, only the sessions admitted on them count" do
+    acme = project_of(create(:company))
+    globex = project_of(create(:company))
+    initech = project_of(create(:company))
+    day = @hour.to_date
+    admission(acme, created: @hour - 1.day, admitted: @hour - 1.day + 40.minutes)
+    admission(acme, created: @hour, admitted: @hour + 1.minute)
+    admission(globex, created: @hour, admitted: @hour + 2.minutes)
+    admission(initech, created: @hour, admitted: @hour + 3.minutes)
+
+    waits = Usage::TenantWaits.call(from: day - 1, to: day,
+                                    company_days: { acme.company_id => [ [ day, day ] ],
+                                                    globex.company_id => [ [ day - 1, day - 1 ] ] })
+
+    assert_equal [ { company_id: acme.company_id, p95: 60 } ], waits
+  end
+
+  test "no days to count is no rows" do
+    acme = project_of(create(:company))
+    admission(acme, created: @hour, admitted: @hour)
+
+    waits = Usage::TenantWaits.call(from: @hour.to_date, to: @hour.to_date, company_days: { acme.company_id => [] })
+
+    assert_empty waits
+  end
 end

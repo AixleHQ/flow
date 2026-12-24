@@ -63,6 +63,7 @@ governance, community health — carry none.
 - **Company settings**: the notice after saving a project's workers no longer shows the real name of a project hidden from you.
 - **Sessions & Runs**: a session's terminal, IDE, file panel and read-only view can no longer register a service worker in the viewer's browser.
 - **Sessions & Runs**: pasting an image into the terminal and detecting a finished agent login work when sessions are served from another host than Flow.
+- **Partner agencies**: on the agency's dashboard, a client's p95 wait and its breakdown now follow the days the company was the agency's client, as the companies table does.
 
 ### Removed
 

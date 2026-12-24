@@ -8,16 +8,29 @@ module Usage
   class TenantWaits
     def self.call(...) = new(...).call
 
-    # `company_ids`: only these companies (an agency's clients); nil for every one.
-    def initialize(from:, to:, company_ids: nil)
+    # `company_days`: { company_id => [[first_day, last_day], ...] }, inclusive:
+    # only these companies, each only on these days (an agency's clients); nil
+    # for every company on every day.
+    def initialize(from:, to:, company_days: nil)
       @from = from.to_time(:utc)
       @to = (to + 1).to_time(:utc)
-      @company_ids = company_ids
+      @company_days = company_days
     end
 
     def call
-      only = @company_ids ? "AND ts.company_id IN (:company_ids)" : ""
-      binds = { from: @from, to: @to, company_ids: Array(@company_ids).presence || [ 0 ] }
+      ranges = @company_days.to_h.flat_map { |id, days| days.map { |first, last| [ id, first, last ] } }
+      return [] if @company_days && ranges.empty?
+
+      only = @company_days ? <<~SQL : ""
+        AND EXISTS (
+          SELECT 1
+          FROM unnest(ARRAY[:ids]::bigint[], ARRAY[:starts]::timestamp[], ARRAY[:ends]::timestamp[]) AS seen(company_id, starts_at, ends_at)
+          WHERE seen.company_id = ts.company_id AND sa.admitted_at >= seen.starts_at AND sa.admitted_at < seen.ends_at
+        )
+      SQL
+      binds = { from: @from, to: @to, ids: ranges.map(&:first),
+                starts: ranges.map { |_, first, _| first.to_time(:utc) },
+                ends: ranges.map { |_, _, last| (last + 1).to_time(:utc) } }
       sql = ActiveRecord::Base.sanitize_sql_array([ <<~SQL, binds ])
         SELECT ts.company_id,
                PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM sa.admitted_at - sa.created_at)) AS p95

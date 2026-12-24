@@ -9,27 +9,28 @@ class Web::Agency::DashboardCompaniesController < Web::Agency::ApplicationContro
     from, to = days
     return refuse_date_range if to < from
 
-    rows = Usage::TenantWaits.call(from: from, to: to, company_ids: spans.keys)
+    seen = spans.transform_values { |own| Agencies::Spans.within(own, from, to) }
+    rows = Usage::TenantWaits.call(from: from, to: to, company_days: seen)
     render json: rows.map { |row| camelized(row) }
   end
 
   def show
     company = client or return refuse_client
-    from, to = clamped(company)
-    return refuse_days unless from
+    seen = days_of(company)
+    return refuse_days if seen.empty?
 
-    render json: camelized(breakdown(company, from, to).to_h)
+    render json: camelized(breakdown(company, seen).to_h)
   end
 
   def hours
     company = client or return refuse_client
-    from, to = clamped(company)
-    return refuse_days unless from
+    seen = days_of(company)
+    return refuse_days if seen.empty?
 
     day = Date.iso8601(params.require(:day))
     return refuse_days unless Agencies::Spans.cover?(spans[company.id], day)
 
-    render json: camelized({ day: day.iso8601, hours: breakdown(company, from, to).hours_of(day) })
+    render json: camelized({ day: day.iso8601, hours: breakdown(company, seen).hours_of(day) })
   end
 
   private
@@ -52,12 +53,12 @@ class Web::Agency::DashboardCompaniesController < Web::Agency::ApplicationContro
     Company.find_by(id: params[:id]).then { |company| company if company && spans.key?(company.id) }
   end
 
-  def clamped(company)
-    from, to = days
-    Agencies::Spans.clamp(spans[company.id], from, to)
+  def days_of(company) = Agencies::Spans.within(spans[company.id], *days)
+
+  def breakdown(company, seen)
+    Usage::CompanyBreakdown.new(company, from: seen.first.first, to: seen.last.last, days: seen, time_zone: params[:time_zone])
   end
 
-  def breakdown(company, from, to) = Usage::CompanyBreakdown.new(company, from: from, to: to, time_zone: params[:time_zone])
   def days = [ Date.iso8601(params.require(:from)), Date.iso8601(params.require(:to)) ]
   def camelized(hash) = hash.deep_transform_keys { |key| key.to_s.camelize(:lower) }
 end
