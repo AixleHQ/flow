@@ -214,8 +214,8 @@ schedules:
     overlap: skip
     enabled: true
 
-  # Repairs every project namespace's terminal-auth middleware that an older build
-  # created, so a change to its spec reaches namespaces whose sessions keep running
+  # Repairs every stale terminal-auth middleware, in project and user namespaces
+  # alike, so a change to its spec reaches namespaces whose sessions keep running
   # within ten minutes of a deploy. A pass is one list call when nothing is stale.
   # SKIP overlap: two passes would repair the same middleware at once, and the
   # replace fallback (delete, then create) would race itself.

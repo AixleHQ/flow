@@ -351,4 +351,16 @@ class Web::Company::Integrations::GithubSetupControllerTest < ActionDispatch::In
 
     assert_equal "octocat", Integration.last.github_account_login
   end
+
+  test "connecting a working connection again with less access says that it covers what it did" do
+    stub_token_service
+    connection = github_app_connection("424242", company: @company, project: @project)
+    verify_installation_owners!
+    github_lists([ installation(424_242, "acme").merge("reach" => { "total" => 1, "repositories" => every_repository.first(1) }) ])
+
+    get company_integrations_github_setup_path, params: { code: "user-code", state: link_state(project: @project, user: @user) }
+
+    assert_match(/still covers the repositories it did before/, flash[:notice])
+    assert_nil connection.reload.github_repository_scope
+  end
 end

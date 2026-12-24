@@ -96,9 +96,8 @@ module Agents
       super + [ "/var/log/mitm/http.log", "#{home_dir}/.claude/projects/*/*.jsonl" ]
     end
 
-    # Built-in Claude Code tools (always allowed). DesignSync is an aixle-provided
-    # tool that must be allow-listed so it runs without a prompt.
-    BUILTIN_TOOLS = %w[Task Bash Glob Grep LS Read Edit MultiEdit Write WebFetch WebSearch DesignSync].freeze
+    # Built-in Claude Code tools (always allowed).
+    BUILTIN_TOOLS = %w[Task Bash Glob Grep LS Read Edit MultiEdit Write WebFetch WebSearch].freeze
 
     def allowed_tools(mcp_server_names = [])
       mcp_permissions = mcp_server_names.map { |name| "mcp__#{name}" }
@@ -128,11 +127,6 @@ module Agents
         config.dig("env", "CLAUDE_CODE_USE_BEDROCK").present?
     end
 
-    # /design-login layers a `designOauth` block onto an EXISTING Claude login. It is
-    # the one "design" concept in the codebase — the AgentAuthStrategy is generic and
-    # only sees an opaque `kind`; everything design-specific lives in these overrides.
-    DESIGN_KIND = "design"
-
     # Follow the browser terminal, which reports the app's light/dark theme
     # (LiveTerminal.tsx); a fixed theme stays dark on a light terminal. Set for the
     # login container too, so its terminal starts in the right colours.
@@ -145,10 +139,15 @@ module Agents
       settings = THEME_SETTINGS.merge(
         "env" => { "CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS" => BEDROCK_CHAIN_RESOLVE_TIMEOUT_MS.to_s }
       )
+      # Seed the platform's AWS profile into the auth container so Claude Code's own
+      # Bedrock wizard lists it. The helper it points at has no connection yet — and the
+      # wizard EXECUTES credential_process during verification, so the helper reporting
+      # "not connected" is precisely how we learn the user chose Bedrock inside the TUI,
+      # before anything is written to disk.
       {
         "#{home_dir}/.claude/settings.json" => settings.to_json,
         "#{home_dir}/.claude.json" => LOGIN_STATE.to_json
-      }
+      }.merge(aws_config_file(AUTH_SEED_BEDROCK))
     end
 
     # Without these the first-run wizard opens on a theme picker, ignoring the seeded
@@ -160,53 +159,15 @@ module Agents
       "projects" => { "/workspace" => { "hasTrustDialogAccepted" => true } }
     }.freeze
 
-    # Seed the user's existing base login (minus any designOauth) so the CLI starts
-    # authenticated; the session then only adds the fresh designOauth block. Stripping
-    # designOauth matters on RECONNECT — otherwise the token the watcher waits for is
-    # present from the start and completes instantly.
-    def auth_setup_files_for(kind, current_config = nil)
-      return config_files((current_config || {}).except("designOauth")) if kind == DESIGN_KIND
-
-      # Seed the platform's AWS profile into the auth container so Claude Code's own
-      # Bedrock wizard lists it. The helper it points at has no connection yet — and the
-      # wizard EXECUTES credential_process during verification, so the helper reporting
-      # "not connected" is precisely how we learn the user chose Bedrock inside the TUI,
-      # before anything is written to disk.
-      super.merge(aws_config_file(AUTH_SEED_BEDROCK))
-    end
-
-    # Wait for the design block specifically (the base token is injected up-front).
-    def auth_required_keys_for(kind)
-      kind == DESIGN_KIND ? %w[designOauth.accessToken] : super
-    end
-
-    def auth_complete_for?(kind, config_content)
-      return super unless kind == DESIGN_KIND
-
-      parse_json(config_content).dig("designOauth", "accessToken").present?
-    end
-
     # Launch the CLI already on its sign-in screen (the prompt is passed on the command
     # line as ONE command, so there's no delay before it appears). Sent after the setup
     # files are written: started by the entrypoint, `claude` can win the race against
-    # LOGIN_STATE and show the first-run wizard. For design the CLI is already logged in
-    # via the seeded creds; the user just approves in the browser.
-    def auth_launch_commands_for(kind)
-      [ kind == DESIGN_KIND ? "claude /design-login" : "claude /login" ]
+    # LOGIN_STATE and show the first-run wizard.
+    def auth_launch_commands
+      [ "claude /login" ]
     end
 
-    # Design only ADDS the freshly-minted designOauth to the existing credential. It
-    # must NOT re-capture the base from the container: the base was injected there, and
-    # a full re-scrape would resurrect a stale base login (e.g. an old claudeAiOauth)
-    # next to the real one → Claude's "Both claude.ai and /login managed key set".
-    def reconcile_captured_credentials(kind, current, captured)
-      if kind == DESIGN_KIND
-        design = captured[DESIGN_KEY]
-        return current || {} unless design.is_a?(Hash) && design["accessToken"].present?
-
-        return (current || {}).merge(DESIGN_KEY => design)
-      end
-
+    def reconcile_captured_credentials(current, captured)
       current ||= {}
 
       # A cloud connection is NOT scraped from the container — the connect flow stored it
@@ -217,10 +178,6 @@ module Agents
 
       result = captured.except(BEDROCK_KEY)
       result[BEDROCK_KEY] = merged_block if merged_block.present?
-
-      # Carry the design token across a login it had nothing to do with.
-      stored_design = current[DESIGN_KEY]
-      result[DESIGN_KEY] = stored_design if stored_design.present? && result[DESIGN_KEY].blank?
 
       keep_single_inference(result, chosen_inference(captured) || chosen_inference(current))
     end
@@ -261,10 +218,8 @@ module Agents
       merged
     end
 
-    # Soonest OAuth-token expiry (epoch ms) across all present blocks
-    # (claudeAiOauth + designOauth), or nil if none carry one. Used to (a) populate
-    # agent_credentials.expires_at and (b) drive the proactive-refresh sweep so we
-    # fire when whichever block expires first is near expiry.
+    # OAuth-token expiry (epoch ms) of the login, or nil when it carries none. Used to
+    # (a) populate agent_credentials.expires_at and (b) drive the proactive-refresh sweep.
     def token_expires_at(credentials)
       OAUTH_BLOCKS.filter_map { |b| credentials.dig(b, "expiresAt") }.map(&:to_i).min
     end
@@ -277,23 +232,18 @@ module Agents
       { expiry: :token, refresh: :server, rotation: :rotating, nominal_ttl: 8.hours }.freeze
     end
 
-    # Only the base login gates a launch. An expired designOauth is an add-on the CLI
-    # runs fine without, and a credential authenticating by primaryApiKey or Bedrock
-    # carries no base expiry at all — both read as nil here, never as "expired".
+    # A credential authenticating by primaryApiKey or Bedrock carries no expiry, and a
+    # block the CLI blanked says 0: both read as nil here, never as "expired".
     def base_token_expires_at(credentials)
-      exp = BASE_OAUTH_BLOCKS.filter_map { |b| credentials.dig(b, "expiresAt") }.map(&:to_i).min.to_i
+      exp = OAUTH_BLOCKS.filter_map { |b| credentials.dig(b, "expiresAt") }.map(&:to_i).min.to_i
       exp.positive? ? exp : nil
     end
 
-    # Claude stores independently-rotating OAuth blocks: a base login (claudeAiOauth or
-    # platformOauth) and designOauth (/design-login). Merge each block on its own expiry so
-    # that (a) adding designOauth isn't skipped just because the base didn't change, and
-    # (b) a session without design access never wipes a stored designOauth.
-    OAUTH_BLOCKS = %w[claudeAiOauth platformOauth designOauth].freeze
-    # The base login. Every other block is an add-on layered onto it, so only this
-    # one going bad makes the whole credential unusable.
-    BASE_OAUTH_BLOCK = "claudeAiOauth"
-    BASE_OAUTH_BLOCKS = [ BASE_OAUTH_BLOCK, PLATFORM_OAUTH_KEY ].freeze
+    # The login's OAuth block: one or the other, by how the person signed in.
+    OAUTH_BLOCKS = [ "claudeAiOauth", PLATFORM_OAUTH_KEY ].freeze
+    # The /design-login grant of standalone Claude Design, which the vendor has closed. A
+    # container started by an older release can still write one back, so every merge drops it.
+    RETIRED_DESIGN_KEY = "designOauth"
 
     # Proactive server-side token refresh (Temporal sweep).
     REFRESH_MARGIN_MS = 15 * 60 * 1000 # refresh a block if it expires within 15 min (or already expired)
@@ -310,7 +260,7 @@ module Agents
 
     def writeback_file_paths = [ "#{home_dir}/.claude/.credentials.json", platform_credentials_path ]
 
-    # The claude.ai and design logins refresh on platform.claude.com, a Claude Platform login
+    # The claude.ai login refreshes on platform.claude.com, a Claude Platform login
     # on the API host (PLATFORM_OAUTH_TOKEN_URL).
     def refresh_broker_endpoints = [ URI(OAUTH_TOKEN_URL), URI(PLATFORM_OAUTH_TOKEN_URL) ].map { |uri| "#{uri.host}#{uri.path}" }
 
@@ -349,12 +299,12 @@ module Agents
 
     def chat_auth_error_pattern = Regexp.union(AUTH_BANNER, CHAT_AUTH_ERROR)
 
-    def base_refresh_blocks = BASE_OAUTH_BLOCKS
+    def base_refresh_blocks = OAUTH_BLOCKS
 
     # Claude Code 2.1.281 blanks a block whose refresh was refused (accessToken "",
     # refreshToken "", expiresAt 0) and then prints "Login expired".
     def refused_login?(captured)
-      BASE_OAUTH_BLOCKS.any? do |block|
+      OAUTH_BLOCKS.any? do |block|
         captured[block].is_a?(Hash) && captured[block].key?("accessToken") && captured[block]["accessToken"].blank?
       end
     end
@@ -381,21 +331,18 @@ module Agents
         merged.delete(BEDROCK_KEY)
       end
 
-      merged
+      merged.except(RETIRED_DESIGN_KEY)
     end
 
-    # Proactively refresh any OAuth block within the refresh margin, server-side.
-    # Each block (claudeAiOauth base login + designOauth) rotates independently, so
-    # we refresh only the blocks that are near expiry and persist under a row lock
+    # Proactively refresh an OAuth block within the refresh margin, server-side, and
+    # persist under a row lock
     # via merge_refreshed_credentials + from_artifacts so a concurrent live session's
     # cleanup can't clobber the rotated token. Runs under the refresh lease
     # (BaseAdapter#refresh!).
     # @param credential [AgentCredential]
     # @return [Hash] { status: :refreshed | :not_needed | :error, detail: String | nil,
-    #   permanent: Boolean, sign_in_required: Boolean, persisted: Boolean } — `permanent`
-    #   is true only when the BASE login is the block the server rejected; a dead add-on
-    #   (designOauth) leaves the credential usable. `sign_in_required` is true when any
-    #   block was rejected (AgentCredential.sign_in_required?).
+    #   permanent: Boolean, persisted: Boolean } — `permanent` is true when the server
+    #   rejected the grant (AgentCredential.permanent_failure?).
     # @param margin_ms [Integer] refresh a block expiring within this many ms. The sweep
     #   uses the default; a session launch passes its own, larger, threshold so the
     #   container starts with a token that outlives the session.
@@ -415,7 +362,7 @@ module Agents
         # refresh if expired or within the margin
         next unless exp.positive? && (exp - now_ms) <= margin_ms
 
-        client_id = oauth_client_id(block_name, block, current)
+        client_id = oauth_client_id(block_name, current)
         new_block = request_oauth_refresh(client_id: client_id, refresh_token: block["refreshToken"],
                                           previous: block, now_ms: now_ms,
                                           block_name: block_name, credential_id: credential.id)
@@ -444,10 +391,9 @@ module Agents
           # rotation back), and wiping it would destroy the login that won.
           #
           # A rejected block keeps no token material: accessToken so config_files does
-          # not write a stale token into the next container (DesignSync or base
-          # inference would fail with an opaque 401), and refreshToken + expiresAt so
-          # the sweep stops retrying a grant the server will never honour again. The
-          # block itself stays so the UI still offers "Reconnect Design".
+          # not write a stale token into the next container (inference would fail with
+          # an opaque 401), and refreshToken + expiresAt so the sweep stops retrying a
+          # grant the server will never honour again.
           rejected.each do |block_name, sent|
             stored = fresh[block_name]
             next unless stored.is_a?(Hash) && stored["refreshToken"] == sent
@@ -468,21 +414,11 @@ module Agents
       end
       invalidated_blocks.each_key { |block_name| error ||= "#{block_name} invalid_grant — reconnection required" }
 
-      # Only a rejected BASE login makes the credential unusable, and only that may
-      # flip it to `error`: a session runs on the base login alone, so a dead
-      # designOauth must not take the user's whole Claude login down with it.
-      permanent = invalidated_blocks.keys.intersect?(BASE_OAUTH_BLOCKS)
+      permanent = invalidated_blocks.any?
 
       return { status: :not_needed, detail: nil, permanent: false, persisted: written } if refreshed_blocks.empty? && invalidated_blocks.empty? && error.nil?
-      # A rejected base login is a failure even when an add-on block rotated fine in
-      # the same pass — reporting :refreshed there would clear the error the user
-      # has to act on.
-      if error && (permanent || refreshed_blocks.empty?)
-        return { status: :error, detail: error, permanent: permanent,
-                 sign_in_required: invalidated_blocks.any?, persisted: written }
-      end
+      return { status: :error, detail: error, permanent: permanent, persisted: written } if error && (permanent || refreshed_blocks.empty?)
 
-      # partial failure (add-on block failed, base rotated) still counts as refreshed
       { status: :refreshed, detail: error, permanent: false, persisted: written }
     end
 
@@ -497,13 +433,12 @@ module Agents
         "primaryApiKey",         # API key (.claude.json, platform.claude.com path)
         "customApiKeyResponses", # approved/rejected API keys (.claude.json)
         "userID",                # user identifier (.claude.json)
-        "claudeAiOauth",         # OAuth tokens (.claude/.credentials.json, claude.ai path)
-        "designOauth"            # design tokens from /design-login (.credentials.json): user:design:read/write
+        "claudeAiOauth"          # OAuth tokens (.claude/.credentials.json, claude.ai path)
       ).compact
     end
 
-    # Generate ~/.claude.json content. Excludes claudeAiOauth + designOauth
-    # (both live in .credentials.json, never in .claude.json), the platform profile
+    # Generate ~/.claude.json content. Excludes claudeAiOauth
+    # (it lives in .credentials.json, never in .claude.json), the platform profile
     # (~/.config/anthropic) and the Bedrock connection: Claude Code takes Bedrock
     # from settings.json env and its keys from the credential_process helper, while
     # the stored block holds the Identity Center registration secret and refresh
@@ -511,7 +446,7 @@ module Agents
     def generate_config(credentials, workflow_config = {})
       {
         # Credentials from database (API-key path fields, OAuth account metadata, userID, etc.)
-        **credentials.except("claudeAiOauth", "designOauth", PLATFORM_OAUTH_KEY, PLATFORM_PROFILE_KEY, BEDROCK_KEY),
+        **credentials.except("claudeAiOauth", RETIRED_DESIGN_KEY, PLATFORM_OAUTH_KEY, PLATFORM_PROFILE_KEY, BEDROCK_KEY),
 
         # Fixed values (skip onboarding, etc.)
         "installMethod" => "global",
@@ -572,18 +507,15 @@ module Agents
     # delivery may replace. .claude.json holds the API-key path and the per-project
     # configuration, which a delivery has no workflow_config to re-render.
     #
-    # .credentials.json carries the claude.ai OAuth token and, if the user has run
-    # /design-login, the separate designOauth token (user:design:read/write) — both in one
-    # file, mirroring Claude Code's own layout. A Claude Platform login is the profile pair
-    # under ~/.config/anthropic instead.
+    # .credentials.json carries the claude.ai OAuth token. A Claude Platform login is the
+    # profile pair under ~/.config/anthropic instead.
     def credential_files(credentials)
       files = {}
-      creds_file = {}
       oauth = credentials["claudeAiOauth"]
-      creds_file["claudeAiOauth"] = with_subscription_type(oauth, credentials["oauthAccount"]) if oauth.is_a?(Hash) && oauth["accessToken"].present?
-      design = credentials["designOauth"]
-      creds_file["designOauth"] = design if design.is_a?(Hash) && design["accessToken"].present?
-      files["#{home_dir}/.claude/.credentials.json"] = creds_file.to_json if creds_file.any?
+      if oauth.is_a?(Hash) && oauth["accessToken"].present?
+        files["#{home_dir}/.claude/.credentials.json"] =
+          { "claudeAiOauth" => with_subscription_type(oauth, credentials["oauthAccount"]) }.to_json
+      end
 
       platform = credentials[PLATFORM_OAUTH_KEY]
       if platform.is_a?(Hash) && platform["accessToken"].present?
@@ -677,10 +609,6 @@ module Agents
     # the UI could not say which is live. Ordered by which wins at runtime — the Bedrock env
     # beats any Anthropic-side token.
     INFERENCE_KEYS = [ BEDROCK_KEY, "claudeAiOauth", PLATFORM_OAUTH_KEY, "primaryApiKey" ].freeze
-
-    # Design has its own authorization and is orthogonal to where inference is billed, so it
-    # survives a change of inference credential.
-    DESIGN_KEY = "designOauth"
 
     # Alias → the env var Claude Code reads for it on Bedrock. Pinning is mandatory:
     # an unpinned deployment resolves the primary model to Opus and bills at Opus rates.
@@ -1234,13 +1162,10 @@ module Agents
       BASE_OAUTH_CLIENT_ID
     end
 
-    def oauth_client_id(block_name, block, credentials)
-      case block_name
-      when "designOauth" then block["clientId"]
-      when PLATFORM_OAUTH_KEY
-        credentials.dig(PLATFORM_PROFILE_KEY, "authentication", "client_id").presence || PLATFORM_OAUTH_CLIENT_ID
-      else base_oauth_client_id
-      end
+    def oauth_client_id(block_name, credentials)
+      return base_oauth_client_id unless block_name == PLATFORM_OAUTH_KEY
+
+      credentials.dig(PLATFORM_PROFILE_KEY, "authentication", "client_id").presence || PLATFORM_OAUTH_CLIENT_ID
     end
 
     def oauth_refresh_request(block_name, params)
@@ -1532,8 +1457,8 @@ module Agents
     # Permission mode is always bypassPermissions. Both interactive and
     # non_interactive sessions run headless in a sandbox container, so there is
     # nobody to answer a permission prompt. "auto" and "dontAsk" both still block
-    # or deny tools that need a scope grant (e.g. DesignSync — "Permission to use
-    # DesignSync has been denied because Claude Code is running in don't ask mode").
+    # or deny tools that need a grant ("Permission to use … has been denied because
+    # Claude Code is running in don't ask mode").
     # bypassPermissions skips almost every prompt (the exceptions are denied in automatic
     # runs, see generate_settings); the startup warning is pre-accepted via
     # skipDangerousModePermissionPrompt.

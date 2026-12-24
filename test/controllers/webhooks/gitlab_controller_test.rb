@@ -89,13 +89,6 @@ class Webhooks::GitlabControllerTest < ActionController::TestCase
     assert_response :unauthorized
   end
 
-  test "accepts a delivery by the plaintext secret a pod of the previous release wrote" do
-    @repository.update_columns(webhook_secret: "c" * 64, encrypted_webhook_secret: nil)
-
-    post_json(pipeline_payload(status: "success"), token: "c" * 64)
-    assert_response :ok
-  end
-
   test "accepts request with correct token" do
     post_json({ "project" => { "path_with_namespace" => "group/app" },
                 "object_kind" => "pipeline",

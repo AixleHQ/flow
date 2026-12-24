@@ -100,10 +100,6 @@ const ROLE_LABELS: Record<UserRole, string> = {
   viewer: 'Viewer',
 };
 
-// Which login a credential auth session performs: the agent's normal login, or
-// Claude's /design-login (layers a designOauth block onto an existing claude.ai login).
-type AuthKind = 'agent' | 'design';
-
 const getAgentInfo = (type: AgentType) => AVAILABLE_AGENTS.find((a) => a.type === type)!;
 
 const profileSchema = z.object({
@@ -551,16 +547,13 @@ type AuthSessionState =
 
 function AgentAuthModal({
   agentType,
-  authKind,
   opened,
   onClose,
 }: {
   agentType: AgentType;
-  authKind: AuthKind;
   opened: boolean;
   onClose: () => void;
 }) {
-  const isDesign = authKind === 'design';
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [sessionState, setSessionState] = useState<AuthSessionState>('idle');
   const [terminalSocketUrl, setTerminalSocketUrl] = useState<string | null>(null);
@@ -644,7 +637,6 @@ function AgentAuthModal({
             agentType,
             sessionType: 'auth_setup',
             mode: 'interactive',
-            ...(isDesign ? { authKind: 'design' } : {}),
           },
         }),
       });
@@ -661,7 +653,7 @@ function AgentAuthModal({
     } catch {
       setSessionState('failed');
     }
-  }, [agentType, isDesign, cleanup, applySessionData]);
+  }, [agentType, cleanup, applySessionData]);
 
   useEffect(() => {
     if (!opened) {
@@ -866,11 +858,9 @@ function AgentAuthModal({
     if (sessionState === 'ready' && terminalSocketUrl) {
       return (
         <Box style={{ display: 'flex', flexDirection: 'column', height: 500 }}>
-          {!isDesign && (
-            <Box px="md" pb="xs">
-              <LoginGuideLink agentType={agentType} />
-            </Box>
-          )}
+          <Box px="md" pb="xs">
+            <LoginGuideLink agentType={agentType} />
+          </Box>
           <Box style={{ flex: 1, overflow: 'hidden', borderRadius: 8 }}>
             <LiveTerminal url={terminalSocketUrl} label={`Authenticate ${agentInfo.name}`} />
           </Box>
@@ -897,9 +887,7 @@ function AgentAuthModal({
             ) : (
               <>
                 <Text size="xs" c="dimmed">
-                  {isDesign
-                    ? 'Approve the design login in your browser'
-                    : 'Complete authentication in the terminal above'}
+                  Complete authentication in the terminal above
                 </Text>
                 {startOverButton}
               </>
@@ -927,7 +915,7 @@ function AgentAuthModal({
       title={
         <Group gap="sm">
           <Box style={{ width: 4, height: 24, borderRadius: 4, backgroundColor: AGENT_BRAND_COLORS[agentType] }} />
-          <Text fw={600}>{isDesign ? `Connect Design for ${agentInfo.name}` : `Authenticate ${agentInfo.name}`}</Text>
+          <Text fw={600}>Authenticate {agentInfo.name}</Text>
         </Group>
       }
       size="lg"
@@ -978,7 +966,6 @@ function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
   };
 
   const [authAgent, setAuthAgent] = useState<AgentType | null>(null);
-  const [authKind, setAuthKind] = useState<AuthKind>('agent');
   const [opened, { open, close }] = useDisclosure(false);
   const [disconnecting, setDisconnecting] = useState<AgentType | null>(null);
 
@@ -1049,21 +1036,18 @@ function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
     const requested = new URLSearchParams(window.location.search).get('authenticate');
     if (requested === 'claude_code') {
       setAuthAgent('claude_code');
-      setAuthKind('agent');
       open();
     }
   }, [open]);
 
-  const handleAuth = (agentType: AgentType, kind: AuthKind = 'agent') => {
+  const handleAuth = (agentType: AgentType) => {
     setAuthAgent(agentType);
-    setAuthKind(kind);
     open();
   };
 
   const handleClose = () => {
     close();
     setAuthAgent(null);
-    setAuthKind('agent');
   };
 
   const handleDisconnect = (credential: AgentCredential) => {
@@ -1157,12 +1141,11 @@ function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
           billing={billing}
           onReorder={reorder}
           onSignIn={(type) => handleAuth(type)}
-          onConnectDesign={(type) => handleAuth(type, 'design')}
           onDisconnect={handleDisconnect}
         />
       </Card>
 
-      {authAgent && <AgentAuthModal agentType={authAgent} authKind={authKind} opened={opened} onClose={handleClose} />}
+      {authAgent && <AgentAuthModal agentType={authAgent} opened={opened} onClose={handleClose} />}
     </>
   );
 }

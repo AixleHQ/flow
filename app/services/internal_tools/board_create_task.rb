@@ -2,6 +2,8 @@
 
 module InternalTools
   class BoardCreateTask < Base
+    include Concerns::ColumnWorkflowStatus
+
     self.answers_missing = %w[column_name].freeze
 
     tool do
@@ -112,27 +114,6 @@ module InternalTools
       refusal = Boards::ColumnRequired.new(project)
       Boards::Telemetry.refused(refusal, project: project, tool: self.class.default_tool_name, caller_id: session.id)
       error(refusal.message)
-    end
-
-    def column_workflow_status(task, column, draft_test)
-      return unless column.column_workflow_binding&.trigger_mode&.to_sym == :auto
-      return "not started: this is a test run of a workflow draft" if draft_test
-      return if task.workflow_runs.exists?
-
-      event = TriggerEvent.where(board_task: task, event_type: TriggerEngine::COLUMN_EVENT_TYPE).order(:id).last
-      return "not started: the column's workflow was not triggered" if event.nil?
-      return "not started: no one to run it: #{no_run_owner_reason(task)}" if event.actor.nil?
-      # A launch that raised goes back to the outbox, and OutboxRelay starts the run later.
-      return "has not started a run yet: it will be retried in the background" if event.relay_state != "dispatched"
-
-      reason = event.trigger_dispatches.order(:id).last&.detail.to_h["reason"]
-      "not started: #{reason.presence || "the column's workflow did not start a run"}"
-    end
-
-    def no_run_owner_reason(task)
-      return "the session has no user and the task's assignee cannot run workflows" if task.assignee.present?
-
-      "the session has no user and the task has no assignee who can run workflows"
     end
   end
 end

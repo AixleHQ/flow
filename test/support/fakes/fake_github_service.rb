@@ -53,8 +53,10 @@ module FakeGithub
     #   is rejected wholesale with a 422, not trimmed.
     def initialize(integration = nil, token: DEFAULT_TOKEN, installation: DEFAULT_INSTALLATION,
                    token_error: nil, verify_error: nil, unreachable: [],
-                   identity: DEFAULT_TOKEN_IDENTITY, pat_mode: false, repository_count: 3)
+                   identity: DEFAULT_TOKEN_IDENTITY, pat_mode: false, repository_count: 3,
+                   repositories: %w[api web docs].each_with_index.map { |name, index| { "id" => index + 1, "name" => name } })
       @repository_count = repository_count
+      @repositories = repositories
       @integration = integration
       @token = token
       @installation = installation.dup
@@ -88,6 +90,13 @@ module FakeGithub
       raise @token_error if @token_error
 
       @repository_count
+    end
+
+    def installation_repositories(ids)
+      @calls << { method: :installation_repositories, ids: ids }
+      raise @token_error if @token_error
+
+      @repositories.select { |repository| ids.include?(repository["id"]) }
     end
 
     def verify_installation

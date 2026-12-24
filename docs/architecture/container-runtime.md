@@ -258,7 +258,7 @@ The application must keep the same URL structure as today.
 - IngressRoute must reference the same middleware as Docker labels do today.
 - The ForwardAuth endpoint must be reachable from Traefik (same cluster or reachable service).
 - Each project or user namespace has its own `terminal-auth`. A session start creates it or repairs
-  it, and `terminal_auth_reconciliation_workflow` repairs every stale one each ten minutes, so a
+  it, and `terminal_auth_reconciliation_workflow` repairs every stale one every ten minutes, so a
   change to its spec reaches namespaces whose sessions keep running.
 
 ### ForwardAuth Reachability Options (PoC)

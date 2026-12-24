@@ -33,7 +33,6 @@ interface AgentRuntimesListProps {
   billing: (type: AgentType) => ReactNode;
   onReorder: (order: AgentType[]) => void;
   onSignIn: (type: AgentType) => void;
-  onConnectDesign: (type: AgentType) => void;
   onDisconnect: (credential: AgentCredential) => void;
 }
 
@@ -47,7 +46,6 @@ export function AgentRuntimesList({
   billing,
   onReorder,
   onSignIn,
-  onConnectDesign,
   onDisconnect,
 }: AgentRuntimesListProps) {
   const [howtoOpen, setHowtoOpen] = useState(false);
@@ -179,7 +177,6 @@ export function AgentRuntimesList({
                       disconnecting={disconnecting === credential.agentType}
                       billing={billing(credential.agentType)}
                       onSignIn={() => onSignIn(credential.agentType)}
-                      onConnectDesign={() => onConnectDesign(credential.agentType)}
                       onDisconnect={() => onDisconnect(credential)}
                     />
                   );

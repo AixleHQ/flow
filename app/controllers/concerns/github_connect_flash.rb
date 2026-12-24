@@ -6,7 +6,11 @@ module GithubConnectFlash
   private
 
   def github_connect_flash(integration)
-    return { notice: "GitHub connected" } if integration.persisted? && integration.active?
+    if integration.persisted? && integration.active?
+      return { notice: "GitHub connected. It still covers the repositories it did before, including ones you cannot push to" } if integration.github_scope_kept
+
+      return { notice: "GitHub connected" }
+    end
 
     { alert: integration.errors.full_messages.to_sentence.presence ||
              integration.settings&.dig("error") || "GitHub connection failed — check integration status" }

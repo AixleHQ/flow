@@ -56,7 +56,7 @@ class AgentCredentialSyncController < ActionController::API
     return unauthorized unless @session.owner_entitled?
 
     # An auth_setup session is a login in progress: AgentAuthStrategy owns what it captures
-    # and how (the design-login merge rules, the completion gate). A write-back racing that
+    # and how (the merge rules, the completion gate). A write-back racing that
     # would resurrect exactly the stale blocks it exists to drop.
     return head :conflict if @session.auth_setup?
 

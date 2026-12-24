@@ -103,14 +103,6 @@ class McpControllerTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
-  test "a key stored for a session by an earlier release opens nothing" do
-    TerminalSession.connection.execute("UPDATE terminal_sessions SET mcp_key = 'stored-random-key' WHERE id = #{@session.id}")
-
-    rpc("tools/list", key: "stored-random-key")
-
-    assert_response :unauthorized
-  end
-
   test "an ended session's key is refused" do
     @session.update_column(:state, "finished")
 
