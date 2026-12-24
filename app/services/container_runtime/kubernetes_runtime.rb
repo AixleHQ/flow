@@ -69,6 +69,9 @@ module ContainerRuntime
     TRANSIENT_API_STATUSES = [ 0, 429, 500, 502, 503, 504 ].freeze
     # Net::HTTP raises these unwrapped, so they never become an HttpError.
     TRANSIENT_CONNECTION_ERRORS = [ Errno::ECONNREFUSED, Errno::ECONNRESET ].freeze
+    # What a lost exec connection raises. An exec that timed out is not here: its
+    # connection held, and a second try would double the wait.
+    EXEC_CONNECTION_ERRORS = [ SystemCallError, IOError, OpenSSL::SSL::SSLError ].freeze
     # Kubeclient waits 60 s for a connection by default, and it opens one per
     # request. A connection that will be made at all is made in milliseconds, so
     # one lost in the network must cost a call seconds, not the whole minute.
@@ -1029,7 +1032,7 @@ module ContainerRuntime
         Rails.logger.warn("[KubernetesRuntime] Exec failed: #{e.message}")
       end
 
-      [ "", "", 1 ]
+      [ "", "", 1, EXEC_CONNECTION_ERRORS.any? { |klass| e.is_a?(klass) } ]
     end
 
     def handshake_error?(error)

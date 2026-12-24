@@ -206,6 +206,43 @@ module ContainerRuntime
       assert_equal 2, connects
     end
 
+    test "write_file sends the file again when the connection is reset" do
+      connects = with_exec_clients(FakeExecWebsocket.new(cut: Errno::ECONNRESET.new), FakeExecWebsocket.new) do
+        assert @runtime.write_file(exec_handle, "/tmp/file.txt", "hello")
+      end
+
+      assert_equal 2, connects
+    end
+
+    test "read_file reads again when the connection is dropped mid-archive" do
+      tar = build_test_tar("workspace/note.txt", "hello")
+      dropped = lambda do |client|
+        client.trigger(:message, [ 1 ].pack("C") + tar.byteslice(0, tar.bytesize / 2))
+        client.fail_with(EOFError.new("dropped"))
+      end
+      whole = lambda do |client|
+        client.trigger(:message, [ 1 ].pack("C") + tar)
+        client.trigger(:message, [ 3 ].pack("C") + { status: "Success" }.to_json)
+      end
+      result = nil
+
+      connects = with_exec_clients(FakeExecWebsocket.new, FakeExecWebsocket.new, output: [ dropped, whole ]) do
+        result = @runtime.read_file(exec_handle, "/workspace/note.txt")
+      end
+
+      assert_equal "hello", result
+      assert_equal 2, connects
+    end
+
+    test "exec does not repeat a command whose connection was reset" do
+      reset = ->(client) { client.fail_with(Errno::ECONNRESET.new) }
+      connects = with_exec_clients(FakeExecWebsocket.new, FakeExecWebsocket.new, output: [ reset ]) do
+        assert_equal 1, @runtime.exec(exec_handle, [ "true" ]).last
+      end
+
+      assert_equal 1, connects
+    end
+
     test "exec does not repeat a command whose stream was cut" do
       connects = with_exec_clients(FakeExecWebsocket.new, FakeExecWebsocket.new, output: [ :close.to_proc ]) do
         @runtime.exec(exec_handle, [ "true" ])
@@ -298,10 +335,14 @@ module ContainerRuntime
         @callbacks.fetch(event).call(Message.new(data))
       end
 
+      def fail_with(error)
+        @callbacks.fetch(:error).call(error)
+      end
+
       def send(frame)
         @frames << frame
         return unless frame == [ 255, 0 ].pack("C*")
-        return close if @cut
+        return @cut.is_a?(Exception) ? fail_with(@cut) : close if @cut
 
         @status_sent = true
         status = { status: "Success" }.to_json
