@@ -284,6 +284,21 @@ module Agents
       assert_equal "oidc", entry["auth_mode"]
     end
 
+    test "refresh! gives up on a silent token endpoint after 5 s to connect and 15 s to answer" do
+      credential = oidc_credential
+      response = Net::HTTPOK.new("1.1", "200", "OK")
+      response.stubs(:body).returns({ access_token: "at-new", expires_in: 3600 }.to_json)
+      options = nil
+      start = lambda do |*_address, **given, &_block|
+        options = given
+        response
+      end
+
+      Net::HTTP.stub(:start, start) { assert_equal :refreshed, @adapter.refresh!(credential)[:status] }
+
+      assert_equal [ 5, 15 ], options.values_at(:open_timeout, :read_timeout)
+    end
+
     test "refresh! keeps the stored refresh token when the server does not rotate it" do
       credential = oidc_credential
       stub_request(:post, GrokAdapter::XAI_TOKEN_URL)

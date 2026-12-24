@@ -650,4 +650,42 @@ class MCPServerTest < ActiveSupport::TestCase
     assert_equal({ "Authorization" => "••••••" }, server.masked_headers)
     assert_equal({}, server.masked_env)
   end
+
+  test "config_keys_for lets the oldest of two servers with the same key keep it and gives the other its id" do
+    older = create(:mcp_server, scope: @project, name: "My Server")
+    newer = create(:mcp_server, scope: @project, name: "my server")
+
+    assert_equal({ older.id => "my_server", newer.id => "my_server_#{newer.id}" },
+                 MCPServer.config_keys_for([ newer, older ]))
+  end
+
+  test "config_keys_for gives a name with no Latin letters or digits a key from the server's id" do
+    server = create(:mcp_server, scope: @project, name: "Погода")
+
+    assert_equal({ server.id => "server_#{server.id}" }, MCPServer.config_keys_for([ server ]))
+  end
+
+  test "config_keys_for does not give a server named aixle-tools the internal server's key" do
+    server = create(:mcp_server, scope: @project, name: "aixle-tools")
+
+    assert_equal({ server.id => "aixle-tools_#{server.id}" }, MCPServer.config_keys_for([ server ]))
+  end
+
+  test "config_keys_for never gives a generated key that another server already has" do
+    first = create(:mcp_server, scope: @project, name: "My Server")
+    second = create(:mcp_server, scope: @project, name: "my server")
+    literal = create(:mcp_server, scope: @project, name: "my_server_#{second.id}")
+
+    keys = MCPServer.config_keys_for([ first, second, literal ])
+
+    assert_equal "my_server_#{second.id}", keys[literal.id]
+    assert_equal 3, keys.values.uniq.size
+  end
+
+  test "config_keys_for keeps the keys distinct names had" do
+    servers = [ create(:mcp_server, scope: @project, name: "Context7"),
+                create(:mcp_server, scope: @project, name: "Playwright  Browser") ]
+
+    assert_equal %w[context7 playwright_browser], MCPServer.config_keys_for(servers).values_at(*servers.map(&:id))
+  end
 end

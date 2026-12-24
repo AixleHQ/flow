@@ -195,7 +195,7 @@ module Agents
           entry["url"] = s.url if s.url.present?
           entry["headers"] = s.headers if s.headers.present? && s.headers.any?
         end
-        key = MCPServer.config_key_for(s.name)
+        key = mcp_server_key(s)
         mcp_servers[key] = entry
         approvals << "#{key}-#{mcp_approval_hash(entry, workspace)}"
       end

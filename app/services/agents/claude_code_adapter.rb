@@ -913,7 +913,7 @@ module Agents
           entry["url"] = s.url if s.url.present?
           entry["headers"] = s.headers if s.headers.present? && s.headers.any?
         end
-        mcp_servers[MCPServer.config_key_for(s.name)] = entry
+        mcp_servers[mcp_server_key(s)] = entry
       end
       { "/workspace/.mcp.json" => { "mcpServers" => mcp_servers }.to_json }
     end

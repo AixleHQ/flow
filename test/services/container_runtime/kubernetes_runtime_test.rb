@@ -144,7 +144,7 @@ module ContainerRuntime
       assert client.status_sent, "expected exec to remain open until the status frame"
     end
 
-    test "exec warns when the stream closes before its exit status, and still reports exit 0" do
+    test "exec reports a stream closed before its exit status as a failure" do
       handle = OpenStruct.new(namespace: "default", pod_name: "pod", container_name: "main")
       client = FakeExecWebsocket.new
       @runtime.stubs(:build_exec_url).returns(URI("wss://example.test/exec"))
@@ -163,8 +163,55 @@ module ContainerRuntime
         ExecWebsocket.stub(:connect, connect) { result = @runtime.exec(handle, [ "true" ]) }
       end
 
-      assert_equal [ [ "partial\n" ], [], 0 ], result
+      assert_equal [ [ "partial\n" ], [ "exec stream closed before its exit status\n" ], 1 ], result
       assert_match(%r{Exec stream closed before its exit status: default/pod \(stdin: no\)}, logs)
+    end
+
+    test "write_file sends the file again when the stream is cut before its status" do
+      connects = with_exec_clients(FakeExecWebsocket.new(cut: true), FakeExecWebsocket.new) do
+        assert @runtime.write_file(exec_handle, "/tmp/file.txt", "hello")
+      end
+
+      assert_equal 2, connects
+    end
+
+    test "write_file reports false when the stream is cut twice" do
+      result = nil
+      connects = with_exec_clients(FakeExecWebsocket.new(cut: true), FakeExecWebsocket.new(cut: true)) do
+        result = @runtime.write_file(exec_handle, "/tmp/file.txt", "hello")
+      end
+
+      assert_equal false, result # rubocop:disable Minitest/RefuteFalse
+      assert_equal 2, connects
+    end
+
+    test "read_file reads again when the stream is cut mid-archive" do
+      content = "x" * 4096
+      tar = build_test_tar("workspace/note.txt", content)
+      cut = lambda do |client|
+        client.trigger(:message, [ 1 ].pack("C") + tar.byteslice(0, tar.bytesize / 2))
+        client.close
+      end
+      whole = lambda do |client|
+        client.trigger(:message, [ 1 ].pack("C") + tar)
+        client.trigger(:message, [ 3 ].pack("C") + { status: "Success" }.to_json)
+      end
+      result = nil
+
+      connects = with_exec_clients(FakeExecWebsocket.new, FakeExecWebsocket.new, output: [ cut, whole ]) do
+        result = @runtime.read_file(exec_handle, "/workspace/note.txt")
+      end
+
+      assert_equal content, result
+      assert_equal 2, connects
+    end
+
+    test "exec does not repeat a command whose stream was cut" do
+      connects = with_exec_clients(FakeExecWebsocket.new, FakeExecWebsocket.new, output: [ :close.to_proc ]) do
+        @runtime.exec(exec_handle, [ "true" ])
+      end
+
+      assert_equal 1, connects
     end
 
     test "exec that ends with its exit status does not warn about the stream" do
@@ -235,7 +282,8 @@ module ContainerRuntime
       attr_reader :frames
       attr_accessor :status_sent
 
-      def initialize
+      def initialize(cut: false)
+        @cut = cut
         @callbacks = {}
         @frames = []
         @open = true
@@ -253,6 +301,7 @@ module ContainerRuntime
       def send(frame)
         @frames << frame
         return unless frame == [ 255, 0 ].pack("C*")
+        return close if @cut
 
         @status_sent = true
         status = { status: "Success" }.to_json
@@ -1851,6 +1900,25 @@ module ContainerRuntime
     ensure
       acceptor&.kill
       server&.close
+    end
+
+    # Hands the runtime one stand-in client per connect, in order; `output` is what each
+    # one's pod sends once it is open. Returns the number of connects.
+    def with_exec_clients(*clients, output: [])
+      connects = 0
+      connect = lambda do |_url, **_options, &block|
+        client = clients.fetch(connects)
+        block.call(client)
+        client.trigger(:open)
+        output[connects]&.call(client)
+        connects += 1
+        client
+      end
+
+      with_kubeconfig("http://kube.test") do
+        ExecWebsocket.stub(:connect, connect) { yield }
+      end
+      connects
     end
 
     def exec_handle

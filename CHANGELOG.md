@@ -31,6 +31,11 @@ governance, community health — carry none.
 - **Admin**: the part of an hour before a company starts paying shows as trial on the dashboard, not as not billed.
 - **Admin**: a company taken off **Managed by Aixle** in the middle of an hour is not billed for the part of that hour it was managed.
 - **Triggers & gates**: for a sender whose domain has no DMARC record, an email trigger reads the signing domain from the whole DKIM identity. An address quoted inside that identity no longer counts as the signer.
+- **Workflows**: a step's usage is no longer lost when Kiro or Cursor renewed its login during the step.
+- **Sessions & Runs**: on Kubernetes, a file is no longer taken as written or read whole when the connection to the container is cut halfway. Flow tries once more, then reports the failure.
+- **Agents**: a Google or xAI sign-in server that does not answer holds up the renewal of an Antigravity or Grok login for at most 20 seconds, not two minutes.
+- **Connectors**: two MCP servers whose names differ only in case or punctuation, or are written without Latin letters, both reach the agent. One used to replace the other, or stop Grok from reading its MCP settings.
+- **Connectors**: Codex gets MCP servers under the same names as the other agents, so `GitHub (prod)` is `github_prod` there too.
 
 ### Removed
 

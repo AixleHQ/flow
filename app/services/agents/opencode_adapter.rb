@@ -246,7 +246,7 @@ module Agents
         else
           { "type" => "remote", "url" => s.url, "headers" => (s.headers.presence || {}).to_h, "oauth" => false }
         end
-        [ MCPServer.config_key_for(s.name), entry.merge("codemode" => false) ]
+        [ mcp_server_key(s), entry.merge("codemode" => false) ]
       end
       { config_path => { "mcp" => { "servers" => entries } }.to_json }
     end

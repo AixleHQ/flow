@@ -216,7 +216,7 @@ module Agents
     def mcp_config(servers)
       sections = servers.map do |s|
         lines = []
-        lines << "[mcp_servers.#{toml_string(s.name)}]"
+        lines << "[mcp_servers.#{toml_string(mcp_server_key(s))}]"
         if s.transport.to_s == "stdio"
           lines << "command = #{toml_string(s.command)}" if s.respond_to?(:command)
           if s.respond_to?(:args) && s.args.present?
@@ -235,7 +235,7 @@ module Agents
             lines << "http_headers = { #{header_pairs} }"
           end
         end
-        lines << AIXLE_TOOLS_NOT_DEFERRED if s.name == "aixle-tools"
+        lines << AIXLE_TOOLS_NOT_DEFERRED if mcp_server_key(s) == MCPServer::INTERNAL_CONFIG_KEY
         lines.join("\n")
       end
       { "#{home_dir}/.codex/config.toml" => "# MCP Servers (auto-generated)\n#{sections.join("\n\n")}\n" }

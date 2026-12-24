@@ -424,6 +424,30 @@ class SessionContextServiceTest < ActiveSupport::TestCase
     assert config["mcpServers"].key?("real")
   end
 
+  test "servers whose names give the same key are all delivered, in every runtime" do
+    servers = [ "My Server", "my server", "Погода" ].map do |name|
+      create(:mcp_server, :custom, name: name, url: "https://a.com/mcp", transport: "sse", scope: @project)
+    end
+    sessions = %w[claude_code codex grok].index_with do |agent_type|
+      create(:terminal_session, user: @user, project: @project, agent_type: agent_type)
+        .tap { |session| session.mcp_servers << servers }
+    end
+
+    claude = context_service(sessions["claude_code"])
+    keys = JSON.parse(claude.generate_mcp_config["/workspace/.mcp.json"])["mcpServers"].keys
+
+    assert_equal 4, keys.compact_blank.uniq.size
+    assert_equal keys.sort, claude.credential_workflow_config(nil)[:enabled_mcp_servers].sort
+
+    %w[codex grok].each do |agent_type|
+      toml = context_service(sessions[agent_type]).generate_mcp_config.values.join
+      headers = toml.scan(/^\[mcp_servers\."([^"]*)"\]$/).flatten
+
+      assert_equal 4, headers.compact_blank.uniq.size, agent_type
+      assert_equal 4, headers.size, agent_type
+    end
+  end
+
   # ====================================================================
   # Story 9.4: inject_mcp_config (container interaction)
   # ====================================================================

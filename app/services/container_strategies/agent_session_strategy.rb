@@ -193,7 +193,8 @@ module ContainerStrategies
 
     # `suspend:` is the cleanup activity's decision (Sessions::Suspension.due?). A suspended
     # session keeps its outputs in the checkpoint instead of turning them into assets; if
-    # the checkpoint cannot be taken it ends like any other session.
+    # the checkpoint cannot be taken it ends like any other session. The session that
+    # restores it leaves them, and a step's downstream steps take them from there.
     def before_cleanup(container_id: nil, suspend: false, **)
       return {} if container_id.blank?
 
@@ -206,18 +207,23 @@ module ContainerStrategies
       Insights::Relay.capture_logs(session, log_contents, agent_service.adapter)
       terminal = collect_terminal_output(container, session)
       checkpoint = suspend && take_checkpoint(container, session, agent_service.adapter)
+      # Credentials first. A token the agent rotated is lost if a cleanup over large outputs
+      # is cut short, and usage collection may call the vendor with the stored one (Kiro
+      # reads its credit counter, Cursor its usage events).
+      persist_refreshed_credentials(container, session, agent_service)
+      if collect_credential_metadata?(agent_service.adapter)
+        persist_credential_metadata(container, SessionCompany.agent_credentials_for(session).find_by(agent_type: input[:agent_type]), agent_service, :session)
+      end
       outputs = checkpoint ? Collection.none : collect_outputs(container, session)
       logs_count += terminal.count
       outputs_count = outputs.count
       report_uncollected_whole(session, terminal.uncollected + outputs.uncollected)
-      # Refresh first: an agent that rotates its token during a session leaves the
-      # stored credential stale, and usage collection may need to call the vendor with
-      # it (Kiro reads its credit counter, Grok prices models from the catalogue).
-      # Collecting first would spend the run's last API call on an expired token.
-      persist_refreshed_credentials(container, session, agent_service)
-      persist_credential_metadata(container, SessionCompany.agent_credentials_for(session).find_by(agent_type: input[:agent_type]), agent_service, :session)
       record_conversation_ids(container, session, agent_service.adapter)
       collect_usage(session, agent_service, log_contents)
+      # Provider-agnostic teardown hook: every integration that holds
+      # session-scoped runtime state (Coder workspace locks today, others
+      # later) releases it here. The dispatcher lives in
+      # `IntegrationCleanupService` so this strategy stays integration-free.
       IntegrationCleanupService.release_session_locks!(session)
 
       Rails.logger.info("[AgentSession] Cleanup: #{logs_count} logs, #{outputs_count} outputs")
@@ -561,7 +567,7 @@ module ContainerStrategies
         tmpfile.write(content)
         tmpfile.rewind
 
-        Sessions::OutputAssets.create!(session, relative, tmpfile)
+        store_output(session, relative, tmpfile)
         count += 1
       rescue StandardError => e
         Rails.logger.warn("[AgentSession] Failed to collect output #{file_path}: #{e.message}")
@@ -576,6 +582,12 @@ module ContainerStrategies
     end
 
     def resolve_output_scope(session) = Sessions::OutputAssets.scope_for(session)
+
+    def collect_credential_metadata?(_adapter) = true
+
+    def store_output(session, relative, tmpfile)
+      Sessions::OutputAssets.create!(session, relative, tmpfile)
+    end
 
     # What the cleanup's own reads could not collect whole (a runner session's
     # file or output over 1 MiB, where the platform's storage cannot sign an
