@@ -924,27 +924,27 @@ scope module: :web, defaults: { format: :html } do
             # Azure DevOps self-service onboarding. `inspect` proves the
             # caller administers the organization and lists its projects;
             # `connect` entitles the application and records the binding.
-            post :azure_devops_inspect
-            post :azure_devops_connect
+            post :azure_devops_inspect, controller: "integrations/azure_devops"
+            post :azure_devops_connect, controller: "integrations/azure_devops"
             # "Sign in with Microsoft" instead of an administrator PAT.
             get :azure_devops_sign_in
             # The customer's own Entra app (workload identity federation): no
             # administrator credential, the token exchange is the proof.
-            post :azure_devops_federated_inspect
-            post :azure_devops_federated_connect
-            post :azure_devops_federated_script
+            post :azure_devops_federated_inspect, controller: "integrations/azure_devops"
+            post :azure_devops_federated_connect, controller: "integrations/azure_devops"
+            post :azure_devops_federated_script, controller: "integrations/azure_devops"
             # Jira: the OAuth app redirect, and the service-account check
             # that lists what a credential can see before it is saved.
             get :jira_oauth_start
-            post :jira_inspect
+            post :jira_inspect, controller: "integrations/jira"
             # Linear: the OAuth app redirect, and the API-key check that
             # lists the teams a key can see before it is saved.
             get :linear_oauth_start
-            post :linear_inspect
+            post :linear_inspect, controller: "integrations/linear"
             # GitLab: the OAuth app redirect that starts a service-account connection.
             get :gitlab_oauth_start
             # Coder: the templates a token can see, before the connection is saved.
-            post :coder_templates
+            post :coder_templates, controller: "integrations/coder"
             # YouTrack: a pairing for the Aixle Flow app on the instance.
             post :youtrack_connect
             # Microsoft Teams: a pending connection and its approval link.
@@ -953,15 +953,15 @@ scope module: :web, defaults: { format: :html } do
           member do
             post :test_connection
             # Azure DevOps: the projects a connection's edit dialog offers.
-            get :azure_devops_projects
+            get :azure_devops_projects, controller: "integrations/azure_devops"
             get :teams_package
             post :teams_link
-            get :jira_projects
-            get :coder_template_list
-            get :github_projects
-            get :linear_teams
-            get :gitlab_projects
-            get :gitlab_boards
+            get :jira_projects, controller: "integrations/jira"
+            get :coder_template_list, controller: "integrations/coder"
+            get :github_projects, controller: "integrations/github"
+            get :linear_teams, controller: "integrations/linear"
+            get :gitlab_projects, controller: "integrations/gitlab"
+            get :gitlab_boards, controller: "integrations/gitlab"
             get :jira_webhook
           end
         end

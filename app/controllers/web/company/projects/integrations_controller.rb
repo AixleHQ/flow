@@ -2,13 +2,13 @@
 
 class Web::Company::Projects::IntegrationsController < Web::Company::Projects::ApplicationController
   include GithubConnectFlash
+  include IntegrationServices
 
   AWS_OIDC_ACTIVITY_LIMIT = 20
   GOOGLE_ACTIVITY_LIMIT = 20
   AZURE_ACTIVITY_LIMIT = 20
 
-  connect_deadline only: %i[create update test_connection azure_devops_inspect azure_devops_connect
-                            azure_devops_federated_inspect azure_devops_federated_connect jira_inspect jira_projects]
+  connect_deadline only: %i[create update test_connection]
 
   PROVIDER_ASSOCIATIONS = {
     [ { azure_devops_installation: :approved_by }, :azure_devops_subscriptions ] => :azure_devops?,
@@ -85,23 +85,6 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     redirect_to company_project_integrations_path(current_project), alert: e.message
   end
 
-  # The templates the stored token of a connected Coder integration can see, for its settings form.
-  def coder_template_list
-    integration = Integration.for_project(current_project).where(provider: :coder).find(params[:id])
-    render json: { templates: coder_service.templates_of(integration) }
-  rescue Coder::Errors::IntegrationConnectionError => e
-    render_api_error(:unprocessable_content, e.code, e.message)
-  end
-
-  # The templates a Coder token can see, for the connect form's select. The token is not
-  # saved yet, so the form sends the URL and the token it just collected.
-  def coder_templates
-    names = coder_service.templates(coder_url: params[:coder_url].to_s, session_token: params[:session_token].to_s)
-    render json: { templates: names, suggestedPrefix: Coder::Interface.suggest_prefix(current_project.name) }
-  rescue Coder::Errors::IntegrationConnectionError => e
-    render_api_error(:unprocessable_content, e.code, e.message)
-  end
-
   # A company-wide install (Slack) serves every project and has no page of its
   # own, so a company admin removes it from any of them.
   def destroy
@@ -175,102 +158,6 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     redirect_to company_project_integrations_path(current_project), alert: e.message
   end
 
-  # Step one of Azure DevOps self-service onboarding: prove the caller
-  # administers the organization, and show what it holds.
-  #
-  # The proof is a Microsoft sign-in (held server-side under `sign_in`) or a
-  # personal access token, used inside this request and nowhere else — not
-  # persisted, not logged, and not what the connection later runs on. It is
-  # the proof that this company may bind this organization at all, which is the
-  # one thing our application's own access cannot establish: with a
-  # multi-tenant application the answer to "can we reach that organization" is
-  # legitimately yes for every customer that installed us.
-  def azure_devops_inspect
-    result = azure_onboarding.inspect!(
-      organization: params[:organization].to_s, admin: azure_admin_credential
-    )
-
-    render json: {
-      organization: result.organization,
-      tenantId: result.tenant_id,
-      identity: result.identity,
-      alreadyBound: result.already_bound,
-      projects: result.projects.map { |p| { id: p[:id], name: p[:name] } }
-    }
-  rescue AzureDevops::Error => e
-    render_api_error(:unprocessable_content, e.code, e.message)
-  end
-
-  # Step two: entitle the application in the organization and record the
-  # binding. Idempotent — reconnecting an organization already bound widens its
-  # approved project list rather than duplicating it.
-  def azure_devops_connect
-    installation = azure_onboarding.complete!(
-      organization: params[:organization].to_s, admin: azure_admin_credential, project_ids: params[:project_ids]
-    )
-    AzureDevops::AdminSignIn.release(params[:sign_in])
-
-    render json: { installationId: installation.id, organization: installation.organization_slug,
-                   projects: installation.allowed_project_ids }
-  rescue AzureDevops::Error => e
-    render_api_error(:unprocessable_content, e.code, e.message)
-  end
-
-  # Connecting with the customer's OWN Entra app (workload identity federation),
-  # in place of the three actions above. No administrator credential is involved:
-  # the token exchange itself proves the customer trusted this company's subject.
-  # Inspect changes nothing; with project_ids it also reports the app's actual
-  # permissions in those projects.
-  def azure_devops_federated_inspect
-    result = federated_onboarding.inspect!(
-      organization: params[:organization].to_s, client_id: params[:client_id].to_s,
-      project_ids: params[:project_ids].presence && federated_project_id_params
-    )
-
-    render json: {
-      organization: result.organization,
-      tenantId: result.tenant_id,
-      alreadyBound: result.already_bound,
-      movesFromSharedApp: result.moves_from_shared_app,
-      projects: result.projects,
-      permissions: result.permissions&.to_h
-    }
-  rescue AzureDevops::Error => e
-    render_api_error(:unprocessable_content, e.code, e.message)
-  end
-
-  def azure_devops_federated_connect
-    installation = federated_onboarding.complete!(
-      organization: params[:organization].to_s, client_id: params[:client_id].to_s,
-      project_ids: federated_project_id_params
-    )
-
-    render json: { installationId: installation.id, organization: installation.organization_slug,
-                   projects: installation.allowed_project_ids }
-  rescue AzureDevops::Error => e
-    render_api_error(:unprocessable_content, e.code, e.message)
-  end
-
-  # The script the customer's Azure DevOps administrator runs once.
-  def azure_devops_federated_script
-    tenant = AzureDevops::TenantDiscovery.call(params[:organization].to_s)
-    script = AzureDevops::SetupScript.new(
-      organization: tenant.organization, tenant_id: tenant.tenant_id, client_id: params[:client_id].to_s,
-      flavor: params[:flavor].presence || "contributors", service_hooks: params[:service_hooks].to_s != "false"
-    )
-
-    render json: { script: script.to_s }
-  rescue AzureDevops::Error => e
-    render_api_error(:unprocessable_content, e.code, e.message)
-  end
-
-  # The Azure projects a connection's edit dialog offers (IntegrationService#available_projects).
-  def azure_devops_projects
-    render json: { projects: azure_integration_service.available_projects(azure_connection(params[:id])) }
-  rescue AzureDevops::Error, AzureDevops::IntegrationService::ConfigurationError => e
-    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
-  end
-
   # A pending Teams connection and the link a Microsoft 365 administrator opens
   # to approve it. The link is shown once, here.
   def teams_connect
@@ -342,26 +229,6 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     redirect_to Jira::Oauth.authorize_url(project: current_project, user: current_user), allow_other_host: true
   end
 
-  # What a service account's credential reaches on a site, before anything is
-  # saved: the dialog shows the projects to pick from.
-  def jira_inspect
-    inspection = jira_service.inspect_service_account(
-      site_url: params[:site_url].to_s, client_id: params[:client_id].to_s, client_secret: params[:client_secret].to_s
-    )
-    render json: { site: inspection.site, identity: inspection.identity.slice(:id, :name), projects: inspection.projects }
-  rescue Jira::Error, Jira::IntegrationService::ConfigurationError => e
-    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
-  end
-
-  # The projects a Jira connection can see — the picker that finishes a 3LO
-  # connection, or changes one.
-  def jira_projects
-    integration = Integration.for_project(current_project).where(provider: :jira).find(params[:id])
-    render json: { projects: jira_service.available_projects(integration, cloud_id: params[:cloud_id].presence) }
-  rescue Jira::Error, Jira::IntegrationService::ConfigurationError => e
-    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
-  end
-
   # What a Jira admin enters as a system webhook for a service-account
   # connection. The secret is shown to the people who manage integrations and
   # never goes into settings, which every viewer of the page receives.
@@ -388,16 +255,6 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     redirect_to Linear::Oauth.authorize_url(project: current_project, user: current_user), allow_other_host: true
   end
 
-  # Who an API key acts as and the teams it can see, before anything is saved.
-  def linear_inspect
-    inspection = linear_service.inspect_api_key(api_key: params[:api_key].to_s)
-    identity = inspection.identity
-    render json: { identity: { id: identity[:id], name: identity[:name] }, organization: identity[:organization],
-                   teams: inspection.teams }
-  rescue Trackers::Error, Linear::IntegrationService::ConfigurationError => e
-    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
-  end
-
   def gitlab_oauth_start
     unless Gitlab::AppConfig.oauth_enabled?
       return redirect_to company_project_integrations_path(current_project), alert: "GitLab's OAuth app is not configured"
@@ -405,31 +262,6 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
 
     # allow_other_host: the GitLab instance, built from deployment Settings.
     redirect_to Gitlab::Oauth.authorize_url(project: current_project, user: current_user), allow_other_host: true
-  end
-
-  # The projects a GitLab connection can track, and the ones it does.
-  def gitlab_projects
-    integration = Integration.for_project(current_project).where(provider: :gitlab).find(params[:id])
-    render json: { projects: gitlab_service.available_projects(integration),
-                   selected: Array(integration.settings.to_h["gitlab_trackers"]).map { |t| t.slice("id", "board_id") } }
-  rescue Trackers::Error, Gitlab::IntegrationService::ConnectionError => e
-    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
-  end
-
-  def gitlab_boards
-    integration = Integration.for_project(current_project).where(provider: :gitlab).find(params[:id])
-    render json: { boards: gitlab_service.boards(integration, params[:gitlab_project_id].to_s) }
-  rescue Trackers::Error => e
-    render_api_error(:unprocessable_content, e.code, e.message)
-  end
-
-  # The teams a Linear connection can see — the picker that finishes an OAuth
-  # connection, or changes one.
-  def linear_teams
-    integration = Integration.for_project(current_project).where(provider: :linear).find(params[:id])
-    render json: { teams: linear_service.available_teams(integration) }
-  rescue Trackers::Error, Linear::IntegrationService::ConfigurationError => e
-    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
   end
 
   # Starts a pairing bound to this project and sends the browser to the Aixle
@@ -444,16 +276,6 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
 
     pairing, secret = YoutrackPairing.start!(instance_url: url, project: current_project, user: current_user)
     render json: { redirect_url: Youtrack::Config.connect_url(url, pairing.public_id, secret) }
-  end
-
-  # The organization projects a GitHub App connection can put on the Trackers
-  # page, and the ones it already covers.
-  def github_projects
-    integration = Integration.for_project(current_project).where(provider: :github).find(params[:id])
-    render json: { projects: github_service.available_projects(integration),
-                   selected: Array(integration.settings.to_h["github_projects"]).pluck("id") }
-  rescue Trackers::Error, Github::IntegrationService::ConfigurationError => e
-    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
   end
 
   # Kick off a GitHub App installation for this project. The GitHub App "Setup URL"
@@ -929,27 +751,11 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     redirect_to company_project_integrations_path(current_project), inertia: { errors: { session_token: e.message } }
   end
 
-  def gitlab_service
-    Gitlab::IntegrationService.new(company: current_company, connected_by: current_user, project: current_project)
-  end
-
-  def coder_service
-    Coder::Interface.integration_service(company: current_company, connected_by: current_user, project: current_project)
-  end
-
-  def github_service
-    Github::IntegrationService.new(company: current_company, connected_by: current_user, project: current_project)
-  end
-
   def update_github_projects(integration)
     github_service.configure_projects(integration, project_ids: Array(params[:github_project_ids]))
     redirect_to company_project_integrations_path(current_project), notice: "GitHub projects saved"
   rescue Trackers::Error, Github::IntegrationService::ConfigurationError => e
     redirect_to company_project_integrations_path(current_project), alert: "GitHub Projects: #{e.message}"
-  end
-
-  def linear_service
-    Linear::IntegrationService.new(company: current_company, connected_by: current_user, project: current_project)
   end
 
   def create_linear
@@ -980,10 +786,6 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
                 alert: "YouTrack projects are chosen in the Aixle Flow app: connect again from YouTrack to change them"
   end
 
-  def jira_service
-    Jira::IntegrationService.new(company: current_company, connected_by: current_user, project: current_project)
-  end
-
   def create_jira
     integration = jira_service.connect_service_account(
       site_url: params[:site_url].to_s, client_id: params[:client_id].to_s, client_secret: params[:client_secret].to_s,
@@ -1007,25 +809,6 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   end
 
   def jira_project_id_params
-    Array(params[:project_ids]).map(&:to_s).compact_blank.uniq
-  end
-
-  def azure_admin_credential
-    return AzureDevops::AdminCredential.pat(params[:personal_access_token]) if params[:sign_in].blank?
-
-    AzureDevops::AdminSignIn.fetch(params[:sign_in], user: current_user, organization: params[:organization]) ||
-      raise(AzureDevops::NotAuthorized, "Your Microsoft sign-in has expired. Sign in again to continue.")
-  end
-
-  def azure_onboarding
-    AzureDevops::Onboarding.new(company: current_company, actor: current_user)
-  end
-
-  def federated_onboarding
-    AzureDevops::FederatedOnboarding.new(company: current_company, actor: current_user)
-  end
-
-  def federated_project_id_params
     Array(params[:project_ids]).map(&:to_s).compact_blank.uniq
   end
 
@@ -1117,13 +900,5 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     redirect_to company_project_integrations_path(current_project), notice: "Integration settings saved"
   rescue AzureDevops::IntegrationService::ConfigurationError, AzureDevops::Error => e
     redirect_to company_project_integrations_path(current_project), alert: e.message
-  end
-
-  def azure_integration_service
-    AzureDevops::IntegrationService.new(company: current_company, connected_by: current_user, project: current_project)
-  end
-
-  def azure_connection(id)
-    Integration.for_project(current_project).where(provider: :azure_devops).find(id)
   end
 end

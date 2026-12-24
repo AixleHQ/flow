@@ -3,7 +3,8 @@
 require "test_helper"
 
 # Request-level authorization matrix for Web::Company::Projects::IntegrationsController,
-# via the shared AuthorizationMatrix harness (docs/testing.md §2).
+# via the shared AuthorizationMatrix harness (docs/testing.md §2). The per-provider
+# controllers under integrations/ have policies that inherit IntegrationsPolicy.
 #
 # Policy (Web::Company::Projects::IntegrationsPolicy):
 #   index?          => project_accessible?   (read)
@@ -143,6 +144,21 @@ class Web::Company::Projects::IntegrationsAuthorizationTest < ActionDispatch::In
   test "youtrack_connect is a project write" do
     assert_project_write(allowed: :unprocessable_content) do
       post youtrack_connect_company_project_integrations_path(@project), params: {}, as: :json
+    end
+  end
+
+  # A missing URL and token are refused in the body, after authorization passed.
+  test "coder_templates is a project write" do
+    assert_project_write(allowed: :unprocessable_content) do
+      post coder_templates_company_project_integrations_path(@project), params: {}, as: :json
+    end
+  end
+
+  test "gitlab_boards is a project write" do
+    stub_gitlab_tracker!
+    gitlab = create(:integration, :gitlab, :active, project: @project, company: @company, connected_by: @owner)
+    assert_project_write(allowed: :success) do
+      get gitlab_boards_company_project_integration_path(@project, gitlab, gitlab_project_id: "501"), as: :json
     end
   end
 

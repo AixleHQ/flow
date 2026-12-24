@@ -81,6 +81,25 @@ class Web::Company::Projects::GitlabServiceAccountTest < ActionDispatch::Integra
     assert_equal 0, Integration.where(provider: "gitlab").count
   end
 
+  test "a token GitLab refuses is reported to the project and board pickers" do
+    integration = create(:integration, :gitlab, :active, company: @company, project: @project)
+    stub_request(:get, "#{API}/projects").with(query: hash_including("membership" => "true"))
+      .to_return(json({ message: "401 Unauthorized" }, status: 401))
+
+    get gitlab_projects_company_project_integration_path(@project, integration), as: :json
+
+    assert_response :unprocessable_content
+    assert_equal "not_authorized", response.parsed_body["code"]
+
+    @gitlab.fail_next(:boards, Trackers::Error.new("GitLab rejected this connection's token", code: "not_authorized"))
+
+    get gitlab_boards_company_project_integration_path(@project, integration, gitlab_project_id: "501"), as: :json
+
+    assert_response :unprocessable_content
+    assert_equal({ "code" => "not_authorized", "message" => "GitLab rejected this connection's token" },
+                 response.parsed_body.slice("code", "message"))
+  end
+
   test "disconnecting a service-account connection revokes its token; the account stays for the group's Owner" do
     integration = create(:integration, :gitlab, :active, company: @company, project: @project)
     integration.credentials_data = { "personal_access_token" => "glpat-bot" }

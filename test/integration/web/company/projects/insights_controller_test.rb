@@ -53,6 +53,25 @@ class Web::Company::Projects::InsightsControllerTest < ActionDispatch::Integrati
     assert_match(/not valid/, Array(session["inertia_errors"][:code]).to_sentence)
   end
 
+  test "a refused rotation or disconnect is reported on the page" do
+    integration = connect_to_insights!(@project)
+    sign_in_as(@admin)
+    @insights.fail_next(:rotate, Insights::Client::Error.new("Insights is down", status: 503, code: "unavailable"))
+
+    post rotate_company_project_insights_path(@project)
+
+    assert_redirected_to company_project_integrations_path(@project)
+    assert_equal "Insights is down", flash[:alert]
+
+    @insights.fail_next(:disconnect, Insights::Client::Error.new("Insights is down", status: 503, code: "unavailable"))
+
+    delete disconnect_company_project_insights_path(@project)
+
+    assert_redirected_to company_project_integrations_path(@project)
+    assert_match(/could not be reached to revoke/, flash[:alert])
+    assert Integration.exists?(integration.id)
+  end
+
   test "projects lists the organization's projects for the mapping" do
     connect_to_insights!(@project)
     sign_in_as(@owner)

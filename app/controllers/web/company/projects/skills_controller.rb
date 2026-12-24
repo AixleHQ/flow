@@ -60,14 +60,10 @@ class Web::Company::Projects::SkillsController < Web::Company::Projects::Applica
       content: result.content,
       origin: :manual
     )
-    Versions.save!(skill, actor: version_actor) { skill.save! }
-    redirect_to company_project_skills_path(current_project), notice: "Skill '#{skill.name}' added"
-  rescue ActiveRecord::RecordInvalid => e
-    redirect_to company_project_skills_path(current_project),
-                inertia: { errors: { content: e.record.errors.full_messages.join(", ") } }
-  rescue ActiveRecord::RecordNotUnique
-    redirect_to company_project_skills_path(current_project),
-                inertia: { errors: { content: "A skill with that name already exists in this project" } }
+    refusing_on_content do
+      Versions.save!(skill, actor: version_actor) { skill.save! }
+      redirect_to company_project_skills_path(current_project), notice: "Skill '#{skill.name}' added"
+    end
   end
 
   # Edit a hand-written skill. Registry skills are excluded on purpose: their content
@@ -99,21 +95,17 @@ class Web::Company::Projects::SkillsController < Web::Company::Projects::Applica
       return
     end
 
-    Versions.save!(skill, actor: version_actor, base_version: params[:base_version]) do
-      skill.update!(
-        name: result.name,
-        title: result.frontmatter["title"].presence || result.name,
-        description: result.description,
-        content: result.content
-      )
+    refusing_on_content do
+      Versions.save!(skill, actor: version_actor, base_version: params[:base_version]) do
+        skill.update!(
+          name: result.name,
+          title: result.frontmatter["title"].presence || result.name,
+          description: result.description,
+          content: result.content
+        )
+      end
+      redirect_to company_project_skills_path(current_project), notice: "Skill '#{skill.name}' updated"
     end
-    redirect_to company_project_skills_path(current_project), notice: "Skill '#{skill.name}' updated"
-  rescue ActiveRecord::RecordInvalid => e
-    redirect_to company_project_skills_path(current_project),
-                inertia: { errors: { content: e.record.errors.full_messages.join(", ") } }
-  rescue ActiveRecord::RecordNotUnique
-    redirect_to company_project_skills_path(current_project),
-                inertia: { errors: { content: "A skill with that name already exists in this project" } }
   end
 
   def destroy
@@ -129,6 +121,16 @@ class Web::Company::Projects::SkillsController < Web::Company::Projects::Applica
   end
 
   private
+
+  def refusing_on_content
+    yield
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to company_project_skills_path(current_project),
+                inertia: { errors: { content: e.record.errors.full_messages.join(", ") } }
+  rescue ActiveRecord::RecordNotUnique
+    redirect_to company_project_skills_path(current_project),
+                inertia: { errors: { content: "A skill with that name already exists in this project" } }
+  end
 
   def catalog_query
     params[:catalog_q].to_s.strip

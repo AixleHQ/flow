@@ -112,6 +112,23 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
     assert_equal({ "baseVersionNumber" => 1, "liveVersionNumber" => 3 }, body["details"])
   end
 
+  test "a draft whose payload is invalid answers workflow_invalid" do
+    WorkflowDrafts.stubs(:open!).raises(WorkflowAggregateSave::Invalid, "Step 2 has no name")
+
+    post api_v1_project_workflow_draft_path(@project, @workflow), as: :json
+
+    assert_error(:unprocessable_entity, "workflow_invalid", "Step 2 has no name")
+  end
+
+  test "applying a draft that is invalid answers workflow_invalid" do
+    WorkflowDrafts.open!(@workflow, actor: Versions::Actor.ui(@owner), aggregate: nil)
+    WorkflowDrafts.stubs(:apply!).raises(WorkflowAggregateSave::Invalid, "Step 2 has no name")
+
+    post apply_api_v1_project_workflow_draft_path(@project, @workflow), as: :json
+
+    assert_error(:unprocessable_entity, "workflow_invalid", "Step 2 has no name")
+  end
+
   test "an aggregate save that is invalid answers workflow_invalid" do
     WorkflowAggregateSave.stubs(:new).raises(WorkflowAggregateSave::Invalid, "Step 2 has no name")
 
