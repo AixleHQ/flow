@@ -5,6 +5,10 @@ module Api
     module Projects
       module Workflows
         class ApplicationController < Api::V1::Projects::ApplicationController
+          rescue_from WorkflowAggregateSave::Invalid do |error|
+            render_api_error(:unprocessable_content, "workflow_invalid", error.message)
+          end
+
           private
 
           def versioned(&)

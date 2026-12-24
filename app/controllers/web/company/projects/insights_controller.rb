@@ -4,6 +4,10 @@
 # (docs/design/insights-otlp-relay.md §3). Every action answers on the project's
 # Integrations page; a refused code comes back against the field so the dialog stays open.
 class Web::Company::Projects::InsightsController < Web::Company::Projects::ApplicationController
+  rescue_from Insights::ConnectionService::Error do |error|
+    redirect_to integrations_page, alert: error.message
+  end
+
   def connect
     service.connect(company: current_project.company, user: current_user, code: params[:code])
     redirect_to integrations_page, notice: "Connected to Aixle Insights"
@@ -14,15 +18,11 @@ class Web::Company::Projects::InsightsController < Web::Company::Projects::Appli
   def rotate
     service.rotate!(connection!)
     redirect_to integrations_page, notice: "The Insights connection has a new secret"
-  rescue Insights::ConnectionService::Error => e
-    redirect_to integrations_page, alert: e.message
   end
 
   def disconnect
     service.disconnect!(connection!)
     redirect_to integrations_page, notice: "Disconnected from Aixle Insights"
-  rescue Insights::ConnectionService::Error => e
-    redirect_to integrations_page, alert: e.message
   end
 
   # Export starts with what agents send from now on: the relay keeps no history to replay.

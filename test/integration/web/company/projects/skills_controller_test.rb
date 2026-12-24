@@ -214,6 +214,19 @@ class Web::Company::Projects::SkillsControllerTest < ActionDispatch::Integration
     assert_equal "house-style", skill.reload.name
   end
 
+  test "update reports a duplicate name against the content field" do
+    create(:skill, scope: @project, origin: :manual, source: nil, package: nil, name: "taken-name")
+    skill = create(:skill, scope: @project, origin: :manual, source: nil, package: nil, name: "house-style",
+                   content: "---\nname: house-style\ndescription: Old\n---\n\nold\n")
+
+    patch company_project_skill_path(@project, skill),
+          params: { content: "---\nname: taken-name\ndescription: valid enough\n---\n\nbody\n" }
+
+    assert_redirected_to company_project_skills_path(@project)
+    assert session["inertia_errors"][:content].present?
+    assert_equal "house-style", skill.reload.name
+  end
+
   test "destroy archives the skill and redirects" do
     skill = create(:skill, :with_project_scope, scope: @project)
 
