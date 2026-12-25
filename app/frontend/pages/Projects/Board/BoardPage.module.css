@@ -166,8 +166,8 @@
   position: relative;
 }
 
-/* Title row — a fixed slot is always reserved on the right for the selection checkbox, so
-   arming bulk mode (or hovering a card) never inserts a control and reflows the text. */
+/* Title row — a fixed slot is always reserved on the right for the ⋯ menu or the
+   selection checkbox, so arming bulk mode (or hovering a card) never inserts a control and reflows the text. */
 .taskCardTop {
   padding-right: 22px;
 }
@@ -209,6 +209,27 @@
 
 .taskCardCheck:hover {
   border-color: var(--app-text-secondary);
+}
+
+/* The card's ⋯ menu shares the reserved top-right slot with the checkbox; the two never show together. */
+.taskCardMenu {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.taskCard:hover .taskCardMenu,
+.taskCardMenu:has(:focus-visible),
+.taskCardMenu:has([aria-expanded='true']) {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .taskCardMenu {
+    opacity: 1;
+  }
 }
 
 /* Selected state */

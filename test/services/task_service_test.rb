@@ -312,6 +312,23 @@ class TaskServiceTest < ActiveSupport::TestCase
     end
   end
 
+  test "move within a column without a position puts the task last" do
+    first, second, third = create_list(:board_task, 3, board_column: @column)
+
+    TaskService.move(task: first, to_column: @column, actor: @user)
+
+    assert_equal [ second, third, first ], @column.board_tasks.in_board_order.to_a
+  end
+
+  test "move to position 0 puts the task first, again and again" do
+    first, second, third = create_list(:board_task, 3, board_column: @column)
+
+    TaskService.move(task: third, to_column: @column, position: 0, actor: @user)
+    TaskService.move(task: second, to_column: @column, position: 0, actor: @user)
+
+    assert_equal [ second, third, first ], @column.board_tasks.in_board_order.to_a
+  end
+
   test "move to column with auto binding triggers workflow" do
     workflow = create(:workflow, scope: @project)
     new_column = create(:board_column, board: @board)

@@ -672,18 +672,26 @@ const BoardPage = () => {
 
   // Drag-and-drop (task moves + column reorder) lives in useBoardDnd so its behaviour is
   // testable without element geometry, which jsdom cannot provide for dnd-kit's sensors.
-  const { activeTask, hoverColumnId, handleDragStart, handleDragOver, handleDragEnd, handleDragCancel, moveTask } =
-    useBoardDnd({
-      projectId: project.id,
-      enabled: !!board,
-      boardKey: board?.key,
-      tasks: localTasks,
-      setTasks: setLocalTasks,
-      columns: localColumns,
-      setColumns: setLocalColumns,
-      pinMove,
-      settleMove,
-    });
+  const {
+    activeTask,
+    hoverColumnId,
+    handleDragStart,
+    handleDragOver,
+    handleDragEnd,
+    handleDragCancel,
+    moveTask,
+    moveTaskToEdge,
+  } = useBoardDnd({
+    projectId: project.id,
+    enabled: !!board,
+    boardKey: board?.key,
+    tasks: localTasks,
+    setTasks: setLocalTasks,
+    columns: localColumns,
+    setColumns: setLocalColumns,
+    pinMove,
+    settleMove,
+  });
 
   // The product tour's buttons for the member's first card: fill in a company name, and move the card
   // into the column with the trigger without a drag (keyboard and touch).
@@ -1332,6 +1340,9 @@ const BoardPage = () => {
                     onTaskClick={openTask}
                     onRetryTask={canExecute ? handleRetryTask : undefined}
                     onTagClick={toggleTagFilter}
+                    boardColumns={localColumns}
+                    onMoveTaskToEdge={moveTaskToEdge}
+                    onMoveTaskToColumn={moveTask}
                     activeTags={filters.tags}
                     collapsed={collapsedColumns.has(col.id)}
                     onToggleCollapse={handleToggleCollapse}

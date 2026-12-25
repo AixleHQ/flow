@@ -21,8 +21,10 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import styles from './BoardPage.module.css';
 import { CollapsedTaskChip } from './CollapsedTaskChip';
 import { SortableTaskCard } from './SortableTaskCard';
+import { TaskCardMenu } from './TaskCardMenu';
 import { workflowStatusColor } from './taskRuns';
 import type { Column, Task } from './types';
+import type { ColumnEdge } from './useBoardDnd';
 
 // How close to the bottom of a column the scroll has to get before its next page is fetched.
 const LOAD_MORE_SCROLL_THRESHOLD_PX = 200;
@@ -53,6 +55,9 @@ export function BoardColumn({
   onTaskClick,
   onRetryTask,
   onTagClick,
+  boardColumns,
+  onMoveTaskToEdge,
+  onMoveTaskToColumn,
   activeTags,
   collapsed,
   onToggleCollapse,
@@ -86,6 +91,10 @@ export function BoardColumn({
   onTaskClick: (task: Task) => void;
   onRetryTask?: (task: Task) => void;
   onTagClick: (tag: string) => void;
+  /** The open board's columns, offered by each card's menu. */
+  boardColumns: Column[];
+  onMoveTaskToEdge: (taskId: number, edge: ColumnEdge) => void;
+  onMoveTaskToColumn: (taskId: number, columnId: number) => void;
   activeTags: string[];
   collapsed: boolean;
   onToggleCollapse: (id: number) => void;
@@ -633,7 +642,7 @@ export function BoardColumn({
               {isFiltered ? 'No matching tasks' : 'No tasks yet'}
             </Text>
           ) : (
-            tasks.map((task) => (
+            tasks.map((task, idx) => (
               <SortableTaskCard
                 key={task.id}
                 task={task}
@@ -645,6 +654,19 @@ export function BoardColumn({
                 isSelected={selectedIds?.has(task.id)}
                 onToggleSelect={onToggleSelect}
                 selectionMode={selectionMode}
+                menu={
+                  canExecute ? (
+                    <TaskCardMenu
+                      task={task}
+                      columns={boardColumns}
+                      // Under a filter, cards that are not shown may sit above or below this one.
+                      isFirst={idx === 0 && !isFiltered}
+                      isLast={idx === tasks.length - 1 && !hasMore && !isFiltered}
+                      onMoveToEdge={onMoveTaskToEdge}
+                      onMoveToColumn={onMoveTaskToColumn}
+                    />
+                  ) : undefined
+                }
               />
             ))
           )}

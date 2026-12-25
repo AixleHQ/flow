@@ -46,6 +46,7 @@ export function TaskCardUI({
   isSelected,
   onToggleSelect,
   selectionMode,
+  menu,
 }: {
   task: Task;
   href?: string;
@@ -57,6 +58,8 @@ export function TaskCardUI({
   isSelected?: boolean;
   onToggleSelect?: (id: number, checked: boolean) => void;
   selectionMode?: boolean;
+  /** The card's ⋯ menu; the selection checkbox takes its slot while tasks are being selected. */
+  menu?: React.ReactNode;
 }) {
   const displayTitle = truncateText(task.title, TASK_CARD_TITLE_MAX_LENGTH);
   // A card shows at most three tags. Whichever ones the board is filtered by come first, so the
@@ -164,6 +167,8 @@ export function TaskCardUI({
           {isSelected && <IconCheck size={10} />}
         </Box>
       )}
+
+      {!onToggleSelect && menu}
 
       {/* Title row — padding-left animates in when checkbox is shown */}
       <Group gap={8} align="flex-start" wrap="nowrap" className={styles.taskCardTop}>
