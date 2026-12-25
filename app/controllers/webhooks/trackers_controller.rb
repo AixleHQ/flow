@@ -6,6 +6,7 @@
 # change hints only; the pipeline re-reads the issue itself.
 class Webhooks::TrackersController < ActionController::API
   MAX_PAYLOAD_BYTES = 512 * 1024
+  HEARD_FROM_INTERVAL = 1.minute
 
   # Before anything reads `params`, which would parse an unbounded body first.
   before_action :enforce_payload_limit
@@ -21,8 +22,8 @@ class Webhooks::TrackersController < ActionController::API
     return head :unauthorized unless provider.authentic_delivery?(request, raw, subscription)
 
     payload = JSON.parse(raw)
-    heard_from([ subscription ])
     accept(subscription, provider, payload, raw)
+    heard_from([ subscription ])
     head :ok
   rescue JSON::ParserError
     head :bad_request
@@ -57,17 +58,23 @@ class Webhooks::TrackersController < ActionController::API
   private
 
   def accept_each(subscriptions, payload, raw)
-    heard_from(subscriptions)
     subscriptions.each do |subscription|
       accept(subscription, Trackers::Provider.for(subscription.integration), payload, raw)
     end
+    heard_from(subscriptions)
   end
 
+  # Concurrent deliveries mark the same rows, so a row another one is marking is
+  # skipped: waiting for it can deadlock. NO KEY, because recording a delivery
+  # takes a key-share lock on its subscription, which FOR UPDATE would block.
   def heard_from(subscriptions)
     return if subscriptions.empty?
 
     now = Time.current
-    TrackerSubscription.where(id: subscriptions.map(&:id)).update_all(last_event_at: now, status: "active", updated_at: now)
+    due = TrackerSubscription.live.where(id: subscriptions.map(&:id))
+                             .where("status <> 'active' OR last_event_at IS NULL OR last_event_at < ?", now - HEARD_FROM_INTERVAL)
+                             .order(:id).lock("FOR NO KEY UPDATE SKIP LOCKED").select(:id)
+    TrackerSubscription.where(id: due).update_all(last_event_at: now, status: "active", updated_at: now)
   end
 
   def accept(subscription, provider, payload, raw)
