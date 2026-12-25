@@ -365,6 +365,22 @@ class Webhooks::GithubControllerTest < ActionController::TestCase
     assert_equal [ "status" ], TrackerDelivery.sole.notification_objects.sole.changes.pluck(:field)
   end
 
+  test "a connection narrowed to some repositories hears nothing from the installation's others" do
+    integration = tracked_github_connection
+    integration.update!(settings: integration.settings.to_h.merge("repository_scope" => [ { "id" => 7, "name" => "web" } ]))
+    payload = { action: "edited", installation: { id: integration.github_installation_id }, repository: { id: 99, name: "payroll" },
+                sender: { id: 1, login: "ada" },
+                projects_v2_item: { node_id: "PVTI_1", project_node_id: FakeGithub::ProjectsApi::ROADMAP,
+                                    content_node_id: "I_kwDOissue1", content_type: "Issue", updated_at: "2026-10-01T10:00:00Z" },
+                changes: { field_value: { field_type: "single_select", field_name: "Status",
+                                          from: { id: "opt-todo", name: "Todo" }, to: { id: "opt-ready", name: "Ready for AI" } } } }.to_json
+
+    assert_no_enqueued_jobs(only: Trackers::ProcessDeliveryJob) { deliver_tracker_event("projects_v2_item", payload, "d-9") }
+
+    assert_response :ok
+    assert_equal 0, TrackerDelivery.count
+  end
+
   test "tracker events are not recorded while no tracker trigger waits for them" do
     integration = tracked_github_connection(trigger: false)
     payload = { action: "created", installation: { id: integration.github_installation_id },

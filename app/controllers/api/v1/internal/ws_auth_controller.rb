@@ -24,7 +24,8 @@ module Api
       # Response:
       #   200 OK - allow proxy
       #   401 Unauthorized - no user session
-      #   403 Forbidden - user doesn't own session or session not running
+      #   403 Forbidden - user doesn't own session or session not running, or the
+      #                   request is for a service worker's script
       #   404 Not Found - session doesn't exist
       #
       class WsAuthController < Api::V1::Internal::ApplicationController
@@ -42,6 +43,12 @@ module Api
         OWNER_ONLY_SURFACES = %w[tty ide upload].freeze
 
         def show
+          # A browser fetches a service worker's script with this header, which a page
+          # can neither set nor drop. While containers are served from the app's own
+          # origin, a worker registered from one would run as the app for whoever opens
+          # it, every later visit included; refusing the script means none can register.
+          return head :forbidden if request.headers["Service-Worker"].present?
+
           route_token, surface = extract_route
           unless route_token
             Rails.logger.debug("[WsAuth] No route_token found in request")

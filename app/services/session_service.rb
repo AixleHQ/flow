@@ -35,10 +35,7 @@ class SessionService
       preflight_url_safety!(mcp_server_ids)
       preflight_company_active!(company || project&.company)
 
-      # auth_kind ("design") is carried in metadata so AgentAuthStrategy can run the
-      # /design-login variant (inject the base credential, watch designOauth.accessToken).
       metadata = (params[:metadata] || {}).to_h
-      metadata["auth_kind"] = params[:auth_kind] if params[:auth_kind].present?
 
       session = user.terminal_sessions.build(
         project: project,

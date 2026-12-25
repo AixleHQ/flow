@@ -90,7 +90,7 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
   end
 
   def saved_notice(projects)
-    return "Saved how #{projects.sole.name} gets workers" if projects.one?
+    return "Saved how #{projects.sole.name_for(current_user)} gets workers" if projects.one?
 
     "Saved how #{projects.size} projects get workers"
   end

@@ -302,14 +302,17 @@ module Templates
       end
     end
 
+    # What a message says of a record that is not this project's is its id, the
+    # caller's own input, whether the record is another project's or nobody's:
+    # a name would tell the caller what another project holds.
     def server_key(id, where)
-      server = MCPServer.find_by(id: id) or return unresolved("#{where}: MCP server #{id} no longer exists")
+      server = MCPServer.find_by(id: id) or return unresolved("#{where}: MCP server #{id} is not in this project")
       if server.internal?
         key = key_for("mcp_servers", server.id, server.name)
         @servers[server.id] ||= { "key" => key, "internal" => server.name }
         return key
       end
-      return unresolved("#{where}: MCP server #{server.name} belongs to another project") unless server.scope == @project
+      return unresolved("#{where}: MCP server #{id} is not in this project") unless server.scope == @project
 
       key = key_for("mcp_servers", server.id, server.name)
       @servers[server.id] ||= server.connector_name.present? ? connector_entry(server, key) : custom_server_entry(server, key)
@@ -367,7 +370,7 @@ module Templates
     end
 
     def tool_key(id, where)
-      tool = Tool.find_by(id: id) or return unresolved("#{where}: tool #{id} no longer exists")
+      tool = Tool.find_by(id: id) or return unresolved("#{where}: tool #{id} is not in this project")
       key = key_for("tools", tool.id, tool.name)
       if tool.platform_tool?
         # page_publish, page_reply: sessions get them on their own, and a package may not list them.
@@ -376,7 +379,7 @@ module Templates
         @tools[tool.id] ||= { "key" => key, "platform" => tool.name }
         return key
       end
-      return unresolved("#{where}: tool #{tool.name} belongs to another project") unless tool.scope == @project
+      return unresolved("#{where}: tool #{id} is not in this project") unless tool.scope == @project
 
       @tools[tool.id] ||= custom_tool_entry(tool, key)
       key
@@ -403,7 +406,9 @@ module Templates
 
     def asset_key(id, where)
       asset = Asset.find_by(id: id)
-      return unresolved("#{where}: asset #{id} no longer exists") unless asset
+      unless asset && [ @project, @project.company ].include?(asset.scope)
+        return unresolved("#{where}: asset #{id} is not in this project")
+      end
       if asset.scope_type == "Company"
         @notes << "Company asset #{asset.name} is shared by the company and is not exported."
         return nil
@@ -424,8 +429,7 @@ module Templates
     # A file chosen on its own: it must be this project's, whatever include_assets says.
     def chosen_asset_key(id)
       asset = Asset.find_by(id: id)
-      return unresolved("asset #{id} no longer exists") unless asset
-      return unresolved("file #{asset.name} belongs to another project") unless asset.scope == @project
+      return unresolved("file #{id} is not in this project") unless asset && asset.scope == @project
 
       @include_assets ? asset_key(id, "file #{asset.name}") : unresolved("file #{asset.name}: export with include_assets")
     end

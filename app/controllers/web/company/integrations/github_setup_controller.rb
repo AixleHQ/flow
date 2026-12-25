@@ -91,7 +91,8 @@ class Web::Company::Integrations::GithubSetupController < Web::Company::Applicat
     when 1
       connect(project, installations.first["id"], ownership: ownership)
     else
-      Github::InstallationChoices.store(user: current_user, project: project, installations: installations)
+      Github::InstallationChoices.store(user: current_user, project: project,
+                                        installations: ownership.installations_with_reach)
       redirect_to company_project_integrations_path(project, github_link: "choose")
     end
   rescue Github::InstallationOwnership::Error

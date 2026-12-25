@@ -214,6 +214,16 @@ schedules:
     overlap: skip
     enabled: true
 
+  # Repairs every stale terminal-auth middleware, in project and user namespaces
+  # alike, so a change to its spec reaches namespaces whose sessions keep running
+  # within ten minutes of a deploy. A pass is one list call when nothing is stale.
+  # SKIP overlap: two passes would repair the same middleware at once, and the
+  # replace fallback (delete, then create) would race itself.
+  - workflow: terminal_auth_reconciliation_workflow
+    cron: "*/10 * * * *"
+    overlap: skip
+    enabled: true
+
   # Mirrors the Official MCP Registry into the local connector catalog.
   #
   # Weekly, not the hourly cadence the registry suggests to aggregators. What

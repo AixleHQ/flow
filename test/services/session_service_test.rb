@@ -134,18 +134,6 @@ class SessionServiceTest < ActiveSupport::TestCase
     assert_equal "Run tests", session.initial_prompt
   end
 
-  test "create_and_start records auth_kind in the session metadata (design-login)" do
-    mock_temporal_start
-
-    session = SessionService.create_and_start(
-      user: @user, company: @user.companies.first, session_type: "auth_setup", agent_type: "claude_code",
-      params: { auth_kind: "design", mode: "interactive" }
-    )
-
-    assert session.persisted?
-    assert_equal "design", session.metadata["auth_kind"]
-  end
-
   # == create_and_start: OAuth session-start preflight (§4.6) ==
 
   test "create_and_start blocks launch when a credential enters error status after a failed pre-start refresh" do

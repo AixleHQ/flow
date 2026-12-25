@@ -205,11 +205,7 @@ module Api
 
         # == destroy ==
 
-        # Design authorizes separately from inference, so removing the AWS connection must not
-        # cost the user their design login.
-        test "destroy removes the AWS connection but keeps the design token" do
-          AgentCredential.from_artifacts(@user.id, @company.id, "claude_code",
-                                         { "designOauth" => { "accessToken" => "sk-ant-design" } })
+        test "destroy removes the AWS connection" do
           handle = start_flow
           post poll_api_v1_cloud_aws_connection_path, params: { handle: handle }
           post complete_api_v1_cloud_aws_connection_path,
@@ -221,7 +217,6 @@ module Api
           refute response.parsed_body["connected"]
           config = AgentCredential.find_by(user_id: @user.id, company_id: @company.id, agent_type: "claude_code").config_data
           assert_nil config["awsBedrock"]
-          assert_equal "sk-ant-design", config.dig("designOauth", "accessToken")
         end
 
         test "destroy is harmless when nothing is connected" do

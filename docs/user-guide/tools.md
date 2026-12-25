@@ -45,7 +45,7 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `board_create_task` | Create a task in the column it names (`column_name`, required: left out, the answer lists every board and its columns), optionally assigned to a person (`assignee_id`) or a team (`assignee_team_id`), and with task field values (`fields`). With `board`, the column must be on that board. A task created in a column with an automatic workflow starts that workflow. |
 | `board_update_task` | Update title, description, priority, tags, type, task field values (`fields`), or assignee — a person (`assignee_id`) or a team (`assignee_team_id`); `unassign` clears either. |
 | `board_list_members` | List the project's people and teams, with the ids a task can be assigned to. |
-| `board_move_task` | Move a task to another column of the project by name, optionally to a `position` in it (0 = top; bottom by default). With `board`, the column must be on that board. The move is recorded with the step's run, which the task's Journey shows. |
+| `board_move_task` | Move a task to another column of the project by name, optionally to a `position` in it (0 = top; bottom by default). With `board`, the column must be on that board. The move is recorded with the step's run, which the task's Journey shows. When the column's automatic workflow did not start, `column_workflow` in the result says why. A page agent moves its page's own task only. |
 | `board_archive_task` | Archive a task, or unarchive it with `archived: false`. The board feed shows the session's agent as who did it. |
 | `board_add_comment` / `board_get_comments` | Add or read comments (Markdown). A comment asks a member or a team with `@[Name](user:<id>)` or `@[Name](team:<id>)`; `reply_to` (a comment's id) puts it in that comment's thread. Each comment read carries its `parent_id` (the comment that starts its thread) and its `mentions`, with whether each is answered. |
 | `board_list_mentions` | The questions the board's comments ask, oldest first: who each one waits on, the task, the text and the comment's link. Open ones unless `state` says otherwise; filter by person, team or task. |
@@ -101,6 +101,21 @@ tool needs a Docker image and a `name` that is unique within its project, in
 lowercase letters, digits and underscores. It runs in a container, receives
 your parameters, and its output becomes a tool result the agent reads back
 with `read_tool_result`.
+
+A tool receives the parameters its input schema lists under `properties`, and
+no others:
+`repository_id` and `BRANCH`, which Flow resolves itself, are the only ones it
+gets undeclared. Each arrives as an environment variable named after it in upper
+case (`range` is `$RANGE`), and `{{range}}` in the command stands for the same
+value. The shell that runs the command never parses a value as part of it.
+This does not cover code the command hands to another interpreter: in
+`sh -c '… {{range}}'`, `eval` or `python -c`, the value becomes part of that
+code. Read the variable there instead: `sh -c 'echo "$RANGE"'`, or
+`os.environ["RANGE"]` in Python. Like any variable it is still split into words, and file patterns in it
+expand, unless it is quoted, so write `"{{range}}"`. In a command with a
+here-document, `$(…)` or backticks, `{{range}}` takes only a plain word (letters,
+digits and `@%+=:,./_-`), and a call with anything else fails; write `"$RANGE"`
+there instead.
 
 The result is what the container prints to stdout, and when that is valid JSON
 the agent also gets it parsed (`result_data_url`). Where Aixle runs containers

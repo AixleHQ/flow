@@ -67,7 +67,7 @@ module InternalTools
                      "flow_url" => FlowLinks.page(page), "task_url" => FlowLinks.task(@task),
                      "run_url" => FlowLinks.run(@run), "version" => 1,
                      "path" => "/workspace/pages/#{page.public_id}/content",
-                     "expires_at" => page.expires_at.iso8601 }, data)
+                     "expires_at" => page.expires_at.iso8601, "shared_with_company" => false }, data)
       assert_not_includes result[:stdout], page.password
       version = page.latest
       assert_equal [ "create", %w[app.js index.html] ], [ version.source, version.manifest.pluck("path").sort ]
@@ -99,6 +99,13 @@ module InternalTools
           assert_match(/must be a day/, call(PageCreate, title: "Plan", expires_at: "soon")[:stderr])
         end
       end
+    end
+
+    test "page_create shares the page with the company when it is asked to" do
+      data = payload(call(PageCreate, title: "Weekly report", shared_with_company: true))
+
+      assert data["shared_with_company"]
+      assert_equal [ data["page_id"] ], Page.shared_with(@company).pluck(:public_id)
     end
 
     test "page_create refuses a folder outside the workspace or one without an index.html, and leaves no page" do
@@ -146,6 +153,29 @@ module InternalTools
 
       assert_equal [ 2, true ], data.values_at("version", "unchanged")
       assert_equal 2, page.reload.versions.count
+    end
+
+    test "page_publish shares the page with the company, keeps that when not told, and stops it" do
+      page = create(:page, :published, project: @project)
+      create(:session_page, page: page, terminal_session: @session, access: "edit")
+
+      shared = [ { shared_with_company: true }, {}, { shared_with_company: false } ].map do |params|
+        serve_folder("index.html" => "<h1>Week 12</h1>")
+        data = payload(call(PagePublish, page_id: page.public_id, **params))
+        assert_equal page.reload.shared_with_company?, data["shared_with_company"]
+        data["shared_with_company"]
+      end
+
+      assert_equal [ true, true, false ], shared
+    end
+
+    test "page_publish does not let a page's own agent change who sees it" do
+      page = create(:page, :published, project: @project)
+
+      result = call(PagePublish, session: page_agent_session(page), page_id: page.public_id, shared_with_company: true)
+
+      assert_equal PagePublish::SHARING_REFUSAL, result[:stderr]
+      assert_equal [ false, 1 ], [ page.reload.shared_with_company?, page.latest_version ]
     end
 
     test "page_publish reaches only a live page of this project the session may edit, or the agent's own page" do

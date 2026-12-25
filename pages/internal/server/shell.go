@@ -512,6 +512,6 @@ func (s *Server) appURL(w http.ResponseWriter, p rails.Page) {
 		jsonError(w, http.StatusNotFound, "This page has no app.")
 		return
 	}
-	token := s.opt.Signer.AppEntry(p.PublicID, s.now().Add(AppEntryLifetime))
+	token := s.opt.Signer.VisitorAppEntry(p.PublicID, p.PasswordVersion, s.now().Add(AppEntryLifetime))
 	writeJSON(w, http.StatusOK, map[string]string{"url": s.origin(p.PublicID, host.App) + "/_flow/enter/" + token})
 }

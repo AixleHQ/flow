@@ -42,9 +42,9 @@ module Admin
     end
 
     test "the show page names the login blocks, and still renders one this server cannot read" do
-      @credential.update!(config_data: { "claudeAiOauth" => {}, "designOauth" => {} })
+      @credential.update!(config_data: { "claudeAiOauth" => {}, "platformProfile" => {} })
       get :show, params: { id: @credential.id }
-      assert_includes response.body, "claudeAiOauth, designOauth"
+      assert_includes response.body, "claudeAiOauth, platformProfile"
 
       @credential.update_columns(encrypted_config_data: "not-a-ciphertext",
                                  metadata: @credential.metadata.except("config_keys"))

@@ -44,7 +44,6 @@ interface AgentRuntimeRowProps {
   disconnecting: boolean;
   billing?: ReactNode;
   onSignIn: () => void;
-  onConnectDesign: () => void;
   onDisconnect: () => void;
 }
 
@@ -59,7 +58,6 @@ export function AgentRuntimeRow({
   disconnecting,
   billing,
   onSignIn,
-  onConnectDesign,
   onDisconnect,
 }: AgentRuntimeRowProps) {
   const status = runtimeStatus(credential);
@@ -195,7 +193,6 @@ export function AgentRuntimeRow({
             total={total}
             isFirst={isFirst}
             onSignIn={afterAction(onSignIn)}
-            onConnectDesign={afterAction(onConnectDesign)}
           />
         </Popover.Dropdown>
       </Popover>

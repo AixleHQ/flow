@@ -101,11 +101,31 @@ module EmailTriggers
       recent.count >= HOURLY_LIMIT || recent.where(from_address: from_address).count >= SENDER_HOURLY_LIMIT
     end
 
+    # The key the message names, or its own Message-ID. Both are the sender's to
+    # write, so a key whose thread exists is taken only by someone who took part in
+    # it; anyone else starts a thread of their own, on a key no thread has.
     def thread_key(inbox, parsed)
+      key = named_thread_key(inbox, parsed) || parsed.message_id
+      return key if joins?(inbox, key, parsed)
+
+      "#{parsed.message_id}##{SecureRandom.hex(6)}"
+    end
+
+    def named_thread_key(inbox, parsed)
       return parsed.references.first if parsed.references.any?
-      return parsed.message_id if parsed.in_reply_to.blank?
+      return nil if parsed.in_reply_to.blank?
 
       inbox.email_messages.find_by(message_id: parsed.in_reply_to)&.thread_key || parsed.in_reply_to
+    end
+
+    def joins?(inbox, key, parsed)
+      thread = EmailMessage.in_thread(inbox, key)
+      return true unless thread.exists?
+
+      sender = parsed.from_address.to_s.downcase
+      thread.pluck(:from_address, :to_addresses, :cc_addresses).any? do |from, to, cc|
+        ([ from ] + Array(to) + Array(cc)).compact_blank.map(&:downcase).include?(sender)
+      end
     end
 
     def publish(inbox, address, parsed, message)

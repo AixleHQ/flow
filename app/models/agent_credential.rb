@@ -208,20 +208,11 @@ class AgentCredential < ApplicationRecord
                    SQL
   end
 
-  # Whether a refresh result means the credential is now unusable. The adapter says
-  # so itself when it can tell an add-on block apart from the base login; the
-  # invalid_grant text is the fallback for single-block agents, where any rejected
-  # grant is terminal.
+  # Whether a refresh result means the credential is now unusable, and only its owner
+  # signing in again can repair it: the vendor refused the grant or ended the session.
+  # The invalid_grant text is the fallback for an adapter that does not say so itself.
   def self.permanent_failure?(result)
     result.fetch(:permanent) { result[:detail].to_s.include?("invalid_grant") }
-  end
-
-  # Whether only the owner signing in again can repair a failed refresh: the vendor
-  # refused the grant or ended the session. Every permanent failure is one, and so is a
-  # refused add-on block (Claude's designOauth), which is not permanent only because the
-  # base login still works.
-  def self.sign_in_required?(result)
-    result.fetch(:sign_in_required) { permanent_failure?(result) }
   end
 
   # A renewal that did not happen. Raised into the error reporter, never at the caller:
@@ -414,7 +405,7 @@ class AgentCredential < ApplicationRecord
     self.metadata = (metadata || {}).merge("config_keys" => hash.keys.map(&:to_s))
   end
 
-  # Which login blocks the credential holds (claudeAiOauth, designOauth, …) — not
+  # Which login blocks the credential holds (claudeAiOauth, awsBedrock, …) — not
   # their contents. Recorded in the clear when the data is written, because the
   # current user, credentials included, is serialized on every page, and reading
   # the keys from the blob would decrypt every credential on every request. A row
@@ -538,8 +529,7 @@ class AgentCredential < ApplicationRecord
   end
 
   # Whether the login the CLI cannot run without is already past its expiry. Reads the
-  # adapter's base expiry rather than the expires_at column, because that column is the
-  # soonest expiry across every block and a lapsed add-on must not read as a dead login.
+  # adapter's base expiry rather than the expires_at column, which only the sweep goes by.
   def base_login_expired?
     ms = adapter.base_token_expires_at(config_data)
     ms.present? && ms.to_i.positive? && ms.to_i <= (Time.current.to_f * 1000).to_i
@@ -695,8 +685,8 @@ class AgentCredential < ApplicationRecord
       # sweep still selects it, one transient failure away from condemning it.
       clear_refresh_error! if active? && expires_at.nil? && refresh_error.present?
     when :error
-      sign_in_required = self.class.sign_in_required?(result)
-      condemned = mark_refresh_error!(result[:detail], permanent: self.class.permanent_failure?(result))
+      sign_in_required = self.class.permanent_failure?(result)
+      condemned = mark_refresh_error!(result[:detail], permanent: sign_in_required)
       Rails.logger.warn("[AgentCredential] refresh failed credential=#{id} agent_type=#{agent_type} source=#{source} " \
                         "sign_in_required=#{sign_in_required} failures=#{refresh_failure_count} status=#{status} " \
                         "detail=#{result[:detail]}")
@@ -779,10 +769,9 @@ class AgentCredential < ApplicationRecord
   # nil when the agent's tokens carry no expiry (e.g. codex/cursor today), which
   # keeps the credential always-active in `.active` (its expiry is unknown, not past).
   #
-  # The base login's own expiry is recorded beside it: expires_at is the soonest across
-  # every block (it is when the sweep must wake up), so an add-on such as Claude's design
-  # token would otherwise decide what the profile says about the login itself. Kept in
-  # metadata, in the clear, for the same reason as config_keys.
+  # The login's own expiry is recorded beside it: expires_at is when the sweep must wake
+  # up, this is what the profile says about the login. Kept in metadata, in the clear, for
+  # the same reason as config_keys.
   def sync_expires_at
     ms = adapter.token_expires_at(config_data)
     self.expires_at = ms ? Time.zone.at(ms / 1000.0) : nil

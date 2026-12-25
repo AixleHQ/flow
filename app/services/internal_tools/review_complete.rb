@@ -47,12 +47,18 @@ module InternalTools
     def close_from_chat(page, review)
       return error("A page's agent closes only its own page's review") unless page.id == session.page_agent_page_id
 
-      message = page.messages.where.not(role: "agent").find_by(n: params[:message].to_i) if params[:message].present?
+      message = closing_messages(page, review).find_by(n: params[:message].to_i) if params[:message].present?
       return error("Pass the number of the chat message that asked to close the review") unless message
 
       Pages::Reviews.close!(review: review, user: message.user, name: message.author_name.presence || "Visitor",
                             verdict: params[:verdict])
       done(page, review)
+    end
+
+    # What the canvas sends goes into the chat under the name of whoever has the page
+    # open, at once and unread, so a page could otherwise approve itself.
+    def closing_messages(page, review)
+      page.messages.where.not(role: "agent").where.not(via: "canvas").where(created_at: review.created_at..)
     end
 
     def done(page, review)

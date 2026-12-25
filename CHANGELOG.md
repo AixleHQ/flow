@@ -13,6 +13,16 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Pages**: a page's agent can move the page's own task to another column, and that column's workflow starts, when its setup step has `board_move_task`. This applies to existing pages too: if a page's setup step already has the tool, anyone who can write in its chat can now ask for a move.
+- **Pages**: a workflow step can show its page to everyone in the company: ask for it in the step's instructions, and the agent passes `shared_with_company` to `page_create` or `page_publish`. A page's own agent cannot change it.
+
+### Changed
+
+- **Tasks**: when an agent moves a task into a column and its automatic workflow does not start, `board_move_task` now says why, as `board_create_task` does.
+- **Integrations**: where the deployment checks who connects a GitHub installation, the connection covers the repositories that person can push to, no longer the ones they can only read. Someone with read access alone cannot connect it. Connecting an installation again adds repositories to a working connection and never takes any away; to narrow it, remove it and connect again.
+
 ### Fixed
 
 - **Workflows**: a run that finishes while it is being cancelled keeps the outcome it reached first. A late cancel used to overwrite a completed run, record "cancelled" on its task and tell its owner both that it finished and that it was cancelled.
@@ -23,10 +33,17 @@ governance, community health — carry none.
 - **Workflows**: a run whose execution breaks before its first step ends as failed. It used to stay pending forever.
 - **Workflows**: a step whose session could not be launched ends as failed and says why. It used to stay running, even after its run had finished.
 - **Workflows**: a step skipped before the run reached it no longer fails the run when an input it requires is missing.
+- **Profile**: a Claude Design connection that can no longer be renewed does not switch off the Claude Code login it was added to. Sessions and workflows used to stop with "Your Claude Code login has expired", minutes after a new sign-in too.
+- **Admin**: the dashboard's billable hours and expected revenue no longer include hours from before a company added a card. They count only what Stripe took for that company.
+- **Admin**: the dashboard's billable hours now include the last usage of a subscription that ended, by card or through AWS Marketplace.
+- **Admin**: the part of an hour before a company starts paying shows as trial on the dashboard, not as not billed.
+- **Admin**: a company taken off **Managed by Aixle** in the middle of an hour is not billed for the part of that hour it was managed.
+- **Triggers & gates**: for a sender whose domain has no DMARC record, an email trigger reads the signing domain from the whole DKIM identity. An address quoted inside that identity no longer counts as the signer.
 
 ### Removed
 
 - **Workflows**: the `approve_step_run` personal MCP tool and the `approve_step` run endpoint are removed. They marked a step done while its session kept running, before its outputs were collected. End the step's session instead: **Finish session** on the run page, or `stop_session` over MCP.
+- **Profile**: the **Claude Design** connection of Claude Code is gone, because Anthropic closed standalone Claude Design. The migration deletes the stored Design tokens; the Claude Code login stays as it is.
 - For operators: the plaintext columns that held GitLab webhook secrets, connector header and env values, and session keys are dropped, and `bin/rails maintenance:purge_plaintext_mcp_secrets` with them: the migration encrypts whatever plaintext is left first. A rolling upgrade has to finish rolling out the previous release first: its older pods still read those columns. Once this release has migrated the database, it cannot be rolled back to an earlier one.
 
 ## [2.4.0] - 2026-12-23
@@ -55,6 +72,8 @@ governance, community health — carry none.
 - `/api/v1` and the web app's other JSON requests answer an error with `code`, `message` and, when it carries data, `details`, instead of `error` or `errors`. "Errors" in the API reference lists the codes.
 - **Integrations**: the secret of a GitLab webhook that Flow registers on a repository is now stored encrypted, like the other integration credentials. Existing hooks keep working; the plaintext copy of their secrets stays for this release, so that a rolling upgrade loses no delivery, and the next release removes it.
 - **Sessions & Runs**: the key a session's agent uses to reach Flow's own tools is no longer stored in the database. It is worked out when needed, and the stored copies are cleared on upgrade.
+- Sentry receives less from the Rails app and the Temporal worker: no Rails log lines, no values written into SQL statements, no query strings, and `[token]` in place of a path segment that works as a credential (sign-in, reset, invitation, share and chat account links, webhook addresses). For operators: Sentry Logs keep one entry per web request, so a search or alert built there on Rails log lines has to move to the application logs.
+- **Wrappers**: a custom tool receives only the arguments its input schema declares, plus `repository_id` and `BRANCH`. In a command with a here-document, `$(…)` or backticks, a `{{placeholder}}` takes only a plain word: quote the parameter's variable there instead (`"$RANGE"`).
 
 ### Fixed
 
@@ -74,6 +93,21 @@ governance, community health — carry none.
 - **Workflows**: a run started over the personal MCP server without a `mode` runs each step the way the step is set, instead of making every step wait for a person. Such a run could sit at an empty prompt for hours and hold a worker. Pass `mode: interactive` to get the old behavior.
 - **Tasks**: a board card that could not be drawn and showed only its number and title comes back as the full card once the task changes or the board refreshes. It used to stay that way until the page was reloaded.
 - **Triggers & gates**: during an outage, triggers that keep failing no longer hold up newer ones: a failing trigger event is retried after 1, 2, 4 … minutes, at most an hour apart, and given up about a day after its first failure, while newer events go first. Before, up to 50 failing events took every retry pass until each had failed 1,000 times. Two overlapping retry passes no longer route the same event, and a chat message retried after a crash is not answered a second time.
+- **Sign-in & onboarding**: rate limits on sign-in and on Flow's other endpoints count a request however its address is written.
+- **Sign-in & onboarding**: a first sign-in creates an account only for an email address its provider proved, or one at a domain the Microsoft tenant owns.
+- **Sessions & Runs**: someone a session is shared with read-only can no longer open its terminal, IDE or upload on Kubernetes. Flow repairs the `terminal-auth` middleware of every session namespace within ten minutes of an update, without waiting for its next session.
+- **Pages**: a page's content can no longer register a service worker.
+- **Agents**: Flow no longer stores the Claude Code or Antigravity tokens a session's container reports, and renews those logins itself. If a container refreshes a Claude Code login without going through Flow, that login has to be connected again.
+- **Triggers & gates**: an email whose DMARC check failed no longer counts as coming from an authenticated sender.
+- **Company members**: when a member is removed or leaves, a project open only to the company's owners goes to another owner. While the company has no other owner, it stays with the person who left, with its triggers off and its runs cancelled.
+- **Pages**: a page's live app no longer opens for a link or a connection from before its password changed or password access was switched off. Opened from Flow, it now lasts an hour, after which **Reload app** opens it again.
+- **Integrations**: a GitHub App connection covers only the repositories the person who linked it can reach on GitHub, where the deployment checks who connects an installation (`GITHUB_APP_VERIFY_INSTALLATION_OWNER`). Such a connection cannot use GitHub Projects; connections made before are unchanged.
+- **Triggers & gates**: an email that names an existing thread joins it only when its sender wrote in that thread or was written to in it.
+- **Reviews**: a page's review is closed from its chat only on a message a person typed after the review opened.
+- **Pages**: wrong page passwords are counted per IPv6 /64.
+- **Templates**: publishing a template that names another project's tool, MCP server or file no longer shows that resource's name.
+- **Company settings**: the notice after saving a project's workers no longer shows the real name of a project hidden from you.
+- **Sessions & Runs**: a session's terminal, IDE, file panel and read-only view can no longer register a service worker in the viewer's browser.
 
 ## [2.3.0] - 2026-12-19
 

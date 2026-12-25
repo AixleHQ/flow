@@ -540,6 +540,9 @@ GEM
       pry (>= 0.13, < 0.17)
     pry-rails (0.3.11)
       pry (>= 0.13.0)
+    psych (5.5.5)
+      date
+      stringio
     public_suffix (7.1.0)
     puma (8.2.0)
       nio4r (~> 2.0)
@@ -732,6 +735,7 @@ GEM
     sqlite3 (2.10.2-x86_64-linux-gnu)
     sqlite3 (2.10.2-x86_64-linux-musl)
     stackprof (0.2.28)
+    stringio (3.2.3)
     stripe (21.1.0)
       bigdecimal
       logger
@@ -914,6 +918,7 @@ DEPENDENCIES
   propshaft
   pry-byebug
   pry-rails
+  psych (>= 5.5.4)
   puma (>= 5.0)
   pundit
   rack-attack
