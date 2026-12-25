@@ -32,7 +32,7 @@ const props = (overrides: Record<string, unknown> = {}) => ({
   }),
   idempotencyKey: 'key-1',
   companyName: 'Acme',
-  projects: [],
+  targetProjects: [],
   selection: { projectId: null, projectName: null, inputs: [], resolutions: [], boards: [], workflowChoice: [] },
   plan: plan(),
   error: null,
@@ -66,7 +66,7 @@ describe('Templates/InstallPage', () => {
     renderAuthedPage(<InstallPage />, {
       props: props({
         template: buildTemplateDetail({ kind: 'workflow' }),
-        projects: [{ id: 7, name: 'Payments' }],
+        targetProjects: [{ id: 7, name: 'Payments' }],
         selection: { projectId: 7, projectName: null, inputs: [], resolutions: [], boards: [], workflowChoice: [] },
         plan: plan({
           target: 'existing_project',
@@ -113,7 +113,7 @@ describe('Templates/InstallPage', () => {
     const intoProject = (planOverrides: Record<string, unknown> = {}, selection: Record<string, unknown> = {}) =>
       props({
         template: buildTemplateDetail({ requires: { integrations: [], repositories: [], secrets: [] } }),
-        projects: [{ id: 7, name: 'Payments' }],
+        targetProjects: [{ id: 7, name: 'Payments' }],
         selection: {
           projectId: 7,
           projectName: null,

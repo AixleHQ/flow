@@ -26,7 +26,7 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
       running: running.map { |admission| session_row(admission).merge(since: admission.admitted_at.iso8601) },
       workers: forecast.workers,
       default_max: SessionAdmissionPolicy.default_project_cap(current_company.id),
-      projects: project_rows,
+      project_workers: project_rows,
       guaranteed: allocation.reserved_by_all,
       guarantees_paused: allocation.paused?,
       add_workers: add_workers_prompt.for_company(forecast),

@@ -48,7 +48,7 @@ class Web::Company::TemplateInstallsControllerTest < ActionDispatch::Integration
     assert_inertia_page "Templates/InstallPage"
     assert_inertia_props do |props|
       props[:plan][:target] == "new_project" && props[:plan][:resolved] && props[:idempotencyKey].present? &&
-        props[:projects].empty?
+        props[:targetProjects].empty?
     end
   end
 

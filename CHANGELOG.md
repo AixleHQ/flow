@@ -69,6 +69,8 @@ governance, community health — carry none.
 - **Sessions & Runs**: pasting an image into the terminal and detecting a finished agent login work when sessions are served from another host than Flow.
 - **Partner agencies**: on the agency's dashboard, a client's p95 wait and its breakdown now follow the days the company was the agency's client, as the companies table does. The first and last of those days open into their hours in every time zone.
 - **Integrations**: several changes made at once in a tracker workspace connected to more than one project no longer get lost. Their webhooks could block each other and fail before the change was recorded.
+- **Companies & projects**: the project switcher at the top of the sidebar lists your projects on **Workers** and on a template's install page. It used to be empty there.
+- **Companies & projects**: an admin's sidebar keeps **Analytics**, **Sessions & Runs** and **Assets** on **Community templates**, the Inbox and the profile. They used to disappear there, and a viewer was offered **New project**.
 
 ### Removed
 
