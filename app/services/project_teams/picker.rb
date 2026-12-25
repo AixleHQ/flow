@@ -4,15 +4,15 @@ module ProjectTeams
   # Resolves a team to the one member a run will belong to
   # (docs/design/project-teams.md, "Picking a member").
   #
-  # A member qualifies when they can own runs in the project and hold a usable
-  # credential for every runtime the run will need: each step's pinned runtime,
-  # plus — when some step pins none — the runtime SessionService would fall back
-  # to for them (the run's, else the first in their runtime order that can
-  # start). A credential whose login has expired, or whose quota is exhausted,
-  # does not count.
+  # A member qualifies when they are not paused in the team, can own runs in the
+  # project and hold a usable credential for every runtime the run will need: each
+  # step's pinned runtime, plus — when some step pins none — the runtime
+  # SessionService would fall back to for them (the run's, else the first in their
+  # runtime order that can start). A credential whose login has expired, or whose
+  # quota is exhausted, does not count.
   class Picker
-    Skip = Data.define(:user, :reason, :held_until, :signed_out) do
-      def initialize(user:, reason:, held_until: nil, signed_out: false) = super
+    Skip = Data.define(:user, :reason, :held_until, :signed_out, :paused) do
+      def initialize(user:, reason:, held_until: nil, signed_out: false, paused: false) = super
     end
 
     Result = Data.define(:team, :user, :skipped) do
@@ -87,7 +87,11 @@ module ProjectTeams
       skipped = []
       memberships.each do |member|
         user = member.user
-        verdict = assess(user, company_memberships[user.id], credentials.fetch(user.id, []))
+        verdict = if member.paused?
+          Skip.new(user: user, reason: "is paused in this team", paused: true)
+        else
+          assess(user, company_memberships[user.id], credentials.fetch(user.id, []))
+        end
         if verdict.is_a?(Skip)
           skipped << verdict
         else

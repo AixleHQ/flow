@@ -46,6 +46,31 @@ module ProjectTeams
       assert_nil @team.reload.last_picked_user_id
     end
 
+    test "no strategy gives a run to a paused member until they are resumed" do
+      membership = @team.memberships.find_by!(user: @anna)
+      membership.update!(paused_at: Time.current)
+      usage = Agents::SubscriptionUsageService.new(adapter_resolver: ->(_type) { UsageAdapter.new({ "anna" => 0.0 }) })
+
+      ProjectTeam::STRATEGIES.each do |strategy|
+        @team.update!(strategy: strategy)
+        picked = Array.new(3) { pick(usage: usage).user }
+        assert_not_includes picked, @anna, strategy
+      end
+      assert_equal "is paused in this team", pick(usage: usage).skipped.sole.reason
+
+      membership.update!(paused_at: nil)
+      @team.update!(strategy: "priority")
+      assert_equal @anna, pick.user
+    end
+
+    test "a team whose members are all paused has nobody to take the run" do
+      @team.memberships.update_all(paused_at: Time.current)
+
+      result = pick
+      assert_not result.picked?
+      assert_match(/Anna: is paused in this team/, result.message)
+    end
+
     test "passes over a member whose credential is out of quota until the hold ends" do
       credential = AgentCredential.find_by!(user: @anna)
       credential.update_column(:quota_exhausted_until, 2.hours.from_now)

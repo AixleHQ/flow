@@ -9,6 +9,7 @@ import {
   Paper,
   Select,
   Stack,
+  Switch,
   Text,
   TextInput,
   Title,
@@ -59,12 +60,16 @@ interface TeamForm {
   name: string;
   strategy: Strategy;
   memberIds: number[];
+  pausedMemberIds: number[];
 }
 
-const EMPTY_FORM: TeamForm = { name: '', strategy: 'priority', memberIds: [] };
+const EMPTY_FORM: TeamForm = { name: '', strategy: 'priority', memberIds: [], pausedMemberIds: [] };
 
 const sameForm = (a: TeamForm, b: TeamForm) =>
-  a.name === b.name && a.strategy === b.strategy && a.memberIds.join(',') === b.memberIds.join(',');
+  a.name === b.name &&
+  a.strategy === b.strategy &&
+  a.memberIds.join(',') === b.memberIds.join(',') &&
+  a.memberIds.every((id) => a.pausedMemberIds.includes(id) === b.pausedMemberIds.includes(id));
 
 type TeamMember = ProjectTeam['members'][number];
 
@@ -75,6 +80,7 @@ const STATUS_STYLE: Record<TeamMember['status']['state'], { color: string; label
     label: (m) => (m.status.until ? `On hold until ${formatMonthDay(m.status.until)}` : 'On hold'),
   },
   signed_out: { color: 'red', label: () => 'Login expired' },
+  paused: { color: 'gray', label: () => 'Paused' },
   unavailable: { color: 'gray', label: () => "Can't take runs" },
 };
 
@@ -215,7 +221,12 @@ const TeamsPage = () => {
   };
 
   const openEdit = (team: ProjectTeam) => {
-    const values = { name: team.name, strategy: team.strategy, memberIds: team.members.map((m) => m.id) };
+    const values = {
+      name: team.name,
+      strategy: team.strategy,
+      memberIds: team.members.map((m) => m.id),
+      pausedMemberIds: team.members.filter((m) => m.paused).map((m) => m.id),
+    };
     setInitial(values);
     setForm(values);
     setEditing(team);
@@ -247,12 +258,30 @@ const TeamsPage = () => {
     });
   };
 
-  const removeMember = (id: number) => setForm((f) => ({ ...f, memberIds: f.memberIds.filter((m) => m !== id) }));
+  const removeMember = (id: number) =>
+    setForm((f) => ({
+      ...f,
+      memberIds: f.memberIds.filter((m) => m !== id),
+      pausedMemberIds: f.pausedMemberIds.filter((m) => m !== id),
+    }));
+
+  const setPaused = (id: number, paused: boolean) =>
+    setForm((f) => ({
+      ...f,
+      pausedMemberIds: paused ? [...f.pausedMemberIds, id] : f.pausedMemberIds.filter((m) => m !== id),
+    }));
 
   const handleSave = () => {
     if (!form.name.trim()) return;
     setSaving(true);
-    const payload = { team: { name: form.name.trim(), strategy: form.strategy, memberIds: form.memberIds } };
+    const payload = {
+      team: {
+        name: form.name.trim(),
+        strategy: form.strategy,
+        memberIds: form.memberIds,
+        pausedMemberIds: form.pausedMemberIds,
+      },
+    };
     const options = { preserveScroll: true, onFinish: () => setSaving(false), onSuccess: () => handleClose() };
     if (editing === 'new') {
       router.post(companyProjectTeamsPath(project.id), payload, options);
@@ -384,7 +413,8 @@ const TeamsPage = () => {
                 Members
               </Text>
               <Text size="xs" c="dimmed" mb="sm">
-                In the team&apos;s order. Priority goes down this list; round robin goes around it.
+                In the team&apos;s order. Priority goes down this list; round robin goes around it. Switch a member off
+                to pause them: they stay in the team, but new runs go to the others. Nobody is notified.
               </Text>
               {form.memberIds.length === 0 ? (
                 <Text size="sm" c="dimmed" mb="sm">
@@ -395,12 +425,18 @@ const TeamsPage = () => {
                   {form.memberIds.map((id, index) => {
                     const name = memberName(id);
                     const candidate = candidateById.get(id);
+                    const paused = form.pausedMemberIds.includes(id);
                     return (
                       <Group key={id} justify="space-between" wrap="nowrap" role="listitem">
                         <Box style={{ minWidth: 0 }}>
                           <Text size="sm">
                             {index + 1}. {name}
                           </Text>
+                          {paused && (
+                            <Text size="xs" c="dimmed">
+                              Paused — runs skip them
+                            </Text>
+                          )}
                           {candidate && !candidate.agentConnected && (
                             <Text size="xs" c="dimmed">
                               No agent connected — runs skip them until they connect one
@@ -408,6 +444,13 @@ const TeamsPage = () => {
                           )}
                         </Box>
                         <Group gap={2} wrap="nowrap">
+                          <Switch
+                            aria-label={`${name} takes runs`}
+                            size="xs"
+                            mr={4}
+                            checked={!paused}
+                            onChange={(e) => setPaused(id, !e.currentTarget.checked)}
+                          />
                           <ActionIcon
                             aria-label={`Move ${name} up`}
                             variant="subtle"

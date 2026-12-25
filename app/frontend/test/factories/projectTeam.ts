@@ -6,6 +6,7 @@ export const buildTeamMember = (overrides: Partial<TeamMember> = {}): TeamMember
   id: 2,
   name: 'Bo Member',
   email: 'bo@apollo.test',
+  paused: false,
   status: { state: 'ready', until: null, detail: null },
   runtimes: [{ agentType: 'kiro_cli', label: 'Kiro CLI', quotaExhaustedUntil: null }],
   ...overrides,
