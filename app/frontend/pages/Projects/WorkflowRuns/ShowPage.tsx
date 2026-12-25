@@ -5,6 +5,8 @@ import {
   IconDownload,
   IconEyeOff,
   IconFile,
+  IconFold,
+  IconFoldDown,
   IconPlayerStop,
   IconTrash,
   IconUpload,
@@ -203,6 +205,9 @@ const WorkflowRunShowPage = () => {
   const [deleteLoading, setDeleteLoading] = useState(false);
   const { active: tourActive } = useProductTour();
   const [showConsoles, setShowConsoles] = useState(false);
+  // Each card owns its open state; a new `revision` remounts them all in the chosen one.
+  const [bulkOpen, setBulkOpen] = useState<{ open: boolean; revision: number } | null>(null);
+  const setAllOpen = (open: boolean) => setBulkOpen((prev) => ({ open, revision: (prev?.revision ?? 0) + 1 }));
 
   useInertiaCableStream(cableStream, { only: ['run', 'assets'], enabled: !isTerminal });
 
@@ -358,7 +363,8 @@ const WorkflowRunShowPage = () => {
   const sessionCards = groupSkippedSessions(sortedSteps).map((entry) =>
     entry.kind === 'skipped' ? (
       <SkippedSessions
-        key={`skipped-${entry.steps[0].step.id}`}
+        key={`skipped-${entry.steps[0].step.id}-${bulkOpen?.revision ?? 0}`}
+        defaultOpen={bulkOpen?.open}
         sessions={entry.steps.map(({ step, index }) => ({
           id: step.id,
           number: index + 1,
@@ -368,7 +374,7 @@ const WorkflowRunShowPage = () => {
       />
     ) : (
       <SessionCard
-        key={entry.step.id}
+        key={`${entry.step.id}-${bulkOpen?.revision ?? 0}`}
         runsOn={<RunsOnBadge runner={entry.step.runner} runnerId={entry.step.runnerId} projectId={project.id} />}
         data={toCardData(
           entry.step,
@@ -379,7 +385,8 @@ const WorkflowRunShowPage = () => {
         live={isActive && liveStepIds.has(entry.step.id)}
         // On the tour the cards stay folded: the open prompt runs the list far below the screen.
         defaultOpen={
-          !tourActive && (isActive ? liveStepIds.has(entry.step.id) : isTerminal || entry.step.state === 'failed')
+          bulkOpen?.open ??
+          (!tourActive && (isActive ? liveStepIds.has(entry.step.id) : isTerminal || entry.step.state === 'failed'))
         }
         sessionHref={entry.step.terminalSessionId ? `${basePath}/sessions/${entry.step.terminalSessionId}` : null}
         earlierSessions={entry.step.sessionIds
@@ -721,6 +728,27 @@ const WorkflowRunShowPage = () => {
                     )}
                   </div>
                 ))}
+
+              {sessionCards.length > 1 && (
+                <Group gap="xs" mb="sm">
+                  <Button
+                    size="xs"
+                    variant="default"
+                    leftSection={<IconFold size={14} />}
+                    onClick={() => setAllOpen(false)}
+                  >
+                    Collapse all
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="default"
+                    leftSection={<IconFoldDown size={14} />}
+                    onClick={() => setAllOpen(true)}
+                  >
+                    Expand all
+                  </Button>
+                </Group>
+              )}
 
               {isActive && liveSteps.length > 0 ? (
                 <div className={classes.split}>

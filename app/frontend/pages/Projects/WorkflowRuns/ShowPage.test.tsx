@@ -391,6 +391,37 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
     expect(screen.getAllByText(reason)).toHaveLength(2);
   });
 
+  it('collapses and expands every session at once, skipped ones included', async () => {
+    const run = makeRun({
+      state: 'completed',
+      stepRuns: [
+        buildStepRun({ id: 1, stepName: 'Draft', stepPosition: 1, state: 'completed', terminalSessionId: 11 }),
+        buildStepRun({ id: 2, stepName: 'Research', stepPosition: 2, state: 'skipped', skipReason: 'Not needed' }),
+        buildStepRun({ id: 3, stepName: 'Publish', stepPosition: 3, state: 'completed', terminalSessionId: 13 }),
+      ],
+    });
+    renderAuthedPage(<ShowPage />, { props: seed({ run }) });
+
+    // One card folded by hand first: the bulk action must win over it.
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse Draft' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+
+    expect(screen.getByRole('button', { name: 'Collapse Draft' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Collapse Publish' })).toBeInTheDocument();
+    expect(screen.getByText('Not needed')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+
+    expect(screen.getByRole('button', { name: 'Expand Draft' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Expand Publish' })).toBeInTheDocument();
+    expect(screen.queryByText('Not needed')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Expand Draft' }));
+
+    expect(screen.getByRole('button', { name: 'Collapse Draft' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Expand Publish' })).toBeInTheDocument();
+  });
+
   it('keeps a session skipped after it ran as a full card that says why', () => {
     const run = makeRun({
       state: 'completed',
