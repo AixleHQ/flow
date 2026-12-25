@@ -24,7 +24,8 @@ module Notifications
       params = kind.params(event).compact.deep_stringify_keys
       group_key = kind.group_key(event)
       bumped = group_key ? bump(user_ids, event, params, group_key) : []
-      created = (user_ids - bumped.map(&:user_id)).filter_map { |user_id| deliver(kind, event, user_id, params, group_key) }
+      recipients_left = User.where(id: user_ids - bumped.map(&:user_id))
+      created = recipients_left.filter_map { |user| deliver(kind, event, user, params, group_key) }
       delivered = bumped + created
       Notifications.broadcast(delivered.map(&:user_id))
       delivered
@@ -58,10 +59,10 @@ module Notifications
 
     # Another job may open the group between `bump` and the insert: the unique index refuses
     # the second open item, and this one is bumped into it instead.
-    def deliver(kind, event, user_id, params, group_key)
-      create(kind, event, user_id, params, group_key)
+    def deliver(kind, event, user, params, group_key)
+      create(kind, event, user, params, group_key)
     rescue ActiveRecord::RecordNotUnique
-      group_key && bump([ user_id ], event, params, group_key).first
+      group_key && bump([ user.id ], event, params, group_key).first
     end
 
     def bump(user_ids, event, params, group_key)
@@ -78,8 +79,8 @@ module Notifications
       open
     end
 
-    def create(kind, event, user_id, params, group_key)
-      Notification.create!(user_id: user_id, company: event.company, project: event.project, kind: kind.key,
+    def create(kind, event, user, params, group_key)
+      Notification.create!(user: user, company: event.company, project: event.project, kind: kind.key,
                            subject: event.subject, actor: event.actor, params: params, group_key: group_key,
                            last_occurred_at: Time.current)
     end
