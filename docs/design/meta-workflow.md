@@ -967,7 +967,7 @@ system_prompt: |
 
   **State transitions:**
   - WorkflowRun: pending → running ↔ paused → completed/failed/cancelled
-  - StepRun: pending → running → waiting_input → completed/failed/skipped/cancelled
+  - StepRun: pending → running ↔ suspended → completed/failed/skipped/cancelled
   - SubStepRun: pending → in_progress → completed/skipped
 
   ## 3.2 Context Injection

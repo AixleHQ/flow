@@ -8,7 +8,7 @@ require "test_helper"
 # Policy (Web::Company::Projects::WorkflowRunsPolicy < Web::Company::ApplicationPolicy):
 #   index? / show?  => project_accessible?  (read)
 #   create?         => project_writable?    (write)
-#   cancel? / approve_step? / retry_step? / skip_step?
+#   cancel? / retry_step? / skip_step?
 #                   => project_writable? AND WorkflowRun#controllable_by? — the
 #                      run's own user, or a company admin. A collaborator who
 #                      could otherwise write is refused, with a flash naming the
@@ -24,7 +24,7 @@ require "test_helper"
 # That still proves authorization (a denied role never reaches the body) without
 # stubbing or actually starting/cancelling a Temporal workflow (WorkflowService
 # .start hits Temporal only after run.save; WorkflowService.cancel signals it
-# unconditionally). approve_step / retry_step / skip_step use a real run with no
+# unconditionally). retry_step / skip_step use a real run with no
 # active step, so the controller skips the WorkflowService (Temporal) call and
 # just redirects — a genuine, vendor-free allowed-write outcome.
 class Web::Company::Projects::WorkflowRunsAuthorizationTest < ActionDispatch::IntegrationTest
@@ -74,12 +74,6 @@ class Web::Company::Projects::WorkflowRunsAuthorizationTest < ActionDispatch::In
     assert_project_write(allowed: :not_found) do
       post cancel_company_project_workflow_run_path(@project, 0)
     end
-  end
-
-  # The run has no current step, so the controller skips WorkflowService and just
-  # redirects (clean 302) — a vendor-free allowed write.
-  test "approve_step is a run-control write" do
-    assert_run_control_matrix { post approve_step_company_project_workflow_run_path(@project, @run) }
   end
 
   test "retry_step is a run-control write" do

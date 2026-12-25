@@ -185,16 +185,20 @@ class WorkflowService
 
     # `by` is the person who cancelled, told to the run's owner when it is someone else.
     def cancel(run:, by: nil)
-      SessionAdmissionService.transaction do
+      first = SessionAdmissionService.transaction do
         run.lock!
+        stop_was_requested = run.stop_requested?
         run.update!(stop_requested_at: run.stop_requested_at || Time.current)
+        !stop_was_requested
       end
       send_signal(run, "workflow_cancelled")
       cancel_active_step_runs(run)
       cancelled = run.may_cancel? && run.cancel!
-      record_activity(run, :workflow_cancelled)
+      record_activity(run, :workflow_cancelled) if cancelled
       broadcast_task_updated(run)
-      Notifications.publish("run.cancelled", subject: run, project: run.project, actor: by) if cancelled && by
+      # The workflow answers the signal by cancelling the run itself, often before this
+      # call gets there: who asked first is who cancelled.
+      Notifications.publish("run.cancelled", subject: run, project: run.project, actor: by) if first && by && run.reload.cancelled?
     end
 
     # Cancellation fan-out that crashed halfway leaves a run carrying a stop
@@ -206,20 +210,21 @@ class WorkflowService
     end
 
     def complete(run:)
-      run.complete! if run.may_complete?
-      record_activity(run, :workflow_completed)
+      completed = run.may_complete? && run.complete!
+      record_activity(run, :workflow_completed) if completed
       broadcast_task_updated(run)
     end
 
-    def fail(run:)
-      run.fail! if run.may_fail?
+    def fail(run:, reason: nil)
+      failed = run.fail_with_reason!(reason)
       # A run fails when its Temporal execution crashes (e.g. an activity errored
       # before it could mark its own step). Without this, the step that was in
       # flight keeps its `running`/`pending` state forever while the run reads
       # `failed` — get_workflow_run then shows a completed-but-failed run with a
       # step still "running". Fan out the failure the same way #cancel does.
-      fail_active_step_runs(run)
-      record_activity(run, :workflow_failed)
+      # Repeated for a run that has already failed: its first try may have died halfway.
+      fail_active_step_runs(run) if run.failed?
+      record_activity(run, :workflow_failed) if failed
       broadcast_task_updated(run)
     end
 
@@ -230,6 +235,8 @@ class WorkflowService
     # failure_reason, under the run's lock, is the one that comments on the task.
     def fail_step_on_runner_refusal(step_run:, refusal:)
       step_run.mark_failed!(refusal.message)
+      return if step_run.skipped?
+
       run = step_run.workflow_run
       first = run.with_lock do
         next false if run.failure_reason.present?
@@ -240,37 +247,28 @@ class WorkflowService
       post_runner_refusal_comment(run, refusal) if first
     end
 
-    def approve_step(step_run:, by: nil)
-      decide(step_run, by, "approved") { step_run.mark_completed! }
-      report_step_action("step_run_approved", step_run)
-      send_signal(step_run.workflow_run, "step_completed", step_run.id)
-    end
-
-    # Retrying a step while its run's Temporal workflow execution is still open
-    # (e.g. the "Retry" action on a waiting_input step) signals the live
-    # execution. Once the execution has closed (the run itself is failed —
-    # the common case, since the "Retry session" action only appears then),
-    # signals go nowhere, so — same as the board card's "Retry" action
-    # (TaskService.trigger_workflow) — a brand-new WorkflowRun is started
-    # instead of trying to resume the closed one, reusing the original run's
-    # parameters. The old failed run is left as-is; the new run runs every
-    # step fresh.
+    # Starts a new run with the failed run's parameters and leaves that run as it is.
+    # A run still going is refused: its workflow has already acted on the step's failure
+    # and reads no later decision about it.
     def retry_step(step_run:, by: nil)
       run = step_run.workflow_run
+      return { ok: false, error: "Only a failed run can be retried." } unless run.failed?
+
       decide(step_run, by, "retried")
       report_step_action("step_run_retried", step_run)
-
-      if TemporalService.workflow_open?(workflow_execution_id(run))
-        retry_step_in_place(run, step_run)
-      else
-        retry_closed_run(run)
-      end
+      start_retry_run(run)
     end
 
     def skip_step(step_run:, reason: nil, by: nil)
-      decide(step_run, by, "skipped") { step_run.mark_skipped!(reason || "Skipped by user") }
+      skipped = decide(step_run, by, "skipped") do
+        step_run.with_lock { !step_run.ended? && step_run.mark_skipped!(reason || "Skipped by user") }
+      end
+      return refused_decision unless skipped
+
       report_step_action("step_run_skipped", step_run)
       send_signal(step_run.workflow_run, "step_skipped", step_run.id)
+      stop_skipped_session(step_run)
+      { ok: true }
     end
 
     # The V1 execution does not poll: it waits on this signal for up to 23 hours,
@@ -295,11 +293,30 @@ class WorkflowService
 
     # Resolves the step's "waiting for your decision" item naming who decided, in the same
     # transaction as the state change, which would otherwise resolve it without a name.
+    # False, with nothing resolved, when the step has already ended.
     def decide(step_run, by, resolution)
       StepRun.transaction do
         Notifications.resolve("step.awaiting_decision", subject: step_run, by: by, resolution: resolution)
-        yield if block_given?
+        next true unless block_given?
+
+        yield || raise(ActiveRecord::Rollback)
       end
+    end
+
+    def refused_decision
+      { ok: false, error: "This step has already ended." }
+    end
+
+    # The step is already skipped and its run moves on, so a session that could not be
+    # stopped is logged and left to the stale-session sweep.
+    def stop_skipped_session(step_run)
+      session = step_run.terminal_session
+      return unless session&.active?
+
+      Sessions::Lifecycle.cancel(session)
+      Sessions::AuthPause.new(session).release_run!
+    rescue StandardError => e
+      Rails.logger.warn("[WorkflowService] Failed to stop the session of skipped step_run ##{step_run.id}: #{e.message}")
     end
 
     def report_step_action(event, step_run)
@@ -307,22 +324,7 @@ class WorkflowService
       Analytics.track(event, company: project.company, project: project)
     end
 
-    def retry_step_in_place(run, step_run)
-      new_step_run = StepRun.next_attempt!(workflow_run: run, step: step_run.step)
-      result = send_signal(run, "step_retried",
-                  { "old_step_run_id" => step_run.id, "new_step_run_id" => new_step_run.id })
-
-      unless result[:ok]
-        new_step_run.destroy
-        return { ok: false, error: "Failed to retry: #{result[:error]}" }
-      end
-
-      { ok: true }
-    end
-
-    def retry_closed_run(run)
-      return { ok: false, error: "This run can't be retried right now." } unless run.failed?
-
+    def start_retry_run(run)
       new_run = start(
         workflow: run.workflow,
         project: run.project,
@@ -443,7 +445,7 @@ class WorkflowService
         next false unless run.pending?
 
         run.update!(failure_reason: e.reason)
-        run.step_runs.with_state(:pending).find_each { |step_run| step_run.mark_failed!(e.message) }
+        run.step_runs.where(state: :pending).find_each { |step_run| step_run.mark_failed!(e.message) }
         run.fail_before_start!
         true
       end
@@ -470,7 +472,7 @@ class WorkflowService
       end
       if failed
         record_activity(run, :workflow_failed)
-        post_failure_comment(run, run.step_runs.with_state(:failed).pick(:error_message))
+        post_failure_comment(run, run.step_runs.where(state: :failed).pick(:error_message))
         broadcast_task_updated(run)
       end
       true

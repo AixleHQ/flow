@@ -2593,11 +2593,6 @@ export function cancelCompanyProjectWorkflowRunPath(project_id: ScalarType, id: 
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "workflow_runs" + "/" + id + "/" + "cancel" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/workflow_runs/:id/approve_step(.:format) */
-export function approveStepCompanyProjectWorkflowRunPath(project_id: ScalarType, id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "workflow_runs" + "/" + id + "/" + "approve_step" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
-}
-
 /** /company/:company_slug/projects/:project_id/workflow_runs/:id/retry_step(.:format) */
 export function retryStepCompanyProjectWorkflowRunPath(project_id: ScalarType, id: ScalarType, options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "workflow_runs" + "/" + id + "/" + "retry_step" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);

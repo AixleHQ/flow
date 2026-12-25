@@ -27,9 +27,12 @@ class ProjectHandover
     { id: id, name: name, email: email, company_admin: CompanyMembership::ADMINISTERING_ROLES.include?(role) }
   end
 
-  # Private projects stay with the member who leaves (docs/design/project-visibility.md).
+  # Only projects open to the company's admins get a chosen heir. A private one
+  # stays with the member who leaves, and one open to the owners goes to another
+  # owner or stays (docs/design/project-visibility.md): neither is listed, so the
+  # dialog names no project its reader may not see.
   def self.project_rows(company_ids, owner)
-    projects = Project.where(company_id: company_ids).without_visibility(:private).order(:name)
+    projects = Project.where(company_id: company_ids).with_visibility(:company_admins).order(:name)
     projects = projects.where(owner_id: owner.id) if owner
 
     projects.pluck(:company_id, :id, :name, :owner_id).map do |company_id, id, name, owner_id|

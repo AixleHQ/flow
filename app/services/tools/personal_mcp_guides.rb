@@ -444,8 +444,10 @@ module Tools
             a card; `read_asset` reads either. It returns text inline and a
             short-lived `download_url` for every file: download a binary one
             (a spreadsheet, a PDF) and open it locally.
-          - `approve_step_run`, `retry_step_run`, `skip_step_run` and
-            `cancel_workflow_run` drive a run in flight.
+          - `retry_step_run`, `skip_step_run` and `cancel_workflow_run` drive
+            a run in flight. To finish an interactive step, `stop_session` its
+            session (`get_step_run` names it): its outputs are collected and
+            the step completes or fails on them.
 
           Shortcut: if a workflow elsewhere already does most of the job,
           `duplicate_workflow` copies it — steps, sub-steps and wiring — into

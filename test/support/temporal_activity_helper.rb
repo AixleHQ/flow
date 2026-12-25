@@ -21,7 +21,10 @@ module TemporalActivityHelper
 
   EXECUTORS = Temporalio::Worker::ActivityExecutor.defaults.merge(default: InlineActivityExecutor.new).freeze
 
-  def run_activity(activity, *args, **kwargs)
-    Temporalio::Testing::ActivityEnvironment.new(activity_executors: EXECUTORS).run(activity, *args, **kwargs)
+  def run_activity(activity, *args, attempt: 1, max_attempts: 0, **kwargs)
+    info = Temporalio::Testing::ActivityEnvironment.default_info.with(
+      attempt: attempt, retry_policy: Temporalio::RetryPolicy.new(max_attempts: max_attempts)
+    )
+    Temporalio::Testing::ActivityEnvironment.new(info: info, activity_executors: EXECUTORS).run(activity, *args, **kwargs)
   end
 end

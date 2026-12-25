@@ -37,8 +37,7 @@ module Activities
           # It may have finished between the query and the probe.
           next unless run.reload.state == state.to_s
 
-          reap(run)
-          count += 1
+          count += 1 if reap(run)
         rescue StandardError => e
           log(:warn, "Failed to clean WorkflowRun #{run.id}: #{e.message}")
         end
@@ -54,8 +53,7 @@ module Activities
         # admitted after the parent has been declared stale.
         mark_stopped(run)
         fail_active_sessions(run)
-        run.update_column(:failure_reason, "stale_run")
-        run.fail! if run.may_fail?
+        run.fail_with_reason!("stale_run")
       end
 
       def mark_stopped(run)

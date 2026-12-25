@@ -35,10 +35,7 @@ class SessionService
       preflight_url_safety!(mcp_server_ids)
       preflight_company_active!(company || project&.company)
 
-      # auth_kind ("design") is carried in metadata so AgentAuthStrategy can run the
-      # /design-login variant (inject the base credential, watch designOauth.accessToken).
       metadata = (params[:metadata] || {}).to_h
-      metadata["auth_kind"] = params[:auth_kind] if params[:auth_kind].present?
 
       session = user.terminal_sessions.build(
         project: project,
@@ -107,7 +104,7 @@ class SessionService
           # The step's links may have changed while the session was suspended; its set did not.
           built.integrations = scoped_integrations(Sessions::Restore.integration_ids_for(origin), built)
           built.trackers = scoped_trackers(Sessions::Restore.tracker_ids_for(origin), built)
-          step_run.update!(state: :running)
+          step_run.mark_resumed!
         end
       end
       admit_step_session!(step_run, session)
@@ -159,6 +156,7 @@ class SessionService
         step_run.terminal_session || begin
           run = step_run.workflow_run
           raise SessionAdmissionService::Stopped, "Workflow cancelled" if run.stopped?
+          raise SessionAdmissionService::Stopped, "Step skipped" if step_run.skipped?
           preflight_company_active!(run.project&.company)
           # Before the build, like the credential preflight: a refused runner
           # leaves no session behind (LaunchStepSessionActivity fails the step).
@@ -251,6 +249,7 @@ class SessionService
     def admit_step_session!(step_run, session)
       SessionAdmissionService.transaction do
         step_run.workflow_run.lock!
+        raise SessionAdmissionService::Stopped, "Step skipped" if step_run.reload.skipped?
         Sessions::Lifecycle.enqueue(session)
       end
     rescue SessionAdmissionService::Stopped

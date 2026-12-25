@@ -16,8 +16,7 @@ class AgentCredentialResource < ApplicationResource
     credential.default_model
   end
 
-  # The login's own expiry, not the soonest across every token block (expires_at): an
-  # add-on such as Claude's design token must not make a working login read as expiring.
+  # The login's own expiry, not expires_at, which is what the refresh sweep selects on.
   typelize "string | null"
   attribute :login_expires_at do |credential|
     credential.login_expires_at&.iso8601

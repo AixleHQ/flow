@@ -2,6 +2,9 @@
 
 module InternalTools
   class BoardMoveTask < Base
+    include Concerns::PageTaskAccess
+    include Concerns::ColumnWorkflowStatus
+
     tool do
       display_name "Board Move Task"
       description "Move a task to another column of the project by name, optionally to a position within it " \
@@ -38,12 +41,19 @@ module InternalTools
     end
 
     def execute
-      require_workflow_context!
-      project = BoardContextResolver.project(session)
-      return error("No project in the current context") unless project
+      if session&.page_agent?
+        task, refusal = page_agent_task
+        return error(refusal) unless task
 
-      task = find_task(project.board_tasks)
-      return error(task_not_found) unless task
+        project = task.project
+      else
+        require_workflow_context!
+        project = BoardContextResolver.project(session)
+        return error("No project in the current context") unless project
+
+        task = find_task(project.board_tasks)
+        return error(task_not_found) unless task
+      end
 
       target_column = project.board_columns.named(params[:column_name]).first if params[:column_name].present?
       return error("Column '#{params[:column_name]}' not found in this project") unless target_column
@@ -56,7 +66,8 @@ module InternalTools
       actor = session_user
       return error("Cannot determine the acting user") unless actor
 
-      from_column_name = task.board_column.name
+      from_column = task.board_column
+      last_trigger_id = last_column_trigger_id(task)
       draft_test = draft_test_run?
       TaskService.move(
         task: task,
@@ -72,12 +83,13 @@ module InternalTools
         id: task.id,
         number: task.number,
         title: task.title,
-        from_column: from_column_name,
+        from_column: from_column.name,
         to_column: target_column.name,
         position: task.position
       }
-      if draft_test && target_column.column_workflow_binding&.trigger_mode&.to_sym == :auto
-        result[:column_workflow] = "not started: this is a test run of a workflow draft"
+      if from_column.id != target_column.id
+        column_workflow = column_workflow_status(task, target_column, draft_test, after_event_id: last_trigger_id)
+        result[:column_workflow] = column_workflow if column_workflow
       end
       success(result.to_json)
     end

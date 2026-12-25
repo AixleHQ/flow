@@ -87,7 +87,7 @@ module Agents
     end
 
     test "drives the auth terminal through the bare CLI, same as every other adapter" do
-      assert_equal [], @adapter.auth_launch_commands_for("agent")
+      assert_equal [], @adapter.auth_launch_commands
     end
 
     test "runs automatic sessions in the TUI, the prompt submitted by -i" do
@@ -408,11 +408,13 @@ module Agents
       assert_equal stored, @adapter.merge_container_credentials(stored, older, credential_id: 42)
     end
 
-    test "a token the container renewed replaces the stored one" do
+    # A Google token pair does not name its account, so a fresher pair in the container's
+    # file may be another account's. The stored login is renewed by the platform.
+    test "a fresher token from the container does not replace the stored one" do
       stored = container_login(access_token: "at-old", expiry: 5.minutes.from_now)
       renewed = container_login(access_token: "at-new", expiry: 1.hour.from_now)
 
-      assert_equal "at-new", @adapter.merge_container_credentials(stored, renewed, credential_id: 42)["access_token"]
+      assert_equal stored, @adapter.merge_container_credentials(stored, renewed, credential_id: 42)
     end
 
     # == Remaining-quota snapshot ==

@@ -158,8 +158,8 @@ sessions can also run on their own). They share a single list.
   where it is waiting; watch a running step's terminal live, embedded in the
   page (it shows *Session starting…* until the agent's container is ready,
   and *Session finishing…* while the session ends);
-  approve a step that waits for a person (**Approve & continue**); retry or
-  skip a step; open a finished session to read its full log.
+  end a step that waits for a person (**Finish session**); retry a failed
+  step or skip a suspended one; open a finished session to read its full log.
 - *Afterwards:* every run leaves a trail — status, log, artifacts, tokens, and
   cost.
 
@@ -387,7 +387,7 @@ and writes a card describing a small feature. They drag the card into the
 column. The workflow starts: one step plans, two parallel steps implement and
 write tests, a final step waits for a human. The lead watches the run in
 **Sessions & Runs** — the implementing step's terminal live on the page — reads
-the diff summary the agent posted to the card, approves the waiting step, and a
+the diff summary the agent posted to the card, finishes the waiting session, and a
 pull request appears in the linked repo. The card's CI gate goes from
 **CI pending** to **CI passed**. The cost of the whole run is on the card and in
 Analytics.
@@ -418,7 +418,7 @@ from each other. Verified against the product as of 2026-08.
 | Workflow start | Trigger labels on screen: **Task enters column** (Auto or Manual mode), **On schedule**, **Slack message**, **Incoming webhook** — plus running by hand from the workflow or task |
 | Gates | On a card, a CI gate chip reads **CI pending**, **CI passed**, **CI failed**, or **CI stale** (CI never reported); a task waiting on a page review shows **Review** |
 | Step failure options | **On Failure**: Fail / Retry / Skip; **Skip Policy**: Never / If outputs exist / Manual |
-| Human approval | A waiting step shows **Approve & continue** |
+| Human approval | A waiting step shows **Finish session** |
 | Live terminal | A running step embeds the agent's terminal; before the container is ready it reads **Session starting…**, then **Connecting to terminal…**; while the session ends it reads **Session finishing…** |
 | Profile | Tabs **Account**, **Usage**, **MCP** — the last is personal access for agents run outside Aixle |
 | Docs | The operator documentation portal at `/docs`, reachable from the public site header (**Docs**), the app footer (**Docs**, next to the legal links) and the **Library** group of the All Projects sidebar (**Docs**); both in-app links open it in a new tab |

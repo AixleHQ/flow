@@ -195,7 +195,7 @@ module CloudAuth
 
       # Connecting Bedrock makes it the inference credential, so any Anthropic-side login is
       # dropped — Claude Code would ignore it anyway, and keeping it makes the active
-      # provider unknowable. The design token is left alone: it authorizes separately.
+      # provider unknowable.
       current = Agents::ClaudeCodeAdapter.new.keep_single_inference(
         current, Agents::ClaudeCodeAdapter::BEDROCK_KEY
       )

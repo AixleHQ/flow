@@ -52,44 +52,17 @@ module Agents
       raise NotImplementedError, "#{self.class} must implement #auth_complete?"
     end
 
-    # ---- Auth-kind hooks -------------------------------------------------------
-    # An auth session can run in different "kinds" (default "agent" = a fresh
-    # login). AgentAuthStrategy is generic and drives everything through these
-    # hooks; adapters that support extra kinds (e.g. Claude's "design") override
-    # them. Defaults are kind-agnostic so no other adapter needs to change.
-
-    # Files to seed into the container before the CLI launches, for `kind`, given
-    # the user's currently-stored credential config. Default: the fresh-login setup
-    # files (no credentials).
-    def auth_setup_files_for(_kind, _current_config = nil)
-      auth_setup_files
-    end
-
-    # Keys the watcher waits on for `kind`. Default: the standard login keys.
-    def auth_required_keys_for(_kind)
-      auth_required_keys
-    end
-
-    # Completion predicate for `kind`. Default: the standard auth_complete?.
-    def auth_complete_for?(_kind, config_content)
-      auth_complete?(config_content)
-    end
-
-    # Commands to launch/drive the CLI for `kind`, sent into the tmux session AFTER
-    # the setup files are written. Empty (default) = the entrypoint's TTYD_CMD
-    # launches the CLI at container start (a fresh login). Non-empty = the strategy
-    # starts `bash` and sends these instead (so the CLI starts with seeded creds).
-    def auth_launch_commands_for(_kind)
+    # Commands to launch the CLI's login, sent into the tmux session AFTER the setup
+    # files are written. Empty (default) = the entrypoint's TTYD_CMD launches the CLI
+    # at container start. Non-empty = the strategy starts `bash` and sends these instead.
+    def auth_launch_commands
       []
     end
 
     # Reconcile the credentials scraped from the container (`captured`) with the
-    # user's currently-stored credential (`current`) for `kind`, returning the blob to
-    # persist. Default: replace with the freshly-scraped set (a normal login should
-    # supersede whatever was there). A kind that only LAYERS onto an existing login
-    # (e.g. Claude's "design") overrides this to add just its own block, so it never
-    # re-captures/duplicates the base login it seeded into the container.
-    def reconcile_captured_credentials(_kind, _current, captured)
+    # user's currently-stored credential (`current`), returning the blob to persist.
+    # Default: replace, since a login supersedes whatever was there.
+    def reconcile_captured_credentials(_current, captured)
       captured
     end
 
@@ -620,11 +593,8 @@ module Agents
     end
 
     # Expiry (epoch ms) of the login the CLI cannot run without, or nil when this agent
-    # has none that expires. Distinct from #token_expires_at, which reports the SOONEST
-    # expiry across every stored block so the refresh sweep fires early: an agent that
-    # layers add-on grants onto a base login (Claude's designOauth) would otherwise read
-    # as unusable whenever an add-on lapses, and refuse launches that would have worked.
-    # Default: the same value, which is correct for every single-block agent.
+    # has none that expires. Distinct from #token_expires_at, which reports what the
+    # refresh sweep selects on. Default: the same value.
     # @param credentials [Hash] decrypted credential data
     # @return [Integer, nil]
     def base_token_expires_at(credentials)
@@ -824,9 +794,12 @@ module Agents
       expires_ms.to_i <= ((Time.current + horizon).to_f * 1000)
     end
 
+    # Tokens that do not name their account cannot tell a rotation from another account's
+    # login, so a container's copy of them is never taken: the stored one is kept current
+    # by the platform's own refreshes (Agents::RefreshBroker, the renewal sweep).
     def same_credential_identity?(current, rotated)
       held = credential_identity(current)
-      held.nil? || credential_identity(rotated) == held
+      held.present? && credential_identity(rotated) == held
     end
 
     def merge_refreshed_credentials(current, incoming)
@@ -847,9 +820,7 @@ module Agents
     # @return [Hash] { status: :refreshed | :not_needed | :error | :busy, detail: String | nil,
     #   permanent: Boolean } — `permanent` tells the refresh sweep whether the failure
     #   makes the credential unusable (flip it to `error`, forcing a re-login) or is a
-    #   transient/partial one. :busy means another refresher holds the lease. An adapter
-    #   whose refused block can leave the credential usable also says `sign_in_required:`
-    #   (AgentCredential.sign_in_required?).
+    #   transient/partial one. :busy means another refresher holds the lease.
     # @param margin_ms [Integer, nil] how close to expiry a token must be to be worth
     #   refreshing. Only agents that store their own expiry (Claude, with a block per
     #   login) can honour it; single-block agents refresh whenever they are called.

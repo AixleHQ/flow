@@ -32,6 +32,7 @@ module Billing
 
       def deliver(report)
         customers = customer_ids_for(report)
+        receipts = {}
         sent = 0
         already = 0
         unbilled = 0
@@ -45,12 +46,14 @@ module Billing
           customer_id = customers[company_id.to_i]
           next unbilled += 1 if customer_id.blank?
 
+          identifier = ::Billing::StripeClient.idempotency_key("capacity", company_id, report.period_start.to_i)
           result = client.send_meter_event(
             customer_id: customer_id,
             minutes: minutes,
             occurred_at: report.period_start,
-            identifier: ::Billing::StripeClient.idempotency_key("capacity", company_id, report.period_start.to_i)
+            identifier: identifier
           )
+          receipts[company_id.to_s] = identifier
           result == :duplicate ? already += 1 : sent += 1
         end
 
@@ -58,6 +61,10 @@ module Billing
         # was — a replay rather than a second charge, and companies nobody bills
         # rather than companies we failed to bill.
         "stripe:#{report.period_start.utc.iso8601}:sent=#{sent}:already=#{already}:unbilled=#{unbilled}"
+      ensure
+        # Also when a later company's event fails: Stripe bills the ones it took,
+        # whether or not the row is ever settled.
+        report.update!(receipts: report.receipts.merge(receipts)) if receipts.present?
       end
 
       # Everyone AWS does not bill. A company with no customer yet is still this

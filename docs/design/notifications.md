@@ -15,7 +15,7 @@ Flow tells people almost nothing inside the app.
 
 - **A step waits for a decision nobody hears about.** A run started from the web or MCP is
   `interactive` by default (`WorkflowRun#mode`). Each interactive step waits up to 23 hours
-  (`WorkflowExecutionWorkflow::INTERACTIVE_TIMEOUT`) for Approve, Skip or Retry, then fails.
+  (`WorkflowExecutionWorkflow::INTERACTIVE_TIMEOUT`) for a person to finish its session, skip it or retry it, then fails.
   The run's owner is not told.
 - **Runs end silently.** A run started from the web or MCP that fails, finishes or is cancelled
   reports nowhere. `WorkflowRun#announce_transition` reaches only runs with a `TriggerDispatch`,
@@ -57,7 +57,7 @@ of it.
 
 | Kind | Recipients | Default | Resolves when | Published from |
 |---|---|---|---|---|
-| `step.awaiting_decision` | run owner | on, passes mute | the step run leaves `running` (approved, skipped, retried, completed by its session, failed, cancelled) | `LaunchStepSessionActivity`, when the step does not auto-advance (`interactive`, or `mixed` without `auto_run`) |
+| `step.awaiting_decision` | run owner | on, passes mute | the step run leaves `running` (skipped, retried, completed by its session, failed, cancelled) | `LaunchStepSessionActivity`, when the step does not auto-advance (`interactive`, or `mixed` without `auto_run`) |
 | `review.requested` (added with interactive pages, #1009) | the task's assignee or assigned team members, and the run owner | on, passes mute | the review closes (a member's verdict, or someone in the page's chat), naming who and the verdict | `Pages::Reviews.open!`, for a review an automatic step opens |
 | `run.paused_on_login` | run owner | on | the run resumes or ends | `Sessions::AuthPause#pause!` |
 | `agent_credential.needs_login` | credential owner | on | the credential works again | where `AgentCredentialMailer.refresh_failed` is sent today |
@@ -224,7 +224,7 @@ action from the kind, so the frontend draws and never builds copy.
 
 ## 9. Changes outside the notifications code
 
-- `WorkflowService.cancel`, `approve_step`, `skip_step` and `retry_step` take `by:` (a user, or
+- `WorkflowService.cancel`, `skip_step` and `retry_step` take `by:` (a user, or
   nil for the system), so `run.cancelled` can skip self-cancels and a resolved item can say who
   decided.
 - `board_tasks.created_by_id` (new, nullable; old tasks have none), for `task.commented`.

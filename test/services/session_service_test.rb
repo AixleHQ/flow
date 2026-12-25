@@ -134,18 +134,6 @@ class SessionServiceTest < ActiveSupport::TestCase
     assert_equal "Run tests", session.initial_prompt
   end
 
-  test "create_and_start records auth_kind in the session metadata (design-login)" do
-    mock_temporal_start
-
-    session = SessionService.create_and_start(
-      user: @user, company: @user.companies.first, session_type: "auth_setup", agent_type: "claude_code",
-      params: { auth_kind: "design", mode: "interactive" }
-    )
-
-    assert session.persisted?
-    assert_equal "design", session.metadata["auth_kind"]
-  end
-
   # == create_and_start: OAuth session-start preflight (§4.6) ==
 
   test "create_and_start blocks launch when a credential enters error status after a failed pre-start refresh" do
@@ -543,7 +531,7 @@ class SessionServiceTest < ActiveSupport::TestCase
     first = SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step))
     assert_equal [ "claude_code", "claude-opus-4-5" ], [ first.agent_type, first.requested_model ]
 
-    first.step_run.update!(state: "failed", error_category: "auth_expired")
+    first.step_run.update_columns(state: "failed", error_category: "auth_expired")
     again = SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step))
 
     assert_equal [ "cursor_cli", nil ], [ again.agent_type, again.requested_model ]
@@ -557,7 +545,7 @@ class SessionServiceTest < ActiveSupport::TestCase
     step = create(:step, workflow: workflow, required_agent_runtime: "claude_code", preferred_model: "claude-opus-4-5")
     run = create(:workflow_run, workflow: workflow, project: @project, user: @user, agent_runtime: nil)
     first = SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step))
-    first.step_run.update!(state: "failed", error_category: "quota_exceeded")
+    first.step_run.update_columns(state: "failed", error_category: "quota_exceeded")
 
     again = SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step))
 
@@ -937,6 +925,17 @@ class SessionServiceTest < ActiveSupport::TestCase
     step_run = workflow_step_run
     built = SessionService.build_for_workflow_step(step_run: step_run)
     step_run.workflow_run.update!(stop_requested_at: Time.current)
+
+    assert_raises(SessionAdmissionService::Stopped) { SessionService.create_for_workflow_step(step_run: step_run) }
+
+    assert_equal "cancelled", built.reload.state
+    assert_nil built.session_admission
+  end
+
+  test "a step skipped after its session was built cancels that session instead of queueing it" do
+    step_run = workflow_step_run
+    built = SessionService.build_for_workflow_step(step_run: step_run)
+    step_run.mark_skipped!("Not needed")
 
     assert_raises(SessionAdmissionService::Stopped) { SessionService.create_for_workflow_step(step_run: step_run) }
 

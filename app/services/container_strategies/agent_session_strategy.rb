@@ -662,7 +662,7 @@ module ContainerStrategies
       # Lock the row so concurrent sessions can't race the read-merge-write. The adapter
       # merges per token block and refuses to downgrade a newer stored token to an older
       # one — refresh-token rotation means a late-cleaning session could otherwise persist
-      # an already-revoked token or wipe a token block (e.g. designOauth) it never touched.
+      # an already-revoked token or wipe a token block it never touched.
       credential.with_lock do
         current = credential.config_data
         # Read out of the container, so rotations only (BaseAdapter#merge_container_credentials).

@@ -10,7 +10,6 @@ module Web
         def latest? = project_accessible?
         def create? = project_writable?
         def cancel? = controllable?
-        def approve_step? = controllable?
         def retry_step? = controllable?
         def skip_step? = controllable?
 

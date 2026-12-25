@@ -63,6 +63,16 @@ class ContextBuilders::PageSessionTest < ActiveSupport::TestCase
                     "on task ##{@task.number}. No other task."
   end
 
+  test "gives an agent that can move the task the columns to move it to" do
+    @page.update!(board_task: @task)
+    @session.tools << Tool.shadow_rows_for_names(%w[board_move_task])
+
+    content = sections["page_task"].content
+
+    assert_includes content, "You may move it to another column with `board_move_task` on task ##{@task.number}."
+    assert_includes content, "- #{@board.label}: #{@task.board_column.name}"
+  end
+
   test "cuts a description longer than the limit and says so" do
     @task.update!(description: "x" * (ContextBuilders::PageSession::DESCRIPTION_LIMIT + 10))
     @page.update!(board_task: @task)

@@ -623,9 +623,9 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
 
   test "list_workflow_runs sums a run's step sessions" do
     step = create(:step, workflow: @workflow, name: "Build", position: 1)
-    run = @workflow.runs.create!(project: @project, user: @user, state: "failed")
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "failed")
     session = create(:terminal_session, :failed, user: @user, project: @project, session_type: "workflow_step")
-    run.step_runs.create!(step: step, state: "failed", terminal_session: session)
+    create(:step_run, workflow_run: run, step: step, state: "failed", terminal_session: session)
 
     row = payload(call_tool("list_workflow_runs", { project_id: @project.id }))["runs"].sole
 
@@ -634,7 +634,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
   end
 
   test "trigger_workflow starts a run and list/get_workflow_run report it" do
-    run_obj = @workflow.runs.create!(project: @project, user: @user, state: "pending")
+    run_obj = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "pending")
     WorkflowService.stubs(:start).returns(run_obj)
 
     body = call_tool("trigger_workflow", { project_id: @project.id, workflow_id: @workflow.id })
@@ -778,8 +778,8 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
   test "delete_sub_step soft-deletes a sub-step that already ran, keeping run history" do
     step = @workflow.steps.create!(name: "S", position: 1)
     sub = create(:sub_step, step: step)
-    run = @workflow.runs.create!(project: @project, user: @user, state: "running")
-    ssr = create(:sub_step_run, sub_step: sub, step_run: run.step_runs.create!(step: step, state: "running"))
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
+    ssr = create(:sub_step_run, sub_step: sub, step_run: create(:step_run, workflow_run: run, step: step, state: "running"))
 
     body = payload(call_tool("delete_sub_step",
                              { project_id: @project.id, workflow_id: @workflow.id,
@@ -819,38 +819,48 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
   end
 
   test "cancel_workflow_run delegates to WorkflowService.cancel" do
-    run = @workflow.runs.create!(project: @project, user: @user, state: "running")
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
     WorkflowService.expects(:cancel).with(run: run, by: @user)
 
     body = call_tool("cancel_workflow_run", { project_id: @project.id, run_id: run.id })
     assert_not error?(body)
   end
 
-  test "run control: approve / retry / skip delegate to WorkflowService" do
-    run = @workflow.runs.create!(project: @project, user: @user, state: "running")
-    sr = run.step_runs.create!(step: @workflow.steps.create!(name: "S", position: 1), state: "pending")
-    # sr is the run's only pending step_run, so the real WorkflowRun#current_step_run
-    # (state IN pending/running/waiting_input, newest) resolves to it on the reloaded
-    # run the tool looks up — no stubbing of the class under test needed (R5/R6).
+  test "skip_step_run skips the running step, not a later one the run has not reached" do
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
+    created_at = 1.minute.ago
+    running = create(:step_run, :running, workflow_run: run, step: @workflow.steps.create!(name: "A", position: 1),
+                                          created_at: created_at)
+    later = create(:step_run, workflow_run: run, step: @workflow.steps.create!(name: "B", position: 2),
+                              created_at: created_at + 1.second)
+    TemporalService.stubs(:send_signal).returns({ ok: true })
 
-    WorkflowService.expects(:approve_step).with(step_run: sr, by: @user)
-    assert_not error?(call_tool("approve_step_run", { project_id: @project.id, run_id: run.id }))
+    skipped = payload(call_tool("skip_step_run", { project_id: @project.id, run_id: run.id, reason: "n/a" }))
 
-    WorkflowService.expects(:skip_step).with(step_run: sr, reason: "n/a", by: @user)
-    assert_not error?(call_tool("skip_step_run", { project_id: @project.id, run_id: run.id, reason: "n/a" }))
+    assert_equal running.id, skipped["skipped_step_run_id"]
+    assert_equal %w[skipped pending], [ running.reload.state, later.reload.state ]
   end
 
-  test "retry_step_run starts the failed step again on its open run" do
-    TemporalService.stubs(:workflow_open?).returns(true)
+  test "skip_step_run picks no step among parallel ones unless step_run_id names it" do
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
+    a = create(:step_run, :running, workflow_run: run, step: @workflow.steps.create!(name: "A", position: 1))
+    b = create(:step_run, :running, workflow_run: run, step: @workflow.steps.create!(name: "B", position: 2))
     TemporalService.stubs(:send_signal).returns({ ok: true })
-    run = @workflow.runs.create!(project: @project, user: @user, state: "running")
+
+    assert error?(call_tool("skip_step_run", { project_id: @project.id, run_id: run.id }))
+    assert_not error?(call_tool("skip_step_run", { project_id: @project.id, run_id: run.id, step_run_id: b.id }))
+    assert_equal %w[running skipped], [ a.reload.state, b.reload.state ]
+  end
+
+  test "retry_step_run refuses a run that is still going" do
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
     step = @workflow.steps.create!(name: "S", position: 1)
-    failed = run.step_runs.create!(step: step, state: "failed")
+    create(:step_run, workflow_run: run, step: step, state: "failed")
+    create(:step_run, workflow_run: run, step: @workflow.steps.create!(name: "Next", position: 2))
 
-    retried = payload(call_tool("retry_step_run", { project_id: @project.id, run_id: run.id }))
+    assert error?(call_tool("retry_step_run", { project_id: @project.id, run_id: run.id }))
 
-    assert_equal [ run.id, failed.id ], retried.values_at("run_id", "retried_step_run_id")
-    assert_equal %w[failed pending], run.step_runs.where(step: step).order(:id).pluck(:state)
+    assert_equal %w[failed], run.step_runs.where(step: step).order(:id).pluck(:state)
   end
 
   test "list_agents lists project agents" do

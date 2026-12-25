@@ -198,6 +198,13 @@ module Sessions
       true
     end
 
+    # The session was cancelled while paused, so no delivery is left to resume its run.
+    def release_run!
+      return unless self.class.paused?(session.reload)
+
+      transition { |run| run.resume! if run&.paused? && !other_step_auth_paused?(run) }
+    end
+
     private
 
     attr_reader :session

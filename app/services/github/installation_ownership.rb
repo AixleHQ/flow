@@ -24,6 +24,10 @@ module Github
   # by whoever forges the setup callback first.
   class InstallationOwnership
     AUTHORIZE_URL = "https://github.com/login/oauth/authorize"
+    # One installation token can be narrowed to at most this many repositories, so of a
+    # longer list only the length is kept.
+    MAX_LISTED = 500
+    PAGE = 100
 
     def self.enforced?
       Settings.github.verify_installation_owner == true && Settings.github.client_id.present? && Settings.github.client_secret.present?
@@ -56,6 +60,28 @@ module Github
       @installations ||= fetch_installations
     end
 
+    # What the person can push to in one installation: { "total" => n, "repositories" =>
+    # [ { "id", "name" } ] }, the list nil past MAX_LISTED. Seeing an installation, or
+    # reading its repositories, is not enough: the connection writes with the App's own
+    # permissions, and every member of an organization may read all of it by default.
+    def reach(installation_id)
+      listed = installations.find { |installation| installation["id"] == installation_id.to_i }
+      return listed["reach"] || raise(Error, "unlisted") if listed&.key?("reach")
+
+      fetch_reach(installation_id.to_i)
+    end
+
+    # #installations, each with its #reach, for a list kept after the code is spent
+    # (Github::InstallationChoices). One that GitHub would not list is kept without it,
+    # and refused only if it is the one picked.
+    def installations_with_reach
+      installations.map do |installation|
+        installation.merge("reach" => reach(installation["id"]))
+      rescue Error
+        installation.merge("reach" => nil)
+      end
+    end
+
     private
 
     # The code is spent by the first request that reaches GitHub, so it keeps its own
@@ -65,14 +91,46 @@ module Github
       Octokit::Client.new(middleware: stack)
     end
 
+    def access_token
+      @access_token ||= begin
+        raise Error, "no code" if @code.blank?
+
+        token = web_flow_client.exchange_code_for_token(@code, Settings.github.client_id, Settings.github.client_secret)
+        value = token.respond_to?(:access_token) ? token.access_token : token[:access_token]
+        raise Error, "GitHub returned no token for the code" if value.blank?
+
+        value
+      end
+    rescue Octokit::Error, Faraday::Error => e
+      Rails.logger.warn("[Github::InstallationOwnership] verification failed: #{e.class}")
+      raise Error, e.class.name
+    end
+
+    def user_client = @user_client ||= Octokit::Client.new(access_token: access_token)
+
+    def fetch_reach(installation_id)
+      writable = []
+      page = 1
+      loop do
+        listed = user_client.find_installation_repositories_for_user(installation_id, per_page: PAGE, page: page)
+        rows = Array(listed[:repositories])
+        pushable = rows.select { |repository| repository.dig(:permissions, :push) == true }
+        writable.concat(pushable)
+        # Past the limit only all of the installation can be linked, and this is not all of it.
+        break if writable.size > MAX_LISTED && pushable.size < rows.size
+        break if rows.empty? || page * PAGE >= listed[:total_count].to_i
+
+        page += 1
+      end
+      { "total" => writable.size,
+        "repositories" => (writable.map { |repository| { "id" => repository[:id].to_i, "name" => repository[:name].to_s } } if writable.size <= MAX_LISTED) }
+    rescue Octokit::Error, Faraday::Error => e
+      Rails.logger.warn("[Github::InstallationOwnership] listing repositories failed: #{e.class}")
+      raise Error, e.class.name
+    end
+
     def fetch_installations
-      raise Error, "no code" if @code.blank?
-
-      token = web_flow_client.exchange_code_for_token(@code, Settings.github.client_id, Settings.github.client_secret)
-      access_token = token.respond_to?(:access_token) ? token.access_token : token[:access_token]
-      raise Error, "GitHub returned no token for the code" if access_token.blank?
-
-      response = Octokit::Client.new(access_token: access_token).find_user_installations(per_page: 100)
+      response = user_client.find_user_installations(per_page: 100)
       Array(response[:installations]).map do |installation|
         { "id" => installation[:id].to_i, "account_login" => installation.dig(:account, :login).to_s,
           "account_type" => installation.dig(:account, :type).to_s,

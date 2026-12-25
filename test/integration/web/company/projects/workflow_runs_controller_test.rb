@@ -103,16 +103,6 @@ class Web::Company::Projects::WorkflowRunsControllerTest < ActionDispatch::Integ
     assert_response :redirect
   end
 
-  test "approve_step redirects" do
-    step = create(:step, workflow: @workflow, position: 1)
-    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
-    create(:step_run, workflow_run: run, step: step, state: "running")
-    WorkflowService.stubs(:approve_step)
-
-    post approve_step_company_project_workflow_run_path(@project, run)
-    assert_response :redirect
-  end
-
   test "retry_step redirects" do
     run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
     WorkflowService.stubs(:retry_step).returns(ok: true)
@@ -136,7 +126,6 @@ class Web::Company::Projects::WorkflowRunsControllerTest < ActionDispatch::Integ
   test "retry_step on a failed run starts a new run and redirects to it" do
     run = create(:workflow_run, :failed, workflow: @workflow, project: @project, user: @user)
     step_run = create(:step_run, :failed, workflow_run: run)
-    TemporalService.stubs(:workflow_open?).returns(false)
     TemporalWorkflowRegistry.stubs(:start_workflow_execution).returns(ok: true)
 
     assert_difference("WorkflowRun.count", 1) do
@@ -153,25 +142,12 @@ class Web::Company::Projects::WorkflowRunsControllerTest < ActionDispatch::Integ
     assert_equal "failed", run.reload.state
   end
 
-  test "approve_step targets the given step_run_id when a run has more than one active step" do
-    step_a = create(:step, workflow: @workflow, position: 1)
-    step_b = create(:step, workflow: @workflow, position: 2)
-    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
-    create(:step_run, workflow_run: run, step: step_a, state: "running")
-    second_step_run = create(:step_run, workflow_run: run, step: step_b, state: "waiting_input")
-
-    WorkflowService.expects(:approve_step).with(step_run: second_step_run, by: @user)
-
-    post approve_step_company_project_workflow_run_path(@project, run), params: { step_run_id: second_step_run.id }
-    assert_response :redirect
-  end
-
   test "skip_step targets the given step_run_id when a run has more than one active step" do
     step_a = create(:step, workflow: @workflow, position: 1)
     step_b = create(:step, workflow: @workflow, position: 2)
     run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
     create(:step_run, workflow_run: run, step: step_a, state: "running")
-    second_step_run = create(:step_run, workflow_run: run, step: step_b, state: "waiting_input")
+    second_step_run = create(:step_run, workflow_run: run, step: step_b, state: "running")
 
     WorkflowService.expects(:skip_step).with(step_run: second_step_run, reason: "not needed", by: @user)
 

@@ -82,6 +82,29 @@ class Billing::Meter::StripeTest < ActiveSupport::TestCase
     assert_match(/sent=1:already=0:unbilled=1/, result)
   end
 
+  test "the row keeps a receipt for each company Stripe took the hour for, and no other" do
+    ours = create(:company)
+    row = report(@acme.id.to_s => 60, ours.id.to_s => 60)
+
+    @adapter.deliver(row)
+
+    assert_equal({ @acme.id.to_s => "capacity:#{@acme.id}:#{@hour.to_i}" }, row.reload.receipts)
+  end
+
+  test "a company Stripe took before another's event failed keeps its receipt" do
+    row = report(@acme.id.to_s => 60, @globex.id.to_s => 60)
+    first, second = row.reload.breakdown.keys
+    send_event = @client.method(:send_meter_event)
+    @client.define_singleton_method(:send_meter_event) do |**event|
+      send_event.call(**event).tap { self.failure = "unavailable" }
+    end
+
+    assert_raises(Billing::StripeClient::Error) { @adapter.deliver(row) }
+
+    assert_equal [ first ], row.reload.receipts.keys
+    assert_not_includes row.receipts, second
+  end
+
   test "an hour with nothing billable sends nothing and still answers" do
     assert_match(/sent=0/, @adapter.deliver(report({})))
   end

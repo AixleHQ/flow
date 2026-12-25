@@ -121,9 +121,8 @@ have someone removed, or to end the partnership, write to us.
 These help anyone in many workspaces, an agency's people first.
 
 - **Needs attention** (`/attention`): across every workspace you are in, the runs that failed in
-  the last 7 days, steps waiting for an answer, runs stopped by a provider quota, agent logins
-  that need a new sign-in and, for a workspace's owners, a trial ending or a workspace stopped
-  for billing. Each item opens where it happened.
+  the last 7 days, runs stopped by a provider quota, agent logins that need a new sign-in and,
+  for a workspace's owners, a trial ending or a workspace stopped for billing. Each item opens where it happened.
 - **The workspace switcher** lists the workspaces you pinned, then the ones you opened last,
   groups the workspaces you reach through an agency under the agency's name, and finds one as
   you type.

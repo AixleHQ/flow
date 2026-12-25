@@ -38,7 +38,13 @@ class Web::Company::Integrations::GithubSetupControllerTest < ActionDispatch::In
   end
 
   def installation(id, login)
-    { "id" => id, "account_login" => login, "account_type" => "Organization", "repository_selection" => "all" }
+    { "id" => id, "account_login" => login, "account_type" => "Organization", "repository_selection" => "all",
+      "reach" => { "total" => every_repository.size, "repositories" => every_repository } }
+  end
+
+  # As many as FakeGithub::TokenService says the installation covers: the person reaches all of it.
+  def every_repository
+    %w[api web docs].each_with_index.map { |name, index| { "id" => index + 1, "name" => name } }
   end
 
   def stub_token_service
@@ -58,6 +64,7 @@ class Web::Company::Integrations::GithubSetupControllerTest < ActionDispatch::In
   def confirm_installation(installation_id, code:)
     ownership = mock("ownership")
     ownership.stubs(:includes?).with(installation_id).returns(true)
+    ownership.stubs(:reach).with(installation_id).returns({ "total" => every_repository.size, "repositories" => every_repository })
     Github::InstallationOwnership.stubs(:new).with(code: code).returns(ownership)
   end
 
@@ -343,5 +350,17 @@ class Web::Company::Integrations::GithubSetupControllerTest < ActionDispatch::In
         params: { state: signed_state(project: @project, user: @user), installation_id: "12345" }
 
     assert_equal "octocat", Integration.last.github_account_login
+  end
+
+  test "connecting a working connection again with less access says that it covers what it did" do
+    stub_token_service
+    connection = github_app_connection("424242", company: @company, project: @project)
+    verify_installation_owners!
+    github_lists([ installation(424_242, "acme").merge("reach" => { "total" => 1, "repositories" => every_repository.first(1) }) ])
+
+    get company_integrations_github_setup_path, params: { code: "user-code", state: link_state(project: @project, user: @user) }
+
+    assert_match(/still covers the repositories it did before/, flash[:notice])
+    assert_nil connection.reload.github_repository_scope
   end
 end

@@ -9,7 +9,8 @@ module ContextBuilders
     # is given whole up to a limit far past a workflow step's inline one.
     DESCRIPTION_LIMIT = 20_000
     TASK_TOOLS = { "board_get_task" => "read it", "board_get_comments" => "read its comments",
-                   "board_add_comment" => "comment on it" }.freeze
+                   "board_add_comment" => "comment on it",
+                   "board_move_task" => "move it to another column" }.freeze
 
     def applicable?
       session.page_agent? && page.present?
@@ -163,13 +164,24 @@ module ContextBuilders
       "#{text.first(DESCRIPTION_LIMIT)}\n\n(The description is cut here; it goes on.)"
     end
 
+    def moving(task)
+      <<~MD.chomp
+        A move starts the workflow of the column the task lands in, when that column starts
+        one by itself. When it did not start, the tool's result says why in `column_workflow`:
+        do not tell people that it runs.
+
+        #{::Boards::Instructions.columns(task.project).join("\n")}
+      MD
+    end
+
     def task_tools(task)
       names = session.available_tools.map(&:name)
       given = TASK_TOOLS.select { |name, _| names.include?(name) }
       return "Its comments are not given to you, and you have no board tools." if given.empty?
 
       uses = given.map { |name, use| "#{use} with `#{name}`" }
-      "You may #{uses.to_sentence} on task ##{task.number}. No other task."
+      text = "You may #{uses.to_sentence} on task ##{task.number}. No other task."
+      given.key?("board_move_task") ? "#{text}\n\n#{moving(task)}" : text
     end
   end
 end

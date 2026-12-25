@@ -18,12 +18,12 @@ class AgentCredentialTest < ActiveSupport::TestCase
   # The current user (credentials included) is serialized on every page.
   test "the names of the login blocks are known without decrypting the credential" do
     credential = create(:agent_credential, user: @user, agent_type: "claude_code")
-    credential.update!(config_data: { "claudeAiOauth" => { "accessToken" => "t" }, "designOauth" => {} })
+    credential.update!(config_data: { "claudeAiOauth" => { "accessToken" => "t" }, "platformProfile" => {} })
 
     # Unreadable ciphertext: an answer here cannot have come from decrypting it.
     credential.update_column(:encrypted_config_data, "not-a-ciphertext")
 
-    assert_equal %w[claudeAiOauth designOauth], AgentCredential.find(credential.id).config_keys
+    assert_equal %w[claudeAiOauth platformProfile], AgentCredential.find(credential.id).config_keys
   end
 
   test "a credential written before the names were recorded still answers them" do
@@ -376,17 +376,6 @@ class AgentCredentialTest < ActiveSupport::TestCase
 
   # --- base_login_expired? / unrecoverably_expired? (the launch gate) ---
 
-  test "base_login_expired? reads the base block, not the soonest expiry across blocks" do
-    config = claude_config(expires_at: 2.hours.from_now).merge(
-      "designOauth" => { "accessToken" => "design-tok", "expiresAt" => (1.hour.ago.to_f * 1000).to_i }
-    )
-    cred = create(:agent_credential, user: @user, agent_type: "claude_code", config_data: config)
-
-    # expires_at (the column) follows the dead add-on; the base login is still good.
-    assert cred.expires_at.past?
-    assert_equal false, cred.base_login_expired? # rubocop:disable Minitest/RefuteFalse
-  end
-
   test "base_login_expired? is true once the base block has expired" do
     cred = create(:agent_credential, user: @user, agent_type: "claude_code",
                                      config_data: claude_config(expires_at: 1.minute.ago))
@@ -706,24 +695,6 @@ class AgentCredentialTest < ActiveSupport::TestCase
     assert_equal "error", cred.reload.status
   end
 
-  # The add-on is not permanent — the base login still runs sessions — but its refusal
-  # is just as much the vendor's verdict, which only a new Design login reverses.
-  test "renew! does not report a refused designOauth block" do
-    cred = create(:agent_credential, user: @user, agent_type: "claude_code", config_data: {
-      "claudeAiOauth" => { "accessToken" => "base-a", "refreshToken" => "base-r",
-                           "expiresAt" => (8.hours.from_now.to_f * 1000).to_i },
-      "designOauth" => { "accessToken" => "d-a", "refreshToken" => "dead", "clientId" => "design-client",
-                         "expiresAt" => (5.minutes.from_now.to_f * 1000).to_i }
-    })
-    stub_request(:post, Agents::ClaudeCodeAdapter::OAUTH_TOKEN_URL)
-      .to_return(status: 400, body: { error: "invalid_grant" }.to_json,
-                 headers: { "Content-Type" => "application/json" })
-
-    assert_no_error_reported { assert_equal :error, cred.renew!(source: :sweep)[:status] }
-
-    assert_equal "active", cred.reload.status
-  end
-
   # One blip is usually gone by the next sweep. A run of them long enough to condemn the
   # credential may be ours, and is reported once — not again on every attempt after it.
   test "renew! reports a transient failure only on the one that condemns the credential" do
@@ -770,11 +741,9 @@ class AgentCredentialTest < ActiveSupport::TestCase
     assert_equal 2, cred.refresh_failure_count
   end
 
-  test "sign_in_required? is every permanent failure and a refused add-on block, never a transient one" do
-    assert AgentCredential.sign_in_required?({ status: :error, detail: "cursor session ended — sign in again", permanent: true })
-    assert AgentCredential.sign_in_required?({ status: :error, detail: "designOauth invalid_grant — reconnection required",
-                                               permanent: false, sign_in_required: true })
-    refute AgentCredential.sign_in_required?({ status: :error, detail: "SocketError: getaddrinfo", permanent: false })
+  test "permanent_failure? is a refused grant or an ended session, never a transient failure" do
+    assert AgentCredential.permanent_failure?({ status: :error, detail: "cursor session ended — sign in again", permanent: true })
+    refute AgentCredential.permanent_failure?({ status: :error, detail: "SocketError: getaddrinfo", permanent: false })
   end
 
   test "without_retired_grants drops a block whose refresh token was replaced and keeps a new one" do

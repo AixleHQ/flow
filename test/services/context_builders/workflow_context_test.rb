@@ -260,7 +260,7 @@ class ContextBuilders::WorkflowContextTest < ActiveSupport::TestCase
   test "history includes transitive dependencies but not completed independent branches" do
     @step3.update!(depends_on_step_ids: [ @step2.id ])
     create(:step_run, :completed, workflow_run: @workflow_run, step: @step1, step_note: "Canonical design")
-    @step_run.update!(state: "completed", step_note: "Implementation evidence")
+    @step_run.update_columns(state: "completed", step_note: "Implementation evidence")
     independent = create(:step, workflow: @workflow, position: 4, name: "Independent audit")
     create(:step_run, :completed, workflow_run: @workflow_run, step: independent, step_note: "Unrelated result")
     review_run = create(:step_run, :running, workflow_run: @workflow_run, step: @step3)

@@ -141,6 +141,10 @@ module Auth
 
       company = Company.find_by_email_domain(assertion.email.to_s)
       raise NoWorkspaceError if company.nil? || !provider_vouches_for_email_domain?
+      # An address the provider did not prove is a claim. An account made for it
+      # stays linked to the claimant, and becomes theirs to enter the day the
+      # address's owner is invited or provisioned into it.
+      raise NoWorkspaceError unless assertion.joinable_by_domain?
 
       user = User.new(
         email: assertion.email,

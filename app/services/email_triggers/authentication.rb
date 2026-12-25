@@ -8,7 +8,11 @@ module EmailTriggers
   # only the topmost such header is the MTA's, anything below it came with the mail.
   class Authentication
     PASS = "PASS"
+    FAIL = "FAIL"
     SES_AUTHSERV_ID = "amazonses.com"
+
+    # A value may be part quoted and part not: `"a@b"@example.com` is one address.
+    PROPERTY = /([a-z0-9.-]+)\s*=\s*((?:"(?:\\.|[^"\\])*"|[^\s"])+)/i
 
     Result = Struct.new(:mechanism, :result, :properties, keyword_init: true)
 
@@ -29,6 +33,7 @@ module EmailTriggers
     def authenticated?(from_domain)
       return false if from_domain.blank?
       return true if verdicts["dmarc"] == PASS
+      return false if verdicts["dmarc"] == FAIL
 
       Array(trusted_results).any? do |result|
         result.mechanism == "dkim" && result.result.casecmp?("pass") && aligned?(signing_domain(result), from_domain)
@@ -49,23 +54,66 @@ module EmailTriggers
     end
 
     def authserv_id_of(value)
-      value.split(";", 2).first.to_s.strip.split(/\s+/).first.to_s.downcase
+      clauses(value).first.to_s.strip.split(/\s+/).first.to_s.downcase
     end
 
     def parse(value)
-      value.split(";").drop(1).filter_map do |part|
-        text = part.gsub(/\([^)]*\)/, " ").strip
-        match = text.match(/\A([a-z0-9-]+)\s*=\s*([a-z]+)(.*)\z/im)
+      clauses(value).drop(1).filter_map do |clause|
+        match = clause.strip.match(/\A([a-z0-9-]+)\s*=\s*([a-z]+)(.*)\z/im)
         next unless match
 
-        properties = match[3].scan(/([a-z0-9.-]+)\s*=\s*("[^"]*"|\S+)/i).to_h { |key, val| [ key.downcase, val.delete('"') ] }
-        Result.new(mechanism: match[1].downcase, result: match[2].downcase, properties: properties)
+        Result.new(mechanism: match[1].downcase, result: match[2].downcase, properties: properties_of(match[3]))
       end
     end
 
+    # None when some of the text is not a property: a value read only in part could
+    # name a domain the MTA did not.
+    def properties_of(text)
+      return {} if text.gsub(PROPERTY, "").present?
+
+      text.scan(PROPERTY).to_h { |key, value| [ key.downcase, value ] }
+    end
+
+    # The header's clauses, without its comments. A ";" inside a quoted string or
+    # a comment is text, not the end of a clause (RFC 8601 section 2.2): the MTA
+    # copies the envelope sender into the header, and a sender may be a quoted
+    # string that spells out a result of its own. Comments nest.
+    def clauses(value)
+      clauses = [ +"" ]
+      depth = 0
+      quoted = false
+      scanner = StringScanner.new(value)
+      until scanner.eos?
+        if (quoted || depth.positive?) && scanner.scan(/\\./m)
+          clauses.last << scanner.matched if quoted
+          next
+        end
+
+        char = scanner.getch
+        if quoted
+          quoted = false if char == '"'
+          clauses.last << char
+        elsif depth.positive?
+          depth += { "(" => 1, ")" => -1 }.fetch(char, 0)
+        elsif char == "("
+          depth = 1
+          clauses.last << " "
+        elsif char == ";"
+          clauses << +""
+        else
+          quoted = true if char == '"'
+          clauses.last << char
+        end
+      end
+      clauses
+    end
+
+    # The signer writes the local part of header.i, and a quoted one may hold an "@":
+    # only what follows the last "@" outside the quotes is the domain.
     def signing_domain(result)
-      value = result.properties["header.d"].presence || result.properties["header.i"].to_s
-      value.split("@").last.to_s.downcase
+      domain = result.properties["header.d"].presence&.delete('"')
+      domain ||= result.properties["header.i"].to_s.gsub(/"(?:\\.|[^"\\])*"/, "").split("@").last
+      domain.to_s.downcase
     end
 
     def aligned?(signing, from_domain)

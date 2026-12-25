@@ -33,12 +33,12 @@ module Agents
 
     test "names every refresh token by the block that holds it" do
       credentials = {
-        "claudeAiOauth" => { "accessToken" => "a", "refreshToken" => "rt-base" },
-        "designOauth" => { "accessToken" => "d", "refreshToken" => "rt-design" },
+        "claudeAiOauth" => { "accessToken" => "a", "refreshToken" => "rt-claude" },
+        "platformOauth" => { "accessToken" => "p", "refreshToken" => "rt-platform" },
         "primaryApiKey" => "sk-ant"
       }
 
-      assert_equal({ "claudeAiOauth" => "rt-base", "designOauth" => "rt-design" }, @adapter.refresh_tokens(credentials))
+      assert_equal({ "claudeAiOauth" => "rt-claude", "platformOauth" => "rt-platform" }, @adapter.refresh_tokens(credentials))
     end
 
     test "answers for the vendor with a stored block, in the token endpoint's own shape" do
@@ -65,7 +65,6 @@ module Agents
     test "reads the block a refused CLI blanks as a refused login, and a rotation as none" do
       assert @adapter.refused_login?({ "claudeAiOauth" => { "accessToken" => "", "refreshToken" => "", "expiresAt" => 0 } })
       refute @adapter.refused_login?({ "claudeAiOauth" => { "accessToken" => "at", "refreshToken" => "rt", "expiresAt" => 1 } })
-      refute @adapter.refused_login?({ "designOauth" => { "accessToken" => "" } }), "an add-on is not the login"
     end
 
     # The pane is read every minute while the agent works on whatever codebase it was given.
@@ -120,19 +119,18 @@ module Agents
       assert @adapter.auth_complete?(content)
     end
 
-    # == design auth kind (all design behavior lives in this adapter) ==
+    # == Auth container ==
 
-    test "the default (agent) auth kind is a fresh login via the standard hooks" do
-      assert_equal @adapter.auth_required_keys, @adapter.auth_required_keys_for("agent")
-      assert_equal [ "claude /login" ], @adapter.auth_launch_commands_for("agent")
+    test "the auth terminal opens on the login command" do
+      assert_equal [ "claude /login" ], @adapter.auth_launch_commands
     end
 
     # The auth container carries no credential, but it does carry the AWS profile — Claude
     # Code's Bedrock wizard lists profiles from ~/.aws/config, and it executes their
     # credential_process during verification. That execution is how we learn the user chose
     # Bedrock inside the TUI, before anything is written to disk.
-    test "the default auth kind seeds the platform AWS profile, the theme, the chain-resolve timeout and no credential" do
-      files = @adapter.auth_setup_files_for("agent", { "claudeAiOauth" => {} })
+    test "the auth container is seeded with the platform AWS profile, the theme, the chain-resolve timeout and no credential" do
+      files = @adapter.auth_setup_files
 
       assert_equal [ "/home/claude/.aws/config", "/home/claude/.claude.json", "/home/claude/.claude/settings.json" ], files.keys.sort
       assert_includes files["/home/claude/.aws/config"], "[profile aixle-bedrock]"
@@ -141,8 +139,8 @@ module Agents
       assert_equal({ "CLAUDE_CODE_AWS_CHAIN_RESOLVE_TIMEOUT_MS" => "120000" }, settings_env(files))
     end
 
-    test "the default auth kind opens on the sign-in options, past the theme and folder-trust questions" do
-      state = JSON.parse(@adapter.auth_setup_files_for("agent")["/home/claude/.claude.json"])
+    test "the auth container opens on the sign-in options, past the theme and folder-trust questions" do
+      state = JSON.parse(@adapter.auth_setup_files["/home/claude/.claude.json"])
 
       assert state["hasCompletedOnboarding"]
       assert state.dig("projects", "/workspace", "hasTrustDialogAccepted")
@@ -150,69 +148,18 @@ module Agents
       assert_empty @adapter.extract_credentials(state.to_json)
     end
 
-    test "the default auth kind's seeded settings.json does not complete auth" do
-      files = @adapter.auth_setup_files_for("agent", { "claudeAiOauth" => {} })
+    test "the seeded settings.json does not complete auth" do
+      files = @adapter.auth_setup_files
 
       assert_nil settings_env(files)["CLAUDE_CODE_USE_BEDROCK"]
       refute @adapter.auth_complete?(files["/home/claude/.claude/settings.json"])
     end
 
-    test "design kind watches only for the designOauth block" do
-      assert_equal %w[designOauth.accessToken], @adapter.auth_required_keys_for("design")
-    end
-
-    test "design kind seeds the existing base login, stripping designOauth (reconnect-safe)" do
-      current = {
-        "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-base" },
-        "designOauth" => { "accessToken" => "sk-ant-oat01-OLD" }
-      }
-      files = @adapter.auth_setup_files_for("design", current)
-      creds = files["/home/claude/.claude/.credentials.json"]
-
-      assert_includes creds, "sk-ant-oat01-base"
-      refute_includes creds, "sk-ant-oat01-OLD", "must not seed the design token we're re-minting"
-    end
-
-    test "design kind launches claude already running /design-login (one command)" do
-      assert_equal [ "claude /design-login" ], @adapter.auth_launch_commands_for("design")
-    end
-
-    test "design completion is gated on the designOauth block, not the injected base" do
-      base_only = { "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-base" } }.to_json
-      refute @adapter.auth_complete_for?("design", base_only)
-
-      with_design = { "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-base" },
-                      "designOauth" => { "accessToken" => "sk-ant-oat01-design" } }.to_json
-      assert @adapter.auth_complete_for?("design", with_design)
-    end
-
-    test "design reconcile adds only the fresh designOauth, never re-scraping the base" do
-      current = { "primaryApiKey" => "sk-ant-api-PLATFORM" }
-      # A full container scrape also surfaces the injected base AND a stale
-      # claudeAiOauth Claude wrote — neither must survive into the stored blob.
-      captured = {
-        "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-STALE" },
-        "designOauth" => { "accessToken" => "sk-ant-oat01-DESIGN-NEW" }
-      }
-      result = @adapter.reconcile_captured_credentials("design", current, captured)
-
-      assert_equal "sk-ant-api-PLATFORM", result["primaryApiKey"], "base login preserved untouched"
-      assert_equal "sk-ant-oat01-DESIGN-NEW", result.dig("designOauth", "accessToken")
-      refute result.key?("claudeAiOauth"), "must not resurrect the stale scraped base login"
-    end
-
-    test "design reconcile keeps the current credential when the scrape has no designOauth" do
-      current = { "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-base" } }
-      result = @adapter.reconcile_captured_credentials("design", current, { "designOauth" => {} })
-
-      assert_equal current, result
-    end
-
-    test "the default (agent) auth kind reconcile replaces with the fresh scrape" do
+    test "reconcile replaces with the fresh scrape" do
       current = { "claudeAiOauth" => { "accessToken" => "old" } }
       captured = { "claudeAiOauth" => { "accessToken" => "new" } }
 
-      assert_equal captured, @adapter.reconcile_captured_credentials("agent", current, captured)
+      assert_equal captured, @adapter.reconcile_captured_credentials(current, captured)
     end
 
     test "auth_complete? returns false without credentials" do
@@ -298,18 +245,6 @@ module Agents
       assert_equal "at", JSON.parse(files.values.first).dig("claudeAiOauth", "accessToken")
     end
 
-    test "credential_files carries the design add-on alongside the base login" do
-      credentials = {
-        "claudeAiOauth" => { "accessToken" => "at", "expiresAt" => 1 },
-        "designOauth" => { "accessToken" => "design-at", "expiresAt" => 2 }
-      }
-
-      creds_file = JSON.parse(@adapter.credential_files(credentials).values.first)
-
-      assert_equal "at", creds_file.dig("claudeAiOauth", "accessToken")
-      assert_equal "design-at", creds_file.dig("designOauth", "accessToken")
-    end
-
     test "credential_files is empty for an API-key credential — there is no token to deliver" do
       assert_empty @adapter.credential_files({ "primaryApiKey" => "sk-ant-api-key" })
     end
@@ -364,64 +299,23 @@ module Agents
       refute files.key?("/home/claude/.claude/.credentials.json")
     end
 
-    test "designOauth is extracted and written to .credentials.json, never to .claude.json" do
-      config = {
-        "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-base", "scopes" => %w[user:inference] },
-        "designOauth" => {
-          "accessToken" => "sk-ant-oat01-design",
-          "refreshToken" => "sk-ant-ort01-d",
-          "scopes" => %w[user:design:read user:design:write]
-        }
-      }.to_json
+    # A container or a server of the release before still knows the closed Claude Design.
+    test "a Claude Design grant is neither kept by a merge nor handed to a container" do
+      design = { "designOauth" => { "accessToken" => "sk-ant-design", "refreshToken" => "d-r", "expiresAt" => 9000 } }
+      login = { "claudeAiOauth" => { "accessToken" => "base", "expiresAt" => 1000 } }
 
-      extracted = @adapter.extract_credentials(config)
-      assert extracted.key?("designOauth"), "designOauth must be persisted from the container config"
-
-      files = @adapter.config_files(extracted)
-      creds = JSON.parse(files["/home/claude/.claude/.credentials.json"])
-      assert_equal "sk-ant-oat01-design", creds.dig("designOauth", "accessToken")
-      assert_equal %w[user:design:read user:design:write], creds.dig("designOauth", "scopes")
-      assert_equal "sk-ant-oat01-base", creds.dig("claudeAiOauth", "accessToken")
-
-      # designOauth (like claudeAiOauth) must NOT leak into ~/.claude.json
-      main = JSON.parse(files["/home/claude/.claude.json"])
-      refute main.key?("designOauth")
-      refute main.key?("claudeAiOauth")
+      assert_equal login, @adapter.merge_refreshed_credentials(login.merge(design), login.merge(design))
+      assert_equal login, @adapter.extract_credentials(login.merge(design).to_json)
+      refute_includes @adapter.config_files(login.merge(design)).values.join, "sk-ant-design"
     end
 
-    test "merge_refreshed_credentials adds designOauth even when claudeAiOauth is unchanged" do
-      current  = { "claudeAiOauth" => { "accessToken" => "base", "expiresAt" => 1000 } }
-      incoming = { "claudeAiOauth" => { "accessToken" => "base", "expiresAt" => 1000 },
-                   "designOauth" => { "accessToken" => "design", "expiresAt" => 2000 } }
-
-      merged = @adapter.merge_refreshed_credentials(current, incoming)
-
-      assert_equal "design", merged.dig("designOauth", "accessToken")
-      assert_equal "base", merged.dig("claudeAiOauth", "accessToken")
-    end
-
-    test "merge_refreshed_credentials never wipes a stored designOauth the session lacks" do
-      current  = { "claudeAiOauth" => { "accessToken" => "base", "expiresAt" => 1000 },
-                   "designOauth" => { "accessToken" => "design", "expiresAt" => 2000 } }
-      # A session without /design-login refreshes only the base token.
-      incoming = { "claudeAiOauth" => { "accessToken" => "base2", "expiresAt" => 3000 } }
-
-      merged = @adapter.merge_refreshed_credentials(current, incoming)
-
-      assert_equal "base2", merged.dig("claudeAiOauth", "accessToken") # newer base wins
-      assert_equal "design", merged.dig("designOauth", "accessToken")  # stored design preserved
-    end
-
-    test "merge_refreshed_credentials keeps the fresher token per block (no rotation downgrade)" do
-      current  = { "claudeAiOauth" => { "accessToken" => "new", "expiresAt" => 5000 },
-                   "designOauth" => { "accessToken" => "d-new", "expiresAt" => 5000 } }
-      incoming = { "claudeAiOauth" => { "accessToken" => "old", "expiresAt" => 1000 },
-                   "designOauth" => { "accessToken" => "d-old", "expiresAt" => 1000 } }
+    test "merge_refreshed_credentials keeps the fresher token (no rotation downgrade)" do
+      current  = { "claudeAiOauth" => { "accessToken" => "new", "expiresAt" => 5000 } }
+      incoming = { "claudeAiOauth" => { "accessToken" => "old", "expiresAt" => 1000 } }
 
       merged = @adapter.merge_refreshed_credentials(current, incoming)
 
       assert_equal "new", merged.dig("claudeAiOauth", "accessToken")
-      assert_equal "d-new", merged.dig("designOauth", "accessToken")
     end
 
     test "base adapter merge_refreshed_credentials guards on token_expires_at (wholesale replace)" do
@@ -504,16 +398,6 @@ module Agents
       files = @adapter.config_files({ "primaryApiKey" => "sk" })
       settings = JSON.parse(files["/home/claude/.claude/settings.json"])
       assert_equal "bypassPermissions", settings.dig("permissions", "defaultMode")
-    end
-
-    test "DesignSync is allow-listed in both session modes" do
-      assert_includes @adapter.allowed_tools([]), "DesignSync"
-
-      %w[interactive non_interactive].each do |mode|
-        files = @adapter.config_files({ "primaryApiKey" => "sk" }, { mode: mode })
-        settings = JSON.parse(files["/home/claude/.claude/settings.json"])
-        assert_includes settings.dig("permissions", "allow"), "DesignSync"
-      end
     end
 
     test "config_files includes MCP permissions when enabled_mcp_servers provided" do
@@ -828,23 +712,14 @@ module Agents
       assert_equal 50, @session.usage_statistic.output_tokens
     end
 
-    # == token_expires_at (soonest across blocks) ==
+    # == token_expires_at ==
 
-    test "token_expires_at returns the soonest expiry across oauth blocks" do
-      creds = {
-        "claudeAiOauth" => { "expiresAt" => 3_000 },
-        "designOauth" => { "expiresAt" => 1_000 }
-      }
-
-      assert_equal 1_000, @adapter.token_expires_at(creds)
-    end
-
-    test "token_expires_at returns the single block's expiry when only one is present" do
+    test "token_expires_at returns the login's expiry" do
       assert_equal 5_000, @adapter.token_expires_at({ "claudeAiOauth" => { "expiresAt" => 5_000 } })
     end
 
     test "token_expires_at coerces a string expiresAt to an integer" do
-      assert_equal 1_234, @adapter.token_expires_at({ "designOauth" => { "expiresAt" => "1234" } })
+      assert_equal 1_234, @adapter.token_expires_at({ "claudeAiOauth" => { "expiresAt" => "1234" } })
     end
 
     test "token_expires_at returns nil when no oauth block carries an expiry" do
@@ -929,30 +804,6 @@ module Agents
       @adapter.refresh!(cred)
     end
 
-    test "refresh! uses the designOauth block's own clientId and preserves refreshToken/scopes when the server omits them" do
-      soon = ms_from_now(5 * 60 * 1000)
-      cred = create(:agent_credential, :claude_code, user: @user, config_data: {
-        "designOauth" => {
-          "accessToken" => "old-d", "refreshToken" => "old-dr", "expiresAt" => soon,
-          "clientId" => "design-client", "scopes" => %w[user:design:read]
-        }
-      })
-      stub_request(:post, ClaudeCodeAdapter::OAUTH_TOKEN_URL)
-        .with(body: { grant_type: "refresh_token", client_id: "design-client", refresh_token: "old-dr" })
-        .to_return(status: 200,
-                   body: { access_token: "new-d", expires_in: 3_600 }.to_json,
-                   headers: { "Content-Type" => "application/json" })
-
-      result = @adapter.refresh!(cred)
-
-      assert_equal :refreshed, result[:status]
-      block = cred.reload.config_data["designOauth"]
-      assert_equal "new-d", block["accessToken"]
-      assert_equal "old-dr", block["refreshToken"]        # server omitted rotation → keep old
-      assert_equal "design-client", block["clientId"]     # preserved
-      assert_equal %w[user:design:read], block["scopes"]  # scope omitted → keep previous
-    end
-
     test "refresh! returns error and persists nothing when the token endpoint responds non-2xx" do
       soon = ms_from_now(5 * 60 * 1000)
       cred = create(:agent_credential, :claude_code, user: @user, config_data: {
@@ -964,94 +815,8 @@ module Agents
 
       assert_equal :error, result[:status]
       assert_match(/claudeAiOauth refresh failed/, result[:detail])
-      refute result[:sign_in_required], "a failure the vendor did not call a refusal may be ours"
+      refute result[:permanent], "a failure the vendor did not call a refusal may be ours"
       assert_equal "a", cred.reload.config_data.dig("claudeAiOauth", "accessToken")
-    end
-
-    test "refresh! counts as refreshed when one block succeeds and another fails, leaving the failed block intact" do
-      soon = ms_from_now(5 * 60 * 1000)
-      cred = create(:agent_credential, :claude_code, user: @user, config_data: {
-        "claudeAiOauth" => { "accessToken" => "base-a", "refreshToken" => "base-r", "expiresAt" => soon },
-        "designOauth" => { "accessToken" => "d-a", "refreshToken" => "d-r", "expiresAt" => soon, "clientId" => "design-client" }
-      })
-      stub_request(:post, ClaudeCodeAdapter::OAUTH_TOKEN_URL)
-        .with(body: { grant_type: "refresh_token", client_id: ClaudeCodeAdapter::BASE_OAUTH_CLIENT_ID, refresh_token: "base-r" })
-        .to_return(status: 200,
-                   body: { access_token: "base-a2", refresh_token: "base-r2", expires_in: 3_600 }.to_json,
-                   headers: { "Content-Type" => "application/json" })
-      stub_request(:post, ClaudeCodeAdapter::OAUTH_TOKEN_URL)
-        .with(body: { grant_type: "refresh_token", client_id: "design-client", refresh_token: "d-r" })
-        .to_return(status: 500, body: "boom")
-
-      result = @adapter.refresh!(cred)
-
-      assert_equal :refreshed, result[:status]
-      assert_match(/designOauth refresh failed/, result[:detail])
-      reloaded = cred.reload.config_data
-      assert_equal "base-a2", reloaded.dig("claudeAiOauth", "accessToken")
-      assert_equal "d-a", reloaded.dig("designOauth", "accessToken") # failed block left intact
-    end
-
-    # The reverse of the partial-success case: a rotated add-on block must not launder
-    # a rejected base login into :refreshed, which would clear the very error telling
-    # the user to sign in again.
-    test "refresh! reports error when the base login is rejected even if another block rotated" do
-      soon = ms_from_now(5 * 60 * 1000)
-      cred = create(:agent_credential, :claude_code, user: @user, config_data: {
-        "claudeAiOauth" => { "accessToken" => "base-a", "refreshToken" => "base-r", "expiresAt" => soon },
-        "designOauth" => { "accessToken" => "d-a", "refreshToken" => "d-r", "expiresAt" => soon, "clientId" => "design-client" }
-      })
-      stub_request(:post, ClaudeCodeAdapter::OAUTH_TOKEN_URL)
-        .with(body: { grant_type: "refresh_token", client_id: ClaudeCodeAdapter::BASE_OAUTH_CLIENT_ID, refresh_token: "base-r" })
-        .to_return(status: 400,
-                   body: { error: "invalid_grant", error_description: "Refresh token expired" }.to_json,
-                   headers: { "Content-Type" => "application/json" })
-      stub_request(:post, ClaudeCodeAdapter::OAUTH_TOKEN_URL)
-        .with(body: { grant_type: "refresh_token", client_id: "design-client", refresh_token: "d-r" })
-        .to_return(status: 200,
-                   body: { access_token: "d-a2", refresh_token: "d-r2", expires_in: 3_600 }.to_json,
-                   headers: { "Content-Type" => "application/json" })
-
-      result = @adapter.refresh!(cred)
-
-      assert_equal :error, result[:status]
-      assert result[:permanent], "a rejected base login condemns the credential regardless of the add-on"
-      reloaded = cred.reload.config_data
-      refute_predicate reloaded.dig("claudeAiOauth", "accessToken"), :present?
-      assert_equal "d-a2", reloaded.dig("designOauth", "accessToken")
-    end
-
-    # designOauth is an add-on layered onto the base login, so its death is reported
-    # as a non-permanent error: the sweep must leave the credential `active` or the
-    # user loses Claude Code entirely — including the auth session that would fix it.
-    test "refresh! strips designOauth token material on invalid_grant without condemning the credential" do
-      soon = ms_from_now(5 * 60 * 1000)
-      cred = create(:agent_credential, :claude_code, user: @user, config_data: {
-        "designOauth" => {
-          "accessToken" => "stale-d", "refreshToken" => "stale-dr",
-          "expiresAt" => soon, "clientId" => "design-client",
-          "scopes" => %w[user:design:read user:design:write]
-        }
-      })
-      stub_request(:post, ClaudeCodeAdapter::OAUTH_TOKEN_URL)
-        .with(body: { grant_type: "refresh_token", client_id: "design-client", refresh_token: "stale-dr" })
-        .to_return(status: 400,
-                   body: { error: "invalid_grant", error_description: "Refresh token expired" }.to_json,
-                   headers: { "Content-Type" => "application/json" })
-
-      result = @adapter.refresh!(cred)
-
-      assert_equal :error, result[:status]
-      assert_match(/designOauth/, result[:detail])
-      refute result[:permanent], "a dead add-on block must not condemn the whole credential"
-      assert result[:sign_in_required], "only a new Design login renews a refused block"
-      block = cred.reload.config_data["designOauth"]
-      refute_predicate block["accessToken"], :present?, "accessToken must be cleared after invalid_grant"
-      refute_predicate block["refreshToken"], :present?,
-                       "a grant the server rejected must not be retried by the next sweep"
-      refute_predicate block["expiresAt"], :present?,
-                       "a stale expiry would keep the credential permanently refresh-due"
-      assert_equal "design-client", block["clientId"], "the block stays so the UI still offers Reconnect Design"
     end
 
     # The loser of a race must not wipe the winner's login: the rejection was of the
@@ -1114,17 +879,14 @@ module Agents
     test "refresh! logs the failing block, credential and expiry on a rejected refresh" do
       soon = ms_from_now(5 * 60 * 1000)
       cred = create(:agent_credential, :claude_code, user: @user, config_data: {
-        "designOauth" => {
-          "accessToken" => "stale-d", "refreshToken" => "stale-dr",
-          "expiresAt" => soon, "clientId" => "design-client"
-        }
+        "claudeAiOauth" => { "accessToken" => "stale-a", "refreshToken" => "stale-r", "expiresAt" => soon }
       })
       stub_request(:post, ClaudeCodeAdapter::OAUTH_TOKEN_URL)
         .to_return(status: 400,
                    body: { error: "invalid_grant", error_description: "Refresh token expired" }.to_json,
                    headers: { "Content-Type" => "application/json" })
       Rails.logger.expects(:warn)
-           .with(regexp_matches(/block=designOauth credential=#{cred.id} expiresAt=.*expires_in_5m/))
+           .with(regexp_matches(/block=claudeAiOauth credential=#{cred.id} expiresAt=.*expires_in_5m/))
            .at_least_once
 
       @adapter.refresh!(cred)
@@ -1133,17 +895,14 @@ module Agents
     test "refresh! does not clear accessToken on transient 5xx error" do
       soon = ms_from_now(5 * 60 * 1000)
       cred = create(:agent_credential, :claude_code, user: @user, config_data: {
-        "designOauth" => {
-          "accessToken" => "live-d", "refreshToken" => "live-dr",
-          "expiresAt" => soon, "clientId" => "design-client"
-        }
+        "claudeAiOauth" => { "accessToken" => "live-a", "refreshToken" => "live-r", "expiresAt" => soon }
       })
       stub_request(:post, ClaudeCodeAdapter::OAUTH_TOKEN_URL).to_return(status: 500, body: "boom")
 
       result = @adapter.refresh!(cred)
 
       assert_equal :error, result[:status]
-      assert_equal "live-d", cred.reload.config_data.dig("designOauth", "accessToken")
+      assert_equal "live-a", cred.reload.config_data.dig("claudeAiOauth", "accessToken")
     end
 
     test "request_oauth_refresh returns :invalid_grant on 400 invalid_grant response" do
@@ -1437,7 +1196,7 @@ module Agents
       # nothing that could stand in for the server-side connection.
       captured = { "awsBedrock" => { "region" => "us-east-1", "profile" => "aixle-bedrock" } }
 
-      merged = @adapter.reconcile_captured_credentials("agent", current, captured)
+      merged = @adapter.reconcile_captured_credentials(current, captured)
 
       assert_equal "keep-me", merged.dig("awsBedrock", "identity_center", "token", "refresh_token")
     end
@@ -1453,7 +1212,7 @@ module Agents
       }
       captured = { "awsBedrock" => { "region" => "eu-central-1", "models" => { "sonnet" => "pinned-sonnet" } } }
 
-      block = @adapter.reconcile_captured_credentials("agent", current, captured).fetch("awsBedrock")
+      block = @adapter.reconcile_captured_credentials(current, captured).fetch("awsBedrock")
 
       assert_equal "eu-central-1", block["region"], "the wizard decided the region"
       assert_equal "pinned-sonnet", block.dig("models", "sonnet")
@@ -1667,7 +1426,7 @@ module Agents
       current = { "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-old" }, "primaryApiKey" => "sk-ant-old" }
       captured = { "awsBedrock" => { "region" => "us-east-1", "profile" => "aixle-bedrock" } }
 
-      merged = @adapter.reconcile_captured_credentials("agent", current, captured)
+      merged = @adapter.reconcile_captured_credentials(current, captured)
 
       assert merged["awsBedrock"].present?
       assert_nil merged["claudeAiOauth"]
@@ -1678,55 +1437,32 @@ module Agents
       current = { "awsBedrock" => { "region" => "us-east-1", "identity_center" => { "account_id" => "1" } } }
       captured = { "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-new" } }
 
-      merged = @adapter.reconcile_captured_credentials("agent", current, captured)
+      merged = @adapter.reconcile_captured_credentials(current, captured)
 
       assert_equal "sk-ant-oat01-new", merged.dig("claudeAiOauth", "accessToken")
       assert_nil merged["awsBedrock"]
     end
 
-    # Design authorizes separately from inference, so changing where tokens are billed must
-    # not cost the user their design login.
-    test "the design token survives a change of inference credential" do
-      current = {
-        "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-old" },
-        "designOauth" => { "accessToken" => "sk-ant-design" }
-      }
-      captured = { "awsBedrock" => { "region" => "us-east-1" } }
-
-      merged = @adapter.reconcile_captured_credentials("agent", current, captured)
-
-      assert_equal "sk-ant-design", merged.dig("designOauth", "accessToken")
-      assert merged["awsBedrock"].present?
-      assert_nil merged["claudeAiOauth"]
-    end
-
     # A working session chooses nothing. Applying the exclusivity rule to its read-back would
     # delete the connection simply because the container never held it.
     test "a working session read-back never drops a stored credential" do
-      current = {
-        "awsBedrock" => { "region" => "us-east-1", "identity_center" => { "account_id" => "1" } },
-        "designOauth" => { "accessToken" => "sk-ant-design" }
-      }
+      current = { "awsBedrock" => { "region" => "us-east-1", "identity_center" => { "account_id" => "1" } } }
       incoming = { "awsBedrock" => { "region" => "us-east-1", "profile" => "aixle-bedrock" } }
 
       merged = @adapter.merge_refreshed_credentials(current, incoming)
 
       assert_equal "1", merged.dig("awsBedrock", "identity_center", "account_id")
-      assert_equal "sk-ant-design", merged.dig("designOauth", "accessToken")
     end
 
     test "only the active inference credential is rendered into the container" do
       files = @adapter.config_files({
         "awsBedrock" => bedrock_block,
         "primaryApiKey" => "sk-ant-should-not-ship",
-        "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-should-not-ship" },
-        "designOauth" => { "accessToken" => "sk-ant-design" }
+        "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-should-not-ship" }
       })
 
       assert_not_includes files.fetch("/home/claude/.claude.json"), "sk-ant-should-not-ship"
-      creds = files["/home/claude/.claude/.credentials.json"]
-      assert_not_includes creds.to_s, "oat01-should-not-ship"
-      assert_includes creds.to_s, "sk-ant-design", "design ships alongside any provider"
+      assert_not files.key?("/home/claude/.claude/.credentials.json")
     end
 
     # == Conflicting env ==
@@ -1938,7 +1674,7 @@ module Agents
       current = { "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-old" }, "primaryApiKey" => "sk-ant-old" }
       captured = CredentialCapture.from_files(platform_files, adapter: @adapter)
 
-      merged = @adapter.reconcile_captured_credentials("agent", current, captured)
+      merged = @adapter.reconcile_captured_credentials(current, captured)
 
       assert_equal "sk-ant-oat01-platform", merged.dig("platformOauth", "accessToken")
       assert merged["platformProfile"].present?
@@ -1950,7 +1686,7 @@ module Agents
       current = CredentialCapture.from_files(platform_files, adapter: @adapter)
       captured = { "claudeAiOauth" => { "accessToken" => "sk-ant-oat01-new" } }
 
-      merged = @adapter.reconcile_captured_credentials("agent", current, captured)
+      merged = @adapter.reconcile_captured_credentials(current, captured)
 
       assert_nil merged["platformOauth"]
       assert_nil merged["platformProfile"]
@@ -1963,7 +1699,8 @@ module Agents
       assert_equal 1_790_679_907_000, @adapter.token_expires_at(credentials)
     end
 
-    test "a session writes a platform token rotation back" do
+    # The watcher still reports the file, which is how a refused login is noticed.
+    test "a session reports its platform login, and a rotation in it is not taken" do
       assert_includes @adapter.writeback_file_paths, PLATFORM_CREDS_PATH
       current = CredentialCapture.from_files(platform_files, adapter: @adapter)
       rotated_file = platform_credentials_json(access: "sk-ant-oat01-rotated", refresh: "sk-ant-ort01-rotated",
@@ -1973,8 +1710,7 @@ module Agents
       travel_to Time.zone.at(1_790_660_000) do
         merged = @adapter.merge_container_credentials(current, incoming, credential_id: 42)
 
-        assert_equal "sk-ant-oat01-rotated", merged.dig("platformOauth", "accessToken")
-        assert_equal current["platformProfile"], merged["platformProfile"]
+        assert_equal current, merged
       end
     end
 

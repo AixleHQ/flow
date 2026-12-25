@@ -11,7 +11,7 @@ class PersonalMCPStepRunsTest < ActionDispatch::IntegrationTest
     @project = create(:project, company: @company, owner: @user)
     @workflow = create(:workflow, scope: @project)
     @step = create(:step, workflow: @workflow, name: "Install BMAD", position: 2)
-    @run = @workflow.runs.create!(project: @project, user: @user, state: "running")
+    @run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, state: "running")
     @token = @user.regenerate_mcp_token!
   end
 
@@ -35,8 +35,8 @@ class PersonalMCPStepRunsTest < ActionDispatch::IntegrationTest
   end
 
   test "get_step_run surfaces the error fields get_workflow_run leaves out" do
-    step_run = @run.step_runs.create!(
-      step: @step, state: "failed", retry_count: 2,
+    step_run = create(
+      :step_run, workflow_run: @run, step: @step, state: "failed", retry_count: 2,
       started_at: 2.minutes.ago, completed_at: 1.minute.ago,
       error_category: "container_start", error_message: "BMAD install failed",
       error_history: [ { "attempt" => 1, "message" => "timeout" } ],
@@ -64,7 +64,7 @@ class PersonalMCPStepRunsTest < ActionDispatch::IntegrationTest
   test "get_step_run reports the terminal session's context_metadata" do
     session = failed_session(context_metadata: { "bmad_install_status" => "failed",
                                                  "bmad_install_error" => "npm registry unreachable" })
-    step_run = @run.step_runs.create!(step: @step, state: "failed", terminal_session: session,
+    step_run = create(:step_run, workflow_run: @run, step: @step, state: "failed", terminal_session: session,
                                       error_message: "step session failed")
 
     detail = payload(call_tool("get_step_run", { project_id: @project.id, step_run_id: step_run.id }))
@@ -79,7 +79,7 @@ class PersonalMCPStepRunsTest < ActionDispatch::IntegrationTest
     session = failed_session(context_metadata: { "bmad_install_status" => "ok",
                                                  "sections" => [ { "tag" => "workspace" } ],
                                                  "config_resolution" => { "tools" => { "resolved" => [ 8 ] } } })
-    step_run = @run.step_runs.create!(step: @step, state: "failed", terminal_session: session)
+    step_run = create(:step_run, workflow_run: @run, step: @step, state: "failed", terminal_session: session)
 
     slim = payload(call_tool("get_step_run", { project_id: @project.id, step_run_id: step_run.id }))
     assert_equal({ "bmad_install_status" => "ok" }, slim["terminal_session"]["context_metadata"])
@@ -91,7 +91,7 @@ class PersonalMCPStepRunsTest < ActionDispatch::IntegrationTest
   end
 
   test "get_step_run truncates an error message big enough to be a log dump" do
-    step_run = @run.step_runs.create!(step: @step, state: "failed", error_message: "x" * 9000)
+    step_run = create(:step_run, workflow_run: @run, step: @step, state: "failed", error_message: "x" * 9000)
 
     detail = payload(call_tool("get_step_run", { project_id: @project.id, step_run_id: step_run.id }))
     assert_operator detail["error_message"].length, :<, 9000
@@ -100,7 +100,7 @@ class PersonalMCPStepRunsTest < ActionDispatch::IntegrationTest
 
   test "get_step_run keeps only the most recent error_history entries" do
     history = (1..15).map { |i| { "attempt" => i } }
-    step_run = @run.step_runs.create!(step: @step, state: "failed", error_history: history)
+    step_run = create(:step_run, workflow_run: @run, step: @step, state: "failed", error_history: history)
 
     detail = payload(call_tool("get_step_run", { project_id: @project.id, step_run_id: step_run.id }))
     assert_equal 10, detail["error_history"].size
@@ -112,8 +112,8 @@ class PersonalMCPStepRunsTest < ActionDispatch::IntegrationTest
     other = create(:user, :with_company)
     other_project = create(:project, company: other.companies.first, owner: other)
     other_workflow = create(:workflow, scope: other_project)
-    other_run = other_workflow.runs.create!(project: other_project, user: other, state: "running")
-    other_step_run = other_run.step_runs.create!(step: create(:step, workflow: other_workflow), state: "failed",
+    other_run = create(:workflow_run, workflow: other_workflow, project: other_project, user: other, state: "running")
+    other_step_run = create(:step_run, workflow_run: other_run, step: create(:step, workflow: other_workflow), state: "failed",
                                                  error_message: "not yours")
 
     stolen = call_tool("get_step_run", { project_id: @project.id, step_run_id: other_step_run.id })
@@ -128,7 +128,7 @@ class PersonalMCPStepRunsTest < ActionDispatch::IntegrationTest
   test "a read-only viewer can read a step run" do
     viewer = create(:user, :viewer, company: @company)
     @project.add_collaborator(viewer)
-    step_run = @run.step_runs.create!(step: @step, state: "failed", error_message: "boom")
+    step_run = create(:step_run, workflow_run: @run, step: @step, state: "failed", error_message: "boom")
 
     detail = payload(call_tool("get_step_run", { project_id: @project.id, step_run_id: step_run.id },
                                token: viewer.regenerate_mcp_token!))

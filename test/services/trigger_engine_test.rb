@@ -200,7 +200,7 @@ class TriggerEngineTest < ActiveSupport::TestCase
 
     assert_equal first, schedule_tick(binding, "tick-1")
     assert_nil schedule_tick(binding, "tick-2")
-    first.update!(state: "completed")
+    first.complete!
     assert_equal second, schedule_tick(binding, "tick-3")
     assert_nil schedule_tick(binding, "tick-4")
 

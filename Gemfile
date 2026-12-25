@@ -99,6 +99,11 @@ gem "temporalio"
 # so the pin can go once the SDK switches to keywords.
 gem "json", "< 3"
 
+# The Ruby image's default psych is older. The floor covers GHSA-cc8r-2g8f-7gh9
+# and GHSA-g66p-mmhj-j648: CPU/memory blow-up and a leak in YAML.safe_load, which
+# Skills::SkillMarkdown runs on user-supplied frontmatter.
+gem "psych", ">= 5.5.4"
+
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
 gem "csv" # Required for CSV parsing

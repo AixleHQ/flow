@@ -189,6 +189,12 @@ workflows:
       - name: container_sweep_orphaned_resources_activity
         task_queue: aixle_ruby
 
+  - name: terminal_auth_reconciliation_workflow
+    owner: aixle_ruby
+    activities:
+      - name: container_reconcile_terminal_auth_activity
+        task_queue: aixle_ruby
+
   - name: mcp_connector_catalog_sync_workflow
     owner: aixle_ruby
     activities:

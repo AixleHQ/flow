@@ -33,7 +33,7 @@ module Attention
     def items
       return [] if @companies.empty?
 
-      (failed_runs + waiting_steps + quota_stops + broken_logins + billing)
+      (failed_runs + quota_stops + broken_logins + billing)
         .sort_by { |item| -(item.at || @now).to_f }.first(LIMIT)
     end
 
@@ -54,17 +54,6 @@ module Attention
                  .includes(:project, :workflow).order(updated_at: :desc).limit(LIMIT).map do |run|
         Item.new(kind: "failed_run", company: @companies[run.project.company_id],
                  title: "#{run.workflow&.name || 'A workflow'} failed", detail: run.project.name, at: run.updated_at,
-                 path: company_project_workflow_run_path(run.project_id, run.id, company_slug: slug(run.project)))
-      end
-    end
-
-    def waiting_steps
-      StepRun.joins(:workflow_run).where(workflow_runs: { project_id: projects.select(:id) }, state: "waiting_input")
-             .includes(:step, workflow_run: :project).order(updated_at: :desc).limit(LIMIT).map do |step_run|
-        run = step_run.workflow_run
-        Item.new(kind: "waiting_step", company: @companies[run.project.company_id],
-                 title: "#{step_run.step&.name || 'A step'} waits for an answer", detail: run.project.name,
-                 at: step_run.updated_at,
                  path: company_project_workflow_run_path(run.project_id, run.id, company_slug: slug(run.project)))
       end
     end

@@ -23,8 +23,8 @@ const item = (overrides: Partial<Item> = {}): Item => ({
 const items: Item[] = [
   item(),
   item({
-    kind: 'waiting_step',
-    title: 'Review waits for an answer',
+    kind: 'quota_stop',
+    title: 'Review stopped on a provider quota',
     path: '/company/acme-foods/projects/3/workflow_runs/41',
   }),
   item({ title: 'Deploy failed', path: '/company/acme-foods/projects/3/workflow_runs/42' }),
@@ -52,7 +52,7 @@ describe('Attention/Index', () => {
 
     const acme = screen.getByRole('region', { name: 'Acme Foods' });
     expect(within(acme).getByText('2 failed runs')).toBeInTheDocument();
-    expect(within(acme).getByText('1 step waiting')).toBeInTheDocument();
+    expect(within(acme).getByText('1 quota stop')).toBeInTheDocument();
     expect(within(acme).getAllByRole('listitem')).toHaveLength(3);
 
     const zeta = screen.getByRole('region', { name: 'Zeta Retail' });

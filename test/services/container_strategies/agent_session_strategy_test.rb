@@ -272,27 +272,6 @@ module ContainerStrategies
       cleanup_runtime_overrides
     end
 
-    # A container handed the replaced design token gets "DesignSync needs design-system
-    # authorization", and the user signs in to Design again for a login that was fine.
-    test "before_exec hands the container the topped-up design token, not the one it replaced" do
-      runtime = stub_container_runtime
-      @credential.update!(config_data: {
-        "claudeAiOauth" => { "accessToken" => "base-tok", "refreshToken" => "base-ref",
-                             "expiresAt" => (3.hours.from_now.to_f * 1000).to_i },
-        "designOauth" => { "accessToken" => "old-design-tok", "refreshToken" => "old-design-ref",
-                           "expiresAt" => (15.minutes.from_now.to_f * 1000).to_i, "clientId" => "design-client" }
-      })
-      stub_token_refresh(access_token: "fresh-design-tok", refresh_token: "fresh-design-ref")
-
-      run_before_exec(build_strategy)
-
-      written = JSON.parse(runtime.fs.fetch("/home/claude/.claude/.credentials.json"))
-      assert_equal %w[fresh-design-tok fresh-design-ref], written["designOauth"].values_at("accessToken", "refreshToken")
-      assert_equal "base-tok", written.dig("claudeAiOauth", "accessToken")
-    ensure
-      cleanup_runtime_overrides
-    end
-
     # Nothing inside the container can recover from a rejected base login, so the
     # launch stops with the message that names the fix instead of starting a session
     # doomed to 401 on its first call.
@@ -1237,7 +1216,7 @@ module ContainerStrategies
 
     # == persist_refreshed_credentials (#2: capture tokens refreshed mid-session) ==
 
-    test "persist_refreshed_credentials updates existing credential when token changed" do
+    test "persist_refreshed_credentials keeps the stored login when the container's tokens cannot name their account" do
       @credential.update!(config_data: { "claudeAiOauth" => { "accessToken" => "old", "refreshToken" => "r1",
                                                               "expiresAt" => (1.hour.from_now.to_f * 1000).to_i } })
       strategy = build_strategy
@@ -1253,7 +1232,7 @@ module ContainerStrategies
 
       strategy.send(:persist_refreshed_credentials, container, @session, agent_service)
 
-      assert_equal "NEW", @credential.reload.config_data.dig("claudeAiOauth", "accessToken")
+      assert_equal "old", @credential.reload.config_data.dig("claudeAiOauth", "accessToken")
     end
 
     test "persist_refreshed_credentials is a no-op when the token is unchanged" do
@@ -1290,27 +1269,27 @@ module ContainerStrategies
       assert_equal "live", @credential.reload.config_data.dig("claudeAiOauth", "accessToken")
     end
 
-    test "persist_refreshed_credentials does not re-arm a designOauth grant the vendor refused" do
-      refuse_design_login!
-      refute @credential.config_data["designOauth"].key?("refreshToken")
-      expires_at = @credential.expires_at
+    test "persist_refreshed_credentials does not re-arm a grant the vendor refused" do
+      refuse_login!
+      refute @credential.config_data["claudeAiOauth"].key?("refreshToken")
 
-      persist_container_design_block({ "accessToken" => "d-a", "refreshToken" => "dead", "clientId" => "design-client",
-                                       "expiresAt" => (1.hour.from_now.to_f * 1000).to_i })
+      persist_container_login({ "accessToken" => "a", "refreshToken" => "dead",
+                                "expiresAt" => (1.hour.from_now.to_f * 1000).to_i })
 
-      design = @credential.config_data["designOauth"]
-      assert_nil design["refreshToken"], "the refused grant must not come back from the container's stale copy"
-      assert_nil design["accessToken"]
-      assert_equal expires_at, @credential.expires_at
+      login = @credential.config_data["claudeAiOauth"]
+      assert_nil login["refreshToken"], "the refused grant must not come back from the container's stale copy"
+      assert_nil login["accessToken"]
+      assert_nil @credential.expires_at
     end
 
-    test "persist_refreshed_credentials still takes a designOauth rotation the container made itself" do
-      refuse_design_login!
+    test "persist_refreshed_credentials does not take a rotation of a refused grant from the container either" do
+      refuse_login!
 
-      persist_container_design_block({ "accessToken" => "d-a2", "refreshToken" => "rotated", "clientId" => "design-client",
-                                       "expiresAt" => (1.hour.from_now.to_f * 1000).to_i })
+      persist_container_login({ "accessToken" => "a2", "refreshToken" => "rotated",
+                                "expiresAt" => (1.hour.from_now.to_f * 1000).to_i })
 
-      assert_equal %w[d-a2 rotated], @credential.config_data["designOauth"].values_at("accessToken", "refreshToken")
+      assert_nil @credential.config_data["claudeAiOauth"]["accessToken"]
+      assert_nil @credential.config_data["claudeAiOauth"]["refreshToken"]
     end
 
     test "resolve_output_scope falls back to the user's active membership company" do
@@ -1452,12 +1431,10 @@ module ContainerStrategies
                    headers: { "Content-Type" => "application/json" })
     end
 
-    def refuse_design_login!
+    def refuse_login!
       @credential.update!(config_data: {
-        "claudeAiOauth" => { "accessToken" => "base-a", "refreshToken" => "base-r",
-                             "expiresAt" => (8.hours.from_now.to_f * 1000).to_i },
-        "designOauth" => { "accessToken" => "d-a", "refreshToken" => "dead", "clientId" => "design-client",
-                           "expiresAt" => (5.minutes.from_now.to_f * 1000).to_i }
+        "claudeAiOauth" => { "accessToken" => "a", "refreshToken" => "dead",
+                             "expiresAt" => (5.minutes.from_now.to_f * 1000).to_i }
       })
       stub_request(:post, Agents::ClaudeCodeAdapter::OAUTH_TOKEN_URL)
         .to_return(status: 400, body: { error: "invalid_grant" }.to_json,
@@ -1466,14 +1443,14 @@ module ContainerStrategies
       @credential.reload
     end
 
-    def persist_container_design_block(design_block)
+    def persist_container_login(block)
       strategy = build_strategy
       container = mock("container")
       strategy.stubs(:read_file_from_container).returns(nil)
       strategy.stubs(:read_file_from_container).with(container, "/home/claude/.claude.json").returns({}.to_json)
       strategy.stubs(:read_file_from_container)
               .with(container, "/home/claude/.claude/.credentials.json")
-              .returns({ "claudeAiOauth" => @credential.config_data["claudeAiOauth"], "designOauth" => design_block }.to_json)
+              .returns({ "claudeAiOauth" => block }.to_json)
 
       strategy.send(:persist_refreshed_credentials, container, @session, AgentCredentialsService.for("claude_code"))
       @credential.reload
