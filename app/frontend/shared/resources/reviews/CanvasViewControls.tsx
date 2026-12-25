@@ -37,6 +37,8 @@ export function CanvasViewControls({ documents, current, onShow, annotations, cl
           value={current}
           onChange={(value) => value && onShow(value)}
           allowDeselect={false}
+          searchable
+          nothingFoundMessage="No documents match"
           comboboxProps={{ withinPortal: true }}
         />
       )}

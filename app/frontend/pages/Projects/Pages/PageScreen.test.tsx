@@ -921,6 +921,30 @@ describe('Projects/Pages/PageScreen', () => {
       expect(screen.getByRole('option', { name: 'report.docx · 1 note' })).toBeInTheDocument();
     });
 
+    it('finds a document by name in a long list', async () => {
+      const document = (name: string, kind: string) => ({
+        path: `documents/${name}`,
+        name,
+        kind,
+        url: `${canvasOrigin}/v/2/1767225600.sig/documents/${name}?view=document`,
+      });
+      const report = document('report.pdf', 'pdf');
+      const extras = Array.from({ length: 24 }, (_, i) =>
+        document(`extra-${String(i + 1).padStart(2, '0')}.csv`, 'sheet'),
+      );
+      renderScreen({ documents: [...extras, report] });
+
+      const show = screen.getByRole('combobox', { name: 'Show' });
+      await userEvent.click(show);
+      await userEvent.clear(show);
+      await userEvent.type(show, 'report');
+      expect(screen.getByRole('option', { name: 'report.pdf' })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: 'extra-01.csv' })).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('option', { name: 'report.pdf' }));
+      expect(screen.getByTitle('report.pdf — document')).toHaveAttribute('src', report.url);
+    });
+
     it('shows how far each feedback got to the session that asked', () => {
       renderScreen({
         reviews: [
