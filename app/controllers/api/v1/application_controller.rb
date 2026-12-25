@@ -7,7 +7,7 @@ module Api
       include Pundit::Authorization
       include AuthorizationConcern
       include PaginationConcern
-      include ApiErrorRendering
+      include JsonErrorRendering
       include ProviderCallBudget
 
       # Cookie-authenticated, so CSRF-protected like the web tree: SameSite=Lax
@@ -91,8 +91,8 @@ module Api
         return if company_auth_policy_satisfied?(company)
 
         step_up_url = step_up_path(company_id: company.id)
-        render_api_error(:forbidden, "step_up_required", "Sign in the way this company requires to continue",
-                         details: { stepUpUrl: step_up_url })
+        render_json_error(:forbidden, "step_up_required", "Sign in the way this company requires to continue",
+                          details: { stepUpUrl: step_up_url })
       end
 
       def auth_policy_company
@@ -100,45 +100,45 @@ module Api
       end
 
       def authenticate_user!
-        render_api_error(:unauthorized, "unauthenticated", "Sign in to continue") unless signed_in?
+        render_json_error(:unauthorized, "unauthenticated", "Sign in to continue") unless signed_in?
       end
 
       def user_not_authorized
-        render_api_error(:forbidden, "not_authorized", "Not authorized")
+        render_json_error(:forbidden, "not_authorized", "Not authorized")
       end
 
       def stale_version(error)
-        render_api_error(:conflict, "stale_version", error.message,
-                         details: { currentVersionNumber: error.current_number })
+        render_json_error(:conflict, "stale_version", error.message,
+                          details: { currentVersionNumber: error.current_number })
       end
 
       def entity_in_use(error)
-        render_api_error(:unprocessable_content, "entity_in_use", error.message,
-                         details: { usages: error.usages })
+        render_json_error(:unprocessable_content, "entity_in_use", error.message,
+                          details: { usages: error.usages })
       end
 
       def board_refused(error)
         status = error.is_a?(Boards::BoardConflict) ? :conflict : :unprocessable_content
-        render_api_error(status, error.code, error.message)
+        render_json_error(status, error.code, error.message)
       end
 
       def record_not_found
-        render_api_error(:not_found, "not_found", "Record not found")
+        render_json_error(:not_found, "not_found", "Record not found")
       end
 
       def invalid_authenticity_token
-        render_api_error(:unprocessable_content, "invalid_csrf_token", "Invalid or missing CSRF token")
+        render_json_error(:unprocessable_content, "invalid_csrf_token", "Invalid or missing CSRF token")
       end
 
       def parameter_missing(error)
-        render_api_error(:bad_request, "missing_parameter", error.message)
+        render_json_error(:bad_request, "missing_parameter", error.message)
       end
 
       def record_invalid(exception)
         record = exception.record
         return render_record_errors(record) if record&.errors&.any?
 
-        render_api_error(:unprocessable_content, "validation_failed", exception.message, details: { fields: {} })
+        render_json_error(:unprocessable_content, "validation_failed", exception.message, details: { fields: {} })
       end
     end
   end

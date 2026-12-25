@@ -38,7 +38,7 @@ module Api
               comment = current_task.task_comments.find(params[:id])
               return user_not_authorized unless comment.deletable_by?(current_user)
               if comment.replies.exists?
-                return render_api_error(:unprocessable_content, "comment_has_replies",
+                return render_json_error(:unprocessable_content, "comment_has_replies",
                                       "A comment with replies cannot be deleted. Edit it instead.")
               end
 

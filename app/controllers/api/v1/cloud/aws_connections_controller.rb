@@ -64,9 +64,9 @@ module Api
           result = CloudAuth::AwsHealthCheck.new(user: current_user, company: current_company).call
           return render json: { modelId: result.model_id } if result.ok?
 
-          render_api_error(result.stage == :not_connected ? :conflict : :unprocessable_content,
-                           result.error_code, result.error_message.presence || "AWS refused the request.",
-                           details: { stage: result.stage, modelId: result.model_id }.compact)
+          render_json_error(result.stage == :not_connected ? :conflict : :unprocessable_content,
+                            result.error_code, result.error_message.presence || "AWS refused the request.",
+                            details: { stage: result.stage, modelId: result.model_id }.compact)
         end
 
         def destroy
@@ -122,18 +122,18 @@ module Api
         end
 
         def missing(key)
-          render_api_error(:bad_request, "missing_parameter", "#{key} is required")
+          render_json_error(:bad_request, "missing_parameter", "#{key} is required")
         end
 
         # A connection is billed to a company, so a caller acting for none (a super admin
         # with no membership) has nowhere to put one.
         def no_company
-          render_api_error(:unprocessable_content, "no_company", "no active company for this user")
+          render_json_error(:unprocessable_content, "no_company", "no active company for this user")
         end
 
         def render_cloud_auth_error(error)
           code = error.class.name.demodulize.underscore
-          render_api_error(cloud_auth_status(error), code, error.message)
+          render_json_error(cloud_auth_status(error), code, error.message)
         end
 
         # A dead authorization is not the caller's fault and is not retryable with the

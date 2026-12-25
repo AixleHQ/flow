@@ -13,7 +13,7 @@ class Web::TotpController < Web::ApplicationController
   # POST /totp — generate (or regenerate) an unconfirmed secret.
   def create
     if current_user.totp_enabled?
-      return render_api_error(:conflict, "already_enabled", "One-time codes are already turned on.")
+      return render_json_error(:conflict, "already_enabled", "One-time codes are already turned on.")
     end
 
     current_user.totp_secret = ROTP::Base32.random

@@ -24,7 +24,7 @@ module RunnerRegistrationTokens
     response.headers["Cache-Control"] = "no-store"
     render json: RunnerRegistrationResource.new(registration).to_h, status: :created
   rescue Runners::Infrastructure::Credentials::Refused => e
-    render_api_error(REFUSAL_STATUS.fetch(e.reason), e.reason, e.message)
+    render_json_error(REFUSAL_STATUS.fetch(e.reason), e.reason, e.message)
   end
 
   def gateway_url

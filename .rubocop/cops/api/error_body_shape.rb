@@ -6,12 +6,12 @@ module RuboCop
       # Bans rendering a JSON error as `{ error: ... }` or `{ errors: [...] }`.
       #
       # Every JSON error the app sends is `{ code, message, details? }`, rendered by
-      # `render_api_error` or `render_record_errors`
-      # (app/controllers/concerns/api_error_rendering.rb). The frontend reads only
+      # `render_json_error` or `render_record_errors`
+      # (app/controllers/concerns/json_error_rendering.rb). The frontend reads only
       # those fields, so an `error` body reaches the person as "Request failed (422)".
       # The endpoints whose clients parse another shape are excluded in .rubocop.yml.
       class ErrorBodyShape < Base
-        MSG = "Render a JSON error with render_api_error (code, message, details), not an `%<key>s` body. " \
+        MSG = "Render a JSON error with render_json_error (code, message, details), not an `%<key>s` body. " \
               "See \"Errors\" in docs/reference/api.md."
         RESTRICT_ON_SEND = %i[render].freeze
         ERROR_KEYS = %w[error errors].freeze

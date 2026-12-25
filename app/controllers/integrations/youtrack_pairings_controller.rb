@@ -6,7 +6,7 @@
 # whose origin is `null`. A pairing's secret is its only credential, so an
 # unknown pairing and a wrong secret answer alike.
 class Integrations::YoutrackPairingsController < ActionController::API
-  include ApiErrorRendering
+  include JsonErrorRendering
 
   rate_limit to: 10, within: 10.minutes, only: :create, by: -> { request.remote_ip }
   rate_limit to: 120, within: 10.minutes, only: %i[show complete], by: -> { request.remote_ip }
@@ -92,6 +92,6 @@ class Integrations::YoutrackPairingsController < ActionController::API
   end
 
   def error(status, code, message)
-    render_api_error(status, code.to_s, message)
+    render_json_error(status, code.to_s, message)
   end
 end

@@ -16,7 +16,7 @@
 # not by the session's mcp_key. Only a live session may write: a finished one must not be
 # able to overwrite a credential the user has since re-authenticated.
 class AgentCredentialSyncController < ActionController::API
-  include ApiErrorRendering
+  include JsonErrorRendering
 
   # Auth files are small JSON documents (Claude's is well under 4 KB). The cap is what
   # stops a compromised container from posting a body big enough to matter.
@@ -65,7 +65,7 @@ class AgentCredentialSyncController < ActionController::API
   end
 
   def unauthorized
-    render_api_error(:unauthorized, "unauthenticated", "The session or its key is not valid.")
+    render_json_error(:unauthorized, "unauthenticated", "The session or its key is not valid.")
   end
 
   # Only the paths this agent's adapter names as its write-back files. The container says

@@ -8,7 +8,7 @@
 class Web::Company::Projects::BitbucketInstallationsController < Web::Company::Projects::ApplicationController
   def create
     unless Bitbucket::AppConfig.app_mode_enabled?
-      return render_api_error(:not_found, "unavailable", "Bitbucket app mode is not configured here")
+      return render_json_error(:not_found, "unavailable", "Bitbucket app mode is not configured here")
     end
 
     installation = bound_installation(params[:workspace].to_s)
@@ -20,7 +20,7 @@ class Web::Company::Projects::BitbucketInstallationsController < Web::Company::P
     integration = Bitbucket::Forge::Connection.connect!(installation: installation, project: current_project, user: current_user)
     render json: { connected: true, integration_id: integration.id, name: integration.name }
   rescue Bitbucket::Error => e
-    render_api_error(:unprocessable_content, e.code, e.message)
+    render_json_error(:unprocessable_content, e.code, e.message)
   end
 
   private

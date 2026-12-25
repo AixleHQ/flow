@@ -40,7 +40,7 @@ class Web::Company::Projects::InsightsController < Web::Company::Projects::Appli
   def projects
     render json: { projects: service.projects(connection!).map { |p| p.slice("id", "name") } }
   rescue Insights::ConnectionService::Error => e
-    render_api_error(:bad_gateway, "insights_unavailable", e.message)
+    render_json_error(:bad_gateway, "insights_unavailable", e.message)
   end
 
   private

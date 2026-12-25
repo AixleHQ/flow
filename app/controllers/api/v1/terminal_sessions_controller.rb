@@ -25,7 +25,7 @@ module Api
         project = session_params[:project_id] ? Project.for_user(current_user).find(session_params[:project_id]) : nil
 
         if !TerminalSession.auth_setup_type?(session_params[:session_type]) && viewer_for?(project)
-          return render_api_error(:forbidden, "not_authorized", "Viewers cannot launch sessions")
+          return render_json_error(:forbidden, "not_authorized", "Viewers cannot launch sessions")
         end
 
         agent = session_params[:configured_agent_id] ? find_accessible_agent(session_params[:configured_agent_id], project) : nil
@@ -52,7 +52,7 @@ module Api
           # A runner of another project or company: refused as forbidden (DESIGN.md §12.4 step 13).
           if session.errors.of_kind?(:base, :not_available)
             message = session.errors.full_messages.to_sentence
-            return render_api_error(:forbidden, "runner_not_available", message)
+            return render_json_error(:forbidden, "runner_not_available", message)
           end
 
           return render_record_errors(session)
@@ -64,14 +64,14 @@ module Api
       def destroy
         session = find_session(params[:id])
         unless session.deletable?
-          render_api_error(:bad_request, "session_not_deletable", "Cannot delete active session")
+          render_json_error(:bad_request, "session_not_deletable", "Cannot delete active session")
           return
         end
         # A row whose reservation is still held refuses to be destroyed; saying
         # "ok" to that would report a deletion that did not happen.
         unless session.destroy
           message = session.errors.full_messages.to_sentence
-          render_api_error(:conflict, "session_held", message)
+          render_json_error(:conflict, "session_held", message)
           return
         end
         head :ok
@@ -116,11 +116,11 @@ module Api
       def terminal_log
         session = find_readable_session(params[:id])
         unless session.concluded? || session.suspended? || session.restored?
-          return render_api_error(:not_found, "not_found", "The terminal log is kept once the session ends")
+          return render_json_error(:not_found, "not_found", "The terminal log is kept once the session ends")
         end
 
         log = session.session_logs.find_by(name: "terminal_output.log")
-        return render_api_error(:not_found, "not_found", "This session has no terminal log") unless log&.file
+        return render_json_error(:not_found, "not_found", "This session has no terminal log") unless log&.file
 
         response.set_header("X-Log-Truncated", "true") if log.file_size.to_i > MAX_LOG_BYTES
         # Masked again on the way out: a log stored before the masking learned to see
@@ -152,15 +152,15 @@ module Api
       def render_chat_input(result)
         return head :no_content if result.ok?
 
-        render_api_error(CHAT_INPUT_STATUSES.fetch(result.status), "chat_#{result.status}", result.error)
+        render_json_error(CHAT_INPUT_STATUSES.fetch(result.status), "chat_#{result.status}", result.error)
       end
 
       # Session-start preflight (§4.6): block launch with a "Connect …" CTA rather
       # than starting a session doomed to fail during provisioning. Both errors carry
       # the same entry shape, so the client renders one list.
       def render_reauth_required(error)
-        render_api_error(:unprocessable_content, "reauth_required", error.message,
-                         details: { connections: error.connections })
+        render_json_error(:unprocessable_content, "reauth_required", error.message,
+                          details: { connections: error.connections })
       end
 
       # UnsafeMcpUrlError (F34): a selected MCP server's URL failed the launch-time safety re-check.
@@ -172,11 +172,11 @@ module Api
         when AgentCredential::PreflightError then "agent_credential_unavailable"
         else "session_stopped"
         end
-        render_api_error(:unprocessable_content, code, error.message)
+        render_json_error(:unprocessable_content, code, error.message)
       end
 
       def render_invalid_state(error)
-        render_api_error(:bad_request, "invalid_state", error.message)
+        render_json_error(:bad_request, "invalid_state", error.message)
       end
 
       # Which company an auth_setup session authenticates a credential for.

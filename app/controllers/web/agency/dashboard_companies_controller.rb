@@ -35,15 +35,15 @@ class Web::Agency::DashboardCompaniesController < Web::Agency::ApplicationContro
   private
 
   def refuse_date_range
-    render_api_error(:bad_request, "invalid_date_range", "Send valid dates, with the first day no later than the last.")
+    render_json_error(:bad_request, "invalid_date_range", "Send valid dates, with the first day no later than the last.")
   end
 
   def refuse_client
-    render_api_error(:not_found, "not_found", "This company is not a client of the agency.")
+    render_json_error(:not_found, "not_found", "This company is not a client of the agency.")
   end
 
   def refuse_days
-    render_api_error(:bad_request, "invalid_date_range", "The company was not the agency's client on these days.")
+    render_json_error(:bad_request, "invalid_date_range", "The company was not the agency's client on these days.")
   end
 
   def spans = @spans ||= Agencies::Spans.of(@agency)
