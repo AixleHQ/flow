@@ -162,19 +162,25 @@ function getMimeType(ext) {
   return mimeTypes[ext] || 'application/octet-stream';
 }
 const MAX_DEPTH = parseInt(process.env.WATCHER_MAX_DEPTH || '10', 10);
-const IGNORE_PATTERNS = (process.env.WATCHER_IGNORE || '')
-  .split(',')
-  .filter(Boolean)
-  .concat([
-    '**/node_modules/**',
-    '**/.git/**',
-    '**/venv/**',
-    '**/__pycache__/**',
-    '**/.claude/**',
-    '**/tmp/**',
-    '**/cache/**',
-    '**/*.log',
-  ]);
+// Names, not globs: chokidar 4 compares a string with the whole path, so a pattern
+// like '**/node_modules/**' matches nothing and every file under it gets a watch.
+const IGNORED_DIRS = new Set(
+  ['node_modules', '.git', 'venv', '__pycache__', '.claude', 'tmp', 'cache'].concat(
+    (process.env.WATCHER_IGNORE || '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean),
+  ),
+);
+
+/**
+ * Whether the watcher skips this path. Relative to the watched directory, so that a
+ * workspace that itself lives under a "tmp" or "cache" is still watched.
+ */
+function isIgnored(filePath, root = WATCH_DIR) {
+  const relativePath = path.relative(root, filePath);
+  return relativePath.endsWith('.log') || relativePath.split(path.sep).some((part) => IGNORED_DIRS.has(part));
+}
 
 // Colors for logging
 const log = {
@@ -898,7 +904,7 @@ function startServer() {
 
   // Setup file watcher
   const watcher = chokidar.watch(WATCH_DIR, {
-    ignored: IGNORE_PATTERNS,
+    ignored: (filePath) => isIgnored(filePath),
     persistent: true,
     ignoreInitial: true,
     depth: MAX_DEPTH,
@@ -1021,4 +1027,4 @@ if (require.main === module) {
   startCredentialSync();
 }
 
-module.exports = { checkAuthComplete, handleUpload, resolveInside, safePreloadTarget, uploadFileName, vscodeUserSettings };
+module.exports = { checkAuthComplete, handleUpload, isIgnored, resolveInside, safePreloadTarget, uploadFileName, vscodeUserSettings };
