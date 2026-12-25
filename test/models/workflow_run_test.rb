@@ -188,12 +188,21 @@ class WorkflowRunTest < ActiveSupport::TestCase
     assert run.valid?
   end
 
-  test "current_step_run returns latest pending/running step run" do
+  test "current_step_run is the step the run is on, not a later one it has not reached" do
     run = create(:workflow_run, :running, project: @project, workflow: @workflow, user: @project.owner)
-    step = create(:step, workflow: @workflow)
-    step_run = create(:step_run, workflow_run: run, step: step, state: "running")
+    created_at = 1.minute.ago
+    running = create(:step_run, :running, workflow_run: run, step: create(:step, workflow: @workflow, position: 1),
+                                          created_at: created_at)
+    create(:step_run, workflow_run: run, step: create(:step, workflow: @workflow, position: 2), created_at: created_at + 1.second)
 
-    assert_equal step_run, run.current_step_run
+    assert_equal running, run.current_step_run
+  end
+
+  test "current_step_run is nil while no step has started" do
+    run = create(:workflow_run, :running, project: @project, workflow: @workflow, user: @project.owner)
+    create(:step_run, workflow_run: run, step: create(:step, workflow: @workflow))
+
+    assert_nil run.current_step_run
   end
 
   # --- mark_quota_failed! ---
@@ -282,16 +291,16 @@ class WorkflowRunTest < ActiveSupport::TestCase
   end
 
   test "stop_requested?, stopped? and ended? read the stop marker and the state" do
-    assert_not WorkflowRun.new(state: "running").stop_requested?
-    assert WorkflowRun.new(state: "running", stop_requested_at: Time.current).stop_requested?
+    assert_not build(:workflow_run, state: "running").stop_requested?
+    assert build(:workflow_run, state: "running", stop_requested_at: Time.current).stop_requested?
 
-    assert_not WorkflowRun.new(state: "running").stopped?
-    assert WorkflowRun.new(state: "running", stop_requested_at: Time.current).stopped?
-    assert WorkflowRun.new(state: "cancelled").stopped?
-    assert_not WorkflowRun.new(state: "failed").stopped?
+    assert_not build(:workflow_run, state: "running").stopped?
+    assert build(:workflow_run, state: "running", stop_requested_at: Time.current).stopped?
+    assert build(:workflow_run, state: "cancelled").stopped?
+    assert_not build(:workflow_run, state: "failed").stopped?
 
-    %w[completed failed cancelled].each { |state| assert WorkflowRun.new(state: state).ended?, state }
-    %w[pending running paused].each { |state| assert_not WorkflowRun.new(state: state).ended?, state }
+    %w[completed failed cancelled].each { |state| assert build(:workflow_run, state: state).ended?, state }
+    %w[pending running paused].each { |state| assert_not build(:workflow_run, state: state).ended?, state }
   end
 
   test "state and stop scopes pick the runs they name" do
@@ -322,5 +331,65 @@ class WorkflowRunTest < ActiveSupport::TestCase
                                completed_at: 1.minute.ago)
 
     assert_equal cause, run.failing_step_run
+  end
+
+  test "a cancel that read the run before it completed leaves it completed" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @admin)
+    stale = WorkflowRun.find(run.id)
+    WorkflowRun.find(run.id).complete!
+    completed_at = run.reload.completed_at
+
+    assert_equal false, stale.cancel! # rubocop:disable Minitest/RefuteFalse
+
+    run.reload
+    assert_equal "completed", run.state
+    assert_equal completed_at, run.completed_at
+  end
+
+  test "a completion that read the run before it was cancelled leaves it cancelled" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @admin)
+    stale = WorkflowRun.find(run.id)
+    WorkflowRun.find(run.id).cancel!
+    completed_at = run.reload.completed_at
+
+    assert_equal false, stale.complete! # rubocop:disable Minitest/RefuteFalse
+
+    run.reload
+    assert_equal "cancelled", run.state
+    assert_equal completed_at, run.completed_at
+  end
+
+  test "a failure reason is written only by the failure that ends the run" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @admin)
+    stale = WorkflowRun.find(run.id)
+    WorkflowRun.find(run.id).complete!
+
+    assert_equal false, stale.fail_with_reason!("stale_run") # rubocop:disable Minitest/RefuteFalse
+
+    run.reload
+    assert_equal "completed", run.state
+    assert_nil run.failure_reason
+  end
+
+  test "the stale-run sweeper does not fail a run that completed" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @admin)
+    stale = WorkflowRun.find(run.id)
+    WorkflowRun.find(run.id).complete!
+
+    assert_equal false, stale.fail! # rubocop:disable Minitest/RefuteFalse
+
+    assert_equal "completed", run.reload.state
+  end
+
+  test "an event a running run cannot take still raises" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @admin)
+
+    assert_raises(AASM::InvalidTransition) { run.start! }
+  end
+
+  test "the state is not written directly" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @admin)
+
+    assert_raises(AASM::NoDirectAssignmentError) { run.update!(state: "completed") }
   end
 end

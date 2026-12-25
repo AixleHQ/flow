@@ -3,8 +3,8 @@
 module Activities
   module Workflow
     class PrepareStepListActivity < ::Activities::Base
-      def execute(input)
-        workflow_run = WorkflowRun.find(input["workflow_run_id"])
+      def run(input)
+        workflow_run = WorkflowRun.find(input.workflow_run_id)
         steps = workflow_run.workflow.steps.not_deleted.order(:position).to_a
         overrides = workflow_run.step_overrides || {}
         # A dependency on a step deleted since no longer exists to wait for; left

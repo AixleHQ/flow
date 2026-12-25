@@ -75,14 +75,15 @@ class SessionAdmissionReconciler
 
   # Whether Temporal still has a running execution behind this reservation.
   #
-  # Unlike workflow_open?, transport errors propagate: unknown is never closed,
-  # because cleaning up behind a workflow that is merely unreachable would race
-  # its own cleanup. NOT_FOUND is the one negative answer that is not a
-  # transport failure — the server looked and has no such execution, whether
-  # because the launch never reached Temporal or because retention expired.
-  # Nothing can ever report a result for an execution that does not exist, so
-  # treating it as "unknown" pinned the slot forever: the reservation recorded
-  # the same error every minute and never reached cleanup.
+  # Unlike TemporalService.execution_state, transport errors propagate:
+  # unknown is never closed, because cleaning up behind a workflow that is
+  # merely unreachable would race its own cleanup. NOT_FOUND is the one
+  # negative answer that is not a transport failure — the server looked and
+  # has no such execution, whether because the launch never reached Temporal
+  # or because retention expired. Nothing can ever report a result for an
+  # execution that does not exist, so treating it as "unknown" pinned the slot
+  # forever: the reservation recorded the same error every minute and never
+  # reached cleanup.
   def self.execution_open?(workflow_id)
     description = TemporalService.client.workflow_handle(workflow_id).describe
     description.status == Temporalio::Client::WorkflowExecutionStatus::RUNNING

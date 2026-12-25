@@ -125,7 +125,7 @@ The `suspended` branch of `finalize_session` becomes `Lifecycle.suspended`, firi
 
 `SuspensionExpiry`:
 - `expire!` and `discard!` both fire `expire_suspension` (`suspended` → `finished`); `discard!` adds its metadata key first.
-- `expire_step!` fires the new event `expire_suspended_step` (`suspended` → `failed`), with the step run's `update!(state: :running)` in the same transaction, and notifies the run after commit.
+- `expire_step!` fires the new event `expire_suspended_step` (`suspended` → `failed`), with the step run's `mark_resumed!` in the same transaction, and notifies the run after commit.
 
 Four events are added in all: `finish_without_request`, `fail_after_finish`, `mark_suspended`, `expire_suspended_step`. They are separate events and not wider `from` lists on `finish`/`fail`, because `may_fail?` and `may_finish?` guard live code (`fail_session` on a suspended session is a no-op today, and must stay one).
 

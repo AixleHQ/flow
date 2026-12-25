@@ -438,23 +438,6 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
       expect(screen.getAllByText(/Started by Dana Operator/).length).toBeGreaterThan(0);
     });
 
-    it('drops the approve / skip / retry buttons on a waiting step', () => {
-      const waiting = buildStepRun({
-        id: 301,
-        stepId: 3,
-        stepName: 'Review Draft',
-        stepPosition: 1,
-        state: 'waiting_input',
-      });
-
-      renderAuthedPage(<ShowPage />, { props: seed({ run: notMine({ stepRuns: [waiting] }) }) });
-
-      expect(screen.getByText(/"Review Draft" is waiting for your approval\./)).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /approve & continue/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /^skip$/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /^retry$/i })).not.toBeInTheDocument();
-    });
-
     it('drops Retry session on a failed step', () => {
       const failed = buildStepRun({
         id: 302,
@@ -552,37 +535,9 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
     expect(screen.getAllByText('Post to Slack').length).toBeGreaterThan(0);
   });
 
-  it('approves a session waiting for input', async () => {
-    const waiting = buildStepRun({ id: 201, stepName: 'Review Plan', stepPosition: 1, state: 'waiting_input' });
-    renderAuthedPage(<ShowPage />, { props: seed({ run: makeRun({ stepRuns: [waiting] }) }) });
-
-    expect(screen.getByText(/is waiting for your approval/)).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: /approve & continue/i }));
-
-    expect(router.post).toHaveBeenCalledWith(
-      '/company/projects/7/workflow_runs/42/approve_step',
-      { step_run_id: 201 },
-      expect.objectContaining({ preserveScroll: true }),
-    );
-  });
-
-  it('retries a session waiting for input', async () => {
-    const waiting = buildStepRun({ id: 202, stepName: 'Review Plan', stepPosition: 1, state: 'waiting_input' });
-    renderAuthedPage(<ShowPage />, { props: seed({ run: makeRun({ stepRuns: [waiting] }) }) });
-
-    await userEvent.click(screen.getByRole('button', { name: /^Retry$/ }));
-
-    expect(router.post).toHaveBeenCalledWith(
-      '/company/projects/7/workflow_runs/42/retry_step',
-      { step_run_id: 202 },
-      expect.objectContaining({ preserveScroll: true }),
-    );
-  });
-
   it('opens the skip modal and posts skip_step with a typed reason', async () => {
-    const waiting = buildStepRun({ id: 203, stepName: 'Review Plan', stepPosition: 1, state: 'waiting_input' });
-    renderAuthedPage(<ShowPage />, { props: seed({ run: makeRun({ stepRuns: [waiting] }) }) });
+    const suspended = buildStepRun({ id: 203, stepName: 'Review Plan', stepPosition: 1, state: 'suspended' });
+    renderAuthedPage(<ShowPage />, { props: seed({ run: makeRun({ stepRuns: [suspended] }) }) });
 
     await userEvent.click(screen.getByRole('button', { name: /^Skip$/ }));
 
@@ -732,15 +687,17 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
       terminalSessionId: 91,
       allowNonInteractive: false,
     });
-    const waitingB = buildStepRun({
+    const runningB = buildStepRun({
       id: 712,
       stepName: 'Review draft',
       stepPosition: 2,
-      state: 'waiting_input',
+      state: 'running',
       websocketUrl: 'wss://host.test/t/b/tty/ws',
+      terminalSessionId: 92,
+      allowNonInteractive: false,
     });
     renderAuthedPage(<ShowPage />, {
-      props: seed({ run: makeRun({ mode: 'interactive', stepRuns: [runningA, waitingB] }) }),
+      props: seed({ run: makeRun({ mode: 'interactive', stepRuns: [runningA, runningB] }) }),
     });
 
     // Both steps get their own console.
@@ -752,18 +709,10 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
       ]),
     );
 
-    // Both steps get their own action bar — the running one can be finished,
-    // the waiting one can be approved, and each targets its own step_run_id.
+    // Both steps get their own action bar, each with its own Finish session.
     expect(screen.getByText(/"Collect data" is running interactively/)).toBeInTheDocument();
-    expect(screen.getByText(/"Review draft" is waiting for your approval/)).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: /approve & continue/i }));
-
-    expect(router.post).toHaveBeenCalledWith(
-      '/company/projects/7/workflow_runs/42/approve_step',
-      { step_run_id: 712 },
-      expect.objectContaining({ preserveScroll: true }),
-    );
+    expect(screen.getByText(/"Review draft" is running interactively/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Finish session' })).toHaveLength(2);
   });
 
   it('hides the console on the Assets tab', async () => {

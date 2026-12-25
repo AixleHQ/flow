@@ -23,7 +23,7 @@ class Trackers::RunStatusReporterTest < ActiveSupport::TestCase
   end
 
   test "a failed tracker-started run says so once on the issue, attributed to the run" do
-    @run.update!(state: "failed", failure_reason: "step_failed")
+    @run.update_columns(state: "failed", failure_reason: "step_failed")
 
     Trackers::RunStatusReporter.report(@dispatch, "failed")
     Trackers::RunStatusReporter.report(@dispatch, "failed")
@@ -52,7 +52,7 @@ class Trackers::RunStatusReporterTest < ActiveSupport::TestCase
   end
 
   test "a provider hiccup is retried; a refusal is not" do
-    @run.update!(state: "failed")
+    @run.update_columns(state: "failed")
     @fakes.work_items.instance_variable_set(:@error, AzureDevops::RateLimited.new("slow"))
     assert_raises(Triggers::ReportToOriginJob::Retryable) { Trackers::RunStatusReporter.report(@dispatch, "failed") }
 
@@ -62,7 +62,7 @@ class Trackers::RunStatusReporterTest < ActiveSupport::TestCase
   end
 
   test "a comment resent after a refusal is attributed to the run, even when its event overtakes it" do
-    @run.update!(state: "failed")
+    @run.update_columns(state: "failed")
     @fakes.work_items.instance_variable_set(:@error, AzureDevops::RateLimited.new("slow"))
     assert_raises(Triggers::ReportToOriginJob::Retryable) { Trackers::RunStatusReporter.report(@dispatch, "failed") }
     @fakes.work_items.instance_variable_set(:@error, nil)

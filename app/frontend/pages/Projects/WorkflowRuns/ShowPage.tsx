@@ -65,7 +65,7 @@ type Props = {
   admissionWaits?: (AdmissionWait & { sessionId: number })[];
 };
 
-const ACTIVE_STATES = new Set(['pending', 'queued', 'running', 'paused', 'waiting_input']);
+const ACTIVE_STATES = new Set(['pending', 'queued', 'running', 'paused']);
 
 const RUN_STATE_LABELS: Record<string, string> = {
   completed: 'Completed',
@@ -215,13 +215,10 @@ const WorkflowRunShowPage = () => {
     [run.stepRuns],
   );
 
-  // A DAG run can have several steps producing output or waiting on approval
-  // at once — every one of them gets its own console and action bar, not just
-  // whichever the old single-"current step" model happened to pick.
-  const liveSteps = useMemo(
-    () => sortedSteps.filter((s) => s.state === 'running' || s.state === 'waiting_input'),
-    [sortedSteps],
-  );
+  // A DAG run can have several steps producing output at once — every one of
+  // them gets its own console and action bar, not just whichever the old
+  // single-"current step" model happened to pick.
+  const liveSteps = useMemo(() => sortedSteps.filter((s) => s.state === 'running'), [sortedSteps]);
 
   const failedSteps = useMemo(() => sortedSteps.filter((s) => s.state === 'failed'), [sortedSteps]);
   // The run waits on a suspended step until someone restores its session, or skips it.
@@ -656,56 +653,31 @@ const WorkflowRunShowPage = () => {
             <div className={classes.empty}>This run has no sessions yet.</div>
           ) : (
             <>
-              {/* Every step that needs a human decision gets its own bar — a
-                  parallel run can have more than one waiting at once. */}
+              {/* Every interactive step gets its own bar — a parallel run can
+                  have more than one running at once. */}
               {isActive &&
-                liveSteps
-                  .filter((step) => step.state === 'waiting_input' || canFinishSession(step))
-                  .map((step) => (
-                    <div className={classes.actionBar} key={step.id}>
-                      <span className={classes.actionBarText}>
-                        {step.state === 'waiting_input'
-                          ? `"${step.stepName ?? 'This session'}" is waiting for your approval.`
-                          : `"${step.stepName ?? 'This session'}" is running interactively.`}
-                      </span>
-                      {!canControl && <span className={classes.actionBarText}>{notYoursNote}</span>}
-                      {canControl && step.state === 'waiting_input' && (
-                        <>
-                          <Button
-                            loading={actionLoading}
-                            onClick={() => post(`${runPath}/approve_step`, { step_run_id: step.id })}
-                          >
-                            Approve &amp; continue
-                          </Button>
-                          <Button variant="subtle" color="gray" onClick={() => setSkipStepId(step.id)}>
-                            Skip
-                          </Button>
-                          <Button
-                            variant="subtle"
-                            color="gray"
-                            loading={actionLoading}
-                            onClick={() => post(`${runPath}/retry_step`, { step_run_id: step.id })}
-                          >
-                            Retry
-                          </Button>
-                        </>
-                      )}
-                      {step.suspendable && step.state !== 'waiting_input' && (
-                        <Button
-                          variant="default"
-                          loading={actionLoading}
-                          onClick={() => handleSuspendSession(step.terminalSessionId!)}
-                        >
-                          Suspend
-                        </Button>
-                      )}
-                      {canControl && canFinishSession(step) && step.state !== 'waiting_input' && (
-                        <Button loading={actionLoading} onClick={() => handleFinishSession(step.terminalSessionId!)}>
-                          Finish session
-                        </Button>
-                      )}
-                    </div>
-                  ))}
+                liveSteps.filter(canFinishSession).map((step) => (
+                  <div className={classes.actionBar} key={step.id}>
+                    <span className={classes.actionBarText}>
+                      {`"${step.stepName ?? 'This session'}" is running interactively.`}
+                    </span>
+                    {!canControl && <span className={classes.actionBarText}>{notYoursNote}</span>}
+                    {step.suspendable && (
+                      <Button
+                        variant="default"
+                        loading={actionLoading}
+                        onClick={() => handleSuspendSession(step.terminalSessionId!)}
+                      >
+                        Suspend
+                      </Button>
+                    )}
+                    {canControl && (
+                      <Button loading={actionLoading} onClick={() => handleFinishSession(step.terminalSessionId!)}>
+                        Finish session
+                      </Button>
+                    )}
+                  </div>
+                ))}
 
               {isActive &&
                 suspendedSteps.map((step) => {

@@ -60,21 +60,92 @@ class StepRunTest < ActiveSupport::TestCase
     assert_nil @step_run.error_category
   end
 
-  test "unfinished covers pending, running and waiting_input steps only" do
+  test "unfinished covers pending, running and suspended steps only" do
     run = create(:workflow_run)
-    steps = %w[pending running waiting_input completed failed skipped cancelled].index_with do |state|
+    steps = %w[pending running suspended completed failed skipped cancelled].index_with do |state|
       create(:step_run, workflow_run: run).tap { |step_run| step_run.update_columns(state: state) }
     end
 
-    assert_equal %w[pending running waiting_input].map { |s| steps[s].id }.sort, run.step_runs.unfinished.pluck(:id).sort
+    assert_equal %w[pending running suspended].map { |s| steps[s].id }.sort, run.step_runs.unfinished.pluck(:id).sort
   end
 
   test "done covers completed and skipped steps only" do
     run = create(:workflow_run)
-    steps = %w[pending running waiting_input completed failed skipped cancelled].index_with do |state|
+    steps = %w[pending running suspended completed failed skipped cancelled].index_with do |state|
       create(:step_run, workflow_run: run).tap { |step_run| step_run.update_columns(state: state) }
     end
 
     assert_equal %w[completed skipped].map { |s| steps[s].id }.sort, run.step_runs.done.pluck(:id).sort
+  end
+
+  # --- transitions ---
+
+  test "an ended step keeps its first verdict: a later mark returns false and changes nothing" do
+    %w[completed skipped cancelled].each do |ended|
+      step_run = create(:step_run, workflow_run: @run, step: @step, state: ended)
+
+      results = [ step_run.mark_completed!, step_run.mark_failed!("late"), step_run.mark_skipped!, step_run.mark_cancelled!,
+                  step_run.mark_running!, step_run.mark_suspended!, step_run.mark_resumed! ]
+
+      assert_equal [ false ] * 7, results, ended
+      assert_equal ended, step_run.reload.state
+      assert_nil step_run.error_message
+    end
+  end
+
+  test "a failed step can still be skipped, which on_failure: skip does, and nothing else" do
+    failed = create(:step_run, :failed, workflow_run: @run, step: @step)
+
+    assert_equal false, failed.mark_completed! # rubocop:disable Minitest/RefuteFalse
+    assert failed.mark_skipped!("Skipped after failure (on_failure: skip)")
+    assert_equal "skipped", failed.reload.state
+  end
+
+  test "a step that has not started cannot be completed, suspended or resumed" do
+    %i[mark_completed! mark_suspended! mark_resumed!].each do |mark|
+      assert_raises(AASM::InvalidTransition, mark.to_s) { @step_run.public_send(mark) }
+    end
+    assert_equal "pending", @step_run.reload.state
+  end
+
+  test "a step runs, suspends, resumes and completes" do
+    @step_run.mark_running!
+    @step_run.mark_suspended!
+    @step_run.mark_resumed!
+    @step_run.mark_completed!
+
+    assert_equal "completed", @step_run.reload.state
+    assert_not_nil @step_run.started_at
+    assert_not_nil @step_run.completed_at
+  end
+
+  test "a completion read before the step was cancelled leaves it cancelled" do
+    @step_run.mark_running!
+    stale = StepRun.find(@step_run.id)
+    StepRun.find(@step_run.id).mark_cancelled!("Cancelled by user")
+
+    assert_equal false, stale.mark_completed! # rubocop:disable Minitest/RefuteFalse
+    assert_equal [ "cancelled", "Cancelled by user" ], [ @step_run.reload.state, @step_run.error_message ]
+  end
+
+  test "a cancel read before the step was completed leaves it completed" do
+    @step_run.mark_running!
+    stale = StepRun.find(@step_run.id)
+    StepRun.find(@step_run.id).mark_completed!
+
+    assert_equal false, stale.mark_cancelled! # rubocop:disable Minitest/RefuteFalse
+    assert_equal [ "completed", nil ], [ @step_run.reload.state, @step_run.error_message ]
+  end
+
+  test "starting a step that is already running changes nothing" do
+    @step_run.mark_running!
+    started_at = @step_run.reload.started_at
+
+    assert_equal false, @step_run.mark_running! # rubocop:disable Minitest/RefuteFalse
+    assert_equal [ "running", started_at ], [ @step_run.reload.state, @step_run.started_at ]
+  end
+
+  test "the state is not written directly" do
+    assert_raises(AASM::NoDirectAssignmentError) { @step_run.update!(state: "completed") }
   end
 end

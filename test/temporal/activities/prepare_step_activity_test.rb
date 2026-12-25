@@ -17,6 +17,17 @@ module Activities
         Rails.logger.stubs(:error)
       end
 
+      test "a retry that finds its step already running prepares it again" do
+        step = create(:step, workflow: @workflow)
+        step_run = create(:step_run, workflow_run: @run, step: step)
+        run_activity(PrepareStepActivity, { "step_run_id" => step_run.id })
+
+        result = run_activity(PrepareStepActivity, { "step_run_id" => step_run.id }, attempt: 2)
+
+        refute result["failed"]
+        assert_equal "running", step_run.reload.state
+      end
+
       test "a step asset satisfies a required input_asset_spec" do
         asset = create(:asset, scope: @project, created_by: @user, name: "brief.md")
         step = create(:step, workflow: @workflow,
@@ -52,6 +63,27 @@ module Activities
         assert result["failed"]
         assert_includes result["validation_errors"].join, "nowhere.md"
         assert_equal "failed", step_run.reload.state
+      end
+
+      test "a step skipped before the run reached it does not fail on its missing inputs" do
+        step = create(:step, workflow: @workflow,
+          input_asset_specs: [ { "name" => "nowhere.md", "required" => true } ])
+        step_run = create(:step_run, :skipped, workflow_run: @run, step: step)
+
+        result = run_activity(PrepareStepActivity, { "step_run_id" => step_run.id })
+
+        assert_nil result["failed"]
+        assert_equal "skipped", step_run.reload.state
+      end
+
+      test "a retry that finds its step already failed reports the failure" do
+        step = create(:step, workflow: @workflow)
+        step_run = create(:step_run, :failed, workflow_run: @run, step: step)
+
+        result = run_activity(PrepareStepActivity, { "step_run_id" => step_run.id }, attempt: 2)
+
+        assert result["failed"]
+        assert_equal [ step_run.error_message ], result["validation_errors"]
       end
 
       test "a spec entry that is not a spec is ignored instead of failing the step" do

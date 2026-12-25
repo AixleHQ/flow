@@ -156,7 +156,7 @@ spent on, and the scroll depth of, the page just left on that event (`$prev_page
 | `checkout_started`, `subscription_activated`, `payment_failed`, `subscription_cancel_requested`, `subscription_cancel_reverted` | server | `plan`, `days_since_signup`, `actor_user_id` (who opened Checkout, when known), `reason` |
 | `invite_sent` / `invite_accepted` | server | `role` |
 | `board_task_created` / `_moved` / `_archived` | server | `bulk_count` |
-| `step_run_approved` / `_retried` / `_skipped` | server | — |
+| `step_run_retried` / `_skipped` | server | — |
 | `integration_connected`, `resource_created`, `skill_installed`, `connector_installed` | server | `provider` / `type` / `slug` |
 | `builder_session_started`, `session_opened`, `docs_opened`, `search_used`, `filter_applied`, `empty_state_viewed` | client | `agent_runtime`, `session_state`, `doc_slug`, `filter` |
 | `form_validation_failed`, `request_failed`, `permission_denied_shown` | client | `form`, `fields`, `status` |

@@ -56,17 +56,36 @@ class Notifications::SeamsTest < ActiveSupport::TestCase
     assert_equal "Tom cancelled your run ##{others.id} of Deploy", text(item)
   end
 
-  test "an approved step's decision request says who approved it" do
+  test "a run someone else cancels tells its owner even when the workflow cancels it first" do
+    others = running_run
+    reacted = false
+    TemporalService.stubs(:send_signal).with do |_id, name, *|
+      if name == "workflow_cancelled" && !reacted
+        reacted = true
+        WorkflowService.cancel(run: WorkflowRun.find(others.id))
+      end
+      true
+    end.returns(ok: true)
+
+    fan_out { WorkflowService.cancel(run: others, by: @teammate) }
+
+    item = inbox(@owner).sole
+    assert_equal others, item.subject
+    assert_equal "Tom cancelled your run ##{others.id} of Deploy", text(item)
+    assert_equal "cancelled", others.reload.state
+  end
+
+  test "a skipped step's decision request says who skipped it" do
     the_run = running_run
     step_run = create(:step_run, :running, workflow_run: the_run, step: @step)
     fan_out { Notifications.publish("step.awaiting_decision", subject: step_run, project: @project) }
     assert inbox(@owner).sole.needs_action?
 
-    WorkflowService.approve_step(step_run: step_run, by: @teammate)
+    WorkflowService.skip_step(step_run: step_run, by: @teammate)
 
     item = inbox(@owner).sole
     assert_not item.needs_action?
-    assert_equal "Step Review in Deploy was approved by Tom", text(item)
+    assert_equal "Step Review in Deploy was skipped by Tom", text(item)
   end
 
   test "a step that ends any other way no longer waits for a decision" do

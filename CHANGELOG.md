@@ -25,6 +25,14 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Workflows**: a run that finishes while it is being cancelled keeps the outcome it reached first. A late cancel used to overwrite a completed run, record "cancelled" on its task and tell its owner both that it finished and that it was cancelled.
+- **Workflows**: `skip_step_run` over the personal MCP server skips the step the run is on. It used to skip the run's last step while an earlier one was running. It takes an optional `step_run_id`, needed when several steps run side by side.
+- **Workflows**: retrying a run that is still going is refused with that reason. `retry_step_run` over the personal MCP server starts a new run once the run has failed.
+- **Workflows**: skipping a step that has already ended is refused, and says so, instead of overwriting the step's result. A step whose run was cancelled while it was finishing stays cancelled.
+- **Workflows**: skipping a running step stops its session. The agent used to keep working, and spending credits, for up to a day after its step was skipped.
+- **Workflows**: a run whose execution breaks before its first step ends as failed. It used to stay pending forever.
+- **Workflows**: a step whose session could not be launched ends as failed and says why. It used to stay running, even after its run had finished.
+- **Workflows**: a step skipped before the run reached it no longer fails the run when an input it requires is missing.
 - **Profile**: a Claude Design connection that can no longer be renewed does not switch off the Claude Code login it was added to. Sessions and workflows used to stop with "Your Claude Code login has expired", minutes after a new sign-in too.
 - **Admin**: the dashboard's billable hours and expected revenue no longer include hours from before a company added a card. They count only what Stripe took for that company.
 - **Admin**: the dashboard's billable hours now include the last usage of a subscription that ended, by card or through AWS Marketplace.
@@ -34,6 +42,7 @@ governance, community health — carry none.
 
 ### Removed
 
+- **Workflows**: the `approve_step_run` personal MCP tool and the `approve_step` run endpoint are removed. They marked a step done while its session kept running, before its outputs were collected. End the step's session instead: **Finish session** on the run page, or `stop_session` over MCP.
 - **Profile**: the **Claude Design** connection of Claude Code is gone, because Anthropic closed standalone Claude Design. The migration deletes the stored Design tokens; the Claude Code login stays as it is.
 - For operators: the plaintext columns that held GitLab webhook secrets, connector header and env values, and session keys are dropped, and `bin/rails maintenance:purge_plaintext_mcp_secrets` with them: the migration encrypts whatever plaintext is left first. A rolling upgrade has to finish rolling out the previous release first: its older pods still read those columns. Once this release has migrated the database, it cannot be rolled back to an earlier one.
 

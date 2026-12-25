@@ -870,7 +870,6 @@ scope module: :web, defaults: { format: :html } do
           member do
             get :status
             post :cancel
-            post :approve_step
             post :retry_step
             post :skip_step
           end

@@ -269,13 +269,26 @@ class WorkflowRun < ApplicationRecord
     nil
   end
 
+  # Every step of a run is created pending when the run starts, so a pending step is one
+  # the run has not reached yet.
   def current_step_run
-    step_runs.unfinished.order(:created_at).last
+    step_runs.started.order(:started_at, :id).last
+  end
+
+  # The reason belongs to the failure that ends the run: one that ended another way
+  # meanwhile keeps none.
+  def fail_with_reason!(reason)
+    with_lock do
+      next false unless may_fail? || may_fail_before_start?
+
+      update!(failure_reason: reason) if reason.present? && failure_reason.blank?
+      pending? ? fail_before_start! : fail!
+    end
   end
 
   # Latest failed step the user may retry via API (current_step_run excludes failed — that caused 404 on retry).
   def latest_failed_step_run
-    step_runs.with_state(:failed).order(updated_at: :desc).first
+    step_runs.where(state: :failed).order(updated_at: :desc).first
   end
 
   # The step this run failed on, for a failure notice. A run's failure also fails every
@@ -283,7 +296,7 @@ class WorkflowRun < ApplicationRecord
   # failed last is usually one of those: a step with its own error comes first, then the
   # one that failed earliest.
   def failing_step_run
-    step_runs.with_state(:failed).includes(:step).min_by do |sr|
+    step_runs.where(state: :failed).includes(:step).min_by do |sr|
       [ sr.error_message == StepRun::FAILED_IN_FLIGHT ? 1 : 0, sr.completed_at || sr.updated_at, sr.id ]
     end
   end

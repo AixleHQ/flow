@@ -1267,8 +1267,8 @@ declare `supportsChannelFeatures`, which the schema accepts only as `tier1` (§6
 
 Decided 2026-10-07: phase 2 is Teams only, and it leaves approvals out. A run started from chat never
 waits for a person: it runs `non_interactive`, a workflow with a step that needs one is skipped, and the
-codebase has no "awaiting approval" step state (an interactive step is a terminal session, and
-`StepRun#mark_waiting!` has no caller). Approving from a card waits for that step state to exist.
+codebase has no "awaiting approval" step state (an interactive step is a terminal session; the unused
+`waiting_input` state was removed). Approving from a card waits for that step state to exist.
 Slack keeps mentions; it gets no message shortcut, no modal and no interactivity endpoint.
 
 What phase 2 adds to Teams:

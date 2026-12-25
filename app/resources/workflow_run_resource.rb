@@ -62,7 +62,7 @@ class WorkflowRunResource < ApplicationResource
     if run.association(:step_runs).loaded?
       run.step_runs.to_a.count(&:completed?)
     else
-      run.step_runs.with_state(:completed).count
+      run.step_runs.where(state: :completed).count
     end
   end
 

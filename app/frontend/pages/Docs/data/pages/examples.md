@@ -14,13 +14,15 @@ implementation workflow in board settings, set to **Auto**.
 *Implementation*.
 
 1. The run starts on its own. In [Sessions & Runs](/docs/sessions-and-runs) it
-   shows four sessions: one plans, two run in parallel — implementation and
-   tests — and a final session waits for a person.
+   shows five sessions: one plans, two run in parallel — implementation and
+   tests — a review session waits for a person, and a final one opens the
+   pull request.
 2. The lead watches the implementing session's terminal live on the run page.
 3. The agent posts a summary of the diff to the card as a comment; the card's
    CI gate goes to **waiting** while the pipeline runs, then **passed**.
-4. The waiting session shows **Approve & continue**. The lead approves, and
-   the final session opens the pull request in the team's own repo.
+4. The review session shows **Finish session**. The lead checks the work and
+   presses it, and the final session opens the pull request in the team's own
+   repo.
 5. The card moves to *Code Review*. Its Analytics tab shows what the whole
    thing cost.
 

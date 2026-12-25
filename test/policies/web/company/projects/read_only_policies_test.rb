@@ -53,7 +53,7 @@ module Web
           assert p.index?
           assert_not p.create?
           assert_not p.cancel?
-          assert_not p.approve_step?
+          assert_not p.retry_step?
         end
 
         test "SessionsPolicy: viewer can read, cannot launch (new?)" do
