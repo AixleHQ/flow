@@ -39,6 +39,7 @@ governance, community health — carry none.
 - **Admin**: the part of an hour before a company starts paying shows as trial on the dashboard, not as not billed.
 - **Admin**: a company taken off **Managed by Aixle** in the middle of an hour is not billed for the part of that hour it was managed.
 - **Triggers & gates**: for a sender whose domain has no DMARC record, an email trigger reads the signing domain from the whole DKIM identity. An address quoted inside that identity no longer counts as the signer.
+- **Profile**: when a switch for what agents may do as you cannot be saved, the message says why, such as a project you no longer have access to, instead of "Request failed (404)".
 
 ### Removed
 

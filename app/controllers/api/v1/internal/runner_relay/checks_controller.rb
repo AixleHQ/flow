@@ -13,8 +13,8 @@ module Api
           def create
             body = request.request_parameters
             unless Runners::Interface.valid_protocol?("checks.request", body)
-              return render_api_error(:unprocessable_content, "invalid_parameter",
-                                      "machines must be a list of {environment_id, session_id}")
+              return render_json_error(:unprocessable_content, "invalid_parameter",
+                                       "machines must be a list of {environment_id, session_id}")
             end
 
             machines = body["machines"].map do |machine|

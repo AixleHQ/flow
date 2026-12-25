@@ -10,7 +10,7 @@
 # live session whose owner is still entitled vends, and only for a repository
 # attached to that session, at that repository's own URL.
 class GitCredentialsController < ActionController::API
-  include ApiErrorRendering
+  include JsonErrorRendering
 
   def create
     session = TerminalSession.find_by(id: request.headers["X-Session-Id"])
@@ -24,16 +24,16 @@ class GitCredentialsController < ActionController::API
     render json: credential.to_h, content_type: "application/json"
   rescue GitCredentials::Vendor::NotAuthorized => e
     Rails.logger.warn("[GitCredentials] session=#{session&.id} repository=#{params[:repository_id]} denied: #{e.message}")
-    render_api_error(:forbidden, "not_authorized", "This session may not use that repository.")
+    render_json_error(:forbidden, "not_authorized", "This session may not use that repository.")
   rescue StandardError => e
     Rails.logger.error("[GitCredentials] session=#{session&.id} repository=#{params[:repository_id]} failed: #{e.class}")
-    render_api_error(:bad_gateway, "unavailable", "The repository credential could not be issued.")
+    render_json_error(:bad_gateway, "unavailable", "The repository credential could not be issued.")
   end
 
   private
 
   def unauthorized
     Rails.logger.warn("[GitCredentials] rejected an unauthenticated credential request")
-    render_api_error(:unauthorized, "unauthenticated", "The session or its key is not valid.")
+    render_json_error(:unauthorized, "unauthenticated", "The session or its key is not valid.")
   end
 end

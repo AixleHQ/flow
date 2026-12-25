@@ -100,8 +100,8 @@ What the controllers return — no envelope around the resource:
 - **Lists:** a bare array of resource hashes. A list that pages says so in headers
   (`X-Total-Count` on the board's task lists), not in a wrapper object. A few endpoints return
   a named key because they carry more than one thing (`{ triggers: [...] }`, `{ sessions: [...] }`).
-- **Errors:** `{ code, message, details? }`, rendered by `render_api_error` and
-  `render_record_errors` (`app/controllers/concerns/api_error_rendering.rb`): `code` is a stable
+- **Errors:** `{ code, message, details? }`, rendered by `render_json_error` and
+  `render_record_errors` (`app/controllers/concerns/json_error_rendering.rb`): `code` is a stable
   word to branch on, `message` is for a person, `details` is data. Never `error` or `errors`:
   the `Api/ErrorBodyShape` cop refuses such a body in `app/controllers`. The codes are listed in
   `docs/reference/api.md`, "Errors", and a code `/api/v1` sends that is missing there fails

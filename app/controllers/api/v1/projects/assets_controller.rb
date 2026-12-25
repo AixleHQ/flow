@@ -68,7 +68,7 @@ module Api
         private
 
         def render_bad_request(code, message)
-          render_api_error(:bad_request, code, message)
+          render_json_error(:bad_request, code, message)
         end
 
         def update_params

@@ -74,14 +74,14 @@ class DocumentationDriftTest < ActiveSupport::TestCase
     (written + built + %w[validation_failed]).uniq.sort
   end
 
-  # The string passed as `render_api_error`'s code, or as `code:` to `render_record_errors`.
+  # The string passed as `render_json_error`'s code, or as `code:` to `render_record_errors`.
   def literal_error_codes(node)
     codes = node.compact_child_nodes.flat_map { |child| literal_error_codes(child) }
     return codes unless node.is_a?(Prism::CallNode)
 
     arguments = node.arguments&.arguments || []
     code = case node.name
-    when :render_api_error then arguments[1]
+    when :render_json_error then arguments[1]
     when :render_record_errors
       keywords = arguments.grep(Prism::KeywordHashNode).flat_map(&:elements)
       keywords.find { |pair| pair.key.is_a?(Prism::SymbolNode) && pair.key.unescaped == "code" }&.value
