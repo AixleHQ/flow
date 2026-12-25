@@ -936,8 +936,7 @@ describe('Projects/Pages/PageScreen', () => {
 
       const show = screen.getByRole('combobox', { name: 'Show' });
       await userEvent.click(show);
-      await userEvent.clear(show);
-      await userEvent.type(show, 'report');
+      await userEvent.keyboard('report');
       expect(screen.getByRole('option', { name: 'report.pdf' })).toBeInTheDocument();
       expect(screen.queryByRole('option', { name: 'extra-01.csv' })).not.toBeInTheDocument();
 
