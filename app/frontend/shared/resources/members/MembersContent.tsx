@@ -41,6 +41,7 @@ import { ResourceCount, ResourceTableShell, ResourceTh } from 'shared/ui/Resourc
 import { StatusBadge } from 'shared/ui/StatusBadge';
 
 import { InviteMemberDrawer, type InviteProject } from './InviteMemberDrawer';
+import { type MemberProject, MemberProjectsCell } from './MemberProjectsCell';
 import type { ProjectHandover } from './projectHandover';
 import { ProjectHandoverModal } from './ProjectHandoverModal';
 
@@ -54,6 +55,8 @@ const isAdministering = (user: Member) => user.role === 'admin' || user.role ===
 
 interface MembersContentProps {
   users: Member[];
+  /** Keyed by user id. */
+  memberProjects?: Record<string, MemberProject[]>;
   basePath: string;
   title: string;
   subtitle?: string;
@@ -164,6 +167,7 @@ function PartnerBadge({ agencyName }: { agencyName?: string | null }) {
 
 export const MembersContent = ({
   users,
+  memberProjects = {},
   basePath,
   title,
   subtitle,
@@ -339,6 +343,7 @@ export const MembersContent = ({
                 <ResourceTh>User</ResourceTh>
                 <ResourceTh>Role</ResourceTh>
                 <ResourceTh>Status</ResourceTh>
+                <ResourceTh>Projects &amp; teams</ResourceTh>
                 <ResourceTh>Invited</ResourceTh>
                 {canManageMembers && (
                   <ResourceTh align="right" w={60}>
@@ -426,6 +431,9 @@ export const MembersContent = ({
                     </Table.Td>
                     <Table.Td>
                       <MemberStatusBadge member={user} />
+                    </Table.Td>
+                    <Table.Td>
+                      <MemberProjectsCell member={user} projects={memberProjects[user.id] ?? []} />
                     </Table.Td>
                     <Table.Td>
                       <Text size="sm" c="var(--app-text-primary)">

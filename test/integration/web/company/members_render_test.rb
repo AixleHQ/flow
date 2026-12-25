@@ -30,6 +30,20 @@ class Web::Company::MembersRenderTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "index names each member's projects and teams" do
+    member = create(:user, :employee, company: @company)
+    project = create(:project, company: @company, owner: @user, name: "Site")
+    create(:project_collaborator, project: project, user: member)
+    create(:project_team_member, project_team: create(:project_team, project: project, name: "Planners"), user: member)
+
+    get company_members_path
+
+    assert_inertia_props do |props|
+      props[:memberProjects][member.id.to_s] ==
+        [ { "id" => project.id, "name" => "Site", "owner" => false, "teams" => [ "Planners" ] } ]
+    end
+  end
+
   test "index marks an invitation whose link has lapsed as expired" do
     pending_user = create(:user, :employee, company: @company, membership_state: "invited")
     lapsed_user = create(:user, :employee, company: @company, membership_state: "invited")
