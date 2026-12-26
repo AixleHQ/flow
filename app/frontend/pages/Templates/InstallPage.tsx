@@ -79,7 +79,7 @@ interface Props {
   template: TemplateDetail;
   idempotencyKey: string;
   companyName: string;
-  projects: { id: number; name: string }[];
+  targetProjects: { id: number; name: string }[];
   selection: {
     projectId: number | null;
     projectName: string | null;
@@ -133,7 +133,7 @@ function InputField({
 }
 
 const InstallPage = () => {
-  const { template, idempotencyKey, companyName, projects, selection, plan, error } = usePage<Props>().props;
+  const { template, idempotencyKey, companyName, targetProjects, selection, plan, error } = usePage<Props>().props;
 
   const [inputs, setInputs] = useState<Record<string, string>>(() => ({
     ...Object.fromEntries(template.inputs.map((i) => [i.key, i.default === undefined ? '' : String(i.default)])),
@@ -261,16 +261,16 @@ const InstallPage = () => {
             <SegmentedControl
               aria-label="Install target"
               value={intoExisting ? 'existing' : 'new'}
-              onChange={(value) => replan({ projectId: value === 'new' ? null : (projects[0]?.id ?? null) })}
+              onChange={(value) => replan({ projectId: value === 'new' ? null : (targetProjects[0]?.id ?? null) })}
               data={[
-                { value: 'existing', label: 'An existing project', disabled: projects.length === 0 },
+                { value: 'existing', label: 'An existing project', disabled: targetProjects.length === 0 },
                 { value: 'new', label: 'A new project' },
               ]}
             />
             {intoExisting ? (
               <Select
                 label="Project"
-                data={projects.map((p) => ({ value: String(p.id), label: p.name }))}
+                data={targetProjects.map((p) => ({ value: String(p.id), label: p.name }))}
                 value={String(selection.projectId)}
                 onChange={(value) => value && replan({ projectId: Number(value) })}
                 searchable
