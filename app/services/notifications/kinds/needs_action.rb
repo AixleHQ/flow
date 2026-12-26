@@ -10,7 +10,7 @@ module Notifications
       class StepAwaitingDecision < Kind
         kind "step.awaiting_decision", category: :needs_action, actionable: true, passes_mute: true,
                                        label: "A step is waiting for your decision",
-                                       description: "An interactive step in your run needs Approve, Skip or Retry. " \
+                                       description: "An interactive step in your run needs you to finish its session or skip it. " \
                                                     "The run fails after 23 hours without one.",
                                        tone: :action, icon: :pause
 
@@ -20,7 +20,7 @@ module Notifications
 
         def relevant?(event)
           step_run = event.subject
-          step_run.state.to_s.in?(%w[pending running waiting_input]) && step_run.workflow_run.state.in?(%w[running paused])
+          step_run.state.to_s.in?(%w[pending running]) && step_run.workflow_run.state.in?(%w[running paused])
         end
 
         def group_key(event) = "step:#{event.subject.id}"

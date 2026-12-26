@@ -191,13 +191,6 @@ class TemporalService
       { ok: false, error: e.message }
     end
 
-    # True if the workflow execution is still open (running), false if it has
-    # closed (completed/failed/cancelled/terminated) or doesn't exist. Used to
-    # avoid signaling a closed execution, which fails silently otherwise.
-    def workflow_open?(workflow_id)
-      execution_state(workflow_id) == :running
-    end
-
     # What Temporal knows about an execution: :running, :closed, :not_found, or
     # :unknown when it could not be asked. Anything that acts on "dead" must
     # treat :unknown as alive.

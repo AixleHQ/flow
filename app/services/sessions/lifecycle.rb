@@ -337,7 +337,7 @@ module Sessions
       ActiveRecord::Base.transaction do
         session.metadata = metadata
         transition!(session, :expire_suspended_step, error_message: error_message)
-        session.step_run.update!(state: :running)
+        session.step_run.mark_resumed!
       end
     end
 

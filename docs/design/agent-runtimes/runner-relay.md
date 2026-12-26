@@ -115,17 +115,17 @@ and are taken as stated. The chart must have, before phase 4 is validated on sta
   `TRAEFIK_ENTRYPOINT`: unset on production, which means `websecure` (the app's default in
   `config/settings.yml`), and `intwebsecure` on staging. Staging is reached over the VPN, and its public copy
   comes back into `intwebsecure` through basic auth; the gateway's `/runner/v1` route is on `intwebsecure`
-  there too. The chart takes the entrypoint from that value and **never hard-codes `websecure`**. The host is one
-  host for the browser's `/t/` route, the one the hosted routes use
-  (`ContainerRuntime::KubernetesRuntime#route_domain_host`: the sandbox host if set, otherwise the app's
-  domain), not "the app host or the sandbox host". The runner's tunnel route uses **the gateway's hosts** instead:
+  there too. The chart takes the entrypoint from that value and **never hard-codes `websecure`**. The browser's
+  `/t/` route matches the hosts the hosted routes use
+  (`ContainerRuntime::KubernetesRuntime#route_domain_host`): with `SESSIONS_DOMAIN` set, every
+  `<route_token>.<SESSIONS_DOMAIN>`, as one `HostRegexp`; otherwise the app's domain. The runner's tunnel route uses **the gateway's hosts** instead:
   - `Host(<the gateway's hosts>) && Path('/runner/v1/tunnel')` to the runner-relay, with **no** `terminal-auth`
     middleware (the runner authenticates with its ticket, §3.1), at an **explicit priority above 100**, the
     priority of the gateway's `/runner/v1` route on staging, so the longer path wins. The hosts are the same
     ones the gateway's `/runner/v1` route matches (on staging `staging.flow.aixle.com` and
     `www.staging.flow.aixle.com`), because the runner reaches the platform at its configured URL, as for every
     `/runner/v1/*` call (decision 4, the runner's entry point is the gateway's host). It must not use
-    `route_domain_host`: when a sandbox host is configured, `route_domain_host` becomes that host, and a tunnel
+    `route_domain_host`: with `SESSIONS_DOMAIN` set, that is a host of one session, and a tunnel
     route on it would no longer match the runner's requests;
   - `Host(<route_domain_host>) && PathPrefix('/t/')` to the runner-relay, **with** `terminal-auth` (the same
     middleware the hosted routes use, `authResponseHeadersRegex` unchanged), at an **explicit low priority above
@@ -583,9 +583,13 @@ and, except `ide`, a `stripPrefix`). A runner session creates none of that: one 
 Traefik runs `ws_auth` first. On success the request reaches the relay with `X-User-Id` and
 `X-Session-Id` set by `WsAuthController`, only the `vscode-*` cookies kept, and the sandbox cookie set
 on the response, exactly as for a hosted pod. `ws_auth` refuses, for a runner session and a hosted pod
-alike, any request that carries `Service-Worker` (a browser's fetch of a service worker's script):
-while containers are served from the app's own origin, a worker registered from one would run as the
-app. ForwardAuth passes every request header to `ws_auth`, so this holds behind every `terminal-auth`.
+alike, a request that came in on a host other than the session's own (`SESSIONS_DOMAIN`), and, while
+sessions share a host, any request that carries `Service-Worker` (a browser's fetch of a service
+worker's script): a worker registered from one would run for every other session and the app.
+ForwardAuth passes every request header to `ws_auth`, so this holds behind every `terminal-auth`.
+The relay adds no CORS headers of its own, so with `SESSIONS_DOMAIN` its route also needs a `headers`
+middleware that allows the app's origin with credentials, before `terminal-auth`: the app's pages call
+`fs` and `upload` from another origin. Hosted sessions get theirs from `KubernetesRuntime`.
 
 In the relay:
 

@@ -6,7 +6,7 @@ module WorkflowRunStateMachine
   included do
     include AASM
 
-    aasm column: :state do
+    aasm column: :state, whiny_persistence: true, no_direct_assignment: true do
       state :pending, initial: true
       state :running
       state :paused
@@ -34,14 +34,35 @@ module WorkflowRunStateMachine
         transitions from: %i[running paused], to: :failed, after: %i[on_completed announce_failed notify_failed]
       end
 
-      # A run refused before it was dispatched: its runner cannot take it
-      # (WorkflowService.fail_on_runner_refusal). It never ran, so it never starts.
+      # A run that never ran, so it never starts: its runner cannot take it
+      # (WorkflowService.fail_on_runner_refusal), or its execution crashed before
+      # it could mark the run running (WorkflowRun#fail_with_reason!).
       event :fail_before_start, after: :record_budget_spend do
         transitions from: :pending, to: :failed, after: %i[on_completed announce_failed notify_failed]
       end
 
       event :cancel, after: :record_budget_spend do
         transitions from: %i[pending running paused], to: :cancelled, after: %i[on_cancelled announce_cancelled resolve_open_actions]
+      end
+    end
+
+    prepend LockedEvents
+  end
+
+  # A run that has ended keeps the outcome it got first: a cancel that loaded the run
+  # before it completed must not overwrite it. The row lock rereads the state, so a
+  # late event returns false and runs none of its callbacks; a move the table lacks on a
+  # run that has not ended is a bug and still raises AASM::InvalidTransition.
+  module LockedEvents
+    %i[start pause resume complete fail fail_before_start cancel].each do |event|
+      define_method(:"#{event}!") do |*args, **kwargs|
+        with_lock do
+          if ended? && !aasm.may_fire_event?(event)
+            false
+          else
+            super(*args, **kwargs)
+          end
+        end
       end
     end
   end
@@ -61,8 +82,8 @@ module WorkflowRunStateMachine
   end
 
   # On the transition rather than in WorkflowService.fail, because that is not
-  # the only way a run ends up failed — the stale-run sweeper calls `fail!`
-  # straight on the record, and a run reaped as stale is precisely the kind of
+  # the only way a run ends up failed — the stale-run sweeper fails the record straight
+  # (`WorkflowRun#fail_with_reason!`), and a run reaped as stale is precisely the kind of
   # failure nobody is watching for.
   def announce_running = announce_transition("running")
   def announce_completed = announce_transition("completed")

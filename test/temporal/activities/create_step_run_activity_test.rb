@@ -58,6 +58,50 @@ module Activities
         assert new_step_run.pending?
       end
 
+      test "a retried force_new returns the attempt its lost first try already made" do
+        create(:step_run, :failed, workflow_run: @run, step: @step)
+        input = { "workflow_run_id" => @run.id, "step_id" => @step.id, "force_new" => true }
+        made = run_activity(CreateStepRunActivity, input)["step_run_id"]
+
+        result = nil
+        assert_no_difference -> { @run.step_runs.count } do
+          result = run_activity(CreateStepRunActivity, input, attempt: 2)
+        end
+
+        assert_equal made, result["step_run_id"]
+      end
+
+      test "a retried force_new makes a new attempt when the last one has already started" do
+        create(:step_run, :failed, workflow_run: @run, step: @step)
+        input = { "workflow_run_id" => @run.id, "step_id" => @step.id, "force_new" => true }
+        StepRun.find(run_activity(CreateStepRunActivity, input)["step_run_id"]).mark_running!
+
+        assert_difference -> { @run.step_runs.count }, 1 do
+          run_activity(CreateStepRunActivity, input, attempt: 2)
+        end
+      end
+
+      test "a first try of force_new makes a new attempt even when the last one is untouched" do
+        untouched = create(:step_run, workflow_run: @run, step: @step)
+
+        result = nil
+        assert_difference -> { @run.step_runs.count }, 1 do
+          result = run_activity(CreateStepRunActivity,
+            { "workflow_run_id" => @run.id, "step_id" => @step.id, "force_new" => true })
+        end
+
+        assert_not_equal untouched.id, result["step_run_id"]
+      end
+
+      test "without force_new it returns the step's first attempt" do
+        first = create(:step_run, :failed, workflow_run: @run, step: @step)
+        create(:step_run, workflow_run: @run, step: @step, retry_count: 1)
+
+        result = run_activity(CreateStepRunActivity, { "workflow_run_id" => @run.id, "step_id" => @step.id })
+
+        assert_equal first.id, result["step_run_id"]
+      end
+
       # get_step_run reports both.
       test "a retry knows which attempt it is and what the earlier ones failed with" do
         first = create(:step_run, workflow_run: @run, step: @step)

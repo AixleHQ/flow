@@ -24,7 +24,7 @@ module Api
             result = MCP::ToolCatalog.fetch!(server, user: current_user)
             return render json: catalog_json(server.reload) if result.ok?
 
-            render_api_error(:unprocessable_content, REFUSAL_CODES.fetch(result.status), result.error)
+            render_json_error(:unprocessable_content, REFUSAL_CODES.fetch(result.status), result.error)
           end
 
           private

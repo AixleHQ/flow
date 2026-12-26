@@ -12,3 +12,10 @@ export function stripContainerTicket(url: string): string {
     return url;
   }
 }
+
+/** `path` under a container URL, keeping the pass in its query. */
+export function containerUrlAt(url: string, path: string): string {
+  const parsed = new URL(url);
+  parsed.pathname = `${parsed.pathname.replace(/\/$/, '')}${path}`;
+  return parsed.toString();
+}

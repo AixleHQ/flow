@@ -76,14 +76,14 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   # Show, regenerate or set the password (§6.3). Answers JSON: the password never
   # rides in Inertia props.
   def password
-    return render_api_error(:conflict, "password_access_off", "This page opens in Flow only") unless @page.password_access?
+    return render_json_error(:conflict, "password_access_off", "This page opens in Flow only") unless @page.password_access?
 
     case params[:op].to_s
     when "regenerate" then @page.regenerate_password!
     when "set"
       value = params[:password].to_s
       if value.length < Page::MIN_PASSWORD_LENGTH
-        return render_api_error(:unprocessable_content, "password_too_short", "At least #{Page::MIN_PASSWORD_LENGTH} characters")
+        return render_json_error(:unprocessable_content, "password_too_short", "At least #{Page::MIN_PASSWORD_LENGTH} characters")
       end
 
       @page.update!(password: value)
@@ -95,7 +95,7 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   # The App tab (§6.5): an entry link to the live app, minted when the tab opens.
   def app
     unless @page.live? && Pages::AppTarget.available?(@page)
-      return render_api_error(:not_found, "app_not_open", "This page has no app open")
+      return render_json_error(:not_found, "app_not_open", "This page has no app open")
     end
 
     render json: { url: Pages::Urls.app_entry_url(@page) }

@@ -41,7 +41,7 @@ module Api
               issues: DataFlow::Check.for_workflow(workflow, project: current_project).issues.map(&:as_json)
             }
           rescue WorkflowAggregateSave::Invalid => e
-            render_api_error(:unprocessable_content, "workflow_invalid", e.message)
+            render_json_error(:unprocessable_content, "workflow_invalid", e.message)
           end
 
           # The same check as after a Save, over the editor's unsaved payload, so

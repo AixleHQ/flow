@@ -35,6 +35,7 @@ import { AuthLayout } from 'layouts/AuthLayout';
 import { getConsumer } from 'shared/lib/actionCableConsumer';
 import { errorCode, errorDetails, errorMessage } from 'shared/lib/apiError';
 import { apiFetch, apiRequest } from 'shared/lib/apiFetch';
+import { containerUrlAt } from 'shared/lib/containerTicket';
 import { getInitials } from 'shared/lib/getInitials';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { isWaitingForSlot, launchWaitMessage } from 'shared/lib/launchStatus';
@@ -700,7 +701,7 @@ function AgentAuthModal({
     if (!watcherUrl || authDetected || sessionState !== 'ready') return;
     const poll = async () => {
       try {
-        const res = await fetch(`${watcherUrl}/auth`, { credentials: 'include' });
+        const res = await fetch(containerUrlAt(watcherUrl, '/auth'), { credentials: 'include' });
         if (res.ok) {
           const data = await res.json();
           if (data.authenticated) setAuthDetected(true);

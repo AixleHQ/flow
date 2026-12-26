@@ -17,7 +17,7 @@ const settings = (overrides: Partial<PageProps['settings']> = {}): PageProps['se
         {
           key: 'step.awaiting_decision',
           label: 'A step is waiting for your decision',
-          description: 'An interactive step in your run needs Approve, Skip or Retry.',
+          description: 'An interactive step in your run needs you to finish its session or skip it.',
           passesMute: true,
           adminsOnly: false,
           variants: [{ key: 'step.awaiting_decision', label: null, default: true, enabled: true }],

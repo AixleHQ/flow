@@ -9,10 +9,11 @@ http:
         # Cookie/Authorization are replaced by what ws_auth answers, so the
         # agent container never receives the viewer's Rails session cookie.
         authResponseHeadersRegex: "^(X-.*|Cookie|Authorization)$"
-        # The sandbox host's pass (ContainerTicket), when containers are served
-        # from a host of their own.
+        # The sandbox host's pass (ContainerTicket) and the IDE's token, when
+        # containers are served from a host of their own.
         addAuthCookiesToResponse:
           - aixle_container
+          - vscode-tkn
         trustForwardHeader: false
     terminal-cors:
       headers:

@@ -5,6 +5,8 @@ require "test_helper"
 module Activities
   module Workflow
     class CompleteStepActivityTest < ActiveSupport::TestCase
+      include BetweenQueries
+
       # The step's error_category and the run's failure_reason for a quota stop, kept
       # split so this file never matches a quota pattern itself (task #195).
       QUOTA_CATEGORY = [ "quota", "_exc", "eeded" ].join
@@ -21,6 +23,55 @@ module Activities
         Rails.logger.stubs(:info)
         Rails.logger.stubs(:warn)
         Rails.logger.stubs(:error)
+      end
+
+      test "a step cancelled while it was being completed stays cancelled" do
+        session = create(:terminal_session, user: @user, agent_type: "claude_code", state: "finished")
+        step_run = create(:step_run, workflow_run: @run, step: @step, terminal_session: session, state: "cancelled")
+
+        run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
+
+        assert_equal "cancelled", step_run.reload.state
+      end
+
+      test "a skipped step whose session was cancelled does not fail" do
+        session = create(:terminal_session, user: @user, agent_type: "claude_code", state: "cancelled")
+        step_run = create(:step_run, workflow_run: @run, step: @step, terminal_session: session, state: "skipped")
+
+        result = run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
+
+        assert result["valid"]
+        assert_nil result["failed"]
+        assert_equal "skipped", step_run.reload.state
+      end
+
+      test "a step skipped while its aborted session was being read does not fail" do
+        session = create(:terminal_session, :failed, user: @user, agent_type: "claude_code", error_message: "boom")
+        step_run = create(:step_run, :running, workflow_run: @run, step: @step, terminal_session: session)
+
+        result = after_loading_step_runs(-> { StepRun.find(step_run.id).mark_skipped!("Not needed") }) do
+          run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
+        end
+
+        assert result["valid"]
+        assert_nil result["failed"]
+        assert_equal "skipped", step_run.reload.state
+      end
+
+      test "a step skipped while its quota stop was being read does not fail the run on quota" do
+        session = create(:terminal_session, :failed, user: @user, agent_type: "claude_code",
+          error_message: "Your credit balance is too low to complete this request")
+        step_run = create(:step_run, :running, workflow_run: @run, step: @step, terminal_session: session)
+
+        result = after_loading_step_runs(-> { StepRun.find(step_run.id).mark_skipped!("Not needed") }) do
+          run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
+        end
+
+        assert result["valid"]
+        assert_nil result["failed"]
+        assert_nil result["quota_error"]
+        assert_equal "skipped", step_run.reload.state
+        assert_nil @run.reload.failure_reason
       end
 
       # --- quota error path ---
@@ -116,7 +167,7 @@ module Activities
           file_size: 60,
           content_type: "text/plain"
         )
-        step_run = create(:step_run, workflow_run: @run, step: @step, terminal_session: session)
+        step_run = create(:step_run, :running, workflow_run: @run, step: @step, terminal_session: session)
 
         result = run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
 
@@ -293,7 +344,7 @@ module Activities
           "All done, the task is complete."
         ])
         create(:agent_credential, user: @user, agent_type: "kiro_cli")
-        step_run = create(:step_run, workflow_run: @run, step: @step, terminal_session: session)
+        step_run = create(:step_run, :running, workflow_run: @run, step: @step, terminal_session: session)
 
         result = run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
 
@@ -311,7 +362,7 @@ module Activities
           phrase("You have reached your mon", "thly usage lim", "it."),
           *Array.new(QuotaErrorDetector::TAIL_LINES) { |i| "working on the task, step #{i}" }
         ])
-        step_run = create(:step_run, workflow_run: @run, step: @step, terminal_session: session)
+        step_run = create(:step_run, :running, workflow_run: @run, step: @step, terminal_session: session)
 
         result = run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
 
@@ -348,7 +399,7 @@ module Activities
         ])
         session.update!(finishing_at: 1.minute.ago)
         create(:agent_credential, user: @user, agent_type: "kiro_cli")
-        step_run = create(:step_run, workflow_run: @run, step: @step, terminal_session: session)
+        step_run = create(:step_run, :running, workflow_run: @run, step: @step, terminal_session: session)
 
         result = run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
 

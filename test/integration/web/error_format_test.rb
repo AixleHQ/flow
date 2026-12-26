@@ -58,6 +58,102 @@ class Web::ErrorFormatTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a consent change for a project out of reach" do
+    sign_in_as(@user)
+    other_company = create(:company)
+    foreign = create(:project, company: other_company, owner: create(:user, :admin, company: other_company))
+
+    patch profile_connection_act_as_consent_path("github", foreign.id), params: { in_own_tasks: true }, as: :json
+
+    assert_refusal :not_found, "not_found"
+  end
+
+  test "a consent change for an unknown provider" do
+    sign_in_as(@user)
+
+    patch profile_connection_act_as_consent_path("azure_devops", @project.id), params: { in_own_tasks: true }, as: :json
+
+    assert_refusal :not_found, "not_found"
+  end
+
+  test "the webhook of a Jira connection made with OAuth" do
+    sign_in_as(@user)
+    integration = create(:integration, :jira_oauth, :active, project: @project, company: @company)
+
+    get jira_webhook_company_project_integration_path(@project, integration), as: :json
+
+    assert_refusal :not_found, "not_service_account"
+  end
+
+  test "finishing a product tour that does not exist" do
+    sign_in_as(@user)
+
+    with_feature(:product_tour, true) do
+      patch company_product_tour_path(company_slug: @company.slug), params: { variant: "x" }, as: :json
+    end
+
+    assert_refusal :unprocessable_content, "invalid_parameter"
+  end
+
+  test "the platform dashboard's days that do not parse or run backwards" do
+    sign_in_as(create(:user, :dashboard_viewer, company: @company, password: AuthHelper::TEST_PASSWORD))
+    backwards = { from: "2026-10-31", to: "2026-10-01", format: :json }
+
+    [
+      waits_dashboard_path(from: "October", to: "2026-10-31", format: :json),
+      waits_dashboard_path(**backwards),
+      dashboard_company_path(@company, **backwards),
+      hours_dashboard_company_path(@company, **backwards, day: "2026-10-14")
+    ].each do |path|
+      get path
+
+      assert_refusal :bad_request, "invalid_date_range"
+    end
+  end
+
+  test "the admin dashboard's days that run backwards" do
+    sign_in_as(create(:user, :super_admin, :onboarding_completed, company: @company,
+                                                                  password: AuthHelper::TEST_PASSWORD))
+
+    get waits_admin_dashboard_path(from: "2026-10-31", to: "2026-10-01", format: :json)
+
+    assert_refusal :bad_request, "invalid_date_range"
+  end
+
+  test "the agency dashboard's days and clients it cannot show" do
+    enable_agencies!
+    agency = create(:agency)
+    client = create(:company)
+    AgencyAttachment.start!(agency: agency, company: client, source: "operator")
+    sign_in_as(create(:agency_membership, :admin, :all_clients, agency: agency,
+                                                                user: create(:user, password: AuthHelper::TEST_PASSWORD)).user)
+    scope = { agency_slug: agency.slug, format: :json }
+    before_attachment = scope.merge(from: "2000-01-01", to: "2000-01-31")
+    not_a_client = scope.merge(id: @company.id, from: "2026-10-01", to: "2026-10-31")
+
+    [
+      agency_dashboard_waits_path(**scope, from: "2026-10-31", to: "2026-10-01"),
+      agency_dashboard_waits_path(**scope, from: "October", to: "2026-10-31"),
+      agency_dashboard_company_path(**before_attachment, id: client.id),
+      agency_dashboard_company_hours_path(**before_attachment, id: client.id, day: "2000-01-01"),
+      agency_dashboard_company_hours_path(**scope, id: client.id, from: "2000-01-01",
+                                          to: Time.current.utc.to_date.iso8601, day: "2000-01-01")
+    ].each do |path|
+      get path
+
+      assert_refusal :bad_request, "invalid_date_range"
+    end
+
+    [
+      agency_dashboard_company_path(**not_a_client),
+      agency_dashboard_company_hours_path(**not_a_client, day: "2026-10-14")
+    ].each do |path|
+      get path
+
+      assert_refusal :not_found, "not_found"
+    end
+  end
+
   private
 
   def assert_refusal(status, code)

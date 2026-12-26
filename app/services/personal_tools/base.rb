@@ -178,6 +178,10 @@ module PersonalTools
     # a run of another project does not exist as far as the caller is concerned,
     # and a run they can see but not steer is a denial with a reason — the same
     # rule the run screen applies (WorkflowRun#controllable_by?).
+    def find_step_run!(run, id = params[:step_run_id])
+      run.step_runs.find_by(id: id) || raise(NotFoundError, "Step run #{id} not found in run #{run.id}")
+    end
+
     def find_controllable_run!(project, id = params[:run_id])
       run = WorkflowRun.where(project: project).find_by(id: id)
       raise NotFoundError, "Run #{id} not found in this project" unless run

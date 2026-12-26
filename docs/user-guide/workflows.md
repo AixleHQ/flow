@@ -186,17 +186,16 @@ A `WorkflowRun` can be triggered by:
 
 > All of these flow through one event pipeline, and each off-board trigger carries a `subject_policy` deciding whether the run gets a board task. See [Triggers and Gates](triggers-and-gates.md) for the full model — including why a CI **gate** is not a trigger.
 
-## Approval gates and human-in-the-loop
+## Steps that wait for a person
 
-For a step that should pause for a human:
+For a step that should wait for a human:
 
 1. Set `allow_non_interactive: false` on the step.
-2. The container starts but the agent waits for explicit approval.
-3. The UI shows an **Approve / Retry / Skip** control on the step run.
+2. The step's session starts and stays open for you to work in.
+3. On the run page, **Finish session** ends it: the step's outputs are collected, and the step completes, or fails when an output it requires is missing. **Suspend** keeps the session for later; a suspended step can be restored or skipped. Over the personal MCP server, `stop_session` finishes the session and `skip_step_run` skips the step and stops its session.
 
-The API endpoints behind those buttons:
+The API endpoints for a run's steps:
 
-- `POST /company/:company_slug/projects/:id/workflow_runs/:run_id/approve_step`
 - `POST /company/:company_slug/projects/:id/workflow_runs/:run_id/retry_step`
 - `POST /company/:company_slug/projects/:id/workflow_runs/:run_id/skip_step`
 

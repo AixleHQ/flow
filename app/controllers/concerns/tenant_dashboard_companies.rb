@@ -6,14 +6,15 @@
 # /dashboard to a dashboard viewer (§7.2); each controller guards its own.
 module TenantDashboardCompanies
   extend ActiveSupport::Concern
+  include JsonErrorRendering
 
   included do
-    rescue_from Date::Error, with: -> { head :bad_request }
+    rescue_from Date::Error, with: :refuse_date_range
   end
 
   def waits
     from, to = days
-    return head :bad_request if to < from
+    return refuse_date_range if to < from
 
     render json: Usage::TenantWaits.call(from: from, to: to).map { |row| camelized(row) }
   end
@@ -21,7 +22,7 @@ module TenantDashboardCompanies
   def show
     company = Company.find(params[:id])
     from, to = days
-    return head :bad_request if to < from
+    return refuse_date_range if to < from
 
     render json: camelized(breakdown(company, from, to).to_h)
   end
@@ -29,13 +30,17 @@ module TenantDashboardCompanies
   def hours
     company = Company.find(params[:id])
     from, to = days
-    return head :bad_request if to < from
+    return refuse_date_range if to < from
 
     day = Date.iso8601(params.require(:day))
     render json: camelized({ day: day.iso8601, hours: breakdown(company, from, to).hours_of(day) })
   end
 
   private
+
+  def refuse_date_range
+    render_json_error(:bad_request, "invalid_date_range", "Send valid dates, with the first day no later than the last.")
+  end
 
   def breakdown(company, from, to) = Usage::CompanyBreakdown.new(company, from: from, to: to, time_zone: params[:time_zone])
 

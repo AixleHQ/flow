@@ -24,6 +24,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type TerminalSession from 'types/generated/TerminalSession';
 
 import { apiFetch, apiRequest } from 'shared/lib/apiFetch';
+import { containerUrlAt } from 'shared/lib/containerTicket';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { POSITION_OPTIONS } from 'shared/resources/members/positions';
 import {
@@ -135,7 +136,7 @@ function AgentAuthTerminal({
     if (!watcherUrl || authDetected || session?.state !== 'ready') return;
     const poll = async () => {
       try {
-        const res = await fetch(`${watcherUrl}/auth`, { credentials: 'include' });
+        const res = await fetch(containerUrlAt(watcherUrl, '/auth'), { credentials: 'include' });
         if (res.ok) {
           const data = await res.json();
           if (data.authenticated) setAuthDetected(true);

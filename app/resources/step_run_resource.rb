@@ -89,7 +89,7 @@ class StepRunResource < ApplicationResource
     next nil unless ts.visible_to?(params[:viewer])
 
     surface = owned_by_viewer?(ts) ? "tty" : "view"
-    ContainerTicket.append("#{params.dig(:traefik, :ws_base)}/t/#{ts.route_token}/#{surface}/ws",
+    ContainerTicket.append("#{ContainerAddress.ws_base(ts.route_token)}/t/#{ts.route_token}/#{surface}/ws",
                            user: params[:viewer], session: ts)
   end
 
@@ -107,7 +107,7 @@ class StepRunResource < ApplicationResource
     next nil unless ts&.route_token.present? && ts.ready?
     next nil unless owned_by_viewer?(ts)
 
-    ContainerTicket.append("#{params.dig(:traefik, :http_base)}/t/#{ts.route_token}/upload",
+    ContainerTicket.append("#{ContainerAddress.http_base(ts.route_token)}/t/#{ts.route_token}/upload",
                            user: params[:viewer], session: ts)
   end
 
@@ -119,7 +119,7 @@ class StepRunResource < ApplicationResource
     # The IDE is a shell in the owner's container; nobody else gets it.
     next nil unless owned_by_viewer?(ts)
 
-    http_base = params.dig(:traefik, :http_base)
+    http_base = ContainerAddress.http_base(ts.route_token)
     vscode_params = { folder: "/workspace", skipWelcome: "true" }
     token = ts.metadata&.dig("vscode_token")
     vscode_params[:tkn] = token if token.present?

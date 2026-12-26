@@ -122,7 +122,7 @@ class TerminalSessionResource < ApplicationResource
     next nil unless session.route_token.present?
 
     surface = owned_by_viewer?(session) ? "tty" : "view"
-    with_ticket("#{Settings.traefik.ws_base}/t/#{session.route_token}/#{surface}/ws", session)
+    with_ticket("#{ContainerAddress.ws_base(session.route_token)}/t/#{session.route_token}/#{surface}/ws", session)
   end
 
   # Where the owner's terminal uploads a pasted image; nobody else may write
@@ -132,7 +132,7 @@ class TerminalSessionResource < ApplicationResource
     next nil if session.queued? || session.cancelled?
     next nil unless session.route_token.present? && owned_by_viewer?(session)
 
-    with_ticket("#{Settings.traefik.http_base}/t/#{session.route_token}/upload", session)
+    with_ticket("#{ContainerAddress.http_base(session.route_token)}/t/#{session.route_token}/upload", session)
   end
 
   # Endpoint that streams the captured terminal log so a finished session can be
@@ -171,7 +171,7 @@ class TerminalSessionResource < ApplicationResource
     next nil unless session.route_token.present?
     next nil unless session.auth_setup?
 
-    with_ticket("#{Settings.traefik.http_base}/t/#{session.route_token}/fs", session)
+    with_ticket("#{ContainerAddress.http_base(session.route_token)}/t/#{session.route_token}/fs", session)
   end
 
   # True once the in-container credential helper reported that this user has no cloud
@@ -196,9 +196,9 @@ class TerminalSessionResource < ApplicationResource
     vscode_params = { folder: "/workspace", skipWelcome: "true" }
     token = session.metadata&.dig("vscode_token")
     vscode_params[:tkn] = token if token.present?
-    vscode_url = "#{Settings.traefik.http_base}/t/#{session.route_token}/ide/?#{vscode_params.to_query}"
+    vscode_url = "#{ContainerAddress.http_base(session.route_token)}/t/#{session.route_token}/ide/?#{vscode_params.to_query}"
 
-    preload_base = "#{Settings.traefik.http_base}/t/#{session.route_token}/fs/preload"
+    preload_base = "#{ContainerAddress.http_base(session.route_token)}/t/#{session.route_token}/fs/preload"
     with_ticket("#{preload_base}?#{{ to: vscode_url }.to_query}", session)
   end
 

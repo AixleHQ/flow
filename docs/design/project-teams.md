@@ -90,7 +90,7 @@ takes `team:` and hands the run to the member it picks. Every launch reaches it:
   unchanged: a team card has no `assignee`, so the event's actor stays the person
   who caused the launch;
 - `TriggerEngine.fire_for_binding` — every off-board trigger with `run_as_team`;
-- `WorkflowService.retry_step` on a closed run — the new run picks from the
+- `WorkflowService.retry_step` on a failed run — the new run picks from the
   failed run's team again.
 
 Session tools act as `task.assignee || workflow_run&.user`, so on a team card the

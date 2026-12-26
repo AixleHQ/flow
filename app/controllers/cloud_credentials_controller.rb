@@ -13,7 +13,7 @@
 # Failures are logged here on purpose. The helper's own stderr is discarded by every
 # SDK, so this log is the only place a broken connection is visible.
 class CloudCredentialsController < ActionController::API
-  include ApiErrorRendering
+  include JsonErrorRendering
 
   # Set by `aixle-aws-creds --role <name>`: an AWS OIDC role of the session's step rather
   # than the company's Bedrock connection. A header and not a path, because the runner's
@@ -109,7 +109,7 @@ class CloudCredentialsController < ActionController::API
   end
 
   def unauthorized
-    render_api_error(:unauthorized, "unauthenticated", "The session or its key is not valid.")
+    render_json_error(:unauthorized, "unauthenticated", "The session or its key is not valid.")
   end
 
   def withhold_from_auth_session?(session)
@@ -125,7 +125,7 @@ class CloudCredentialsController < ActionController::API
   def withhold_preexisting(session)
     request_cloud_connect(session)
     Rails.logger.info("[CloudCredentials] session=#{session.id} withheld: pre-existing connection in an auth session")
-    render_api_error(:conflict, "not_connected", MESSAGES.fetch("not_connected"))
+    render_json_error(:conflict, "not_connected", MESSAGES.fetch("not_connected"))
   end
 
   # Saved through the model on purpose: its broadcasts_to is what wakes the browser. Set
@@ -143,6 +143,6 @@ class CloudCredentialsController < ActionController::API
     Rails.logger.error(
       "[CloudCredentials] session=#{session&.id} #{code}: #{error.class.name.demodulize} #{error.message}"
     )
-    render_api_error(status, code, message || MESSAGES.fetch(code, "AWS did not issue credentials for this role."))
+    render_json_error(status, code, message || MESSAGES.fetch(code, "AWS did not issue credentials for this role."))
   end
 end

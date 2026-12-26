@@ -6,7 +6,11 @@ FactoryBot.define do
     # Keep run/workflow/user in one company by default so a bare create is valid.
     project { workflow.scope }
     user { association(:user, company: project.company) }
-    state { "pending" }
+    # Written to the column, not through the setter: a run's state changes only
+    # through its events (AASM `no_direct_assignment`).
+    transient do
+      state { "pending" }
+    end
     mode { "interactive" }
     input_asset_ids { [] }
     shared_context { {} }
@@ -41,5 +45,8 @@ FactoryBot.define do
     trait :mixed do
       mode { "mixed" }
     end
+
+    after(:build) { |run, evaluator| run[:state] = evaluator.state.to_s }
+    after(:stub) { |run, evaluator| run[:state] = evaluator.state.to_s }
   end
 end

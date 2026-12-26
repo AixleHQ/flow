@@ -32,7 +32,7 @@ module Api
             end
             render json: BoardColumnResource.new(column).to_h
           rescue TaskBudgets::Invalid => e
-            render_api_error(:unprocessable_content, "invalid_budget", e.message)
+            render_json_error(:unprocessable_content, "invalid_budget", e.message)
           end
 
           def destroy

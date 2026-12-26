@@ -16,7 +16,7 @@
 # usable Git authentication, and a service-principal token is bound to the
 # tenant and application rather than to one organization.
 class AzureGitCredentialsController < ActionController::API
-  include ApiErrorRendering
+  include JsonErrorRendering
 
   def create
     session = TerminalSession.find_by(id: request.headers["X-Session-Id"])
@@ -53,11 +53,11 @@ class AzureGitCredentialsController < ActionController::API
       "[AzureGitCredentials] session=#{session&.id} repository=#{params[:repository_id]} " \
       "denied=#{error.code}"
     )
-    render_api_error(status, error.code, error.message)
+    render_json_error(status, error.code, error.message)
   end
 
   def unauthorized
     Rails.logger.warn("[AzureGitCredentials] rejected an unauthenticated credential request")
-    render_api_error(:unauthorized, "unauthenticated", "The session or its key is not valid.")
+    render_json_error(:unauthorized, "unauthenticated", "The session or its key is not valid.")
   end
 end
