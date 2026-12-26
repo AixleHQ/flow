@@ -59,6 +59,19 @@ class Web::Company::Projects::TeamsControllerTest < ActionDispatch::IntegrationT
     assert_empty team.members
   end
 
+  test "the owner pauses a member, who stays listed as paused" do
+    team = ProjectTeams::Management.new(project: @project, actor: @owner).create!(name: "Planner", member_ids: [ @anna.id ])
+    sign_in_as(@owner)
+
+    patch company_project_team_path(@project, team), params: { team: { paused_member_ids: [ @anna.id ] } }, as: :json
+    get company_project_teams_path(@project)
+
+    listed = inertia.props[:teams].sole
+    assert listed[:members].sole[:paused]
+    assert_equal "paused", listed[:members].sole[:status][:state]
+    assert_nil listed[:nextMemberId]
+  end
+
   test "a bad team comes back as a form error" do
     sign_in_as(@owner)
     outsider = create(:user, :employee, company: @company)

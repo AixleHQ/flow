@@ -21,6 +21,7 @@ carries a status:
 | **Ready** | Can take a run now |
 | **On hold until** a date | Their agent ran out of quota; they are passed over until it resets |
 | **Login expired** | Their agent's login can no longer be renewed; they are passed over until they sign in again from Profile |
+| **Paused** | Switched off in this team by whoever manages it; they are passed over until switched on again |
 | **Can't take runs** | Hover for the reason — no agent connected, a viewer, or no longer in the project |
 
 ## Strategies
@@ -42,6 +43,7 @@ busy, the strategy's first choice takes the run anyway.
 
 A member is picked only when they:
 
+- are not paused in the team;
 - can still start runs in the project — not a viewer, not removed;
 - have an agent connected for **every** runtime the run needs — each step's
   pinned runtime, and for steps that pin none the first agent in their own
@@ -77,6 +79,23 @@ a member it has left. When nobody is left to take it, a quota stop fails the
 run; a login failure is then handled by the step's **On Failure**, as it would
 be for anyone.
 
+## Pausing a member
+
+To steer runs by hand — one person's subscription is nearly spent and another's
+is not — pause a member instead of taking them out. Open the team with **Edit**,
+turn off the switch next to their name and save. Turn it on again to resume.
+
+- A paused member stays in the team and keeps their place in its order. New
+  runs go to the others, whatever the strategy, and a run stopped on a quota or
+  a login is not handed to them.
+- A run they already own carries on as theirs.
+- Nobody is mailed or notified. The member shows as **Paused** on the Teams
+  page, and the audit trail records who paused or resumed them.
+- The pause is for this team only: cards assigned to the person, and their
+  other teams, are not affected. They still hear about the team's cards.
+- With every member paused, the team's runs fail at once, as when nobody can
+  take them.
+
 ## Using a team
 
 - **Cards.** Pick the team under **Teams** in the card's assignee list, or
@@ -102,7 +121,7 @@ someone or deals with it.
 
 | Action | Who |
 | --- | --- |
-| Create, rename or delete a team; set its strategy, members and their order | The project owner and company admins |
+| Create, rename or delete a team; set its strategy, members and their order; pause or resume a member | The project owner and company admins |
 | Set a trigger's **Runs as** to a team | The project owner and company admins |
 | Assign a card to a team | Anyone who can assign the card to a person |
 | Leave a team | The member, from the Teams page or their profile |
@@ -115,11 +134,12 @@ someone or deals with it.
   a viewer — takes a person out of the project's teams.
 - Deleting a team clears it from its cards. A team that a trigger runs as
   cannot be deleted; the error lists those triggers.
-- Members added, removed or leaving, a changed strategy, and a run handed to
+- Members added, removed, paused, resumed or leaving, a changed strategy, and a run handed to
   another member on a quota stop or a failed login are all in the audit trail.
 
 Over the personal MCP server the same management is `list_project_teams`,
-`create_project_team`, `update_project_team` and `delete_project_team`.
+`create_project_team`, `update_project_team` (its `paused_member_ids` pauses
+members) and `delete_project_team`.
 
 ## Staying out of teams
 
