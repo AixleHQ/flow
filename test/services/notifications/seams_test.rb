@@ -206,6 +206,20 @@ class Notifications::SeamsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a first item for several people does not read each person separately" do
+    commenter = create(:user, company: @company)
+    @project.add_collaborator(commenter)
+    task = board_task(assignee: @teammate, created_by: @owner)
+    create(:task_comment, board_task: task, author: commenter)
+    comment = create(:task_comment, board_task: task, author: @owner, author_type: :agent)
+
+    assert_no_queries_match(/FROM "users" WHERE "users"\."id" = \$1 LIMIT/) do
+      fan_out { Notifications.publish("task.commented", subject: task, project: @project, comment_id: comment.id) }
+    end
+
+    [ @teammate, @owner, commenter ].each { |user| assert_equal 1, inbox(user).count }
+  end
+
   test "deleting a task takes what the Inbox said about it out of every Inbox" do
     task = board_task(assignee: @teammate, created_by: @owner)
     kept = create(:board_task, board_column: task.board_column, title: "Ship it")
