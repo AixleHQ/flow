@@ -242,7 +242,7 @@ to the release they run.
 | `K8S_IMAGE_PULL_POLICY`           | no       | `IfNotPresent`                                         | Pod image pull policy for a pinned image; an image with no tag or `latest` is always pulled. |
 | `K8S_READY_TIMEOUT`               | no       | `60`                                                   | Seconds to wait for a pod to become Ready once its containers are created. |
 | `K8S_IMAGE_PULL_TIMEOUT`          | no       | `240`                                                  | Seconds a new pod may spend pulling its image (a node's first pull of an agent image) before `K8S_READY_TIMEOUT` starts. Keep it under 300: the session's container start has 300 seconds in all. |
-| `K8S_READY_INTERVAL`              | no       | `1`                                                    | Seconds between readiness polls.                            |
+| `K8S_READY_INTERVAL`              | no       | `0.25`                                                 | Seconds between readiness polls.                            |
 | `K8S_RUNTIME_REQUESTS_CPU`        | no       | `100m`                                                 | Agent pod CPU request.                                      |
 | `K8S_RUNTIME_REQUESTS_MEMORY`     | no       | `512Mi`                                                | Agent pod memory request.                                   |
 | `K8S_RUNTIME_LIMITS_CPU`          | no       | `1000m`                                                | Agent pod CPU limit.                                        |

@@ -835,7 +835,7 @@ module ContainerRuntime
           (metadata.dig(:labels, :"aixle.com/runtime-origin") || metadata.dig("labels", "aixle.com/runtime-origin")) == "aixle" &&
           routes.size == 5 &&
           ide_route.present? &&
-          normalized_middlewares == [ { name: "terminal-auth" } ] &&
+          normalized_middlewares == [ { name: "terminal-auth" }, { name: "my-pod-ide-compress" } ] &&
           normalized_services == [ { name: "my-pod", namespace: "default", port: 8443 } ]
       end.returns(true)
 
@@ -949,7 +949,7 @@ module ContainerRuntime
       traefik_mock = mock("traefik_client")
       # Auth middleware already present in the namespace -> no create for it.
       traefik_mock.expects(:get_entity).with("middlewares", "terminal-auth", "default").returns(current_terminal_auth_middleware)
-      traefik_mock.expects(:create_entity).times(6).with do |kind, resource_type, resource|
+      traefik_mock.expects(:create_entity).times(7).with do |kind, resource_type, resource|
         created_entities << [ kind, resource_type, resource ]
         true
       end.returns(true)
@@ -966,8 +966,8 @@ module ContainerRuntime
       assert_equal [ 7681, 4040 ], ports.map { |port| port[:port] || port["port"] }
       assert_equal [ 7681, 4040 ], ports.map { |port| port[:targetPort] || port["targetPort"] }
 
-      assert_equal [ *([ "Middleware" ] * 5), "IngressRoute" ], created_entities.map(&:first)
-      assert_equal [ *([ "middlewares" ] * 5), "ingressroutes" ], created_entities.map { |entity| entity[1] }
+      assert_equal [ *([ "Middleware" ] * 6), "IngressRoute" ], created_entities.map(&:first)
+      assert_equal [ *([ "middlewares" ] * 6), "ingressroutes" ], created_entities.map { |entity| entity[1] }
       # The read-only terminal everyone but the owner is sent to.
       view = created_entities.last.last.spec.routes.find { |route| route[:match].to_s.include?("/t/abc123/view") }
       assert_equal 7682, view[:services].first[:port]
@@ -976,6 +976,10 @@ module ContainerRuntime
       upload = created_entities.last.last.spec.routes.find { |route| route[:match].to_s.include?("/t/abc123/upload") }
       assert_equal 4041, upload[:services].first[:port]
       assert_equal [ "my-pod-cors", "terminal-auth", "my-pod-upload-strip" ], upload[:middlewares].map { |mw| mw[:name] }
+      # The editor's scripts and styles go out compressed, its pages do not.
+      compress = created_entities.map(&:last).find { |resource| resource.metadata.name == "my-pod-ide-compress" }
+      assert_includes compress.spec.compress.includedContentTypes, "text/javascript"
+      refute_includes compress.spec.compress.includedContentTypes, "text/html"
     end
 
     test "a Service create whose answer timed out is sent again" do
@@ -1309,7 +1313,7 @@ module ContainerRuntime
       core_mock.expects(:create_service).with { |service| created << service }.returns(true)
       traefik_mock = mock("traefik_client")
       traefik_mock.expects(:get_entity).with("middlewares", "terminal-auth", "aixle-project-7").returns(current_terminal_auth_middleware)
-      traefik_mock.expects(:create_entity).times(6).with { |_kind, _plural, resource| created << resource }.returns(true)
+      traefik_mock.expects(:create_entity).times(7).with { |_kind, _plural, resource| created << resource }.returns(true)
 
       @runtime.stubs(:core_client).returns(core_mock)
       @runtime.stubs(:traefik_client).returns(traefik_mock)
@@ -1317,7 +1321,7 @@ module ContainerRuntime
       @runtime.start_container(handle)
       created << @runtime.send(:build_pod, { image: "alpine", env_vars: [] }, handle)
 
-      assert_equal 8, created.size
+      assert_equal 9, created.size
       created.each do |resource|
         labels = labels_of(resource)
         assert_equal "aixle-runtime", labels["app"],
@@ -1545,7 +1549,7 @@ module ContainerRuntime
     end
 
     test "ensure_terminal_auth_middleware repeats a create whose answer was lost, and takes the conflict as success" do
-      Settings.kubernetes.stubs(:ready_interval).returns(0)
+      Settings.kubernetes.stubs(:api_retry_interval).returns(0)
       current = current_terminal_auth_middleware
       traefik_mock = mock("traefik_client")
       traefik_mock.stubs(:get_entity).raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil)).then.returns(current)
@@ -1918,6 +1922,7 @@ module ContainerRuntime
     # reaches the runtime the way kubeclient really raises it.
     def with_kube_api(&)
       Settings.kubernetes.stubs(:ready_interval).returns(0)
+      Settings.kubernetes.stubs(:api_retry_interval).returns(0)
       stub_request(:get, KUBE_API).to_return(json_response({
         kind: "APIResourceList", groupVersion: "v1",
         resources: [

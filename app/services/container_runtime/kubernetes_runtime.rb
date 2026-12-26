@@ -609,7 +609,7 @@ module ContainerRuntime
         service_name: pod_name,
         ingress_name: "#{pod_name}-ingress",
         middleware_names: [ "#{pod_name}-tty-strip", "#{pod_name}-fs-strip", "#{pod_name}-view-strip", "#{pod_name}-upload-strip",
-                            "#{pod_name}-cors" ],
+                            "#{pod_name}-cors", "#{pod_name}-ide-compress" ],
         route_token: route_token,
         service_ports: service_ports
       )
@@ -675,7 +675,7 @@ module ContainerRuntime
         raise unless attempt < attempts && transient_error?(e)
 
         Rails.logger.warn("[KubernetesRuntime] Kubernetes API call failed, attempt #{attempt} of #{attempts}: #{e.message}")
-        sleep ready_interval * attempt
+        sleep api_retry_interval * attempt
         attempt += 1
         retry
       end
@@ -736,6 +736,7 @@ module ContainerRuntime
         create_or_verify(traefik_client, "Middleware", "middlewares", strip)
       end
       create_or_verify(traefik_client, "Middleware", "middlewares", build_cors_middleware(handle))
+      create_or_verify(traefik_client, "Middleware", "middlewares", build_ide_compress_middleware(handle))
     end
 
     def create_ingressroute(handle)
@@ -753,7 +754,7 @@ module ContainerRuntime
           routes: [
             build_route(handle, "tty", 7681, [ traefik_auth_middleware, "#{handle.pod_name}-tty-strip" ]),
             build_route(handle, "fs", 4040, [ "#{handle.pod_name}-cors", traefik_auth_middleware, "#{handle.pod_name}-fs-strip" ]),
-            build_route(handle, "ide", 8443, [ traefik_auth_middleware ]),
+            build_route(handle, "ide", 8443, [ traefik_auth_middleware, "#{handle.pod_name}-ide-compress" ]),
             build_route(handle, "view", VIEW_PORT, [ traefik_auth_middleware, "#{handle.pod_name}-view-strip" ]),
             build_route(handle, "upload", UPLOAD_PORT, [ "#{handle.pod_name}-cors", traefik_auth_middleware, "#{handle.pod_name}-upload-strip" ])
           ]
@@ -1184,6 +1185,19 @@ module ContainerRuntime
       )
     end
 
+    def build_ide_compress_middleware(handle)
+      Kubeclient::Resource.new(
+        apiVersion: "traefik.io/v1alpha1",
+        kind: "Middleware",
+        metadata: {
+          name: "#{handle.pod_name}-ide-compress",
+          namespace: handle.namespace,
+          labels: session_labels(handle)
+        },
+        spec: { compress: { includedContentTypes: IDE_COMPRESSED_TYPES } }
+      )
+    end
+
     def build_terminal_auth_middleware(namespace = traefik_namespace)
       Kubeclient::Resource.new(
         apiVersion: "traefik.io/v1alpha1",
@@ -1567,6 +1581,10 @@ module ContainerRuntime
 
     def ready_interval
       kube_setting(:ready_interval).to_f
+    end
+
+    def api_retry_interval
+      kube_setting(:api_retry_interval).to_f
     end
 
     def ensure_runtime_namespace_resources(handle, namespace_context)

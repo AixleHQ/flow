@@ -233,14 +233,17 @@ module ContainerStrategies
                    labels["traefik.http.routers.#{router_name}-ide.rule"]
     end
 
-    test "builds Traefik IDE labels with terminal-auth middleware only" do
+    test "the IDE route asks for the pass and compresses the editor's scripts and styles" do
       strategy = build_strategy
 
       labels = strategy.build_labels
       router_name = "terminal-#{@session.route_token}"
 
-      assert_equal "terminal-auth@file",
+      assert_equal "terminal-auth@file,#{router_name}-ide-compress",
                    labels["traefik.http.routers.#{router_name}-ide.middlewares"]
+      types = labels["traefik.http.middlewares.#{router_name}-ide-compress.compress.includedcontenttypes"].split(",")
+      assert_includes types, "text/javascript"
+      refute_includes types, "text/html"
     end
 
     test "builds Traefik IDE labels with correct service port" do
