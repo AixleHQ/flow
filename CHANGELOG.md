@@ -30,6 +30,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Wrappers**: a custom tool whose input schema MCP clients refuse can no longer be saved, and one saved earlier is left out of sessions. The schema needs `type: object` at its root and an object for each parameter under `properties`; one tool without them could cost an agent every Flow tool in its session, `finish_session` included.
 - **Workflows**: a run that finishes while it is being cancelled keeps the outcome it reached first. A late cancel used to overwrite a completed run, record "cancelled" on its task and tell its owner both that it finished and that it was cancelled.
 - **Workflows**: `skip_step_run` over the personal MCP server skips the step the run is on. It used to skip the run's last step while an earlier one was running. It takes an optional `step_run_id`, needed when several steps run side by side.
 - **Workflows**: retrying a run that is still going is refused with that reason. `retry_step_run` over the personal MCP server starts a new run once the run has failed.

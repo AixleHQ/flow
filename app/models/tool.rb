@@ -47,6 +47,9 @@ class Tool < ApplicationRecord
   validates :docker_image, presence: true, if: :db_source?
   validate :name_outside_platform_namespace, if: -> { db_source? && (new_record? || name_changed?) }
   validate :custom_definition_hygiene, if: :db_source?
+  # Only a changed schema: disabling and deleting save the row too, and a tool
+  # stored before this rule has to stay possible to switch off.
+  validate :input_schema_fits_mcp, if: -> { db_source? && input_schema_changed? }
   before_save :reset_image_digest, if: -> { db_source? && docker_image_changed? }
   before_save :stamp_definition_digest, if: :db_source?
   after_save :stamp_files_digest!, if: :db_source?
@@ -236,6 +239,20 @@ class Tool < ApplicationRecord
     Digest::SHA256.hexdigest(JSON.dump(files.map { |file| [ file.path, file.content, file.file_identity ] }))
   end
 
+  # What MCP asks of a tool's schema beyond being valid JSON Schema. Clients check
+  # a tools/list answer as a whole, so one tool that breaks this costs the session
+  # every tool of the server.
+  def mcp_schema_error
+    schema = input_schema.as_json
+    return if schema.blank?
+    return "must be a JSON object" unless schema.is_a?(Hash)
+    return %(must have "type": "object" at its root) unless schema.fetch("type", "object") == "object"
+
+    properties = schema["properties"]
+    name, = properties.find { |_, property| !property.is_a?(Hash) } if properties.is_a?(Hash)
+    "must describe the property #{name} with an object" if name
+  end
+
   def stamp_files_digest!
     update_column(:files_digest, compute_files_digest)
   end
@@ -280,6 +297,13 @@ class Tool < ApplicationRecord
         break
       end
     end
+  end
+
+  def input_schema_fits_mcp
+    return if errors.include?(:input_schema)
+
+    problem = mcp_schema_error
+    errors.add(:input_schema, problem) if problem
   end
 
   def json_depth(value, depth = 1)

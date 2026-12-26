@@ -121,6 +121,9 @@ module Tools
     # session made, including calls to the tools that were fine. Drop the row
     # and make noise, the same way a failed digest check does.
     def publishable(row)
+      problem = row.mcp_schema_error unless row.code_source?
+      raise ArgumentError, "input_schema #{problem}" if problem
+
       define_tool(row)
     rescue StandardError => e
       Rails.logger.error(
