@@ -139,7 +139,7 @@ gem "mcp"
 
 # Only for PostHog::MCP, the MCP analytics of the personal MCP server
 # (Analytics::MCPCalls). Events still leave through Analytics::CaptureJob, not its client.
-gem "posthog-ruby", "~> 3.48", require: false
+gem "posthog-ruby", "~> 3.49", require: false
 
 # SSE frame parser for the mcp gem's HTTP CLIENT. The gem leaves it out of its
 # gemspec so server-only users don't carry it, and `require`s it lazily the
@@ -209,31 +209,31 @@ gem "shrine", "~> 3.12"
 # session logs and step outputs. Nothing else requires it: the app does not load
 # Active Storage, which would.
 gem "marcel", "~> 1.0"
-gem "aws-sdk-s3", "~> 1.247"
+gem "aws-sdk-s3", "~> 1.249"
 
 # Bedrock runtime, for the cloud-connection health check: the only way to tell a user
 # their permission set cannot actually invoke a model is to try. Claude Code hides
 # Bedrock errors, so without this the failure surfaces as an agent that never answers.
 # (STS, SSO and SSO-OIDC clients already ship inside aws-sdk-core.)
-gem "aws-sdk-bedrockruntime", "~> 1.99"
+gem "aws-sdk-bedrockruntime", "~> 1.101"
 
 # Bedrock control plane, for listing the inference profiles an account can actually invoke.
 # That list is the only truthful model catalogue for a Bedrock connection — it includes the
 # account's own application inference profiles, which is what enterprise deployments pin.
-gem "aws-sdk-bedrock", "~> 1.109"
+gem "aws-sdk-bedrock", "~> 1.111"
 
 # AWS Marketplace metering. Only an installation bought through Marketplace ever
 # calls it, and only from the pod whose service account carries the role.
-gem "aws-sdk-marketplacemetering", "~> 1.120"
+gem "aws-sdk-marketplacemetering", "~> 1.122"
 
 # Asked at registration what state the agreement is already in, because the
 # event that would say so races the buyer's arrival on the fulfilment page.
-gem "aws-sdk-marketplaceagreement", "~> 1.63"
+gem "aws-sdk-marketplaceagreement", "~> 1.66"
 
 # The queue a rule in the seller account delivers SaaS subscription events into.
 # Unlike the metering call above, that queue is in THIS account, so it is read
 # with the pod's own identity rather than the seller role.
-gem "aws-sdk-sqs", "~> 1.132"
+gem "aws-sdk-sqs", "~> 1.134"
 gem "image_processing", "~> 2.3"
 gem "ruby-vips", "~> 2.3" # image_processing 2.0 no longer declares it; shrine.rb requires image_processing/vips
 
@@ -242,7 +242,7 @@ gem "faraday-retry", "~> 2.3"
 # Metered billing for the hosted product. The official client rather than our own
 # HTTP: webhook signature verification is the one part of this that must not be
 # hand-rolled, and idempotency keys on retried writes come with it.
-gem "stripe", "~> 21.1"
+gem "stripe", "~> 22.0"
 
 gem "lograge", "~> 0.16.0"
 
