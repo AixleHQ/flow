@@ -37,9 +37,8 @@ Nothing can run on your behalf until you connect at least one agent.
 
 ## Getting started and the product tour
 
-Onboarding ends on a
-**Getting started** page instead of the project list. Its cards connect an
-agent, open the template catalog, start AI Builder or set up Personal MCP, and
+Onboarding ends on a **Getting started** page instead of the project list. Its
+cards connect an agent, open the template catalog, start AI Builder or set up Personal MCP, and
 start the **product tour**. In about five minutes it sets up a small assistant:
 you install the *Hello Flow* starter template into a new project, switch on its
 trigger and put a company's name on the board, and two agents research the

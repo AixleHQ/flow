@@ -1,10 +1,8 @@
 # Getting started and the product tour
 
-Built 2026-11-25 (#879) behind the `product_tour` release flag (task #51). Getting started was redesigned
-and the tour's Skip replaced by a pause on 2026-12-02 (task #358). Tour A was then retold as one
-story, a company researched into a one-pager from the welcome to the result (task #484). Tour A
-relies on the `aixle/hello-flow` template; where the catalog does not carry it, tour A is hidden and
-only viewers get a tour.
+Built. Getting started and the tour are on for every company. Tour A tells one story, a company
+researched into a one-pager from the welcome to the result. It relies on the `aixle/hello-flow`
+template; where the catalog does not carry it, tour A is hidden and only viewers get a tour.
 
 After onboarding a new member used to land on an empty project list with nothing to say where to
 start. Now they land on **Getting started**, and from there a click-through **product tour** shows
@@ -76,7 +74,7 @@ the label.
 | Piece | Where |
 |---|---|
 | Finished tours | `company_memberships.product_tour_a_finished_at`, `product_tour_b_finished_at` |
-| Backfill | members who finished onboarding before the tour existed count as having finished both tours, so the release sent no existing member to Getting started. Members who onboarded while the flag was off, from 2026-11-25 until its removal, were not backfilled: after the removal they land on Getting started like a new member until they finish or turn down their tour |
+| Existing members | two data migrations settle who is sent to Getting started: a member who can open at least one project of the company (as its owner, on the project, or by role) counts as having finished both tours; a member who can open none is shown it like a new member, until they finish or turn down their tour. A tour someone finished or turned down themselves stays finished |
 | Rules | `CompanyMembership#product_tour_variant` (viewer: `b`, anyone else: `a`), `#getting_started_pending?`, `#finish_product_tour!` |
 | Getting started | `Web::Company::GettingStartedController#show`, `#build_with_ai` (the project-create rule: a viewer is refused) |
 | Finishing | `PATCH company/:slug/product_tour` with `{ variant }`, `Web::Company::ProductToursController`; a viewer may, it is their own record |
