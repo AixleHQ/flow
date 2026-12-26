@@ -8,23 +8,23 @@
         "path": "/runner/v1/ops?after=9223372036854775808&wait=0",
         "token": "{{m.access_token}}"
       },
-      "response": {"status": 400, "body": {"error": "invalid_request", "message": {"$type": "string"}}}
+      "response": {"status": 400, "body": {"code": "invalid_request", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "GET", "path": "/runner/v1/ops?after=-1&wait=0", "token": "{{m.access_token}}"},
-      "response": {"status": 400, "body": {"error": "invalid_request", "message": {"$type": "string"}}}
+      "response": {"status": 400, "body": {"code": "invalid_request", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "GET", "path": "/runner/v1/ops?after=1.5&wait=0", "token": "{{m.access_token}}"},
-      "response": {"status": 400, "body": {"error": "invalid_request", "message": {"$type": "string"}}}
+      "response": {"status": 400, "body": {"code": "invalid_request", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "GET", "path": "/runner/v1/ops?after=0&wait=-1", "token": "{{m.access_token}}"},
-      "response": {"status": 400, "body": {"error": "invalid_request", "message": {"$type": "string"}}}
+      "response": {"status": 400, "body": {"code": "invalid_request", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "GET", "path": "/runner/v1/ops?after=0&wait=soon", "token": "{{m.access_token}}"},
-      "response": {"status": 400, "body": {"error": "invalid_request", "message": {"$type": "string"}}}
+      "response": {"status": 400, "body": {"code": "invalid_request", "message": {"$type": "string"}}}
     },
     {
       "request": {

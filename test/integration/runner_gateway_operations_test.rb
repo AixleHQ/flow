@@ -613,8 +613,8 @@ class RunnerGatewayOperationsTest < ActionDispatch::IntegrationTest
     thread
   end
 
-  def assert_refused(status, error)
+  def assert_refused(status, error, key: "code")
     assert_response status
-    assert_equal error, response.parsed_body["error"]
+    assert_equal error, response.parsed_body[key]
   end
 end

@@ -31,7 +31,7 @@
           "X-Aixle-Runner-Refusal": "invalid_token"
         },
         "body": {
-          "error": "invalid_token",
+          "code": "invalid_token",
           "message": {
             "$type": "string"
           }
@@ -57,7 +57,7 @@
           "X-Aixle-Runner-Refusal": "runners_disabled"
         },
         "body": {
-          "error": "runners_disabled",
+          "code": "runners_disabled",
           "message": {
             "$type": "string"
           }

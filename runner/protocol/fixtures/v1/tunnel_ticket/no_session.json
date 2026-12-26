@@ -5,12 +5,12 @@
     {"given": "registered_machine", "as": "m"},
     {
       "request": {"method": "POST", "path": "/runner/v1/tunnel-ticket", "token": "{{m.access_token}}"},
-      "response": {"status": 409, "body": {"error": "no_session", "message": {"$type": "string"}}}
+      "response": {"status": 409, "body": {"code": "no_session", "message": {"$type": "string"}}}
     },
     {"given": "session_on_machine", "machine": "m", "as": "s"},
     {
       "request": {"method": "POST", "path": "/runner/v1/tunnel-ticket", "token": "{{m.access_token}}"},
-      "response": {"status": 409, "body": {"error": "no_session", "message": {"$type": "string"}}}
+      "response": {"status": 409, "body": {"code": "no_session", "message": {"$type": "string"}}}
     },
     {"given": "session_holds_machine", "machine": "m", "session": "s"},
     {

@@ -79,7 +79,7 @@ class Api::Client::V1::NotificationsTest < ActionDispatch::IntegrationTest
     assert_equal [ waiting.id, unread.id ], inbox(filter: "unread")["data"].pluck("id")
     assert_equal [ waiting.id ], inbox(filter: "needs_action")["data"].pluck("id")
 
-    assert_equal "invalid_filter", inbox(filter: "everything")["error"]
+    assert_equal "invalid_filter", inbox(filter: "everything")["code"]
     assert_response :bad_request
   end
 
@@ -96,7 +96,7 @@ class Api::Client::V1::NotificationsTest < ActionDispatch::IntegrationTest
     assert_equal [ lower_id.id ], second["data"].pluck("id")
     assert_nil second.dig("meta", "next_cursor")
 
-    assert_equal "invalid_cursor", inbox(before: "not-a-cursor")["error"]
+    assert_equal "invalid_cursor", inbox(before: "not-a-cursor")["code"]
     assert_response :bad_request
   end
 
@@ -121,11 +121,11 @@ class Api::Client::V1::NotificationsTest < ActionDispatch::IntegrationTest
   test "refuses a change it cannot make" do
     notification = create(:notification, user: @user, company: @company)
 
-    assert_equal "nothing_to_change", change(notification)["error"]
+    assert_equal "nothing_to_change", change(notification)["code"]
     assert_response :unprocessable_entity
-    assert_equal "cannot_unarchive", change(notification, archived: false)["error"]
+    assert_equal "cannot_unarchive", change(notification, archived: false)["code"]
     assert_response :unprocessable_entity
-    assert_equal "invalid_read", change(notification, read: "yes")["error"]
+    assert_equal "invalid_read", change(notification, read: "yes")["code"]
     assert_response :bad_request
   end
 
@@ -134,7 +134,7 @@ class Api::Client::V1::NotificationsTest < ActionDispatch::IntegrationTest
     older = create(:notification, :read, user: @user, company: @company, **group, last_occurred_at: 1.hour.ago)
     create(:notification, user: @user, company: @company, **group)
 
-    assert_equal "newer_unread", change(older, read: false)["error"]
+    assert_equal "newer_unread", change(older, read: false)["code"]
     assert_response :conflict
   end
 end

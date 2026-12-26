@@ -94,6 +94,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Sessions & Runs**: when an image pasted into the terminal of a session on your own runner cannot reach it, the terminal says why in a sentence. It used to show a bare code such as `unavailable`.
 - **Pages**: on a phone, a page with no chat and no review fills the screen, where the lower third used to stay empty. An iPhone no longer zooms in when you tap a field.
 - **Pages**: the **Review** tab on a page's screen no longer shows "(0)" while a review is open: the number counted responses, not reviews.
 - **Pages**: a page's own chat shows at once that a message waits for the agent and that the agent has finished. It used to keep saying "The agent is working…" for a while after the reply.

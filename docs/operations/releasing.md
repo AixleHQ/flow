@@ -105,6 +105,9 @@ A person can do the steps below by hand. On Aixle's own board, a separate task t
 wait for the release run, and the pin PR, which it merges once its CI passes. No other task tags
 a runner release, even when it changes `runner/`.
 
+The gateway sends runners of 0.8.0 and above a refusal's code in `code` (PROTOCOL.md §3), so do
+not tag `runner-v0.8.0` or higher from a commit whose runner does not read `code`.
+
 1. **Dry run.** Run `Runner Release` (`.github/workflows/runner-release.yml`) by hand from the
    Actions tab with a version such as `0.2.0-dryrun.1`. It runs the Go checks, builds both
    binaries, writes `checksums.txt`, checks that the binaries are static and report that

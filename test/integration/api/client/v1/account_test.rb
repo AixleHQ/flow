@@ -26,7 +26,7 @@ class Api::Client::V1::AccountTest < ActionDispatch::IntegrationTest
   test "a request without a live access token is told to sign in again" do
     get api_client_v1_me_path
     assert_response :unauthorized
-    assert_equal "invalid_token", response.parsed_body["error"]
+    assert_equal "invalid_token", response.parsed_body["code"]
     assert_match(/error="invalid_token"/, response.headers["WWW-Authenticate"])
 
     grant = create(:mcp_auth_grant, user: @user)
@@ -46,7 +46,7 @@ class Api::Client::V1::AccountTest < ActionDispatch::IntegrationTest
     body = call(api_client_v1_me_path, token_for(create(:mcp_auth_grant, :mcp_only, user: @user)))
 
     assert_response :forbidden
-    assert_equal "insufficient_scope", body["error"]
+    assert_equal "insufficient_scope", body["code"]
     assert_match(/scope="cli"/, response.headers["WWW-Authenticate"])
   end
 
@@ -74,13 +74,21 @@ class Api::Client::V1::AccountTest < ActionDispatch::IntegrationTest
 
     body = call(api_client_v1_companies_path, token)
     assert_response :forbidden
-    assert_equal "no_company_reach", body["error"]
-    assert_equal [ "Globex" ], body["unreachable"].pluck("name")
-    assert_equal "no_company_reach", call(api_client_v1_notifications_path, token)["error"]
+    assert_equal "no_company_reach", body["code"]
+    assert_equal [ "Globex" ], body.dig("details", "unreachable").pluck("name")
+    assert_equal "no_company_reach", call(api_client_v1_notifications_path, token)["code"]
     assert_response :forbidden
 
     call(api_client_v1_me_path, token)
     assert_response :ok
+  end
+
+  test "an error is a code, a message and, when it carries data, details" do
+    @user.company_memberships.find_by!(company: @open_company).destroy!
+
+    assert_equal %w[code details message],
+                 call(api_client_v1_companies_path, token_for(create(:mcp_auth_grant, user: @user))).keys.sort
+    assert_equal %w[code message], call(api_client_v1_me_path, "unknown").keys.sort
   end
 
   test "an account in no company yet gets empty lists" do

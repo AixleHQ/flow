@@ -14,7 +14,7 @@
           "facts": {"docker": "27.1.0"}
         }
       },
-      "response": {"status": 422, "body": {"error": "invalid_registration", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_registration", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -23,7 +23,7 @@
         "token": "{{reg}}",
         "body": {"os": "linux", "arch": "amd64", "facts": {"docker": "27.1.0"}}
       },
-      "response": {"status": 422, "body": {"error": "invalid_registration", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_registration", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -32,7 +32,7 @@
         "token": "{{reg}}",
         "body": {"name": "build-01", "os": "linux", "arch": "amd64", "facts": "docker"}
       },
-      "response": {"status": 422, "body": {"error": "invalid_registration", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_registration", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -41,7 +41,7 @@
         "token": "{{reg}}",
         "body": {"name": "build-01", "os": "linux", "arch": "amd64", "facts": null}
       },
-      "response": {"status": 422, "body": {"error": "invalid_registration", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_registration", "message": {"$type": "string"}}}
     },
     {
       "request": {

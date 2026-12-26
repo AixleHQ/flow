@@ -406,8 +406,9 @@ func (e *NetworkError) Unwrap() error { return e.Err }
 type Refusal struct {
 	Endpoint Endpoint
 	Status   int
-	// Code is the refusal's `error`, or "" when the body is not the JSON refusal
-	// shape (413, 429, an unserved path's 404, a 400 for a body that is not JSON).
+	// Code is the refusal's `code`, or its `error` when it has no `code`, or "" when
+	// the body is not the JSON refusal shape (413, 429, an unserved path's 404, a 400
+	// for a body that is not JSON).
 	Code string
 	// Message is for people and may change.
 	Message string
@@ -423,12 +424,17 @@ func (r *Refusal) Error() string {
 func newRefusal(endpoint Endpoint, status int, raw []byte) *Refusal {
 	r := &Refusal{Endpoint: endpoint, Status: status}
 	var shape map[string]json.RawMessage
-	if json.Unmarshal(raw, &shape) != nil || len(shape) != 2 {
+	if json.Unmarshal(raw, &shape) != nil {
 		return r
 	}
 	var code, message string
-	if json.Unmarshal(shape["error"], &code) != nil || json.Unmarshal(shape["message"], &message) != nil {
+	if json.Unmarshal(shape["message"], &message) != nil {
 		return r
+	}
+	if json.Unmarshal(shape["code"], &code) != nil || code == "" {
+		if json.Unmarshal(shape["error"], &code) != nil {
+			return r
+		}
 	}
 	r.Code, r.Message = code, message
 	return r

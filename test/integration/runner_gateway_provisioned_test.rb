@@ -80,7 +80,7 @@ class RunnerGatewayProvisionedTest < ActionDispatch::IntegrationTest
       check_in(token)
 
       assert_response :unauthorized, state
-      assert_equal "invalid_token", response.parsed_body["error"], state
+      assert_equal "invalid_token", response.parsed_body["code"], state
     end
   end
 
@@ -90,7 +90,7 @@ class RunnerGatewayProvisionedTest < ActionDispatch::IntegrationTest
     register
 
     assert_response :unauthorized
-    assert_equal "invalid_token", response.parsed_body["error"]
+    assert_equal "invalid_token", response.parsed_body["code"]
     assert_not RunnerCredential.find_by_token(@token, kind: :registration).used?
   end
 end

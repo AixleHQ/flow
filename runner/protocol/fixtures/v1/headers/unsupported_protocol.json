@@ -15,7 +15,7 @@
           "facts": {"docker": "27.1.0"}
         }
       },
-      "response": {"status": 400, "body": {"error": "unsupported_protocol", "message": {"$type": "string"}}}
+      "response": {"status": 400, "body": {"code": "unsupported_protocol", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -30,7 +30,7 @@
           "facts": {"docker": "27.1.0"}
         }
       },
-      "response": {"status": 400, "body": {"error": "unsupported_protocol", "message": {"$type": "string"}}}
+      "response": {"status": 400, "body": {"code": "unsupported_protocol", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -45,7 +45,7 @@
           "facts": {"docker": "27.1.0"}
         }
       },
-      "response": {"status": 400, "body": {"error": "unsupported_protocol", "message": {"$type": "string"}}}
+      "response": {"status": 400, "body": {"code": "unsupported_protocol", "message": {"$type": "string"}}}
     },
     {
       "request": {

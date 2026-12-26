@@ -6,7 +6,7 @@
     {"given": "registration_token", "as": "reg"},
     {
       "request": {"method": "POST", "path": "/runner/v1/tunnel-ticket", "token": "aracc_not-a-token", "headers": {"X-Aixle-Runner-Protocol": "2"}},
-      "response": {"status": 400, "body": {"error": "unsupported_protocol", "message": {"$type": "string"}}}
+      "response": {"status": 400, "body": {"code": "unsupported_protocol", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "POST", "path": "/runner/v1/tunnel-ticket", "token": "{{m.access_token}}", "headers": {"X-Aixle-Runner-Version": "latest"}},
@@ -14,34 +14,34 @@
     },
     {
       "request": {"method": "POST", "path": "/runner/v1/tunnel-ticket"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "POST", "path": "/runner/v1/tunnel-ticket", "token": "aracc_not-a-token"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "POST", "path": "/runner/v1/tunnel-ticket", "token": "{{m.refresh_token}}"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "POST", "path": "/runner/v1/tunnel-ticket", "token": "{{reg}}"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     },
     {"given": "flag_off"},
     {
       "request": {"method": "POST", "path": "/runner/v1/tunnel-ticket", "token": "{{m.access_token}}"},
-      "response": {"status": 403, "body": {"error": "runners_disabled", "message": {"$type": "string"}}}
+      "response": {"status": 403, "body": {"code": "runners_disabled", "message": {"$type": "string"}}}
     },
     {"given": "flag_on"},
     {
       "request": {"method": "POST", "path": "/runner/v1/tunnel-ticket", "token": "{{m.access_token}}"},
-      "response": {"status": 409, "body": {"error": "no_session", "message": {"$type": "string"}}}
+      "response": {"status": 409, "body": {"code": "no_session", "message": {"$type": "string"}}}
     },
     {"given": "runner_revoked"},
     {
       "request": {"method": "POST", "path": "/runner/v1/tunnel-ticket", "token": "{{m.access_token}}"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     }
   ]
 }
