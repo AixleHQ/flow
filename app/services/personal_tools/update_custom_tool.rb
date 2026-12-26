@@ -19,7 +19,7 @@ module PersonalTools
                                     "upper-cased environment variables; a {{param}} placeholder pastes a value " \
                                     "in unescaped."
       param :enabled, type: :boolean, description: "Enabled flag."
-      param :input_schema, type: :object, description: "JSON Schema."
+      param :input_schema, type: :object, description: "JSON Schema: `type: object` at the root, each parameter an object under `properties`."
       param :required_config_items, type: :array, items: { type: "string" },
                                     description: CustomToolFiles::REQUIRED_CONFIG_ITEMS_DESCRIPTION
       param :files, type: :array, items: CustomToolFiles::FILES_ITEMS, description: CustomToolFiles::FILES_DESCRIPTION
