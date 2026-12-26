@@ -15,6 +15,7 @@ governance, community health — carry none.
 
 ### Added
 
+- **Company members**: the Members page shows the projects each person is on and their teams in them. It names only projects you can open yourself.
 - **Pages**: a page's agent can move the page's own task to another column, and that column's workflow starts, when its setup step has `board_move_task`. This applies to existing pages too: if a page's setup step already has the tool, anyone who can write in its chat can now ask for a move.
 - **Pages**: a workflow step can show its page to everyone in the company: ask for it in the step's instructions, and the agent passes `shared_with_company` to `page_create` or `page_publish`. A page's own agent cannot change it.
 - **Sessions & Runs**: a deployment can serve each session's terminal, IDE and files on an address of its own, apart from Flow and from other sessions. For operators: set `SESSIONS_DOMAIN` to a separately registered domain with a wildcard DNS record and certificate. Unset, nothing changes. Reload open session pages after switching; the IDE then needs Chrome or Edge 114, Firefox 141 or Safari 26.2.

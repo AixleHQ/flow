@@ -48,6 +48,56 @@ describe('MembersContent', () => {
     expect(screen.getByText('2 members')).toBeInTheDocument();
   });
 
+  it("lists a member's projects with their teams, the rest behind a button", async () => {
+    const project = (id: number, name: string, owner = false, teams: { name: string; paused: boolean }[] = []) => ({
+      id,
+      name,
+      owner,
+      teams,
+    });
+    renderPage(
+      <MembersContent
+        {...baseProps([makeUser({ id: 7 })])}
+        memberProjects={{
+          7: [
+            project(1, 'App', true),
+            project(2, 'Blog', false, [
+              { name: 'Planners', paused: false },
+              { name: 'Reviewers', paused: true },
+            ]),
+            project(3, 'Crm'),
+            project(4, 'Docs'),
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: 'App' })).toHaveAttribute('href', '/company/projects/1');
+    expect(screen.getByText('· Owner')).toBeInTheDocument();
+    expect(screen.getByText('· Planners, Reviewers (paused)')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Docs' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show all projects of Ada Lovelace' }));
+
+    expect(screen.getByRole('link', { name: 'Docs' })).toBeInTheDocument();
+  });
+
+  it('says what an active admin opens by role, but not a suspended one', async () => {
+    renderPage(
+      <MembersContent
+        {...baseProps([
+          makeUser({ id: 1, role: 'admin' }),
+          makeUser({ id: 2, name: 'Grace Hopper', role: 'admin', state: 'suspended' }),
+        ])}
+      />,
+    );
+    await userEvent.click(screen.getByRole('combobox', { name: 'Filter by status' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'All Statuses' }));
+
+    expect(screen.getByText('Grace Hopper')).toBeInTheDocument();
+    expect(screen.getAllByText('All projects open to company admins')).toHaveLength(1);
+  });
+
   it('shows the empty state when there are no members', () => {
     renderPage(<MembersContent {...baseProps([])} />);
 
