@@ -224,7 +224,8 @@ error-handling conventions.
 The application must keep the same URL structure as today.
 
 **Generation rules:**
-- Base URL: `Settings.traefik.ws_base`
+- Base URL: `ContainerAddress.ws_base(route_token)`. With `SESSIONS_DOMAIN` set, each session has a
+  host of its own, `<route_token>.<SESSIONS_DOMAIN>`; without it, all share `Settings.traefik.ws_base`.
 - TTY: `/t/{route_token}/tty/ws`
 - File watcher: `/t/{route_token}/fs`
 
@@ -242,16 +243,18 @@ The application must keep the same URL structure as today.
   - `GET /api/v1/internal/ws_auth`
   - Headers include `X-Forwarded-Uri` with the original path, set by Traefik: the middleware has
     `trustForwardHeader: false`, so a browser cannot name another surface than the one routed.
-  - Cookies include the Rails session cookie (`_aixle_session`).
+  - Cookies include the Rails session cookie (`_aixle_session`) on the app's host. On a session's own
+    host they do not: the URL carries a `ContainerTicket`, which the endpoint trades for a cookie there.
 3. `WsAuthController` validates:
   - User is authenticated
+  - The request came in on the session's own host, when `SESSIONS_DOMAIN` is set
   - User owns the terminal session for `route_token`
   - Session state is `started` or `running`
 4. Traefik allows or denies the proxy based on status code.
 
 **Required middleware on IngressRoute:**
 - `terminal-auth` (ForwardAuth)
-- `terminal-cors` (for watcher)
+- `terminal-cors` (for the watcher and the upload server; on Kubernetes, `<pod>-cors`, one per session)
 - `stripPrefix` (to remove `/t/{route_token}/tty|fs` before proxy)
 
 **Kubernetes requirement:**

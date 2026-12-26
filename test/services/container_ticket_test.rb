@@ -48,6 +48,7 @@ class ContainerTicketTest < ActiveSupport::TestCase
   test "URLs carry a ticket only when containers are served from a host of their own" do
     url = "https://flow.example.com/t/#{@session.route_token}/tty/ws"
     Settings.stubs(:domain).returns("flow.example.com")
+    Settings.traefik.stubs(:sessions_domain).returns("")
 
     Settings.traefik.stubs(:http_base).returns("https://flow.example.com")
     assert_equal url, ContainerTicket.append(url, user: @user, session: @session)

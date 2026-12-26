@@ -38,6 +38,21 @@ pages_frame_src =
     []
   end
 
+# Where agent containers answer: the IDE is framed and terminals open a websocket.
+# ContainerAddress says the same of one session, but app code cannot be autoloaded
+# while initializers run.
+module ContainerSources
+  module_function
+
+  def for(base, sessions_domain: Settings.traefik.sessions_domain)
+    return base if sessions_domain.blank?
+
+    URI.parse(base.to_s).then do |uri|
+      "#{uri.scheme}://*.#{sessions_domain}#{":#{uri.port}" unless uri.port == uri.default_port}"
+    end
+  end
+end
+
 # Outside development and test, stored files are served on presigned URLs from
 # the S3 bucket's own host (ShrineSetup.s3!): a PDF preview loads in a frame,
 # audio and video as media. The SDK signs either the global or the regional name.
@@ -83,12 +98,12 @@ Rails.application.configure do
     policy.style_src(*own_hosts, :unsafe_inline)
     # Sentry's session replay compresses in a worker it starts from a blob: URL.
     policy.worker_src  :self, :blob
-    policy.connect_src :self, :https, "wss://#{Settings.domain}"
+    policy.connect_src :self, :https, "wss://#{Settings.domain}", ContainerSources.for(Settings.traefik.ws_base)
     # The workspace IDE panel embeds VS Code cross-origin (Traefik host), so
     # frame_src must allow that origin. Terminals are not framed: they open
-    # ttyd's websocket from the page, which connect_src's `https:` covers
-    # (CSP3 matches wss: against it).
-    policy.frame_src   :self, Settings.traefik.http_base, *StoredFileSources.hosts, *pages_frame_src
+    # ttyd's websocket from the page. connect_src names it because `https:` does
+    # not match wss: by the CSP spec.
+    policy.frame_src   :self, ContainerSources.for(Settings.traefik.http_base), *StoredFileSources.hosts, *pages_frame_src
     policy.media_src   :self, *StoredFileSources.hosts
     policy.report_uri  csp_report_uri
     if Rails.env.development?

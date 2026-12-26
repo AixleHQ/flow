@@ -53,6 +53,11 @@ own agent containers; leave them unset and nothing changes.
    docker compose up -d
    ```
 
+   To see sessions as a deployment with `SESSIONS_DOMAIN` serves them, each on a host of
+   its own and another site than the app, add `SESSIONS_DOMAIN=sessions.localhost`. Browsers
+   resolve `*.localhost` themselves; no DNS or certificate is needed. Restart `web` and
+   `worker` after changing it, and pass `-e SESSIONS_DOMAIN=` to a test run.
+
 4. Tear down with `docker compose down -v`. The volumes are named after the
    Compose project (the worktree directory), so `-v` drops this stack's database
    and never the main one's.

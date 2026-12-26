@@ -56,9 +56,10 @@ module ContainerRuntime
     # viewer's Rails session: Traefik deletes every matching request header and
     # re-adds only what ws_auth returned (Api::V1::Internal::WsAuthController).
     TERMINAL_AUTH_RESPONSE_HEADERS_REGEX = "^(X-.*|Cookie|Authorization)$"
-    # The one cookie the gate may hand the browser: the sandbox host's pass
-    # (ContainerTicket), traded for the one-time ticket in a container URL.
-    TERMINAL_AUTH_RESPONSE_COOKIES = [ ContainerTicket::COOKIE ].freeze
+    # The cookies the gate may hand the browser on the sandbox host: the pass
+    # (ContainerTicket) traded for the one-time ticket in a container URL, and the
+    # IDE's own token, which replaces the copy OpenVSCode sets.
+    TERMINAL_AUTH_RESPONSE_COOKIES = [ ContainerTicket::COOKIE, "vscode-tkn" ].freeze
 
     # Retrying a POST is safe here: a create whose answer was lost may already
     # have been applied, and the next attempt then gets the 409 that
@@ -607,7 +608,8 @@ module ContainerRuntime
         container_name: DEFAULT_CONTAINER_NAME,
         service_name: pod_name,
         ingress_name: "#{pod_name}-ingress",
-        middleware_names: [ "#{pod_name}-tty-strip", "#{pod_name}-fs-strip", "#{pod_name}-view-strip", "#{pod_name}-upload-strip" ],
+        middleware_names: [ "#{pod_name}-tty-strip", "#{pod_name}-fs-strip", "#{pod_name}-view-strip", "#{pod_name}-upload-strip",
+                            "#{pod_name}-cors" ],
         route_token: route_token,
         service_ports: service_ports
       )
@@ -733,6 +735,7 @@ module ContainerRuntime
         strip = build_strip_middleware(handle, surface, "/t/#{handle.route_token}/#{surface}")
         create_or_verify(traefik_client, "Middleware", "middlewares", strip)
       end
+      create_or_verify(traefik_client, "Middleware", "middlewares", build_cors_middleware(handle))
     end
 
     def create_ingressroute(handle)
@@ -749,10 +752,10 @@ module ContainerRuntime
           tls: {},
           routes: [
             build_route(handle, "tty", 7681, [ traefik_auth_middleware, "#{handle.pod_name}-tty-strip" ]),
-            build_route(handle, "fs", 4040, [ traefik_auth_middleware, "#{handle.pod_name}-fs-strip" ]),
+            build_route(handle, "fs", 4040, [ "#{handle.pod_name}-cors", traefik_auth_middleware, "#{handle.pod_name}-fs-strip" ]),
             build_route(handle, "ide", 8443, [ traefik_auth_middleware ]),
             build_route(handle, "view", VIEW_PORT, [ traefik_auth_middleware, "#{handle.pod_name}-view-strip" ]),
-            build_route(handle, "upload", UPLOAD_PORT, [ traefik_auth_middleware, "#{handle.pod_name}-upload-strip" ])
+            build_route(handle, "upload", UPLOAD_PORT, [ "#{handle.pod_name}-cors", traefik_auth_middleware, "#{handle.pod_name}-upload-strip" ])
           ]
         }
       )
@@ -1156,6 +1159,31 @@ module ContainerRuntime
       )
     end
 
+    # The app's pages call the file server and the upload server from their own
+    # origin, with the pass's cookie, which a browser allows only to an origin named
+    # exactly. It runs before terminal-auth: a preflight carries no cookie.
+    def build_cors_middleware(handle)
+      Kubeclient::Resource.new(
+        apiVersion: "traefik.io/v1alpha1",
+        kind: "Middleware",
+        metadata: {
+          name: "#{handle.pod_name}-cors",
+          namespace: handle.namespace,
+          labels: session_labels(handle)
+        },
+        spec: {
+          headers: {
+            accessControlAllowOriginList: [ "#{Settings.protocol}://#{Settings.domain}" ],
+            accessControlAllowMethods: %w[GET POST OPTIONS],
+            accessControlAllowHeaders: [ "Content-Type" ],
+            accessControlAllowCredentials: true,
+            accessControlMaxAge: 600,
+            addVaryHeader: true
+          }
+        }
+      )
+    end
+
     def build_terminal_auth_middleware(namespace = traefik_namespace)
       Kubeclient::Resource.new(
         apiVersion: "traefik.io/v1alpha1",
@@ -1196,16 +1224,14 @@ module ContainerRuntime
 
     def build_route_match(handle, suffix)
       path_match = "PathPrefix(`/t/#{handle.route_token}/#{suffix}`)"
-      host = route_domain_host
+      host = route_domain_host(handle.route_token)
       return path_match if host.blank?
 
       "Host(`#{host}`) && #{path_match}"
     end
 
-    # The host containers are served from — TRAEFIK_HTTP_BASE's, which is the
-    # app's own unless a sandbox host of their own is configured (ContainerTicket).
-    def route_domain_host
-      ContainerTicket.sandbox_host.presence || Settings.domain.to_s.strip.presence
+    def route_domain_host(route_token)
+      ContainerAddress.host(route_token).presence || Settings.domain.to_s.strip.presence
     end
 
     def traefik_entrypoint
@@ -2045,9 +2071,9 @@ module ContainerRuntime
     end
 
     def wait_for_traefik_route(handle)
-      traefik_url = "#{traefik_probe_base_url}/t/#{handle.route_token}/tty/"
+      traefik_url = "#{traefik_probe_base_url(handle.route_token)}/t/#{handle.route_token}/tty/"
       uri = URI(traefik_url)
-      expected_host = route_domain_host
+      expected_host = route_domain_host(handle.route_token)
       start_time = Time.current
       timeout = ready_timeout
 
@@ -2090,8 +2116,8 @@ module ContainerRuntime
       false
     end
 
-    def traefik_probe_base_url
-      Settings.traefik.http_base.to_s.strip.presence || "https://#{traefik_service_host}"
+    def traefik_probe_base_url(route_token)
+      ContainerAddress.http_base(route_token).to_s.strip.presence || "https://#{traefik_service_host}"
     end
 
     def traefik_service_host

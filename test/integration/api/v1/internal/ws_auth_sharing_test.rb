@@ -110,7 +110,7 @@ module Api
 
           assert_response :ok
           assert_equal @member.id.to_s, response.headers["X-User-Id"]
-          set_cookie = response.headers["Set-Cookie"].to_s
+          set_cookie = Array(response.headers["Set-Cookie"]).sole
           assert_match(/\A#{ContainerTicket::COOKIE}=/, set_cookie)
           assert_includes set_cookie, "Path=/t/#{@session.route_token}/"
           assert_includes set_cookie, "HttpOnly"
@@ -155,6 +155,73 @@ module Api
           assert_response :unauthorized
         end
 
+        # == served on a host per session ==
+
+        test "a session is reached on its own host only, not on the app's or another session's" do
+          serve_on_sessions_domain
+          sign_in_as(@owner)
+          ticket = CGI.escape(ContainerTicket.issue(user: @owner, session: @session))
+          suffix = "tty/ws?#{ContainerTicket::PARAM}=#{ticket}"
+
+          get_ws_auth(@session, suffix: suffix, host: "#{@session.route_token}.sandbox.example.net")
+          assert_response :ok
+
+          get_ws_auth(@session, suffix: suffix, host: "flow.example.com")
+          assert_response :forbidden
+
+          other = create(:terminal_session, :agent_session, user: @owner, project: @project, state: "ready")
+          get_ws_auth(@session, suffix: suffix, host: "#{other.route_token}.sandbox.example.net")
+          assert_response :forbidden
+        end
+
+        # OpenVSCode's own copy is SameSite=Lax, which a browser drops in a frame
+        # from another site; without the cookie the IDE answers 403.
+        test "the IDE's token cookie is issued so that a frame from another site keeps it" do
+          serve_on_sessions_domain
+          @session.update!(metadata: { "vscode_token" => "tkn-secret" })
+          host = "#{@session.route_token}.sandbox.example.net"
+          cookie = ContainerTicket.issue(user: @owner, session: @session, ttl: ContainerTicket::COOKIE_TTL)
+
+          get_ws_auth(@session, suffix: "ide/", host: host, cookie: "#{ContainerTicket::COOKIE}=#{cookie}")
+
+          assert_response :ok
+          ide_cookie = Array(response.headers["Set-Cookie"]).sole
+          assert ide_cookie.start_with?("vscode-tkn=tkn-secret; Path=/t/#{@session.route_token}/;")
+          assert_includes ide_cookie, "Secure; SameSite=None; Partitioned"
+          assert_not_includes ide_cookie, "HttpOnly"
+
+          get_ws_auth(@session, suffix: "fs/tree", host: host, cookie: "#{ContainerTicket::COOKIE}=#{cookie}")
+          assert_response :ok
+          assert_nil response.headers["Set-Cookie"]
+        end
+
+        # Traefik drops the container's copy whether or not the gate answers with one,
+        # so without ours the IDE would answer 403 on the app's own host as well.
+        test "the IDE's token cookie is issued on a shared host too, over plain http" do
+          Settings.traefik.stubs(:sessions_domain).returns("")
+          Settings.traefik.stubs(:http_base).returns("http://#{Settings.domain}")
+          @session.update!(metadata: { "vscode_token" => "tkn-secret" })
+          sign_in_as(@owner)
+
+          get_ws_auth(@session, suffix: "ide/")
+
+          ide_cookie = Array(response.headers["Set-Cookie"]).find { |cookie| cookie.start_with?("vscode-tkn=tkn-secret;") }
+          assert_includes ide_cookie, "SameSite=Lax"
+          assert_not_includes ide_cookie, "Secure"
+        end
+
+        test "on a host of its own a session may register a service worker" do
+          serve_on_sessions_domain
+          cookie = ContainerTicket.issue(user: @owner, session: @session, ttl: ContainerTicket::COOKIE_TTL)
+
+          get api_v1_internal_ws_auth_path,
+              headers: { "X-Forwarded-Uri" => "/t/#{@session.route_token}/ide/sw.js",
+                         "X-Forwarded-Host" => "#{@session.route_token}.sandbox.example.net",
+                         "Service-Worker" => "script", "Cookie" => "#{ContainerTicket::COOKIE}=#{cookie}" }
+
+          assert_response :ok
+        end
+
         test "a ticket grants no more than its user's own access" do
           ticket = ContainerTicket.issue(user: @member, session: @session)
 
@@ -165,9 +232,14 @@ module Api
 
         private
 
-        def get_ws_auth(session, suffix: "tty/ws")
+        def serve_on_sessions_domain
+          Settings.traefik.stubs(:sessions_domain).returns("sandbox.example.net")
+        end
+
+        def get_ws_auth(session, suffix: "tty/ws", host: nil, cookie: nil)
           get api_v1_internal_ws_auth_path,
-              headers: { "X-Forwarded-Uri" => "/t/#{session.route_token}/#{suffix}" }
+              headers: { "X-Forwarded-Uri" => "/t/#{session.route_token}/#{suffix}",
+                         "X-Forwarded-Host" => host, "Cookie" => cookie }.compact
         end
       end
     end
