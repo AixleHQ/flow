@@ -94,6 +94,47 @@ class Webhooks::TrackersControllerTest < ActionDispatch::IntegrationTest
     assert subscriptions.all? { |subscription| subscription.reload.last_event_at.present? }
   end
 
+  test "a subscription heard from within the last minute is not written again" do
+    @subscription.update_columns(status: "active", last_event_at: 10.seconds.ago)
+    heard_at = @subscription.reload.last_event_at
+    raw = issue_created.to_json
+
+    post "/webhooks/trackers/#{@subscription.endpoint_token}", params: raw, headers: signed_headers(raw)
+
+    assert_response :ok
+    assert_equal 1, TrackerDelivery.count
+    assert_equal heard_at, @subscription.reload.last_event_at
+  end
+
+  test "a subscription that is not active yet is marked active however recently it was heard from" do
+    @subscription.update_columns(status: "pending", last_event_at: 10.seconds.ago)
+    heard_at = @subscription.reload.last_event_at
+    raw = issue_created.to_json
+
+    post "/webhooks/trackers/#{@subscription.endpoint_token}", params: raw, headers: signed_headers(raw)
+
+    assert_response :ok
+    assert_equal "active", @subscription.reload.status
+    assert_operator @subscription.last_event_at, :>, heard_at
+  end
+
+  test "a delivery is recorded before its subscription is marked heard" do
+    raw = issue_created.to_json
+    statements = []
+    collector = ->(*, payload) { statements << payload[:sql] }
+
+    ActiveSupport::Notifications.subscribed(collector, "sql.active_record") do
+      post "/webhooks/trackers/#{@subscription.endpoint_token}", params: raw, headers: signed_headers(raw)
+    end
+
+    assert_response :ok
+    recorded = statements.index { |sql| sql.start_with?('INSERT INTO "tracker_deliveries"') }
+    marked = statements.index { |sql| sql.start_with?('UPDATE "tracker_subscriptions"') }
+    assert_not_nil recorded
+    assert_not_nil marked
+    assert_operator recorded, :<, marked
+  end
+
   def linear_issue_update(timestamp: (Time.current.to_f * 1000).to_i)
     { type: "Issue", action: "update", organizationId: FakeLinear::Api::ORGANIZATION, webhookTimestamp: timestamp,
       createdAt: "2026-10-01T10:00:00.000Z", actor: { id: "u-ada", name: "Ada" },
