@@ -462,6 +462,11 @@ export function TaskDetailSidebar({
     window.addEventListener(TOUR_EVENTS.closeAssetPreview, closePreview);
     return () => window.removeEventListener(TOUR_EVENTS.closeAssetPreview, closePreview);
   }, [closePreview]);
+  useEffect(() => {
+    const openAssets = () => setTab('assets');
+    window.addEventListener(TOUR_EVENTS.openAssetsTab, openAssets);
+    return () => window.removeEventListener(TOUR_EVENTS.openAssetsTab, openAssets);
+  }, []);
   const [pendingTitle, setPendingTitle] = useState<string | null>(null);
   const [pendingDesc, setPendingDesc] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState(false);

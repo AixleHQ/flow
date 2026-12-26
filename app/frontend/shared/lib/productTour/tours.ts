@@ -92,6 +92,7 @@ export const TOUR_EVENTS = {
   openUserMenu: 'product-tour:open-user-menu',
   closeUserMenu: 'product-tour:close-user-menu',
   closeAssetPreview: 'product-tour:close-asset-preview',
+  openAssetsTab: 'product-tour:open-assets-tab',
 } as const;
 
 export const HELLO_FLOW_CARD = 'template-card:aixle/hello-flow';
@@ -365,6 +366,8 @@ const TOUR_A: TourStep[] = [
     chapter: 11,
     page: 'Projects/Board/BoardPage',
     target: 'task-assets-tab',
+    // Next on the previous step reloads the board with the card's drawer: the tab shows up only after that.
+    targetWaitMs: 20_000,
     advance: 'click',
     side: 'bottom',
     title: 'Your one-pager',
@@ -377,6 +380,7 @@ const TOUR_A: TourStep[] = [
     chapter: 11,
     page: 'Projects/Board/BoardPage',
     target: 'task-asset-image',
+    enterEvent: TOUR_EVENTS.openAssetsTab,
     advance: 'click',
     side: 'left',
     title: 'Open the picture',

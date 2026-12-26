@@ -292,8 +292,9 @@ export function ProductTourProvider({
     if (!tour?.pausedAt) return;
     const url = tour.pausedAt;
     notifications.hide('product-tour-paused');
-    setTour({ ...tour, pausedAt: null });
-    router.visit(url);
+    // Not before the visit ends: a visit to the page already open replaces its elements without a
+    // navigate event, and a step started earlier stays on one that is gone, with the page dimmed.
+    router.visit(url, { onFinish: () => setTour((current) => current && { ...current, pausedAt: null }) });
   }, [tour, setTour]);
 
   const dismiss = useCallback(
@@ -406,7 +407,7 @@ export function ProductTourProvider({
       if (selector && step.targetWaitMs && !document.querySelector(selector)) {
         show({ title: step.title, description: 'One moment…', interactive: false });
       }
-      const element = selector
+      let element = selector
         ? await waitForSelector(selector, step.targetWaitMs ?? targetTimeoutMs, aborter.signal)
         : null;
       if (cancelled) return;
@@ -421,7 +422,11 @@ export function ProductTourProvider({
           { title: step.title, description: stepBody(step, ctx), interactive: false },
           canSkip ? [{ label: 'Skip this step', onClick: () => advance(step, tour, ctx) }] : [],
         );
-        return;
+        // A target behind a full page visit can land after the wait: the visit keeps the same tour, so
+        // nothing re-runs this step, and the popover above dims the whole page.
+        element = await waitForSelector(selector, APPEAR_WAIT_MS, aborter.signal);
+        if (cancelled || !element) return;
+        highlighter().clear();
       }
 
       if (element instanceof HTMLElement && step.openTarget?.(ctx)) element.click();

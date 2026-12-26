@@ -110,6 +110,17 @@ const addCard = (parent: HTMLElement, attrs: Record<string, string> = {}) => {
   return card;
 };
 
+const addTarget = (key: string) => {
+  const target = document.createElement('button');
+  target.type = 'button';
+  target.dataset.tour = key;
+  target.textContent = key;
+  act(() => {
+    document.body.append(target);
+  });
+  return target;
+};
+
 const listen = (event: string) => {
   const heard = vi.fn();
   window.addEventListener(event, heard);
@@ -445,6 +456,49 @@ describe('ProductTourProvider', () => {
     expect(lastShown()?.actions.map((action) => action.label)).toEqual(['Skip this step']);
   });
 
+  it('highlights a target that shows up after the step gave up on it', async () => {
+    storeTour({ stepId: 'a-inside' });
+    renderTour(tourPage('Templates/ShowPage'));
+    await waitFor(() => expect(lastShown()?.actions.map((action) => action.label)).toEqual(['Skip this step']));
+
+    const target = addTarget('template-parts');
+
+    await waitFor(() => expect(lastShown()).toMatchObject({ title: 'How the assistant works', element: target }));
+    expect(lastShown()?.primary?.label).toBe('Next');
+    target.remove();
+  });
+
+  it('waits for the Assets tab of the reloaded board, then follows the click on it to the picture', async () => {
+    const openAssets = listen(TOUR_EVENTS.openAssetsTab);
+    storeTour({ stepId: 'a-assets-tab', projectId: 5, taskId: 3, taskNumber: 12 });
+    renderTour(tourPage('Projects/Board/BoardPage'));
+    await waitFor(() => expect(lastShown()).toMatchObject({ title: 'Your one-pager', description: 'One moment…' }));
+    expect(lastShown()?.actions).toEqual([]);
+
+    const tab = addTarget('task-assets-tab');
+
+    await waitFor(() => expect(lastShown()).toMatchObject({ element: tab, interactive: true }));
+    await userEvent.click(screen.getByRole('button', { name: 'task-assets-tab' }));
+
+    await waitFor(() => expect(storedTour()?.stepId).toBe('a-picture'));
+    await waitFor(() => expect(openAssets).toHaveBeenCalled());
+    tab.remove();
+  });
+
+  it('stops watching for a missing target once the member has paused the tour', async () => {
+    storeTour({ stepId: 'a-inside' });
+    renderTour(tourPage('Templates/ShowPage'));
+    await waitFor(() => expect(lastShown()?.actions.map((action) => action.label)).toEqual(['Skip this step']));
+
+    act(() => lastShown()?.onClose?.());
+    const shownBefore = highlighter.show.mock.calls.length;
+    const target = addTarget('template-parts');
+
+    await new Promise((resolve) => window.setTimeout(resolve, 20));
+    expect(highlighter.show).toHaveBeenCalledTimes(shownBefore);
+    target.remove();
+  });
+
   it('pauses the tour on close and goes back to the paused page on resume', async () => {
     window.history.replaceState(null, '', '/templates/aixle/hello-flow?tab=parts');
     storeTour({ stepId: 'a-inside' });
@@ -459,8 +513,23 @@ describe('ProductTourProvider', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'resume tour' }));
 
-    expect(router.visit).toHaveBeenCalledWith('/templates/aixle/hello-flow?tab=parts');
+    expect(router.visit).toHaveBeenCalledWith('/templates/aixle/hello-flow?tab=parts', expect.anything());
+    act(() => vi.mocked(router.visit).mock.lastCall?.[1]?.onFinish?.(undefined as never));
     expect(storedTour()?.pausedAt).toBeNull();
+  });
+
+  it('resumes on the reloaded page, not on the target the reload is about to replace', async () => {
+    storeTour({ stepId: 'a-inside', pausedAt: '/templates/aixle/hello-flow' });
+    renderTour(tourPage('Templates/ShowPage'));
+    const replaced = addTarget('template-parts');
+
+    await userEvent.click(screen.getByRole('button', { name: 'resume tour' }));
+    replaced.remove();
+    const target = addTarget('template-parts');
+    act(() => vi.mocked(router.visit).mock.lastCall?.[1]?.onFinish?.(undefined as never));
+
+    await waitFor(() => expect(lastShown()?.element).toBe(target));
+    target.remove();
   });
 
   it('records the tour as finished when the member dismisses it', async () => {
