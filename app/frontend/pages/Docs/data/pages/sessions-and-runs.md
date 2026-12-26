@@ -91,6 +91,8 @@ may last, so a step suspended late in a long run has a shorter window.
 Open a run and you get one card per session, in run order, with the run's
 status, id, and totals in the header.
 
+- **Collapse all** and **Expand all**, above the cards, fold or open every session
+  at once. Collapse them to find the one you need in a long run.
 - A **running session shows live**, embedded in the page: as its
   [chat](#sessions-that-run-as-a-chat) if it runs as one, otherwise as its terminal.
   Before the container is ready it reads *Session starting…*, then *Connecting to

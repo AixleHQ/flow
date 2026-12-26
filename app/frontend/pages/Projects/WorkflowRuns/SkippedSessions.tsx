@@ -13,8 +13,14 @@ export interface SkippedSession {
 }
 
 /** Consecutive sessions skipped before they started, folded into one row. */
-export function SkippedSessions({ sessions }: { sessions: SkippedSession[] }) {
-  const [open, setOpen] = useState(false);
+export function SkippedSessions({
+  sessions,
+  defaultOpen = false,
+}: {
+  sessions: SkippedSession[];
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
   const first = sessions[0].number;
   const last = sessions[sessions.length - 1].number;
   const ordinal = first === last ? `Session ${first}` : `Sessions ${first}–${last}`;

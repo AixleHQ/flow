@@ -22,6 +22,7 @@ governance, community health — carry none.
 - **Workflows**: a workflow has a **Runs** tab that lists its own runs, so you no longer look for them in the project's whole list. Filter them by status, sort by cost or duration, and open one from there.
 - **Teams**: the project owner or a company admin can pause a member of a team, so new runs go to the others while the member stays in the team. Nobody is notified; the member shows as **Paused** on the Teams page. Over the personal MCP server, `update_project_team` takes `paused_member_ids`.
 - **Tasks**: a board card has a ⋯ menu that moves it to the top or bottom of its column, or to another column by name.
+- **Sessions & Runs**: **Collapse all** and **Expand all** on a run's page fold or open every session card at once.
 
 ### Changed
 
