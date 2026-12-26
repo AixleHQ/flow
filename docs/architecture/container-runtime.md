@@ -255,6 +255,8 @@ The application must keep the same URL structure as today.
 **Required middleware on IngressRoute:**
 - `terminal-auth` (ForwardAuth)
 - `terminal-cors` (for the watcher and the upload server; on Kubernetes, `<pod>-cors`, one per session)
+- `<router>-ide-compress` on the IDE's route (on Kubernetes, `<pod>-ide-compress`): the editor's own files are
+  about 14 MB as served and 4 MB compressed, and no browser cache helps, as each session has its own address
 - `stripPrefix` (to remove `/t/{route_token}/tty|fs` before proxy)
 
 **Kubernetes requirement:**

@@ -31,6 +31,7 @@ governance, community health — carry none.
 - Sentry receives less from the Rails app and the Temporal worker: no Rails log lines, no values written into SQL statements, no query strings, and `[token]` in place of a path segment that works as a credential (sign-in, reset, invitation, share and chat account links, webhook addresses). For operators: Sentry Logs keep one entry per web request, so a search or alert built there on Rails log lines has to move to the application logs.
 - **Wrappers**: a custom tool receives only the arguments its input schema declares, plus `repository_id` and `BRANCH`. In a command with a here-document, `$(…)` or backticks, a `{{placeholder}}` takes only a plain word: quote the parameter's variable there instead (`"$RANGE"`).
 - **Sign-in & onboarding**: Getting started and the product tour are on for every company. New members land on Getting started after onboarding, and **Start product tour** is in everyone's user menu. An existing member who has no project yet lands there too, until they finish or turn down their tour; one who has a project counts as having finished it. For operators: a migration sorts existing members, and `FEATURE_PRODUCT_TOUR` no longer does anything and can be removed.
+- **Sessions & Runs**: the IDE in a session opens faster, because its files now reach the browser compressed: about 4 MB instead of 14. For operators: `K8S_READY_INTERVAL` is 0.25 seconds by default, so a session's start is noticed sooner.
 
 ### Fixed
 
@@ -77,6 +78,7 @@ governance, community health — carry none.
 - **Integrations**: several changes made at once in a tracker workspace connected to more than one project no longer get lost. Their webhooks could block each other and fail before the change was recorded.
 - **Companies & projects**: the project switcher at the top of the sidebar lists your projects on **Workers** and on a template's install page. It used to be empty there.
 - **Companies & projects**: an admin's sidebar keeps **Analytics**, **Sessions & Runs** and **Assets** on **Community templates**, the Inbox and the profile. They used to disappear there, and a viewer was offered **New project**.
+- **Sessions & Runs**: an interactive session opens about 6 seconds sooner on every agent except Claude Code, which never had the delay. The launch waited for a prompt that the other agents' shells do not show.
 
 ### Removed
 

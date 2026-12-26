@@ -66,6 +66,10 @@ module ContainerRuntime
   end
 
   class BaseRuntime
+    # What the proxy compresses on a session's IDE route. Pages are left out: they are
+    # small, and one that repeats its query string must not be compressed with a secret.
+    IDE_COMPRESSED_TYPES = %w[text/javascript application/javascript text/css application/json image/svg+xml font/ttf].freeze
+
     # -- Lifecycle ------------------------------------------------------------
 
     def pull_image(_image)

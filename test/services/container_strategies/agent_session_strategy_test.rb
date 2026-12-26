@@ -1016,6 +1016,29 @@ module ContainerStrategies
       cleanup_runtime_overrides
     end
 
+    # The typed script itself, through a real /bin/sh, against stub `tmux` and `sleep`.
+    { "root" => "root@box:/workspace#", "a user" => "claude@box:/workspace$" }.each do |who, prompt|
+      test "an interactive CLI is typed as soon as the shell of #{who} shows its prompt" do
+        runtime = stub_container_runtime
+        @session.update!(mode: "interactive")
+        build_strategy.send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+
+        assert_equal %w[capture-pane send-keys], tools_run_by(runtime.execs.last, pane: prompt)
+      ensure
+        cleanup_runtime_overrides
+      end
+    end
+
+    test "an interactive CLI waits while the shell has no prompt yet" do
+      runtime = stub_container_runtime
+      @session.update!(mode: "interactive")
+      build_strategy.send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+
+      assert_equal %w[capture-pane sleep capture-pane], tools_run_by(runtime.execs.last, pane: "Starting...").first(3)
+    ensure
+      cleanup_runtime_overrides
+    end
+
     test "a Cursor prompt box that never takes a paste fails the launch" do
       runtime = stub_container_runtime
       @session.update!(agent_type: "cursor_cli", mode: "interactive", metadata: { "aixle_builder" => true },
@@ -1389,6 +1412,19 @@ module ContainerStrategies
       strategy.stubs(:persist_credential_metadata)
       strategy.stubs(:collect_usage)
       strategy
+    end
+
+    def tools_run_by(command, pane:)
+      Dir.mktmpdir do |bin|
+        log = File.join(bin, "log")
+        { "tmux" => %(echo "$1" >> #{log}; [ "$1" != capture-pane ] || printf '%s\\n\\n' '#{pane}'),
+          "sleep" => "echo sleep >> #{log}" }.each do |name, body|
+          File.write(File.join(bin, name), "#!/bin/sh\n#{body}\n", perm: 0o755)
+        end
+        _output, status = Open3.capture2e({ "PATH" => "#{bin}:#{ENV.fetch('PATH')}" }, *command)
+        assert status.success?
+        File.readlines(log, chomp: true)
+      end
     end
 
     # The command launch_agent_in_tmux types into the agent pane.
