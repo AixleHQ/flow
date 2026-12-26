@@ -74,7 +74,7 @@ own agent containers; leave them unset and nothing changes.
 | `TEMPORAL_HOST_PORT`, `TEMPORAL_UI_HOST_PORT` | `7233`, `8080` | Port bind conflict (in-network traffic still uses `temporal:7233`) |
 | `OTLP_HOST_PORT` | `4318` | Port bind conflict |
 | `HTTP_HOST_PORT`, `HTTPS_HOST_PORT`, `TRAEFIK_DASHBOARD_HOST_PORT` | `80`, `443`, `8090` | Port bind conflict |
-| `TRAEFIK_HTTP_BASE` | `http://localhost` | Terminal / file-watcher / IDE URLs point at the other stack's Traefik |
+| `TRAEFIK_HTTP_BASE` | `http://localhost` | Terminal / watcher / IDE URLs point at the other stack's Traefik |
 
 ## Things that bite
 

@@ -1969,7 +1969,7 @@ A session environment is not "an agent CLI plus a proxy". From the stock image,
    (`ttyd -W`) for the session owner, and a read-only one (`ttyd -R`, `tmux attach -r`) for
    everyone else;
 2. **openvscode-server**, the IDE;
-3. **the file watcher** (`/opt/watcher`, WebSocket + HTTP);
+3. **the watcher** (`/opt/watcher`, HTTP);
 4. **the tmux session** with `pipe-pane`, which writes the replayable terminal log;
 5. **the MITM stack**, sourced from `/opt/mitm/start-mitm.sh` (`docker/base/logger/`).
 
