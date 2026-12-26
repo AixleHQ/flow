@@ -430,6 +430,21 @@ const BuilderPage = () => {
       setWorkflow(result.workflow);
       setSteps(result.steps);
       setSavedSnapshot(snapshotOf(result.workflow, result.steps));
+      // Browser Back mounts the builder again from the props kept in history. Left as they were,
+      // they bring back the workflow from before this save, and the next save is refused as stale.
+      // Awaited, since going back right after the save would cancel the replacement.
+      await new Promise<void>((done) => {
+        router.replace<Props>({
+          // The page may have been left while the request ran: another page's props stay as they are.
+          props: (props) =>
+            props.workflow?.id === result.workflow.id
+              ? { ...props, workflow: result.workflow, steps: result.steps, issues: result.issues ?? props.issues }
+              : props,
+          preserveState: true,
+          preserveScroll: true,
+          onFinish: () => done(),
+        });
+      });
       if (result.issues) {
         const savedSteps = [...result.steps].sort((a, b) => a.position - b.position);
         replaceIssues(result.issues, dataFlowKey(result.workflow, savedSteps));

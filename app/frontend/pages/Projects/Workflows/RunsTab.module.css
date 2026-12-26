@@ -21,6 +21,10 @@
   margin-left: auto;
 }
 
+.reloading {
+  opacity: 0.6;
+}
+
 .message {
   padding: 48px;
   text-align: center;

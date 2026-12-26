@@ -301,6 +301,24 @@ describe('useUnsavedChanges — leaving the page', () => {
     }
   });
 
+  it('puts back the entry as a client-side replacement last left it', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({ page: 'previous' }, '', '/previous');
+    window.history.pushState({ page: 'form' }, '', '/form');
+    holdBrowserHistory();
+    renderPage(<NameForm />);
+
+    window.history.replaceState({ page: 'form, saved' }, '', '/form?tab=runs');
+    const [, onClientVisit] = vi.mocked(router.on).mock.calls.findLast(([name]) => name === 'clientVisit') ?? [];
+    (onClientVisit as () => void)();
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), ' Inc');
+    window.history.back();
+    await user.click(within(await discardQuestion()).getByRole('button', { name: 'Keep editing' }));
+
+    expect(window.location.search).toBe('?tab=runs');
+    expect(window.history.state).toEqual({ page: 'form, saved' });
+  });
+
   it('holds browser forward the same way, and goes forward on Discard', async () => {
     const user = userEvent.setup();
     const inertiaPopstate = vi.fn();

@@ -111,6 +111,47 @@ describe('Projects/Workflows/RunsTab', () => {
     expect(await screen.findByRole('link', { name: 'Open run #41' })).toBeInTheDocument();
   });
 
+  it('keeps the rows, an opened one included, until the new order arrives', async () => {
+    const session = { id: 90, kind: 'session', name: 'Write notes', state: 'finished' } as ListEntry;
+    const first = page([buildRun({ sessions: [session] } as Partial<ListEntry>), buildRun({ id: 40 })]);
+    let answerSort: (response: Response) => void = () => {};
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(jsonResponse(first))
+      .mockReturnValueOnce(new Promise<Response>((resolve) => (answerSort = resolve)));
+    renderTab();
+    await userEvent.click(await screen.findByRole('button', { name: 'Expand Release pipeline' }));
+
+    await userEvent.click(screen.getByRole('button', { name: /Cost/ }));
+
+    expect(screen.getByText('Write notes')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open run #40' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Loading runs')).not.toBeInTheDocument();
+
+    answerSort(jsonResponse(page([buildRun({ sessions: [session] } as Partial<ListEntry>)])));
+
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Open run #40' })).not.toBeInTheDocument());
+    expect(screen.getByText('Write notes')).toBeInTheDocument();
+  });
+
+  it('drops the rows of the old filter when the new one could not be loaded', async () => {
+    const answers = [page([buildRun()], 21, 2), jsonResponse({}, 500), page([buildRun({ id: 40, state: 'failed' })])];
+    const spy = answerFetch({ [RUNS_ROUTE]: () => answers.shift() });
+    renderTab();
+    await screen.findByRole('link', { name: 'Open run #41' });
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Filter by status' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Failed' }));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open run #41' })).not.toBeInTheDocument();
+    expect(screen.queryByText('21 runs')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('link', { name: 'Open run #40' })).toBeInTheDocument();
+    expect(lastQuery(spy).get('page')).toBe('1');
+  });
+
   it('offers another try when the runs could not be loaded', async () => {
     const answers = [jsonResponse({}, 500), page([buildRun()])];
     answerFetch({ [RUNS_ROUTE]: () => answers.shift() });

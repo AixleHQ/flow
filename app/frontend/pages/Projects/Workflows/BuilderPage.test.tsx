@@ -645,6 +645,28 @@ describe('Projects/Workflows/BuilderPage', () => {
     expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled();
   });
 
+  it('Save puts the saved workflow in the page kept in history, so Back does not bring the old one', async () => {
+    const { bodies } = answerSave();
+    const props = projectProps();
+    renderAuthedPage(<BuilderPage />, { props });
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Session name' }), '!');
+    await save(bodies);
+    expect(await screen.findByText('Saved as version 2')).toBeInTheDocument();
+
+    const visit = vi.mocked(router.replace).mock.lastCall?.[0];
+    expect(visit).toMatchObject({ preserveState: true, preserveScroll: true });
+    const propsAfterSave = visit?.props as unknown as (current: Record<string, unknown>) => Record<string, unknown>;
+    expect(propsAfterSave(props)).toMatchObject({
+      project: props.project,
+      workflow: { id: 3, currentVersionNumber: 2 },
+      steps: [{ name: 'Draft spec!' }, { name: 'Implement' }],
+    });
+
+    const anotherPage = { project: props.project, tasks: [] };
+    expect(propsAfterSave(anotherPage)).toBe(anotherPage);
+  });
+
   it('a Save refused with a conflict keeps the edit on screen and says how to recover it', async () => {
     answerFetch({
       [SAVE_ROUTE]: new Response(
