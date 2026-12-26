@@ -164,6 +164,12 @@ class Rack::Attack
   # Slow brute-force protection: combined IP+email over 1 hour
   throttle("step_up/ip", limit: 10, period: 60) { |req| req.ip if step_up_request?(req) }
   throttle("credential/ip", limit: 20, period: 60) { |req| req.ip if credential_request?(req) }
+  # The email step answers which sign-in methods an address has, so without a cap
+  # it can be asked about a whole list. A bucket of its own: every sign-in passes
+  # through it, and it must not use up the allowance of the steps that follow.
+  throttle("login/identify/ip", limit: 30, period: 60) do |req|
+    req.ip if req.post? && route_path(req) == "/login/identify"
+  end
   # Mail specifically: one address must not be reachable at volume from many IPs.
   throttle("magic_link/email", limit: 5, period: 300) do |req|
     string_param(params_with_json(req), "email").to_s.downcase.presence if req.post? && route_path(req) == "/login/magic"
