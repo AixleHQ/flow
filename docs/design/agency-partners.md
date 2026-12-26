@@ -296,8 +296,10 @@ Notes for whoever computes the share, collected while designing this:
 
 - **Dashboard** (*decided*: like ours, only the agency's clients): `/admin`'s dashboard — tiles, the companies table,
   periods and comparison, a company's breakdown — over the companies attached to the agency, for the time they were
-  attached. Account status (trial, paying, blocked) stays; what is ours alone (managed, the billing class reasons, the
-  platform-wide tiles) goes. The model cost of the agency's own sessions per client is added (§6.6). Built from
+  attached. The days between two attachments are left out, and a client's breakdown for a range with none of its days
+  is refused with `invalid_date_range`. Account status (trial, paying, blocked) stays; what is ours alone (managed, the
+  billing class reasons, the platform-wide tiles) goes. The model cost of the agency's own sessions per client is added
+  (§6.6). Built from
   `Usage::TenantReport`'s day rows and the dashboard's React island (`app/frontend/shared/components/TenantDashboard/`), which has
   no Mantine and no Administrate dependency, scoped to the agency.
 - **Clients**: proposals and requests and their state (§5.1, §5.2); each client opens in one click; the client page

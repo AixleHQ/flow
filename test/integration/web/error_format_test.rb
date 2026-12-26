@@ -135,9 +135,7 @@ class Web::ErrorFormatTest < ActionDispatch::IntegrationTest
       agency_dashboard_waits_path(**scope, from: "2026-10-31", to: "2026-10-01"),
       agency_dashboard_waits_path(**scope, from: "October", to: "2026-10-31"),
       agency_dashboard_company_path(**before_attachment, id: client.id),
-      agency_dashboard_company_hours_path(**before_attachment, id: client.id, day: "2000-01-01"),
-      agency_dashboard_company_hours_path(**scope, id: client.id, from: "2000-01-01",
-                                          to: Time.current.utc.to_date.iso8601, day: "2000-01-01")
+      agency_dashboard_company_hours_path(**before_attachment, id: client.id, day: "2000-01-01")
     ].each do |path|
       get path
 
