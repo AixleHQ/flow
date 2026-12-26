@@ -232,6 +232,19 @@
   }
 }
 
+/* The touch rule in global.css makes the button 44px square, wider than its slot: the ⋯ would sit
+   below the card's number, and the button would cover the number, which copies itself on a tap. */
+@media (pointer: coarse) {
+  .taskCardMenu {
+    top: -2px;
+    right: 0;
+  }
+
+  .taskCardMenu button {
+    min-width: 32px;
+  }
+}
+
 /* Selected state */
 .taskCardCheckSelected {
   opacity: 1 !important;
