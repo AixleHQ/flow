@@ -1,10 +1,8 @@
 # Getting started and the product tour
 
-Built 2026-11-25 (#879) behind the `product_tour` release flag (task #51). Getting started was redesigned
-and the tour's Skip replaced by a pause on 2026-12-02 (task #358). Tour A was then retold as one
-story, a company researched into a one-pager from the welcome to the result (task #484). Tour A
-relies on the `aixle/hello-flow` template; where the catalog does not carry it, tour A is hidden and
-only viewers get a tour.
+Built. Getting started and the tour are on for every company. Tour A tells one story, a company
+researched into a one-pager from the welcome to the result. It relies on the `aixle/hello-flow`
+template; where the catalog does not carry it, tour A is hidden and only viewers get a tour.
 
 After onboarding a new member used to land on an empty project list with nothing to say where to
 start. Now they land on **Getting started**, and from there a click-through **product tour** shows
@@ -31,7 +29,7 @@ can be replaced, and tests drive the engine with a fake.
 ## What a member sees
 
 **Landing.** `AuthConcern#app_home_path` is the one place every landing goes through (after
-onboarding, after sign-in, after a step-up). With the flag on it returns Getting started while
+onboarding, after sign-in, after a step-up). It returns Getting started while
 `CompanyMembership#getting_started_pending?` holds: onboarding is complete and the member has
 not finished the tour for their role. Finishing covers skipping.
 
@@ -57,7 +55,7 @@ colour tokens). A member who can write sees:
 Until an agent is connected the tour, **Browse templates** and **Build with AI** are disabled, with
 "Connect an agent first" beside them and on hover. **Set up Personal MCP** stays open: it needs no
 agent of Flow's. The sidebar's **Build with AI** (`AiBanner` in `AppSidebar`) waits for an agent the same way,
-on every page and whether or not the flag is on.
+on every page.
 
 A viewer sees only the tour card, always enabled, with what the tour covers; it starts tour B. Its
 illustration leaves out the "Run it" tip, since a viewer's tour runs nothing.
@@ -65,7 +63,7 @@ illustration leaves out the "Run it" tip, since a viewer's tour runs nothing.
 At the bottom, **I'll explore on my own** records the tour as finished, so Getting started stops
 showing up, and goes to Projects. It is the one way to turn the tour down for good.
 
-**User menu.** **Start product tour** sits after Send feedback while the flag is on. It starts the
+**User menu.** **Start product tour** sits after Send feedback. It starts the
 tour for the member's role from its first step, restarting a running one. While the tour is paused
 it reads **Continue product tour** and resumes it. For tour A it is
 disabled while no agent is connected or Hello Flow is not in the catalog, with the reason under
@@ -75,9 +73,8 @@ the label.
 
 | Piece | Where |
 |---|---|
-| Flag | `product_tour` in `config/feature_flags.yml` (`release`, `company`, `client: true`) |
 | Finished tours | `company_memberships.product_tour_a_finished_at`, `product_tour_b_finished_at` |
-| Backfill | members who finished onboarding before the tour existed count as having finished both tours, so turning the flag on sends no existing member to Getting started |
+| Existing members | two data migrations settle who is sent to Getting started: a member who can open at least one project of the company (as its owner, on the project, or by role) counts as having finished both tours; a member who can open none is shown it like a new member, until they finish or turn down their tour. A tour someone finished or turned down themselves stays finished |
 | Rules | `CompanyMembership#product_tour_variant` (viewer: `b`, anyone else: `a`), `#getting_started_pending?`, `#finish_product_tour!` |
 | Getting started | `Web::Company::GettingStartedController#show`, `#build_with_ai` (the project-create rule: a viewer is refused) |
 | Finishing | `PATCH company/:slug/product_tour` with `{ variant }`, `Web::Company::ProductToursController`; a viewer may, it is their own record |

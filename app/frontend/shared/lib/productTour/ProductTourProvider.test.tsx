@@ -28,7 +28,6 @@ const lastShown = () => highlighter.show.mock.lastCall?.[0];
 const tourPage = (component: string, props: Record<string, unknown> = {}): TourPage => ({
   component,
   props: {
-    features: { productTour: true },
     currentUser: { configuredAgents: ['claude_code'] },
     projects: [{ id: 7 }],
     ...props,
@@ -549,14 +548,5 @@ describe('ProductTourProvider', () => {
     );
 
     await waitFor(() => expect(lastShown()?.description).toMatch(/Ask an admin to give you edit access/));
-  });
-
-  it('shows nothing while the product tour flag is off', async () => {
-    storeTour({ stepId: 'a-inside' });
-
-    renderTour({ component: 'Templates/ShowPage', props: { features: { productTour: false } } }, ['template-parts']);
-
-    await waitFor(() => expect(highlighter.clear).toHaveBeenCalled());
-    expect(highlighter.show).not.toHaveBeenCalled();
   });
 });
