@@ -809,6 +809,29 @@ describe('Projects/Workflows/BuilderPage', () => {
     expect(await screen.findByText(/how this workflow launches/)).toBeInTheDocument();
   });
 
+  it('opens the Runs tab the address names, and puts the chosen tab in the address', async () => {
+    answerFetch({
+      'GET /api/v1/projects/7/workflows/3/runs': { entries: [], total: 0, next_page: null },
+    });
+    window.history.replaceState(null, '', '/company/projects/7/workflows/3/builder?tab=runs');
+    try {
+      renderAuthedPage(<BuilderPage />, { props: projectProps() });
+      expect(await screen.findByText('This workflow has not run yet.')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Base Resources' }));
+      expect(router.replace).toHaveBeenLastCalledWith(
+        expect.objectContaining({ url: '/company/projects/7/workflows/3/builder?tab=base-resources' }),
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Sessions' }));
+      expect(router.replace).toHaveBeenLastCalledWith(
+        expect.objectContaining({ url: '/company/projects/7/workflows/3/builder', preserveState: true }),
+      );
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
   it('offers an email trigger on the Triggers tab once the deployment receives email, replying as the project', async () => {
     answerFetch({ 'GET /api/v1/projects/7/workflows/:workflow/triggers': { triggers: [] } });
     renderAuthedPage(<BuilderPage />, { props: projectProps({ emailTriggersAvailable: true }) });

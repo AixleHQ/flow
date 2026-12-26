@@ -117,6 +117,7 @@ class Web::Company::Projects::WorkflowsController < Web::Company::Projects::Appl
       read_only: workflow.archived? || workflow.scope_type == "Company" || !project_permissions_props[:canExecute],
       draft: workflow.draft? ? nil : open_draft_props(workflow),
       draft_of: workflow.draft? ? draft_of_props(workflow) : nil,
+      runs_cable_stream: inertia_cable_stream(current_project, :sessions_runs),
       active_trigger_count: workflow.draft? ? 0 : active_trigger_count(workflow),
       issues: DataFlow::Check.for_workflow(workflow, project: current_project).issues.map(&:as_json),
       board_columns: current_project.board_columns.in_project_order.preload(column_workflow_binding: :workflow).map { |c|

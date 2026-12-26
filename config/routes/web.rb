@@ -327,6 +327,7 @@ namespace :api, defaults: { format: :json } do
                 get :emails
               end
             end
+            resources :runs, only: %i[index]
             resource :aggregate, only: %i[update] do
               post :check
             end

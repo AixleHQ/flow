@@ -45,6 +45,7 @@ import { DraftActions } from './DraftActions';
 import { EditInDraftButton, SaveToLiveModal } from './LiveDraftControls';
 import { ModelSuggestionsModal } from './ModelSuggestionsModal';
 import { availableInputs, buildReferenceCatalog } from './referenceCatalog';
+import { RunsTab } from './RunsTab';
 import { SessionEditorPanel } from './SessionEditorPanel';
 import { SessionTreeNav } from './SessionTreeNav';
 import type { Selection } from './SessionTreeNav';
@@ -109,6 +110,8 @@ type Props = {
   draftOf?: DraftOf | null;
   /** Enabled triggers and bound board columns that start this workflow. */
   activeTriggerCount?: number;
+  /** Signed stream that names the project's sessions and runs that changed. */
+  runsCableStream?: string;
 };
 
 interface AggregateResponse {
@@ -119,6 +122,15 @@ interface AggregateResponse {
   // Optional for one release: a pod still on the previous version answers without it.
   issues?: WorkflowIssue[];
 }
+
+const TABS = [
+  { value: 'sessions', label: 'Sessions' },
+  { value: 'triggers', label: 'Triggers' },
+  { value: 'base-resources', label: 'Base Resources' },
+  { value: 'runs', label: 'Runs' },
+] as const;
+
+type Tab = (typeof TABS)[number]['value'];
 
 const BuilderPage = () => {
   const {
@@ -155,6 +167,7 @@ const BuilderPage = () => {
     draft: openDraft = null,
     draftOf = null,
     activeTriggerCount = 0,
+    runsCableStream,
   } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
 
@@ -186,10 +199,19 @@ const BuilderPage = () => {
   // What the server holds: the editor is dirty while its state differs from this.
   const [savedSnapshot, setSavedSnapshot] = useState(() => snapshotOf(initialWorkflow, initialSteps));
   const [saving, setSaving] = useState(false);
-  // The Trackers and Triggers pages link straight to a workflow's triggers.
-  const [activeTab, setActiveTab] = useState<string>(() =>
-    !draftOf && new URLSearchParams(window.location.search).get('tab') === 'triggers' ? 'triggers' : 'sessions',
-  );
+  const tabs = TABS.filter((tab) => !(draftOf && tab.value === 'triggers'));
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    const asked = new URLSearchParams(window.location.search).get('tab');
+    return tabs.find((tab) => tab.value === asked)?.value ?? 'sessions';
+  });
+  // The address keeps the tab, so Back from a run returns to the list it was opened from.
+  const openTab = (tab: Tab) => {
+    setActiveTab(tab);
+    const url = new URL(window.location.href);
+    if (tab === 'sessions') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', tab);
+    router.replace({ url: `${url.pathname}${url.search}`, preserveState: true, preserveScroll: true });
+  };
   const [selection, setSelection] = useState<Selection | null>(() =>
     initialSteps.length > 0 ? { mode: 'session', sessionId: initialSteps[0].id } : null,
   );
@@ -686,18 +708,16 @@ const BuilderPage = () => {
 
         {/* ===== TAB BAR (AC4) ===== */}
         <div className={classes.builderTabBar}>
-          {(['sessions', 'triggers', 'base-resources'] as const)
-            .filter((tab) => !(draftOf && tab === 'triggers'))
-            .map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                className={`${classes.builderTab} ${activeTab === tab ? classes.builderTabActive : ''}`}
-                onClick={() => setActiveTab(tab)}
-              >
-                {tab === 'sessions' ? 'Sessions' : tab === 'triggers' ? 'Triggers' : 'Base Resources'}
-              </button>
-            ))}
+          {tabs.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              className={`${classes.builderTab} ${activeTab === tab.value ? classes.builderTabActive : ''}`}
+              onClick={() => openTab(tab.value)}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
 
         {/* ===== TAB CONTENT ===== */}
@@ -827,6 +847,15 @@ const BuilderPage = () => {
               runners={runners}
               readOnly={readOnly}
               onWorkflowChange={updateWorkflowField}
+            />
+          )}
+
+          {activeTab === 'runs' && project && (
+            <RunsTab
+              projectId={project.id}
+              workflowId={workflow.id}
+              isDraft={draftOf !== null}
+              cableStream={runsCableStream}
             />
           )}
         </div>
