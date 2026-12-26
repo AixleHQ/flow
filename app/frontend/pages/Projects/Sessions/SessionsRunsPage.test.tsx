@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { answerFetch } from 'test/fetchStub';
 import { act, renderAuthedPage, screen, userEvent, waitFor } from 'test/renderPage';
 
-import SessionsRunsPage, { type ListEntry, type SessionsRunsPageProps } from './SessionsRunsPage';
+import type { ListEntry } from './listEntry';
+import SessionsRunsPage, { type SessionsRunsPageProps } from './SessionsRunsPage';
 
 type CableHandlers = { received: (data: Record<string, unknown>) => void };
 let lastCableHandlers: CableHandlers | null = null;

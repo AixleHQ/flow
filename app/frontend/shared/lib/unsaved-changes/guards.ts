@@ -120,11 +120,14 @@ function install() {
   window.addEventListener('beforeunload', onBeforeUnload);
   const removeBefore = router.on('before', onInertiaBefore);
   const removeNavigate = router.on('navigate', rememberCurrentEntry);
+  // `router.replace` changes the entry's address and props without a `navigate` event.
+  const removeClientVisit = router.on('clientVisit', rememberCurrentEntry);
 
   return () => {
     window.removeEventListener('beforeunload', onBeforeUnload);
     removeBefore();
     removeNavigate();
+    removeClientVisit();
   };
 }
 

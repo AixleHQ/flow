@@ -18,6 +18,7 @@ governance, community health — carry none.
 - **Pages**: a page's agent can move the page's own task to another column, and that column's workflow starts, when its setup step has `board_move_task`. This applies to existing pages too: if a page's setup step already has the tool, anyone who can write in its chat can now ask for a move.
 - **Pages**: a workflow step can show its page to everyone in the company: ask for it in the step's instructions, and the agent passes `shared_with_company` to `page_create` or `page_publish`. A page's own agent cannot change it.
 - **Sessions & Runs**: a deployment can serve each session's terminal, IDE and files on an address of its own, apart from Flow and from other sessions. For operators: set `SESSIONS_DOMAIN` to a separately registered domain with a wildcard DNS record and certificate. Unset, nothing changes. Reload open session pages after switching; the IDE then needs Chrome or Edge 114, Firefox 141 or Safari 26.2.
+- **Workflows**: a workflow has a **Runs** tab that lists its own runs, so you no longer look for them in the project's whole list. Filter them by status, sort by cost or duration, and open one from there.
 
 ### Changed
 
@@ -42,6 +43,8 @@ governance, community health — carry none.
 - **Admin**: the part of an hour before a company starts paying shows as trial on the dashboard, not as not billed.
 - **Admin**: a company taken off **Managed by Aixle** in the middle of an hour is not billed for the part of that hour it was managed.
 - **Triggers & gates**: for a sender whose domain has no DMARC record, an email trigger reads the signing domain from the whole DKIM identity. An address quoted inside that identity no longer counts as the signer.
+- **Workflows**: going back in the browser to a workflow you have just saved shows it as you saved it. It used to show the version from before, and the next save was refused as if someone else had changed the workflow.
+- **Sessions & Runs**: a long start time, such as "about 11 hours ago", no longer runs into the open icon beside it.
 - **Profile**: when a switch for what agents may do as you cannot be saved, the message says why, such as a project you no longer have access to, instead of "Request failed (404)".
 - **Sign-in & onboarding**: the email step of sign-in accepts at most 30 requests a minute from one address, so a list of emails can no longer be checked for their sign-in methods at speed.
 - **Sign-in & onboarding**: rate limits on sign-in and on Flow's other endpoints count a request however its address is written.

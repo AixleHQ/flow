@@ -171,7 +171,8 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
       patch: vi.fn(),
       delete: vi.fn(),
       reload: vi.fn(),
-      replace: vi.fn(),
+      // Finishes synchronously, as `get` does: a save waits for it.
+      replace: vi.fn((visit?: { onFinish?: () => void }) => visit?.onFinish?.()),
       replaceProp: vi.fn(),
       cancel: vi.fn(),
       on: vi.fn(() => () => {}), // must return an unsubscribe fn (InertiaRouteIndicator)
