@@ -271,7 +271,8 @@ module Billing
     end
 
     # The STS rescue belongs here rather than around #credentials: the role is
-    # assumed lazily, on the first call that needs it.
+    # assumed lazily, on the first call that needs it. The SDK passes on a few
+    # STS errors, such as a denied role, and wraps the rest in MissingCredentialsError.
     def api
       raise Error, "no AWS Marketplace SaaS listing configured" unless configured?
 
@@ -279,7 +280,7 @@ module Billing
     rescue ::Aws::MarketplaceMetering::Errors::InvalidTokenException,
            ::Aws::MarketplaceMetering::Errors::ExpiredTokenException => e
       raise InvalidToken, "#{e.class.name.demodulize}: #{e.message}"
-    rescue ::Aws::STS::Errors::ServiceError => e
+    rescue ::Aws::STS::Errors::ServiceError, ::Aws::Errors::MissingCredentialsError => e
       raise CredentialsError, "cannot assume #{seller_role_arn}: #{e.class.name.demodulize}: #{e.message}"
     rescue ::Aws::MarketplaceMetering::Errors::ServiceError,
            ::Aws::MarketplaceAgreement::Errors::ServiceError => e
