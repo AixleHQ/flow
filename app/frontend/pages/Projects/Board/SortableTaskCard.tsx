@@ -18,6 +18,7 @@ export function SortableTaskCard({
   isSelected,
   onToggleSelect,
   selectionMode,
+  menu,
 }: {
   task: Task;
   href?: string;
@@ -28,6 +29,7 @@ export function SortableTaskCard({
   isSelected?: boolean;
   onToggleSelect?: (id: number, checked: boolean) => void;
   selectionMode?: boolean;
+  menu?: React.ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: `task-${task.id}`,
@@ -66,6 +68,7 @@ export function SortableTaskCard({
           isSelected={isSelected}
           onToggleSelect={onToggleSelect}
           selectionMode={selectionMode}
+          menu={menu}
         />
       </CardErrorBoundary>
     </Box>

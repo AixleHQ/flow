@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildBoardColumn } from 'test/factories/boardColumn';
 import { buildBoardTask } from 'test/factories/boardTask';
-import { answerFetch } from 'test/fetchStub';
+import { answerFetch, jsonResponse, sentBodies } from 'test/fetchStub';
 import { act, renderHook, waitFor } from 'test/renderPage';
 import type BoardColumn from 'types/generated/BoardColumn';
 import type BoardTask from 'types/generated/BoardTask';
@@ -228,6 +228,56 @@ describe('useBoardDnd', () => {
         [3, 2],
         [4, 4],
       ]);
+    });
+  });
+
+  describe('moving a card to an edge of its column', () => {
+    const column = () => [1, 2, 3].map((id) => buildBoardTask({ id, boardColumnId: 100, position: id }));
+    const order = (tasks: BoardTask[]) => [...tasks].sort((a, b) => a.position - b.position).map((t) => t.id);
+    const moveRoute = 'PATCH /api/v1/projects/:project/tasks/:task/move';
+
+    it('puts the card first, at the position before any the server hands out', async () => {
+      const fetchSpy = answerFetch({ [moveRoute]: {} });
+      const { result } = renderHook(() => useBoardHarness(column()));
+
+      await act(() => result.current.moveTaskToEdge(3, 'top'));
+
+      expect(order(result.current.tasks)).toEqual([3, 1, 2]);
+      expect(sentBodies(fetchSpy, moveRoute)).toEqual([{ columnId: 100, position: 0 }]);
+    });
+
+    it('puts the card last and leaves the slot to the server, which knows the cards not loaded here', async () => {
+      const fetchSpy = answerFetch({ [moveRoute]: {} });
+      const { result } = renderHook(() => useBoardHarness(column()));
+
+      await act(() => result.current.moveTaskToEdge(1, 'bottom'));
+
+      expect(order(result.current.tasks)).toEqual([2, 3, 1]);
+      expect(sentBodies(fetchSpy, moveRoute)).toEqual([{ columnId: 100 }]);
+    });
+
+    it('holds a card sent to the bottom through a stale reload, then takes the slot the server gave it', async () => {
+      answerFetch({ [moveRoute]: {} });
+      const server = column();
+      const { result, rerender } = renderHook(({ tasks }: { tasks: BoardTask[] }) => useWiredBoard(tasks), {
+        initialProps: { tasks: server },
+      });
+
+      await act(() => result.current.moveTaskToEdge(1, 'bottom'));
+      rerender({ tasks: server.map((t) => ({ ...t })) });
+      expect(order(result.current.tasks)).toEqual([2, 3, 1]);
+
+      rerender({ tasks: server.map((t) => (t.id === 1 ? { ...t, position: 40 } : { ...t })) });
+      expect(result.current.tasks.find((t) => t.id === 1)?.position).toBe(40);
+    });
+
+    it('puts the card back when the move is refused', async () => {
+      answerFetch({ [moveRoute]: () => jsonResponse({ message: 'Not allowed' }, 403) });
+      const { result } = renderHook(() => useBoardHarness(column()));
+
+      await act(() => result.current.moveTaskToEdge(3, 'top'));
+
+      expect(order(result.current.tasks)).toEqual([1, 2, 3]);
     });
   });
 

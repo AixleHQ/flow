@@ -20,6 +20,7 @@ governance, community health — carry none.
 - **Sessions & Runs**: a deployment can serve each session's terminal, IDE and files on an address of its own, apart from Flow and from other sessions. For operators: set `SESSIONS_DOMAIN` to a separately registered domain with a wildcard DNS record and certificate. Unset, nothing changes. Reload open session pages after switching; the IDE then needs Chrome or Edge 114, Firefox 141 or Safari 26.2.
 - **Workflows**: a workflow has a **Runs** tab that lists its own runs, so you no longer look for them in the project's whole list. Filter them by status, sort by cost or duration, and open one from there.
 - **Teams**: the project owner or a company admin can pause a member of a team, so new runs go to the others while the member stays in the team. Nobody is notified; the member shows as **Paused** on the Teams page. Over the personal MCP server, `update_project_team` takes `paused_member_ids`.
+- **Tasks**: a board card has a ⋯ menu that moves it to the top or bottom of its column, or to another column by name.
 
 ### Changed
 

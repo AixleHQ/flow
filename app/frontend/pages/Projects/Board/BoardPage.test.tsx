@@ -221,6 +221,80 @@ describe('Projects/Board/BoardPage', () => {
     expect(screen.getByText('#12')).toBeInTheDocument();
   });
 
+  describe('the ⋯ menu of a card', () => {
+    const moveRoute = 'PATCH /api/v1/projects/:project/tasks/:task/move';
+    const threeCards = {
+      ...populatedProps,
+      tasks: [
+        makeTask({ id: 1, number: 11, title: 'Wire up authentication', boardColumnId: 100, position: 1 }),
+        makeTask({ id: 2, number: 12, title: 'Render dashboard charts', boardColumnId: 100, position: 2 }),
+        makeTask({ id: 3, number: 13, title: 'Write the release notes', boardColumnId: 100, position: 3 }),
+      ],
+    };
+    const openMenu = async (number: number) => {
+      await userEvent.click(screen.getByRole('button', { name: `Actions for #${number}` }));
+      await screen.findByRole('menuitem', { name: 'Move to top' });
+    };
+    const numbersIn = (column: string) =>
+      within(screen.getByRole('region', { name: column }))
+        .queryAllByText(/^#\d+$/)
+        .map((el) => el.textContent);
+
+    it('moves the card to the top of its column without opening it', async () => {
+      const fetchSpy = answerFetch({ [moveRoute]: {} });
+      renderAuthedPage(<BoardPage />, { props: threeCards });
+
+      await openMenu(13);
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Move to top' }));
+
+      expect(numbersIn('Backlog')).toEqual(['#13', '#11', '#12']);
+      // Opening the card would have asked for its details too.
+      expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual(['/api/v1/projects/7/tasks/3/move']);
+    });
+
+    it('moves the card to the bottom of its column', async () => {
+      answerFetch({ [moveRoute]: {} });
+      renderAuthedPage(<BoardPage />, { props: threeCards });
+
+      await openMenu(11);
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Move to bottom' }));
+
+      expect(numbersIn('Backlog')).toEqual(['#12', '#13', '#11']);
+    });
+
+    it('moves the card to the column picked by name, offering only the other columns', async () => {
+      const fetchSpy = answerFetch({ [moveRoute]: {} });
+      renderAuthedPage(<BoardPage />, { props: threeCards });
+
+      await openMenu(12);
+      await userEvent.hover(screen.getByRole('menuitem', { name: 'Move to column' }));
+      const target = await screen.findByRole('menuitem', { name: 'In Progress' });
+      expect(screen.queryByRole('menuitem', { name: 'Backlog' })).not.toBeInTheDocument();
+      await userEvent.click(target);
+
+      expect(numbersIn('In Progress')).toEqual(['#12']);
+      expect(sentBodies(fetchSpy, moveRoute)).toEqual([{ columnId: 200, position: 1 }]);
+    });
+
+    it('disables the move that would change nothing', async () => {
+      renderAuthedPage(<BoardPage />, { props: threeCards });
+
+      await openMenu(11);
+
+      expect(screen.getByRole('menuitem', { name: 'Move to top' })).toBeDisabled();
+      expect(screen.getByRole('menuitem', { name: 'Move to bottom' })).toBeEnabled();
+    });
+
+    it('is not offered to someone who cannot change the board', () => {
+      renderAuthedPage(<BoardPage />, {
+        props: { ...threeCards, projectPermissions: { canExecute: false, canManage: false } },
+      });
+
+      expect(screen.getByText('Wire up authentication')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Actions for #11' })).not.toBeInTheDocument();
+    });
+  });
+
   it('toggling the Archived filter fetches and reveals archived tasks without crashing', async () => {
     const archived = makeTask({ id: 3, title: 'Retired epic', boardColumnId: 100, position: 1, archived: true });
     const fetchSpy = stubColumnTasks([...populatedProps.tasks, archived]);

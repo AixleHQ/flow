@@ -8,6 +8,8 @@ export interface PlacedTask {
 export interface Place {
   boardColumnId: number;
   position: number;
+  /** The end of the column: the server picks the slot, past cards not loaded here, and shifts nothing. */
+  append?: boolean;
 }
 
 /**
@@ -21,6 +23,7 @@ export function placeTask<T extends PlacedTask>(tasks: T[], taskId: number, from
   const sameColumn = from.boardColumnId === to.boardColumnId;
 
   const shift = (task: T): number => {
+    if (to.append) return 0;
     if (task.boardColumnId !== to.boardColumnId) return 0;
     if (!sameColumn) return task.position >= to.position ? 1 : 0;
     if (from.position < to.position) return task.position > from.position && task.position <= to.position ? -1 : 0;

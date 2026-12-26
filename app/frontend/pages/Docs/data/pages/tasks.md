@@ -37,6 +37,9 @@ one member, picked when the run starts — so two runs of the same card can land
 with different people. Select several cards to assign them all at once, to a
 person or a team, from the selection bar.
 
+The **⋯** menu on a card moves it without dragging: **Move to top** and
+**Move to bottom** of its column, or **Move to column** and the column's name.
+
 Open a card and the detail drawer has tabs:
 
 - **Details** — description, assignee, tags, the column it sits in (moving it
