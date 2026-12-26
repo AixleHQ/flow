@@ -167,6 +167,24 @@ class Usage::CompanyBreakdownTest < ActiveSupport::TestCase
     assert_equal 1, result[:hours].find { |row| row[:hour] == 10 }[:sessions]
   end
 
+  test "with separate days, nothing between them is counted" do
+    admission(@alpha, created: @hour, admitted: @hour)
+    admission(@beta, created: @hour + 1.day, admitted: @hour + 1.day + 40.minutes)
+    admission(@alpha, created: @hour + 2.days, admitted: @hour + 2.days)
+    3.times { |i| hour_row(@hour + i.days, limit_min: 2, limit_max: 2, offered_seconds: 7_200) }
+    breakdown = Usage::CompanyBreakdown.new(@company, from: @day, to: @day + 2,
+                                                      days: [ [ @day, @day ], [ @day + 2, @day + 2 ] ])
+
+    result = breakdown.to_h
+
+    assert_equal 2, result[:waits][:sessions]
+    assert_equal [ "Alpha" ], result[:projects].pluck(:name)
+    assert_equal [ "2026-10-14", "2026-10-16" ], result[:days].pluck(:day)
+    assert_equal 0, result[:runs][:runs]
+    assert_equal [ 2, 0 ], result[:capacity].values_at(:offered_hours, :waited)
+    assert_equal 0, breakdown.hours_of(@day + 1).sum { |row| row[:sessions] }
+  end
+
   test "a range with nothing in it reads as empty rather than failing" do
     result = breakdown
 

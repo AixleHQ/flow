@@ -186,6 +186,15 @@ A `WorkflowRun` can be triggered by:
 
 > **info** All of these flow through one event pipeline, and each off-board trigger carries a `subject_policy` deciding whether the run gets a board task. See [Triggers and Gates](/docs/triggers-and-gates) for the full model — including why a CI **gate** is not a trigger.
 
+### The Runs tab
+
+The **Runs** tab in the builder lists this workflow's runs, newest first: status,
+who started it, the board task it was started for, tokens, cost and duration.
+Filter by status, sort by a column, expand a run to see its sessions, or open it.
+Test runs of the workflow's drafts are listed with it, named `<workflow> (draft)`;
+a draft's own **Runs** tab shows that draft's runs only. **Open in Sessions &
+Runs** opens the project's list narrowed to this workflow, with its other filters.
+
 ## Steps that wait for a person
 
 For a step that should wait for a human:

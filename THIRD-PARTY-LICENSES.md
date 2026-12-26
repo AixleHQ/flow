@@ -198,7 +198,7 @@ capybara (MIT), minitest + extensions (MIT / BSD-2-Clause), mocha (MIT /
 BSD-2-Clause), simplecov (MIT), webmock (MIT).
 
 **JavaScript (dev):** typescript (Apache-2.0), vite (MIT), vitest (MIT),
-eslint + plugins (MIT), prettier + plugins (MIT), sass-embedded (MIT),
+eslint + plugins (MIT), prettier + plugins (MIT),
 typescript-eslint (MIT), @types/* (MIT). Build tool `lightningcss` (MPL-2.0,
 transitive via vite) runs at build time only and is not bundled — see
 [`NOTICES.md`](NOTICES.md).

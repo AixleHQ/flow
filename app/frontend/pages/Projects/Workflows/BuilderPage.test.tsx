@@ -645,6 +645,28 @@ describe('Projects/Workflows/BuilderPage', () => {
     expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled();
   });
 
+  it('Save puts the saved workflow in the page kept in history, so Back does not bring the old one', async () => {
+    const { bodies } = answerSave();
+    const props = projectProps();
+    renderAuthedPage(<BuilderPage />, { props });
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Session name' }), '!');
+    await save(bodies);
+    expect(await screen.findByText('Saved as version 2')).toBeInTheDocument();
+
+    const visit = vi.mocked(router.replace).mock.lastCall?.[0];
+    expect(visit).toMatchObject({ preserveState: true, preserveScroll: true });
+    const propsAfterSave = visit?.props as unknown as (current: Record<string, unknown>) => Record<string, unknown>;
+    expect(propsAfterSave(props)).toMatchObject({
+      project: props.project,
+      workflow: { id: 3, currentVersionNumber: 2 },
+      steps: [{ name: 'Draft spec!' }, { name: 'Implement' }],
+    });
+
+    const anotherPage = { project: props.project, tasks: [] };
+    expect(propsAfterSave(anotherPage)).toBe(anotherPage);
+  });
+
   it('a Save refused with a conflict keeps the edit on screen and says how to recover it', async () => {
     answerFetch({
       [SAVE_ROUTE]: new Response(
@@ -807,6 +829,29 @@ describe('Projects/Workflows/BuilderPage', () => {
     // The TriggersTab heading appears (text is split across elements).
     expect(await screen.findByText('Triggers', { selector: 'div' })).toBeInTheDocument();
     expect(await screen.findByText(/how this workflow launches/)).toBeInTheDocument();
+  });
+
+  it('opens the Runs tab the address names, and puts the chosen tab in the address', async () => {
+    answerFetch({
+      'GET /api/v1/projects/7/workflows/3/runs': { entries: [], total: 0, next_page: null },
+    });
+    window.history.replaceState(null, '', '/company/projects/7/workflows/3/builder?tab=runs');
+    try {
+      renderAuthedPage(<BuilderPage />, { props: projectProps() });
+      expect(await screen.findByText('This workflow has not run yet.')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Base Resources' }));
+      expect(router.replace).toHaveBeenLastCalledWith(
+        expect.objectContaining({ url: '/company/projects/7/workflows/3/builder?tab=base-resources' }),
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Sessions' }));
+      expect(router.replace).toHaveBeenLastCalledWith(
+        expect.objectContaining({ url: '/company/projects/7/workflows/3/builder', preserveState: true }),
+      );
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
   });
 
   it('offers an email trigger on the Triggers tab once the deployment receives email, replying as the project', async () => {

@@ -232,6 +232,7 @@ to the template repository is in the same position.
   tour goes on to the menu after a failed run (see `a-wait`), and Hello Flow must stay small.
 - The Create task drawer is in a Mantine portal under Driver's overlay. The highlighted form stays
   usable through the cut-out; the rest of the page is dimmed.
-- Targets inside a drawer are highlighted while it slides in; the highlighter refreshes the cut-out
-  on `transitionend`/`animationend` of any ancestor.
+- Targets inside a drawer are highlighted while it slides in. Driver follows a moving target only
+  during its own 400 ms animation, so the highlighter refreshes the cut-out on
+  `transitionend`/`animationend` of the target or any ancestor, and once more after 500 ms.
 - Hello Flow's research needs internet access in the agent's container.

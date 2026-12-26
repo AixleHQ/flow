@@ -20,14 +20,18 @@ module Agencies
       Array(spans).any? { |first, last| day >= first && (last.nil? || day <= last) }
     end
 
-    # The first and last day the agency may see of one client in `from..to`, or nil.
-    def clamp(spans, from, to)
-      return nil if spans.blank?
-
-      first = [ from, spans.map(&:first).min ].max
-      ends = spans.map(&:last)
-      last = ends.include?(nil) ? to : [ to, ends.max ].min
-      first <= last ? [ first, last ] : nil
+    # The days of `from..to` the agency may see of one client, as [first, last]
+    # ranges in order. Ranges that touch or share a day are one, so nothing in
+    # them is counted twice.
+    def within(spans, from, to)
+      cut = Array(spans).map { |first, last| [ [ from, first ].max, [ to, last || to ].min ] }
+      cut.select { |first, last| first <= last }.sort.each_with_object([]) do |(first, last), merged|
+        if merged.any? && first <= merged.last[1] + 1
+          merged.last[1] = [ merged.last[1], last ].max
+        else
+          merged << [ first, last ]
+        end
+      end
     end
 
     # The agency each company is attached to now, by name; Direct is nil.

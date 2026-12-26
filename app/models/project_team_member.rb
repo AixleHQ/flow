@@ -10,6 +10,8 @@ class ProjectTeamMember < ApplicationRecord
 
   delegate :project, to: :project_team
 
+  def paused? = paused_at.present?
+
   private
 
   def user_may_join

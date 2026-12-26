@@ -53,7 +53,7 @@ project_teams
 
 project_team_members
   id, project_team_id (FK, not null), user_id (FK, not null), position,
-  added_by_id, timestamps
+  added_by_id, paused_at (null: takes runs), timestamps
   unique (project_team_id, user_id)
 
 board_tasks.assignee_team_id      -- FK project_teams, nullable
@@ -113,7 +113,8 @@ A member is a candidate when all of these hold:
    refresh sweep) and not `unrecoverably_expired?` — the test
    `SessionService#preflight_agent_credential!` applies at launch. A member who
    fails it shows as **Login expired** on the Teams page;
-4. none of those credentials has `quota_exhausted_until` in the future.
+4. none of those credentials has `quota_exhausted_until` in the future;
+5. the member is not paused in this team (`project_team_members.paused_at`).
 
 Rule 2 also closes a gap that exists today for single assignees: an assignee with
 some credential, but not the runtime a step pins, gets a nil credential and the step
@@ -245,6 +246,13 @@ A run without a team behaves as before.
   link to leave). Removing them mails them too — taken out in the editor, or by a
   cascade below, with its reason — unless they left themselves or asked to stay out
   of teams.
+- **Pausing.** A manager switches a member off in the team's editor, or with
+  `paused_member_ids` on `update_project_team`, to steer runs between accounts by
+  hand. The member keeps their place; the picker passes over them for new runs and
+  for handoffs, and a run they already own stays theirs. Nobody is mailed or
+  notified, since it is flipped often: the Teams page shows **Paused** to everyone who can
+  open it, and the audit trail records it (`team_member_paused`,
+  `team_member_resumed`).
 - **Leaving.** A member can remove themselves from any team, whatever their role.
 - **Cascades.** Losing access to the project (collaborator removed, company
   membership revoked or downgraded to viewer) removes the member from the project's
@@ -252,14 +260,14 @@ A run without a team behaves as before.
   `CompanyMembership` commit callbacks). The picker checks the same things again,
   for anyone a write that skipped the callbacks left behind. Deleting a team nullifies `assignee_team_id` on its tasks and is refused
   while a trigger runs as it, listing those triggers.
-- **Audit.** Member added, removed, left; strategy changed; a run's owner switched by
+- **Audit.** Member added, removed, left, paused, resumed; strategy changed; a run's owner switched by
   a quota or login handoff.
 
 ## Permissions
 
 | Action | Who |
 |---|---|
-| Create, rename, delete a team; add or remove members; change strategy | project owner, company admins (`change_run_as?`) |
+| Create, rename, delete a team; add, remove, pause or resume members; change strategy | project owner, company admins (`change_run_as?`) |
 | Leave a team | the member |
 | Assign a card to a team | whoever may assign the card to a person |
 | Set a trigger's Runs as to a team | project owner, company admins (`change_run_as?`) |
@@ -269,10 +277,10 @@ A run without a team behaves as before.
 - **Project → Teams** (`/company/:company_slug/projects/:id/teams`, the sidebar item after
   Members; `Web::Company::Projects::TeamsController`). One card per team: its
   strategy; its members in order, each with whether they can take a run now
-  (Ready, On hold until a date, Login expired, or Can't take runs, the reason on hover); the
+  (Ready, On hold until a date, Login expired, Paused, or Can't take runs, the reason on hover); the
   member the next run goes to, marked Next (`ProjectTeams::Picker.preview`, which
   locks nothing, moves no cursor and asks no vendor); what uses the team; Leave and
-  Edit. The editor sets name, strategy and member order, and deletes the team. The
+  Edit. The editor sets name, strategy, member order and who is paused, and deletes the team. The
   page writes through this controller, so there is no separate `api/v1` teams
   endpoint.
 - **Board.** The assignee picker gains a Teams section; a card shows the team, and

@@ -49,6 +49,21 @@ class PersonalMCPProjectTeamsTest < ActionDispatch::IntegrationTest
     assert_equal 0, @project.project_teams.count
   end
 
+  test "the owner pauses a member and resumes them; other edits keep the pause" do
+    team = create(:project_team, project: @project)
+    create(:project_team_member, project_team: team, user: @anna)
+
+    paused = call_tool("update_project_team", { project_id: @project.id, team_id: team.id, paused_member_ids: [ @anna.id ] })
+    assert_not error?(paused), text(paused)
+    assert_equal [ true, "paused" ], payload(paused)["members"].sole.then { |m| [ m["paused"], m["status"]["state"] ] }
+
+    renamed = call_tool("update_project_team", { project_id: @project.id, team_id: team.id, name: "Planners" })
+    assert payload(renamed)["members"].sole["paused"]
+
+    resumed = call_tool("update_project_team", { project_id: @project.id, team_id: team.id, paused_member_ids: [] })
+    assert_not payload(resumed)["members"].sole["paused"]
+  end
+
   test "a collaborator may read teams but not change them" do
     create(:project_team, project: @project, name: "Planner")
     token = @anna.regenerate_mcp_token!

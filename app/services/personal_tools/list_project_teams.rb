@@ -9,7 +9,7 @@ module PersonalTools
       description "List a project's teams: named groups of members a board task can be assigned to " \
                   "(assignee_team_id) and an off-board trigger can run as (run_as_team_id). Each run of a " \
                   "team goes to one member, picked by the team's strategy. Shows each member's connected " \
-                  "runtimes and any quota hold that keeps them out of picks."
+                  "runtimes, and whether a pause or a quota hold keeps them out of picks."
       audience :user
       tags :resources
       read_only

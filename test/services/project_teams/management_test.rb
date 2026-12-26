@@ -75,6 +75,34 @@ module ProjectTeams
       assert_equal 0, @project.project_teams.count
     end
 
+    test "pausing and resuming a member keeps their place, tells nobody, and is recorded" do
+      team = @management.create!(name: "Planner", member_ids: [ @anna.id, @pavel.id ])
+
+      assert_no_enqueued_jobs do
+        @management.update!(team, paused_member_ids: [ @anna.id ])
+        @management.update!(team, name: "Planners", member_ids: [ @anna.id, @pavel.id ])
+      end
+      assert_equal [ [ @anna.id, true ], [ @pavel.id, false ] ],
+                   team.memberships.reload.map { |membership| [ membership.user_id, membership.paused? ] }
+
+      assert_no_enqueued_jobs { @management.update!(team, paused_member_ids: []) }
+      assert team.memberships.reload.none?(&:paused?)
+      recorded = Audit.where(auditable: team, action: %w[team_member_paused team_member_resumed]).order(:id)
+      assert_equal %w[team_member_paused team_member_resumed], recorded.pluck(:action)
+      assert_equal [ @owner ], recorded.map(&:user).uniq
+    end
+
+    test "only a member of the team can be paused" do
+      team = @management.create!(name: "Planner", member_ids: [ @anna.id ])
+
+      error = assert_raises(ActiveRecord::RecordInvalid) do
+        @management.update!(team, name: "Planners", paused_member_ids: [ @pavel.id ])
+      end
+
+      assert_match(/Only a member of the team can be paused/, error.message)
+      assert_equal "Planner", team.reload.name
+    end
+
     test "a member can leave on their own" do
       team = @management.create!(name: "Planner", member_ids: [ @anna.id, @pavel.id ])
 

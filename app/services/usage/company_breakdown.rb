@@ -18,11 +18,13 @@ module Usage
     # `time_zone` is the viewer's, for the days and hours a session joined the
     # queue in; the range itself is UTC days, like the rest of the dashboard, so
     # a day at either end can hold only part of itself. A name Postgres does not
-    # know reads as UTC.
-    def initialize(company, from:, to:, time_zone: "UTC")
+    # know reads as UTC. `days` ([[first, last], ...], ordered and disjoint) are
+    # the only days to count; nil means the whole `from..to`.
+    def initialize(company, from:, to:, days: nil, time_zone: "UTC")
       @company = company
-      @from = from.to_time(:utc)
-      @to = (to + 1).to_time(:utc)
+      @ranges = (days || [ [ from, to ] ]).map { |first, last| [ first.to_time(:utc), (last + 1).to_time(:utc) ] }
+      @from = @ranges.first.first
+      @to = @ranges.last.last
       @time_zone = known_zone(time_zone)
     end
 
@@ -54,7 +56,22 @@ module Usage
 
     private
 
-    def binds = { company_id: @company.id, from: @from, to: @to, waited: WAITED, zone: @time_zone }
+    def binds
+      { company_id: @company.id, from: @from, to: @to, waited: WAITED, zone: @time_zone,
+        **@ranges.each_with_index.flat_map { |(from, to), i| [ [ :"from_#{i}", from ], [ :"to_#{i}", to ] ] }.to_h }
+    end
+
+    def in_days(column)
+      @ranges.each_index.map { |i| "(#{column} >= :from_#{i} AND #{column} < :to_#{i})" }.join(" OR ").then { |sql| "(#{sql})" }
+    end
+
+    # The start of the range a session was admitted in.
+    def range_start(column)
+      cases = @ranges.each_index.map do |i|
+        "WHEN #{column} >= :from_#{i} AND #{column} < :to_#{i} THEN CAST(:from_#{i} AS timestamp)"
+      end
+      "CASE #{cases.join(' ')} END"
+    end
 
     def known_zone(name)
       return "UTC" if name.blank?
@@ -115,7 +132,7 @@ module Usage
                  q.in_company, q.in_project
           FROM window_admissions a
           JOIN ahead q ON q.id = a.id AND q.joining = 1
-          WHERE a.admitted_at >= :from AND a.admitted_at < :to
+          WHERE #{in_days('a.admitted_at')}
         )
       SQL
     end
@@ -200,8 +217,8 @@ module Usage
           UNION ALL
           SELECT released_at, -1, 0 FROM admissions WHERE released_at < :to
           UNION ALL
-          SELECT GREATEST(created_at, :from), 0, 1 FROM admissions
-          WHERE admitted_at >= :from AND admitted_at - created_at > :waited * INTERVAL '1 second'
+          SELECT GREATEST(created_at, #{range_start('admitted_at')}), 0, 1 FROM admissions
+          WHERE #{in_days('admitted_at')} AND admitted_at - created_at > :waited * INTERVAL '1 second'
           UNION ALL
           SELECT generate_series(CAST(:from AS timestamp), CAST(:to AS timestamp) - INTERVAL '1 hour', INTERVAL '1 hour'), 0, 0
         ),
@@ -214,13 +231,13 @@ module Usage
           SELECT s.waited, EXTRACT(EPOCH FROM s.until - s.at) AS seconds, s.held * 3600 >= h.offered_seconds AS at_capacity
           FROM swept s
           JOIN company_usage_hours h ON h.company_id = :company_id AND h.period_start = date_trunc('hour', s.at)
-          WHERE h.offered_seconds > 0
+          WHERE h.offered_seconds > 0 AND #{in_days('h.period_start')}
         )
         SELECT SUM(seconds) FILTER (WHERE at_capacity) AS at_capacity_seconds,
                COUNT(*) FILTER (WHERE waited = 1) AS waited,
                COUNT(*) FILTER (WHERE waited = 1 AND at_capacity) AS waited_at_capacity,
                (SELECT COUNT(*) FROM company_usage_hours
-                WHERE company_id = :company_id AND period_start >= :from AND period_start < :to AND offered_seconds > 0)
+                WHERE company_id = :company_id AND #{in_days('period_start')} AND offered_seconds > 0)
                  AS offered_hours
         FROM timed
       SQL

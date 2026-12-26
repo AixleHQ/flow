@@ -158,6 +158,29 @@ class Billing::MarketplaceSellerClientHttpTest < ActiveSupport::TestCase
     assert_match(/#{Regexp.escape(ROLE_ARN)}/, error.message)
   end
 
+  # The SDK passes on a denied role as an STS error, but wraps this one in
+  # Aws::Errors::MissingCredentialsError, which is not a ServiceError.
+  test "any other failure to assume the role is the same error" do
+    stub_request(:post, STS_ENDPOINT).to_return(
+      status: 400,
+      body: <<~XML
+        <ErrorResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
+          <Error>
+            <Type>Sender</Type>
+            <Code>ValidationError</Code>
+            <Message>role_arn is not a valid ARN</Message>
+          </Error>
+        </ErrorResponse>
+      XML
+    )
+    stub_resolve(body: resolved_body)
+
+    error = assert_raises(Billing::MarketplaceSellerClient::CredentialsError) do
+      Billing::MarketplaceSellerClient.new.resolve_customer(registration_token: "tok")
+    end
+    assert_match(/#{Regexp.escape(ROLE_ARN)}.*role_arn is not a valid ARN/, error.message)
+  end
+
   def stub_meter(body:, status: 200)
     stub_request(:post, METERING_ENDPOINT)
       .with(headers: { "X-Amz-Target" => "AWSMPMeteringService.BatchMeterUsage" })

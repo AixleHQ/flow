@@ -10,7 +10,8 @@ module ProjectTeams
 
     AUDIT_ACTIONS = {
       created: "team_created", updated: "team_updated", deleted: "team_deleted",
-      member_added: "team_member_added", member_removed: "team_member_removed", member_left: "team_member_left"
+      member_added: "team_member_added", member_removed: "team_member_removed", member_left: "team_member_left",
+      member_paused: "team_member_paused", member_resumed: "team_member_resumed"
     }.freeze
 
     def initialize(project:, actor:)
@@ -19,20 +20,24 @@ module ProjectTeams
     end
 
     # @param member_ids [Array<Integer>] the members in the team's order
-    def create!(name:, strategy: nil, member_ids: [])
+    # @param paused_member_ids [Array<Integer>] those of them no run goes to for now
+    def create!(name:, strategy: nil, member_ids: [], paused_member_ids: nil)
       team = nil
       added = []
       ProjectTeam.transaction do
         team = @project.project_teams.create!(name: name, strategy: strategy.presence || "priority", created_by: @actor)
         audit!(team, :created, { "name" => [ nil, team.name ], "strategy" => [ nil, team.strategy.to_s ] })
         added = sync_members!(team, member_ids)
+        sync_paused!(team, paused_member_ids) unless paused_member_ids.nil?
       end
       notify_added(team, added)
       team
     end
 
-    # Fields left nil are kept; `member_ids` replaces the whole list and its order.
-    def update!(team, name: nil, strategy: nil, member_ids: nil)
+    # Fields left nil are kept; `member_ids` replaces the whole list and its order,
+    # `paused_member_ids` the whole set of paused members. Pausing and resuming tell
+    # nobody: it is a switch a manager flips often, to steer runs between accounts.
+    def update!(team, name: nil, strategy: nil, member_ids: nil, paused_member_ids: nil)
       added = []
       removed = []
       ProjectTeam.transaction do
@@ -47,6 +52,7 @@ module ProjectTeams
           remove_members!(team, removed, action: :member_removed)
           added = sync_members!(team, member_ids)
         end
+        sync_paused!(team, paused_member_ids) unless paused_member_ids.nil?
       end
       notify_added(team, added)
       removed.each do |user|
@@ -152,6 +158,24 @@ module ProjectTeams
         end
       end
       added
+    end
+
+    def sync_paused!(team, paused_member_ids)
+      ids = Array(paused_member_ids).compact_blank.map(&:to_i).uniq
+      memberships = team.memberships.reset.to_a
+      if (ids - memberships.map(&:user_id)).any?
+        team.errors.add(:base, "Only a member of the team can be paused")
+        raise ActiveRecord::RecordInvalid, team
+      end
+
+      memberships.each do |membership|
+        paused = ids.include?(membership.user_id)
+        next if membership.paused? == paused
+
+        membership.update!(paused_at: (Time.current if paused))
+        audit!(team, paused ? :member_paused : :member_resumed,
+               { "user_id" => [ membership.user_id, membership.user_id ], "paused" => [ !paused, paused ] })
+      end
     end
 
     def remove_members!(team, users, action:)

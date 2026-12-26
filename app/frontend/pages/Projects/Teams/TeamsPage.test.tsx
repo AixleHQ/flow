@@ -142,7 +142,7 @@ describe('Projects/Teams/TeamsPage', () => {
     await waitFor(() =>
       expect(router.post).toHaveBeenCalledWith(
         '/company/projects/7/teams',
-        { team: { name: 'Night shift', strategy: 'round_robin', memberIds: [2, 3] } },
+        { team: { name: 'Night shift', strategy: 'round_robin', memberIds: [2, 3], pausedMemberIds: [] } },
         expect.objectContaining({ preserveScroll: true }),
       ),
     );
@@ -166,7 +166,33 @@ describe('Projects/Teams/TeamsPage', () => {
     await waitFor(() =>
       expect(router.patch).toHaveBeenCalledWith(
         '/company/projects/7/teams/11',
-        { team: { name: 'Planner', strategy: 'priority', memberIds: [3, 4] } },
+        { team: { name: 'Planner', strategy: 'priority', memberIds: [3, 4], pausedMemberIds: [] } },
+        expect.objectContaining({ preserveScroll: true }),
+      ),
+    );
+  });
+
+  it('pauses one member and resumes another, keeping both in the team', async () => {
+    const paused = buildTeamMember({
+      id: 3,
+      name: 'Pavel',
+      paused: true,
+      status: { state: 'paused', until: null, detail: 'is paused in this team' },
+    });
+    renderTeams({ teams: [buildProjectTeam({ ...planner, members: [anna, paused] })] });
+    expect(within(screen.getByRole('region', { name: 'Planner' })).getByText('Paused')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Planner' }));
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByRole('switch', { name: 'Pavel takes runs' })).not.toBeChecked();
+    await userEvent.click(within(drawer).getByRole('switch', { name: 'Pavel takes runs' }));
+    await userEvent.click(within(drawer).getByRole('switch', { name: 'Anna takes runs' }));
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Save team' }));
+
+    await waitFor(() =>
+      expect(router.patch).toHaveBeenCalledWith(
+        '/company/projects/7/teams/11',
+        { team: { name: 'Planner', strategy: 'priority', memberIds: [2, 3], pausedMemberIds: [2] } },
         expect.objectContaining({ preserveScroll: true }),
       ),
     );

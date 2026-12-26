@@ -52,6 +52,8 @@ export interface PendingMove {
   fromColumnId: number;
   boardColumnId: number;
   position: number;
+  /** Sent to the end of the column, where `position` is a lower bound for the server's slot. */
+  append?: boolean;
 }
 
 interface UseBoardTaskPagesResult<T extends PagedTask> {
@@ -162,7 +164,8 @@ function serverShowsMove(task: PagedTask, pin: Pin): boolean {
   if (task.boardColumnId !== pin.boardColumnId) return false;
   // Across columns, the column alone tells: no stale list has the card there yet. Within one, only
   // the position the request sent does.
-  return pin.fromColumnId !== pin.boardColumnId || task.position === pin.position;
+  if (pin.fromColumnId !== pin.boardColumnId) return true;
+  return pin.append ? task.position >= pin.position : task.position === pin.position;
 }
 
 // A list that does not show the move yet shows the cards around it in their old places too, so the

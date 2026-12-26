@@ -14,8 +14,8 @@ class ProjectTeamResource < ApplicationResource
     team.strategy.to_s
   end
 
-  typelize "Array<{ id: number; name: string; email: string; " \
-           "status: { state: 'ready' | 'on_hold' | 'signed_out' | 'unavailable'; until: string | null; detail: string | null }; " \
+  typelize "Array<{ id: number; name: string; email: string; paused: boolean; " \
+           "status: { state: 'ready' | 'on_hold' | 'signed_out' | 'paused' | 'unavailable'; until: string | null; detail: string | null }; " \
            "runtimes: Array<{ agentType: string; label: string; quotaExhaustedUntil: string | null }> }>"
   attribute :members do |team|
     skipped = preview(team).skipped.index_by { |skip| skip.user.id }
@@ -28,7 +28,7 @@ class ProjectTeamResource < ApplicationResource
       user = membership.user
       skip = skipped[user.id]
       {
-        id: user.id, name: user.name, email: user.email,
+        id: user.id, name: user.name, email: user.email, paused: membership.paused?,
         status: if skip
                   { state: skip_state(skip), until: skip.held_until&.iso8601, detail: skip.reason }
                 else
@@ -82,6 +82,7 @@ class ProjectTeamResource < ApplicationResource
   def skip_state(skip)
     if skip.held_until then "on_hold"
     elsif skip.signed_out then "signed_out"
+    elsif skip.paused then "paused"
     else "unavailable"
     end
   end

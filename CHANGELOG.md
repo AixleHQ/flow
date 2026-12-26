@@ -15,9 +15,13 @@ governance, community health — carry none.
 
 ### Added
 
+- **Company members**: the Members page shows the projects each person is on and their teams in them. It names only projects you can open yourself.
 - **Pages**: a page's agent can move the page's own task to another column, and that column's workflow starts, when its setup step has `board_move_task`. This applies to existing pages too: if a page's setup step already has the tool, anyone who can write in its chat can now ask for a move.
 - **Pages**: a workflow step can show its page to everyone in the company: ask for it in the step's instructions, and the agent passes `shared_with_company` to `page_create` or `page_publish`. A page's own agent cannot change it.
 - **Sessions & Runs**: a deployment can serve each session's terminal, IDE and files on an address of its own, apart from Flow and from other sessions. For operators: set `SESSIONS_DOMAIN` to a separately registered domain with a wildcard DNS record and certificate. Unset, nothing changes. Reload open session pages after switching; the IDE then needs Chrome or Edge 114, Firefox 141 or Safari 26.2.
+- **Workflows**: a workflow has a **Runs** tab that lists its own runs, so you no longer look for them in the project's whole list. Filter them by status, sort by cost or duration, and open one from there.
+- **Teams**: the project owner or a company admin can pause a member of a team, so new runs go to the others while the member stays in the team. Nobody is notified; the member shows as **Paused** on the Teams page. Over the personal MCP server, `update_project_team` takes `paused_member_ids`.
+- **Tasks**: a board card has a ⋯ menu that moves it to the top or bottom of its column, or to another column by name.
 
 ### Changed
 
@@ -42,11 +46,13 @@ governance, community health — carry none.
 - **Admin**: the part of an hour before a company starts paying shows as trial on the dashboard, not as not billed.
 - **Admin**: a company taken off **Managed by Aixle** in the middle of an hour is not billed for the part of that hour it was managed.
 - **Triggers & gates**: for a sender whose domain has no DMARC record, an email trigger reads the signing domain from the whole DKIM identity. An address quoted inside that identity no longer counts as the signer.
-- **Sign-in & onboarding**: in the product tour, the step "A company name" now highlights the Create task form as soon as its drawer has opened, instead of leaving it dimmed until the window was resized.
+- **Workflows**: going back in the browser to a workflow you have just saved shows it as you saved it. It used to show the version from before, and the next save was refused as if someone else had changed the workflow.
+- **Sessions & Runs**: a long start time, such as "about 11 hours ago", no longer runs into the open icon beside it.
 - **Profile**: when a switch for what agents may do as you cannot be saved, the message says why, such as a project you no longer have access to, instead of "Request failed (404)".
 - **Sign-in & onboarding**: the email step of sign-in accepts at most 30 requests a minute from one address, so a list of emails can no longer be checked for their sign-in methods at speed.
 - **Sign-in & onboarding**: rate limits on sign-in and on Flow's other endpoints count a request however its address is written.
 - **Sign-in & onboarding**: a first sign-in creates an account only for an email address its provider proved, or one at a domain the Microsoft tenant owns.
+- **Sign-in & onboarding**: in the product tour, the step "A company name" no longer leaves the Create task form dimmed and out of reach when its drawer opens slowly.
 - **Sessions & Runs**: someone a session is shared with read-only can no longer open its terminal, IDE or upload on Kubernetes. Flow repairs the `terminal-auth` middleware of every session namespace within ten minutes of an update, without waiting for its next session.
 - **Pages**: a page's content can no longer register a service worker.
 - **Agents**: Flow no longer stores the Claude Code or Antigravity tokens a session's container reports, and renews those logins itself. If a container refreshes a Claude Code login without going through Flow, that login has to be connected again.
@@ -61,6 +67,7 @@ governance, community health — carry none.
 - **Company settings**: the notice after saving a project's workers no longer shows the real name of a project hidden from you.
 - **Sessions & Runs**: a session's terminal, IDE, file panel and read-only view can no longer register a service worker in the viewer's browser.
 - **Sessions & Runs**: pasting an image into the terminal and detecting a finished agent login work when sessions are served from another host than Flow.
+- **Partner agencies**: on the agency's dashboard, a client's p95 wait and its breakdown now follow the days the company was the agency's client, as the companies table does. The first and last of those days open into their hours in every time zone.
 
 ### Removed
 

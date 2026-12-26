@@ -51,8 +51,9 @@ class Web::Company::Projects::TeamsController < Web::Company::Projects::Applicat
   end
 
   def team_params
-    permitted = params.require(:team).permit(:name, :strategy, member_ids: [])
-    { name: permitted[:name], strategy: permitted[:strategy], member_ids: permitted[:member_ids] }
+    permitted = params.require(:team).permit(:name, :strategy, member_ids: [], paused_member_ids: [])
+    { name: permitted[:name], strategy: permitted[:strategy], member_ids: permitted[:member_ids],
+      paused_member_ids: permitted[:paused_member_ids] }
       .tap { |attrs| attrs[:member_ids] ||= [] if action_name == "create" }
   end
 
