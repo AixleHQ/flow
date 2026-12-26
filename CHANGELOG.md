@@ -58,7 +58,7 @@ governance, community health — carry none.
 - **Sign-in & onboarding**: rate limits on sign-in and on Flow's other endpoints count a request however its address is written.
 - **Sign-in & onboarding**: a first sign-in creates an account only for an email address its provider proved, or one at a domain the Microsoft tenant owns.
 - **Sign-in & onboarding**: in the product tour, the step "A company name" no longer leaves the Create task form dimmed and out of reach when its drawer opens slowly.
-- **Sign-in & onboarding**: the product tour no longer gets stuck on "Your one-pager" when the card opens slowly: the step waits for the card and then highlights its **Assets** tab. The next step, "Open the picture", opens that tab by itself.
+- **Sign-in & onboarding**: the product tour no longer gets stuck on "Your one-pager" when the card opens slowly: the step waits for the card and then highlights its **Assets** tab. The next step, "Open the picture", opens that tab by itself. **Continue product tour** pressed on the page where the tour was paused no longer leaves that page dimmed.
 - **Sessions & Runs**: someone a session is shared with read-only can no longer open its terminal, IDE or upload on Kubernetes. Flow repairs the `terminal-auth` middleware of every session namespace within ten minutes of an update, without waiting for its next session.
 - **Pages**: a page's content can no longer register a service worker.
 - **Agents**: Flow no longer stores the Claude Code or Antigravity tokens a session's container reports, and renews those logins itself. If a container refreshes a Claude Code login without going through Flow, that login has to be connected again.

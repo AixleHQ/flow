@@ -490,7 +490,7 @@ describe('AppSidebar', () => {
       await user.click(screen.getByRole('button', { name: /Cassia Vega/ }));
       await user.click(await screen.findByRole('menuitem', { name: 'Continue product tour' }));
 
-      expect(router.visit).toHaveBeenCalledWith('/templates/aixle/hello-flow');
+      expect(router.visit).toHaveBeenCalledWith('/templates/aixle/hello-flow', expect.anything());
       localStorage.clear();
     });
 

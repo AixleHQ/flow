@@ -116,7 +116,8 @@ the `withApp` tree is the only one that outlives page visits (layouts remount on
   tour**, which finished the tour and with it Getting started: an exit on every step that members
   took and could not undo. Now the close button stores the page the step was on and shows "Tour
   paused" with a link to Getting started. There the tour card offers **Continue tour** (with the
-  step it stopped at) and **Start over**; the user menu offers **Continue product tour**. Turning
+  step it stopped at) and **Start over**; the user menu offers **Continue product tour**. Either one
+  reopens the stored page, and the step starts once that visit has ended. Turning
   the tour down for good happens once, on Getting started (**I'll explore on my own**).
 - A missing target shows a centred popover with **Skip this step** where the next
   step can be reached without the click, instead of hanging. The step keeps watching for its

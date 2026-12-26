@@ -513,8 +513,23 @@ describe('ProductTourProvider', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'resume tour' }));
 
-    expect(router.visit).toHaveBeenCalledWith('/templates/aixle/hello-flow?tab=parts');
+    expect(router.visit).toHaveBeenCalledWith('/templates/aixle/hello-flow?tab=parts', expect.anything());
+    act(() => vi.mocked(router.visit).mock.lastCall?.[1]?.onFinish?.(undefined as never));
     expect(storedTour()?.pausedAt).toBeNull();
+  });
+
+  it('resumes on the reloaded page, not on the target the reload is about to replace', async () => {
+    storeTour({ stepId: 'a-inside', pausedAt: '/templates/aixle/hello-flow' });
+    renderTour(tourPage('Templates/ShowPage'));
+    const replaced = addTarget('template-parts');
+
+    await userEvent.click(screen.getByRole('button', { name: 'resume tour' }));
+    replaced.remove();
+    const target = addTarget('template-parts');
+    act(() => vi.mocked(router.visit).mock.lastCall?.[1]?.onFinish?.(undefined as never));
+
+    await waitFor(() => expect(lastShown()?.element).toBe(target));
+    target.remove();
   });
 
   it('records the tour as finished when the member dismisses it', async () => {

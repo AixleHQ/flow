@@ -292,8 +292,9 @@ export function ProductTourProvider({
     if (!tour?.pausedAt) return;
     const url = tour.pausedAt;
     notifications.hide('product-tour-paused');
-    setTour({ ...tour, pausedAt: null });
-    router.visit(url);
+    // Not before the visit ends: a visit to the page already open replaces its elements without a
+    // navigate event, and a step started earlier stays on one that is gone, with the page dimmed.
+    router.visit(url, { onFinish: () => setTour((current) => current && { ...current, pausedAt: null }) });
   }, [tour, setTour]);
 
   const dismiss = useCallback(
