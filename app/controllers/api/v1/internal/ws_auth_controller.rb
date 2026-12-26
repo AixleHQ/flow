@@ -19,13 +19,15 @@ module Api
       #
       # Request headers from Traefik:
       #   X-Forwarded-Uri: /t/{route_token}/tty/ws (original request path)
+      #   X-Forwarded-Host: the host the browser asked
       #   Cookie: _aixle_session=xxx (user session)
       #
       # Response:
       #   200 OK - allow proxy
       #   401 Unauthorized - no user session
-      #   403 Forbidden - user doesn't own session or session not running, or the
-      #                   request is for a service worker's script
+      #   403 Forbidden - user doesn't own session or session not running, the
+      #                   request came in on a host other than the session's own, or
+      #                   it is for a service worker's script on a shared host
       #   404 Not Found - session doesn't exist
       #
       class WsAuthController < Api::V1::Internal::ApplicationController
@@ -34,6 +36,12 @@ module Api
         # this host may reach the pod: whatever listens there is controlled by
         # the agent, and the browser's cookies include the Rails session.
         CONTAINER_COOKIE = /\Avscode-[\w-]+\z/
+
+        # The cookie OpenVSCode keeps its connection token in, and refuses to serve without.
+        IDE_COOKIE = "vscode-tkn"
+
+        # For a cookie of a host the app frames from another site.
+        CROSS_SITE = [ "Secure", "SameSite=None", "Partitioned" ].freeze
 
         # What only the session's owner may open: the writable terminal and the
         # IDE are both a shell in a container that holds the owner's agent login,
@@ -44,15 +52,21 @@ module Api
 
         def show
           # A browser fetches a service worker's script with this header, which a page
-          # can neither set nor drop. While containers are served from the app's own
-          # origin, a worker registered from one would run as the app for whoever opens
-          # it, every later visit included; refusing the script means none can register.
-          return head :forbidden if request.headers["Service-Worker"].present?
+          # can neither set nor drop. On an origin containers share with the app or with
+          # each other, a worker registered from one would run there for whoever opens it,
+          # every later visit included; refusing the script means none can register. On a
+          # host of its own a session reaches only itself, and the IDE's previews need one.
+          return head :forbidden if request.headers["Service-Worker"].present? && !ContainerAddress.per_session?
 
           route_token, surface = extract_route
           unless route_token
             Rails.logger.debug("[WsAuth] No route_token found in request")
             return head :bad_request
+          end
+
+          unless ContainerAddress.served_on?(request.headers["X-Forwarded-Host"], route_token)
+            Rails.logger.debug("[WsAuth] Refused a container route on a host that is not the session's own")
+            return head :forbidden
           end
 
           terminal_session = TerminalSession.find_by(route_token: route_token)
@@ -86,7 +100,7 @@ module Api
           response.set_header("X-User-Id", viewer.id.to_s)
           response.set_header("X-Session-Id", terminal_session.id.to_s)
           forward_container_cookies
-          issue_sandbox_cookie(viewer, terminal_session) if @ticket_from_url
+          issue_container_cookies(viewer, terminal_session, surface)
 
           head :ok
         end
@@ -114,14 +128,32 @@ module Api
         end
 
         # Handed to the browser by Traefik (`addAuthCookiesToResponse` on the
-        # terminal-auth middleware), on the sandbox host only and scoped to this
-        # session's routes. Partitioned, because the sandbox is framed by the app.
-        def issue_sandbox_cookie(viewer, terminal_session)
-          value = ContainerTicket.issue(user: viewer, session: terminal_session, ttl: ContainerTicket::COOKIE_TTL,
-                                        user_session_id: @url_ticket&.dig("us"))
-          response.set_header("Set-Cookie",
-            "#{ContainerTicket::COOKIE}=#{value}; Path=/t/#{terminal_session.route_token}/; " \
-            "Max-Age=#{ContainerTicket::COOKIE_TTL.to_i}; HttpOnly; Secure; SameSite=None; Partitioned")
+        # terminal-auth middleware), scoped to this session's routes.
+        def issue_container_cookies(viewer, terminal_session, surface)
+          cookies = []
+          if @ticket_from_url
+            value = ContainerTicket.issue(user: viewer, session: terminal_session, ttl: ContainerTicket::COOKIE_TTL,
+                                          user_session_id: @url_ticket&.dig("us"))
+            cookies << container_cookie(ContainerTicket::COOKIE, value, terminal_session, "HttpOnly", *CROSS_SITE)
+          end
+          cookies << ide_cookie(terminal_session) if surface == "ide"
+          response.set_header("Set-Cookie", cookies.compact) if cookies.any?
+        end
+
+        # OpenVSCode sets this cookie itself, but as SameSite=Lax, which a browser drops
+        # in a frame from another site. Traefik drops the container's copy of every cookie
+        # it is told to take from this answer, so ours is issued on a shared host too.
+        # Not HttpOnly: the editor's own script reads the token to open its websocket.
+        def ide_cookie(terminal_session)
+          token = terminal_session.metadata&.dig("vscode_token")
+          return if token.blank?
+
+          container_cookie(IDE_COOKIE, token, terminal_session, *(ContainerAddress.separate_host? ? CROSS_SITE : [ "SameSite=Lax" ]))
+        end
+
+        def container_cookie(name, value, terminal_session, *flags)
+          [ "#{name}=#{value}", "Path=/t/#{terminal_session.route_token}/",
+            "Max-Age=#{ContainerTicket::COOKIE_TTL.to_i}", *flags ].join("; ")
         end
 
         def forwarded_query

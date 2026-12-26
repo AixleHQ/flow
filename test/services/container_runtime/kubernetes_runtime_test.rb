@@ -856,6 +856,22 @@ module ContainerRuntime
       Settings.traefik.stubs(:http_base).returns("https://t.aixle.com")
       route = @runtime.send(:build_route, handle, "tty", 7681, [ "terminal-auth" ])
       assert_equal "Host(`t.aixle.com`) && PathPrefix(`/t/abc123/tty`)", route[:match]
+
+      Settings.traefik.stubs(:sessions_domain).returns("sandbox.example.net")
+      route = @runtime.send(:build_route, handle, "tty", 7681, [ "terminal-auth" ])
+      assert_equal "Host(`abc123.sandbox.example.net`) && PathPrefix(`/t/abc123/tty`)", route[:match]
+    end
+
+    test "the cors middleware names the app's origin exactly, as a request with cookies needs" do
+      Settings.stubs(:protocol).returns("https")
+      Settings.stubs(:domain).returns("flow.example.com")
+      handle = OpenStruct.new(pod_name: "my-pod", namespace: "default")
+
+      headers = @runtime.send(:build_cors_middleware, handle).spec.headers
+
+      assert_equal [ "https://flow.example.com" ], headers.accessControlAllowOriginList
+      assert_includes headers.accessControlAllowMethods, "POST"
+      assert headers.accessControlAllowCredentials
     end
 
     test "build_route falls back to path matcher when no host is configured" do
@@ -933,7 +949,7 @@ module ContainerRuntime
       traefik_mock = mock("traefik_client")
       # Auth middleware already present in the namespace -> no create for it.
       traefik_mock.expects(:get_entity).with("middlewares", "terminal-auth", "default").returns(current_terminal_auth_middleware)
-      traefik_mock.expects(:create_entity).times(5).with do |kind, resource_type, resource|
+      traefik_mock.expects(:create_entity).times(6).with do |kind, resource_type, resource|
         created_entities << [ kind, resource_type, resource ]
         true
       end.returns(true)
@@ -950,8 +966,8 @@ module ContainerRuntime
       assert_equal [ 7681, 4040 ], ports.map { |port| port[:port] || port["port"] }
       assert_equal [ 7681, 4040 ], ports.map { |port| port[:targetPort] || port["targetPort"] }
 
-      assert_equal [ "Middleware", "Middleware", "Middleware", "Middleware", "IngressRoute" ], created_entities.map(&:first)
-      assert_equal %w[middlewares middlewares middlewares middlewares ingressroutes], created_entities.map { |entity| entity[1] }
+      assert_equal [ *([ "Middleware" ] * 5), "IngressRoute" ], created_entities.map(&:first)
+      assert_equal [ *([ "middlewares" ] * 5), "ingressroutes" ], created_entities.map { |entity| entity[1] }
       # The read-only terminal everyone but the owner is sent to.
       view = created_entities.last.last.spec.routes.find { |route| route[:match].to_s.include?("/t/abc123/view") }
       assert_equal 7682, view[:services].first[:port]
@@ -959,7 +975,7 @@ module ContainerRuntime
       # Pasted images, on a port of their own so the shared file server cannot reach it.
       upload = created_entities.last.last.spec.routes.find { |route| route[:match].to_s.include?("/t/abc123/upload") }
       assert_equal 4041, upload[:services].first[:port]
-      assert_equal [ "terminal-auth", "my-pod-upload-strip" ], upload[:middlewares].map { |mw| mw[:name] }
+      assert_equal [ "my-pod-cors", "terminal-auth", "my-pod-upload-strip" ], upload[:middlewares].map { |mw| mw[:name] }
     end
 
     test "a Service create whose answer timed out is sent again" do
@@ -1293,7 +1309,7 @@ module ContainerRuntime
       core_mock.expects(:create_service).with { |service| created << service }.returns(true)
       traefik_mock = mock("traefik_client")
       traefik_mock.expects(:get_entity).with("middlewares", "terminal-auth", "aixle-project-7").returns(current_terminal_auth_middleware)
-      traefik_mock.expects(:create_entity).times(5).with { |_kind, _plural, resource| created << resource }.returns(true)
+      traefik_mock.expects(:create_entity).times(6).with { |_kind, _plural, resource| created << resource }.returns(true)
 
       @runtime.stubs(:core_client).returns(core_mock)
       @runtime.stubs(:traefik_client).returns(traefik_mock)
@@ -1301,7 +1317,7 @@ module ContainerRuntime
       @runtime.start_container(handle)
       created << @runtime.send(:build_pod, { image: "alpine", env_vars: [] }, handle)
 
-      assert_equal 7, created.size
+      assert_equal 8, created.size
       created.each do |resource|
         labels = labels_of(resource)
         assert_equal "aixle-runtime", labels["app"],

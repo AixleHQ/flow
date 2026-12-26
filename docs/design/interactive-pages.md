@@ -103,7 +103,7 @@ session waits and the run shows `queued`.
 `CompleteStepActivity` completes or fails the step. `StepRun` has no state for a step that waits on a person: `waiting_input`, which nothing ever set, was removed, and so was `approve_step`, which completed a step while its session kept running.
 
 **Session surfaces.** The terminal, IDE and file server of a running session are
-proxied by Traefik on a container host of their own (`TRAEFIK_HTTP_BASE`), behind
+proxied by Traefik on a host of its own (`SESSIONS_DOMAIN`), behind
 the ForwardAuth check `Api::V1::Internal::WsAuthController`, which strips every
 browser cookie except the container's own.
 
@@ -1072,8 +1072,8 @@ it. Access stays with whoever was given the page (§6.3).
 Plannotator and `/mex` are built as local servers and expect the agent to block
 until the person answers. Flow already proxies session surfaces (terminal, IDE,
 file server) through Traefik with a ForwardAuth check
-(`Api::V1::Internal::WsAuthController`) on a container host of their own
-(`TRAEFIK_HTTP_BASE`, `t.<domain>`). A new surface, `app`, would proxy one
+(`Api::V1::Internal::WsAuthController`) on a host per session
+(`SESSIONS_DOMAIN`). A new surface, `app`, would proxy one
 declared container port (Plannotator's `PLANNOTATOR_PORT`, `MEX_PORT`) for as
 long as the session runs. What a person submits there becomes the agent's
 input, so the gate opens it to whoever may approve the run's steps

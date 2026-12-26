@@ -623,6 +623,9 @@ traefik:
   # still overrides, but the pair no longer has to be kept in step by hand.
   ws_base: <%= ENV['TRAEFIK_WS_BASE'] || traefik_http.sub(/\Ahttp/, 'ws') %>
   internal_url: <%= ENV['TRAEFIK_INTERNAL_URL'] || 'http://traefik' %>
+  # Serves each session on `<route token>.<this domain>` (ContainerAddress), with
+  # the scheme and port of http_base. Blank: every session is served on http_base.
+  sessions_domain: <%= ENV['SESSIONS_DOMAIN'].to_s.strip %>
 
 container_runtime: <%= ENV['CONTAINER_RUNTIME'] || 'docker' %>
 

@@ -17,6 +17,7 @@ governance, community health — carry none.
 
 - **Pages**: a page's agent can move the page's own task to another column, and that column's workflow starts, when its setup step has `board_move_task`. This applies to existing pages too: if a page's setup step already has the tool, anyone who can write in its chat can now ask for a move.
 - **Pages**: a workflow step can show its page to everyone in the company: ask for it in the step's instructions, and the agent passes `shared_with_company` to `page_create` or `page_publish`. A page's own agent cannot change it.
+- **Sessions & Runs**: a deployment can serve each session's terminal, IDE and files on an address of its own, apart from Flow and from other sessions. For operators: set `SESSIONS_DOMAIN` to a separately registered domain with a wildcard DNS record and certificate. Unset, nothing changes. Reload open session pages after switching; the IDE then needs Chrome or Edge 114, Firefox 141 or Safari 26.2.
 
 ### Changed
 
@@ -58,6 +59,7 @@ governance, community health — carry none.
 - **Templates**: publishing a template that names another project's tool, MCP server or file no longer shows that resource's name.
 - **Company settings**: the notice after saving a project's workers no longer shows the real name of a project hidden from you.
 - **Sessions & Runs**: a session's terminal, IDE, file panel and read-only view can no longer register a service worker in the viewer's browser.
+- **Sessions & Runs**: pasting an image into the terminal and detecting a finished agent login work when sessions are served from another host than Flow.
 
 ### Removed
 
