@@ -113,6 +113,7 @@ export function RoleTag({ role }: { role: UserRole }) {
     <Badge
       size="sm"
       variant="default"
+      miw="max-content"
       styles={{ root: ROLE_TAG_STYLES[role] }}
       leftSection={Icon ? <Icon size={12} /> : undefined}
     >
@@ -144,15 +145,15 @@ const matchesStatus = (user: Member, filter: string) => {
 };
 
 export function MemberStatusBadge({ member }: { member: Pick<Member, 'state' | 'invitationExpired'> }) {
-  if (member.state !== 'invited') return <StatusBadge state={member.state} size="sm" />;
+  if (member.state !== 'invited') return <StatusBadge state={member.state} size="sm" miw="max-content" />;
   if (member.invitationExpired) {
     return (
-      <StatusBadge tone="warning" size="sm">
+      <StatusBadge tone="warning" size="sm" miw="max-content">
         Expired
       </StatusBadge>
     );
   }
-  return <StatusBadge state="pending" size="sm" />;
+  return <StatusBadge state="pending" size="sm" miw="max-content" />;
 }
 
 function PartnerBadge({ agencyName }: { agencyName?: string | null }) {
@@ -336,7 +337,7 @@ export const MembersContent = ({
           />
         </Box>
       ) : (
-        <ResourceTableShell>
+        <ResourceTableShell minWidth={900}>
           <Table highlightOnHover>
             <Table.Thead style={{ backgroundColor: 'var(--app-bg-deep)' }}>
               <Table.Tr>
@@ -407,6 +408,7 @@ export const MembersContent = ({
                               <Badge
                                 size="xs"
                                 variant="default"
+                                miw="max-content"
                                 styles={{
                                   root: {
                                     color: 'var(--app-primary)',

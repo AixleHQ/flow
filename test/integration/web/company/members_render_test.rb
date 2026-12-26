@@ -40,7 +40,8 @@ class Web::Company::MembersRenderTest < ActionDispatch::IntegrationTest
 
     assert_inertia_props do |props|
       props[:memberProjects][member.id.to_s] ==
-        [ { "id" => project.id, "name" => "Site", "owner" => false, "teams" => [ "Planners" ] } ]
+        [ { "id" => project.id, "name" => "Site", "owner" => false,
+            "teams" => [ { "name" => "Planners", "paused" => false } ] } ]
     end
   end
 

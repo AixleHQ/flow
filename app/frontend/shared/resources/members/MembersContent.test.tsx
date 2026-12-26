@@ -49,14 +49,22 @@ describe('MembersContent', () => {
   });
 
   it("lists a member's projects with their teams, the rest behind a button", async () => {
-    const project = (id: number, name: string, owner = false, teams: string[] = []) => ({ id, name, owner, teams });
+    const project = (id: number, name: string, owner = false, teams: { name: string; paused: boolean }[] = []) => ({
+      id,
+      name,
+      owner,
+      teams,
+    });
     renderPage(
       <MembersContent
         {...baseProps([makeUser({ id: 7 })])}
         memberProjects={{
           7: [
             project(1, 'App', true),
-            project(2, 'Blog', false, ['Planners', 'Reviewers']),
+            project(2, 'Blog', false, [
+              { name: 'Planners', paused: false },
+              { name: 'Reviewers', paused: true },
+            ]),
             project(3, 'Crm'),
             project(4, 'Docs'),
           ],
@@ -66,7 +74,7 @@ describe('MembersContent', () => {
 
     expect(screen.getByRole('link', { name: 'App' })).toHaveAttribute('href', '/company/projects/1');
     expect(screen.getByText('· Owner')).toBeInTheDocument();
-    expect(screen.getByText('· Planners, Reviewers')).toBeInTheDocument();
+    expect(screen.getByText('· Planners, Reviewers (paused)')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Docs' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Show all projects of Ada Lovelace' }));

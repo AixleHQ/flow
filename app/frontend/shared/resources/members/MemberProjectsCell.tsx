@@ -10,7 +10,7 @@ export interface MemberProject {
   id: number;
   name: string;
   owner: boolean;
-  teams: string[];
+  teams: { name: string; paused: boolean }[];
 }
 
 const COLLAPSED_COUNT = 3;
@@ -48,7 +48,8 @@ export function MemberProjectsCell({ member, projects }: MemberProjectsCellProps
         </Text>
       )}
       {shown.map((project) => {
-        const details = [project.owner && 'Owner', ...project.teams].filter(Boolean).join(', ');
+        const teams = project.teams.map((team) => (team.paused ? `${team.name} (paused)` : team.name));
+        const details = [project.owner && 'Owner', ...teams].filter(Boolean).join(', ');
         return (
           <Text key={project.id} size="sm">
             <Anchor component={Link} href={companyProjectPath(project.id)} size="sm">

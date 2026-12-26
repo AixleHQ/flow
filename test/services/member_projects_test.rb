@@ -20,8 +20,23 @@ class MemberProjectsTest < ActiveSupport::TestCase
     result = MemberProjects.for_company(@company, viewer: @admin)
 
     assert_equal [ { id: app.id, name: "App", owner: true, teams: [] },
-                   { id: @site.id, name: "Site", owner: false, teams: %w[Planners Reviewers] } ], result[@member.id]
+                   { id: @site.id, name: "Site", owner: false,
+                     teams: [ { name: "Planners", paused: false }, { name: "Reviewers", paused: false } ] } ],
+                 result[@member.id]
     assert_equal [ { id: @site.id, name: "Site", owner: true, teams: [] } ], result[@admin.id]
+  end
+
+  test "lists the project of an admin who is only in its team, and marks a paused member" do
+    lead = create(:user, :admin, company: @company)
+    team = create(:project_team, project: @site, name: "Reviewers")
+    create(:project_team_member, project_team: team, user: lead)
+    create(:project_team_member, project_team: team, user: @member, paused_at: Time.current)
+
+    result = MemberProjects.for_company(@company, viewer: @admin)
+
+    assert_equal [ { id: @site.id, name: "Site", owner: false, teams: [ { name: "Reviewers", paused: false } ] } ],
+                 result[lead.id]
+    assert_equal [ { name: "Reviewers", paused: true } ], result[@member.id].sole[:teams]
   end
 
   test "leaves out projects the viewer cannot open" do
