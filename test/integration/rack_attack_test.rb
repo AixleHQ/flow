@@ -131,6 +131,26 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     assert_response :too_many_requests
   end
 
+  test "asking which sign-in methods a list of addresses has is cut off, under a format suffix too" do
+    30.times { |n| post "/login/identify", params: { email: "person-#{n}@example.com" } }
+    assert_not_equal 429, response.status
+
+    post "/login/identify", params: { email: "one-more@example.com" }
+    assert_response :too_many_requests
+
+    post "/login/identify.json", params: { email: "one-more@example.com" }
+    assert_response :too_many_requests
+  end
+
+  test "the email step does not use up the allowance of the sign-in that follows" do
+    31.times { |n| post "/login/identify", params: { email: "person-#{n}@example.com" } }
+    assert_response :too_many_requests
+
+    post "/login", params: { email: "person@example.com", password: "guess" }
+
+    assert_not_equal 429, response.status
+  end
+
   test "throttles read a path as the router does" do
     {
       "/login" => "/login",

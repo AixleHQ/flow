@@ -40,6 +40,7 @@ governance, community health — carry none.
 - **Admin**: a company taken off **Managed by Aixle** in the middle of an hour is not billed for the part of that hour it was managed.
 - **Triggers & gates**: for a sender whose domain has no DMARC record, an email trigger reads the signing domain from the whole DKIM identity. An address quoted inside that identity no longer counts as the signer.
 - **Profile**: when a switch for what agents may do as you cannot be saved, the message says why, such as a project you no longer have access to, instead of "Request failed (404)".
+- **Sign-in & onboarding**: the email step of sign-in accepts at most 30 requests a minute from one address, so a list of emails can no longer be checked for their sign-in methods at speed.
 
 ### Removed
 
