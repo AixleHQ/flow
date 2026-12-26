@@ -181,7 +181,9 @@ jobs:
       merge-coverage: true
       coverage-summary: both
       coverage-report: coverage-report
-      timeout: 15
+      # Counts the wait for the shards too, and with it their time in the runner queue: at 15
+      # minutes a busy queue cancelled this job while the shards were still passing.
+      timeout: 60
 
   # One status for branch protection to require. It tests every result itself: a bare
   # `needs:` lets a skipped or cancelled job through.
