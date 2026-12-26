@@ -13,6 +13,8 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-27
+
 ### Added
 
 - **Company members**: the Members page shows the projects each person is on and their teams in them. It names only projects you can open yourself.
@@ -2544,7 +2546,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.4.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.5.0...develop
+[2.5.0]: https://github.com/AixleHQ/flow/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/AixleHQ/flow/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/AixleHQ/flow/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/AixleHQ/flow/compare/v2.1.2...v2.2.0
