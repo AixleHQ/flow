@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# The services of a session: the MITM proxy, the file watcher, OpenVSCode Server,
+# The services of a session: the MITM proxy, the watcher, OpenVSCode Server,
 # the agent's tmux session and the ttyd terminals.
 #
 # Two callers, one script (docs/design/agent-runtimes/runner-host-mode.md §3.5):
@@ -44,21 +44,21 @@ WORKSPACE="${WORKSPACE:-/workspace}"
 source /opt/mitm/start-mitm.sh
 
 # -----------------------------------------------------------------------------
-# Start File Watcher Service
+# Start Watcher Service
 # -----------------------------------------------------------------------------
 cd /opt/watcher
 if [ -n "$AIXLE_HOST_ROOT" ]; then
     export UPLOAD_DIR="$AIXLE_HOST_ROOT/tmp/aixle-uploads" UPLOAD_REPORT_DIR="/tmp/aixle-uploads"
 fi
-WATCH_DIR="$WORKSPACE" WATCHER_PORT="$WATCHER_PORT" WATCHER_HOST="${AIXLE_BIND_HOST:-0.0.0.0}" node index.js > /dev/null 2>&1 &
+WATCHER_PORT="$WATCHER_PORT" WATCHER_HOST="${AIXLE_BIND_HOST:-0.0.0.0}" node index.js > /dev/null 2>&1 &
 WATCHER_PID=$!
 cd "$WORKSPACE"
 
 sleep 1
 if kill -0 $WATCHER_PID 2>/dev/null; then
-    echo -e "${GREEN}✅ File watcher ready${NC}"
+    echo -e "${GREEN}✅ Watcher ready${NC}"
 else
-    echo -e "${YELLOW}⚠  File watcher failed${NC}"
+    echo -e "${YELLOW}⚠  Watcher failed${NC}"
 fi
 
 # -----------------------------------------------------------------------------

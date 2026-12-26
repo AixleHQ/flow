@@ -1,30 +1,24 @@
 /**
- * File System Watcher Service
+ * Session Watcher Service
  *
  * Provides:
- *   - WebSocket streaming of file system changes
- *   - HTTP API for file tree
- *   - Real-time directory structure updates
  *   - Auth status detection for auth_setup sessions
+ *   - Write-back of the credentials a CLI rotates
+ *   - The pages that set VS Code's browser state
  *
  * Ports:
- *   - HTTP/WS: 4040 (configurable via WATCHER_PORT)
- *
- * WebSocket Messages:
- *   - { type: 'change', event: 'add|change|unlink|addDir|unlinkDir', path: string }
- *   - { type: 'tree', data: TreeNode[] }
- *   - { type: 'ready' }
+ *   - HTTP: 4040 (configurable via WATCHER_PORT)
  *
  * HTTP Endpoints:
- *   - GET /tree - Returns full directory tree as JSON
- *   - GET /file?path=... - Returns file content
  *   - GET /health - Health check
  *   - GET /auth - Check authentication status (for auth_setup sessions)
+ *   - GET /preload?to=... - Reset VS Code's browser state, then open it
+ *   - GET /theme - Switch an open VS Code between light and dark
  *
  * Upload server (UPLOAD_PORT, 4041): a POST stores an image pasted into the
  * browser terminal and answers with its path, which the page then types into the
  * CLI. A port of its own because Traefik routes it only for the session's owner;
- * the file server above is open to everyone the session is shared with.
+ * the server above is open to everyone the session is shared with.
  */
 
 const { isUtf8 } = require('buffer');
@@ -44,7 +38,6 @@ const PORT = parseInt(process.env.WATCHER_PORT || '4040', 10);
 // container shares the machine's network, so it sets 127.0.0.1 there; the image's
 // own default stays every interface.
 const HOST = process.env.WATCHER_HOST || '0.0.0.0';
-const WATCH_DIR = process.env.WATCH_DIR || '/workspace';
 const UPLOAD_PORT = parseInt(process.env.UPLOAD_PORT || '4041', 10);
 const VSCODE_SETTINGS_PATH = process.env.VSCODE_SETTINGS_PATH || '/opt/openvscode-server/default-settings.json';
 const UPLOAD_DIR = process.env.UPLOAD_DIR || '/tmp/aixle-uploads';
@@ -100,171 +93,12 @@ function formatFileSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/**
- * Determine file type category based on extension
- */
-function getFileType(ext) {
-  const imageExts = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'ico', 'bmp'];
-  const pdfExts = ['pdf'];
-  const binaryExts = ['zip', 'tar', 'gz', 'rar', '7z', 'exe', 'dll', 'so', 'dylib', 'bin', 'dat', 'sqlite', 'sqlite3', 'db'];
-  const videoExts = ['mp4', 'webm', 'avi', 'mov', 'mkv'];
-  const audioExts = ['mp3', 'wav', 'ogg', 'flac', 'aac'];
-
-  if (imageExts.includes(ext)) return 'image';
-  if (pdfExts.includes(ext)) return 'pdf';
-  if (videoExts.includes(ext)) return 'video';
-  if (audioExts.includes(ext)) return 'audio';
-  if (binaryExts.includes(ext)) return 'binary';
-  return 'text';
-}
-
-/**
- * Get MIME type based on extension
- */
-function getMimeType(ext) {
-  const mimeTypes = {
-    // Images
-    png: 'image/png',
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    gif: 'image/gif',
-    webp: 'image/webp',
-    svg: 'image/svg+xml',
-    ico: 'image/x-icon',
-    bmp: 'image/bmp',
-    // Documents
-    pdf: 'application/pdf',
-    // Video
-    mp4: 'video/mp4',
-    webm: 'video/webm',
-    avi: 'video/x-msvideo',
-    mov: 'video/quicktime',
-    // Audio
-    mp3: 'audio/mpeg',
-    wav: 'audio/wav',
-    ogg: 'audio/ogg',
-    // Archives
-    zip: 'application/zip',
-    tar: 'application/x-tar',
-    gz: 'application/gzip',
-    // Text/Code
-    txt: 'text/plain',
-    html: 'text/html',
-    css: 'text/css',
-    js: 'text/javascript',
-    ts: 'text/typescript',
-    json: 'application/json',
-    xml: 'application/xml',
-    md: 'text/markdown',
-    yaml: 'text/yaml',
-    yml: 'text/yaml',
-  };
-  return mimeTypes[ext] || 'application/octet-stream';
-}
-const MAX_DEPTH = parseInt(process.env.WATCHER_MAX_DEPTH || '10', 10);
-const IGNORE_PATTERNS = (process.env.WATCHER_IGNORE || '')
-  .split(',')
-  .filter(Boolean)
-  .concat([
-    '**/node_modules/**',
-    '**/.git/**',
-    '**/venv/**',
-    '**/__pycache__/**',
-    '**/.claude/**',
-    '**/tmp/**',
-    '**/cache/**',
-    '**/*.log',
-  ]);
-
 // Colors for logging
 const log = {
   info: (msg) => console.log(`\x1b[36m[watcher]\x1b[0m ${msg}`),
   warn: (msg) => console.log(`\x1b[33m[watcher]\x1b[0m ${msg}`),
   error: (msg) => console.log(`\x1b[31m[watcher]\x1b[0m ${msg}`),
 };
-
-/**
- * Build directory tree recursively
- */
-function buildTree(dir, depth = 0) {
-  if (depth > MAX_DEPTH) return [];
-
-  try {
-    const entries = fs.readdirSync(dir, { withFileTypes: true });
-
-    return entries
-      .filter((entry) => {
-        // Skip hidden files and ignored patterns
-        if (entry.name.startsWith('.')) return false;
-        if (entry.name === 'node_modules') return false;
-        if (entry.name === '__pycache__') return false;
-        // Hide platform-injected agent context files from file tree
-        if (['AGENTS.md', 'CLAUDE.md', 'CLAUDE.local.md', 'GEMINI.md'].includes(entry.name)) return false;
-        return true;
-      })
-      .sort((a, b) => {
-        // Directories first, then alphabetically
-        if (a.isDirectory() && !b.isDirectory()) return -1;
-        if (!a.isDirectory() && b.isDirectory()) return 1;
-        return a.name.localeCompare(b.name);
-      })
-      .map((entry) => {
-        const fullPath = path.join(dir, entry.name);
-        const relativePath = path.relative(WATCH_DIR, fullPath);
-
-        if (entry.isDirectory()) {
-          return {
-            name: entry.name,
-            path: relativePath,
-            type: 'directory',
-            children: buildTree(fullPath, depth + 1),
-          };
-        }
-
-        // Get file stats for additional info
-        let size = 0;
-        try {
-          const stats = fs.statSync(fullPath);
-          size = stats.size;
-        } catch (e) {
-          // Ignore stat errors
-        }
-
-        return {
-          name: entry.name,
-          path: relativePath,
-          type: 'file',
-          extension: path.extname(entry.name).slice(1) || null,
-          size,
-        };
-      });
-  } catch (err) {
-    log.error(`Error reading directory ${dir}: ${err.message}`);
-    return [];
-  }
-}
-
-/**
- * Resolve a client-supplied path inside `root`, or return null when it escapes.
- * A plain prefix test lets `/workspace-x` through for `/workspace`, and a
- * symlink planted inside the workspace can point anywhere, so both the lexical
- * path and its real target have to stay under the root.
- */
-function resolveInside(root, requested) {
-  const base = path.resolve(root);
-  const candidate = path.resolve(base, requested);
-  const inside = (p, r) => p === r || p.startsWith(r + path.sep);
-  if (!inside(candidate, base)) return null;
-
-  try {
-    const realBase = fs.realpathSync(base);
-    const realCandidate = fs.realpathSync(candidate);
-    if (!inside(realCandidate, realBase)) return null;
-  } catch (e) {
-    if (e.code !== 'ENOENT') return null;
-  }
-  return candidate;
-}
 
 /**
  * Where /preload may send the browser: somewhere on the host that served the
@@ -447,82 +281,6 @@ function handleRequest(req, res) {
 
   const url = new URL(req.url, `http://${req.headers.host}`);
 
-  // Handle /file endpoint with path parameter
-  if (url.pathname === '/file') {
-    const filePath = url.searchParams.get('path');
-    if (!filePath) {
-      sendError(res, 400, 'missing_parameter', 'Missing path parameter');
-      return;
-    }
-
-    const fullPath = resolveInside(WATCH_DIR, filePath);
-    if (!fullPath) {
-      sendError(res, 403, 'invalid_path', 'Access denied: path outside workspace');
-      return;
-    }
-
-    try {
-      const stats = fs.statSync(fullPath);
-      if (stats.isDirectory()) {
-        sendError(res, 400, 'not_a_file', 'Path is a directory, not a file');
-        return;
-      }
-
-      // Check file size (limit to 10MB for safety)
-      const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-      if (stats.size > MAX_FILE_SIZE) {
-        sendError(
-          res,
-          413,
-          'file_too_large',
-          `File size is ${formatFileSize(stats.size)}, maximum allowed is ${formatFileSize(MAX_FILE_SIZE)}`,
-          { size: stats.size, maxSize: MAX_FILE_SIZE },
-        );
-        return;
-      }
-
-      const ext = path.extname(fullPath).slice(1).toLowerCase();
-      const fileType = getFileType(ext);
-      const mimeType = getMimeType(ext);
-
-      let content;
-      let encoding = 'text';
-
-      if (fileType === 'binary' || fileType === 'image' || fileType === 'pdf') {
-        // Read as binary and encode to base64
-        const buffer = fs.readFileSync(fullPath);
-        content = buffer.toString('base64');
-        encoding = 'base64';
-      } else {
-        // Read as text
-        content = fs.readFileSync(fullPath, 'utf-8');
-      }
-
-      res.setHeader('Content-Type', 'application/json');
-      res.writeHead(200);
-      res.end(
-        JSON.stringify({
-          path: filePath,
-          name: path.basename(fullPath),
-          extension: ext,
-          size: stats.size,
-          content: content,
-          encoding: encoding,
-          fileType: fileType,
-          mimeType: mimeType,
-          mtime: stats.mtime.toISOString(),
-        }),
-      );
-    } catch (err) {
-      if (err.code === 'ENOENT') {
-        sendError(res, 404, 'not_found', 'File not found');
-      } else {
-        sendError(res, 500, 'read_failed', err.message);
-      }
-    }
-    return;
-  }
-
   // Preload page: resets VS Code's browser state, then redirects to VS Code.
   // Served at the same traefik origin as VS Code so IndexedDB is shared.
   if (url.pathname === '/preload') {
@@ -545,22 +303,10 @@ function handleRequest(req, res) {
   }
 
   switch (url.pathname) {
-    case '/tree':
-      res.setHeader('Content-Type', 'application/json');
-      res.writeHead(200);
-      res.end(
-        JSON.stringify({
-          root: WATCH_DIR,
-          tree: buildTree(WATCH_DIR),
-          timestamp: Date.now(),
-        }),
-      );
-      break;
-
     case '/health':
       res.setHeader('Content-Type', 'application/json');
       res.writeHead(200);
-      res.end(JSON.stringify({ status: 'ok', watching: WATCH_DIR }));
+      res.end(JSON.stringify({ status: 'ok' }));
       break;
 
     case '/auth':
@@ -879,138 +625,17 @@ function startServer() {
   startMcpForwarders();
   http.createServer(handleUpload).listen(UPLOAD_PORT, HOST, () => log.info(`Upload server on ${HOST}:${UPLOAD_PORT}`));
   const server = http.createServer(handleRequest);
-  const { WebSocketServer } = require('ws');
-  const wss = new WebSocketServer({ server });
-
-  // Track connected clients
-  const clients = new Set();
-
-  // Broadcast to all connected clients
-  function broadcast(message) {
-    const data = JSON.stringify(message);
-    for (const client of clients) {
-      if (client.readyState === 1) {
-        // WebSocket.OPEN
-        client.send(data);
-      }
-    }
-  }
-
-  // Setup file watcher
-  const watcher = chokidar.watch(WATCH_DIR, {
-    ignored: IGNORE_PATTERNS,
-    persistent: true,
-    ignoreInitial: true,
-    depth: MAX_DEPTH,
-    awaitWriteFinish: {
-      stabilityThreshold: 100,
-      pollInterval: 500,
-    },
-  });
-
-  // File system event handlers
-  const events = ['add', 'change', 'unlink', 'addDir', 'unlinkDir'];
-  events.forEach((event) => {
-    watcher.on(event, (filePath) => {
-      const relativePath = path.relative(WATCH_DIR, filePath);
-      log.info(`${event}: ${relativePath}`);
-
-      broadcast({
-        type: 'change',
-        event,
-        path: relativePath,
-        timestamp: Date.now(),
-      });
-
-      // For structural changes, also send updated tree
-      if (['add', 'unlink', 'addDir', 'unlinkDir'].includes(event)) {
-        // Debounce tree updates
-        clearTimeout(startServer.treeTimeout);
-        startServer.treeTimeout = setTimeout(() => {
-          broadcast({
-            type: 'tree',
-            data: buildTree(WATCH_DIR),
-            timestamp: Date.now(),
-          });
-        }, 200);
-      }
-    });
-  });
-
-  watcher.on('ready', () => {
-    log.info(`Watching ${WATCH_DIR} (depth: ${MAX_DEPTH})`);
-  });
-
-  watcher.on('error', (error) => {
-    log.error(`Watcher error: ${error.message}`);
-  });
-
-  // WebSocket connection handler
-  wss.on('connection', (ws, req) => {
-    const clientIp = req.socket.remoteAddress;
-    log.info(`Client connected: ${clientIp}`);
-    clients.add(ws);
-
-    // Send initial tree
-    ws.send(
-      JSON.stringify({
-        type: 'tree',
-        data: buildTree(WATCH_DIR),
-        timestamp: Date.now(),
-      }),
-    );
-
-    ws.send(JSON.stringify({ type: 'ready' }));
-
-    // Handle client messages
-    ws.on('message', (data) => {
-      try {
-        const message = JSON.parse(data.toString());
-
-        // Handle tree request
-        if (message.type === 'getTree') {
-          ws.send(
-            JSON.stringify({
-              type: 'tree',
-              data: buildTree(WATCH_DIR),
-              timestamp: Date.now(),
-            }),
-          );
-        }
-      } catch (e) {
-        // Ignore invalid messages
-      }
-    });
-
-    ws.on('close', () => {
-      log.info(`Client disconnected: ${clientIp}`);
-      clients.delete(ws);
-    });
-
-    ws.on('error', (error) => {
-      log.error(`WebSocket error: ${error.message}`);
-      clients.delete(ws);
-    });
-  });
-
-  // Start listening
-  server.listen(PORT, HOST, () => {
-    log.info(`File watcher server started on port ${PORT}`);
-    log.info(`  HTTP: http://${HOST}:${PORT}/tree`);
-    log.info(`  WS:   ws://${HOST}:${PORT}`);
-  });
+  server.listen(PORT, HOST, () => log.info(`Watcher server on ${HOST}:${PORT}`));
 
   // Graceful shutdown
   process.on('SIGTERM', () => {
     log.info('Shutting down...');
-    watcher.close();
     server.close();
     process.exit(0);
   });
 
   process.on('SIGINT', () => {
     log.info('Shutting down...');
-    watcher.close();
     server.close();
     process.exit(0);
   });
@@ -1021,4 +646,4 @@ if (require.main === module) {
   startCredentialSync();
 }
 
-module.exports = { checkAuthComplete, handleUpload, resolveInside, safePreloadTarget, uploadFileName, vscodeUserSettings };
+module.exports = { checkAuthComplete, handleUpload, safePreloadTarget, uploadFileName, vscodeUserSettings };

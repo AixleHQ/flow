@@ -1,38 +1,7 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
 const { test } = require('node:test');
 
-const { resolveInside, safePreloadTarget } = require('../index.js');
-
-test('resolveInside keeps paths inside the root', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-'));
-  fs.writeFileSync(path.join(root, 'a.txt'), 'x');
-
-  assert.equal(resolveInside(root, 'a.txt'), path.join(root, 'a.txt'));
-  assert.equal(resolveInside(root, 'missing/new.txt'), path.join(root, 'missing/new.txt'));
-  assert.equal(resolveInside(root, '../etc/passwd'), null);
-});
-
-test('resolveInside refuses a sibling that merely shares the prefix', () => {
-  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-'));
-  const root = path.join(parent, 'workspace');
-  fs.mkdirSync(root);
-  fs.mkdirSync(path.join(parent, 'workspace-secrets'));
-
-  assert.equal(resolveInside(root, '../workspace-secrets/key'), null);
-});
-
-test('resolveInside refuses a symlink that points out of the root', () => {
-  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-'));
-  const root = path.join(parent, 'workspace');
-  fs.mkdirSync(root);
-  fs.writeFileSync(path.join(parent, 'credentials.json'), '{}');
-  fs.symlinkSync(path.join(parent, 'credentials.json'), path.join(root, 'link.json'));
-
-  assert.equal(resolveInside(root, 'link.json'), null);
-});
+const { safePreloadTarget } = require('../index.js');
 
 test('safePreloadTarget allows only the serving host under /t/', () => {
   const host = 'flow.example.com';

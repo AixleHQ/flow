@@ -45,6 +45,7 @@ governance, community health — carry none.
 - **Workflows**: a step skipped before the run reached it no longer fails the run when an input it requires is missing.
 - **Profile**: a Claude Design connection that can no longer be renewed does not switch off the Claude Code login it was added to. Sessions and workflows used to stop with "Your Claude Code login has expired", minutes after a new sign-in too.
 - **Admin**: the dashboard's billable hours and expected revenue no longer include hours from before a company added a card. They count only what Stripe took for that company.
+- **Sessions & Runs**: a session no longer watches the files of its workspace. Nothing used those events, and once a large project had installed its packages the watcher could take more than 1 GB of the session's memory, so the session could be stopped for using too much. The browser IDE shows new files as before.
 - **Admin**: the dashboard's billable hours now include the last usage of a subscription that ended, by card or through AWS Marketplace.
 - **Admin**: the part of an hour before a company starts paying shows as trial on the dashboard, not as not billed.
 - **Admin**: a company taken off **Managed by Aixle** in the middle of an hour is not billed for the part of that hour it was managed.
