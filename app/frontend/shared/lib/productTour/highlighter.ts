@@ -59,10 +59,10 @@ export function createDriverHighlighter(): TourHighlighter {
     clearTimeout(fallback);
   };
 
-  // Driver.js measures the target again only on resize and scroll. A target that is still sliding in,
-  // such as a form in a drawer (a `transform`, which its ResizeObserver does not see), would keep its
-  // cut-out where it started, off-screen (#416). A transition that never fires its end event
-  // (interrupted, or none at all) is covered by the timer.
+  // Driver.js follows a moving target only during its own 400 ms animation, then measures again only
+  // on resize and scroll. When a drawer finishes sliding in later than that (a busy page), the cut-out
+  // stays off-screen (#416): the slide is a `transform`, which its ResizeObserver does not see.
+  // The timer covers a transition that never fires its end event.
   const followTarget = (current: Driver, element: Element) => {
     tracking = new AbortController();
     const refreshWhenSettled = (event: Event) => {
