@@ -42,9 +42,17 @@ class Web::Agency::DashboardTest < ActionDispatch::IntegrationTest
     get agency_dashboard_waits_path(agency_slug: @agency.slug, format: :json), params: { from: from, to: to }
   end
 
-  def get_breakdown(from, to)
+  def get_breakdown(from, to, **params)
     get agency_dashboard_company_path(agency_slug: @agency.slug, id: @client.id, format: :json),
-        params: { from: from, to: to }
+        params: { from: from, to: to, **params }
+  end
+
+  def sessions_in_hours_of(day, time_zone:)
+    get agency_dashboard_company_hours_path(agency_slug: @agency.slug, id: @client.id, format: :json),
+        params: { from: "2026-10-01", to: "2026-10-31", day: day, time_zone: time_zone }
+
+    assert_response :success
+    response.parsed_body["hours"].sum { |hour| hour["sessions"] }
   end
 
   def client_p95 = response.parsed_body.find { |row| row["companyId"] == @client.id }&.fetch("p95")
@@ -105,6 +113,22 @@ class Web::Agency::DashboardTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_nil client_p95
+  end
+
+  test "every day the breakdown lists opens into its hours, whatever the viewer's time zone" do
+    attach([ oct(1), oct(10, 23) ], [ oct(20), nil ])
+    alpha = project
+    admission(alpha, at: oct(10, 20))
+    admission(alpha, at: oct(15, 12))
+    admission(alpha, at: oct(20, 2))
+
+    { "Asia/Tokyo" => %w[2026-10-11 2026-10-20], "America/New_York" => %w[2026-10-10 2026-10-19] }.each do |zone, days|
+      get_breakdown("2026-10-01", "2026-10-31", time_zone: zone)
+      assert_equal days, response.parsed_body["days"].pluck("day"), zone
+
+      days.each { |day| assert_equal 1, sessions_in_hours_of(day, time_zone: zone), "#{day} in #{zone}" }
+    end
+    assert_equal 0, sessions_in_hours_of("2026-10-15", time_zone: "UTC")
   end
 
   test "a client that left and came back on one day is counted once" do

@@ -27,9 +27,9 @@ class Web::Agency::DashboardCompaniesController < Web::Agency::ApplicationContro
     seen = days_of(company)
     return refuse_days if seen.empty?
 
+    # A day of the viewer's time zone, so at either end of an attachment it can be one the UTC
+    # spans do not name. No check against them: the breakdown counts the client's days alone.
     day = Date.iso8601(params.require(:day))
-    return refuse_days unless Agencies::Spans.cover?(spans[company.id], day)
-
     render json: camelized({ day: day.iso8601, hours: breakdown(company, seen).hours_of(day) })
   end
 
