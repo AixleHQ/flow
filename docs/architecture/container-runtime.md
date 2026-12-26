@@ -227,7 +227,7 @@ The application must keep the same URL structure as today.
 - Base URL: `ContainerAddress.ws_base(route_token)`. With `SESSIONS_DOMAIN` set, each session has a
   host of its own, `<route_token>.<SESSIONS_DOMAIN>`; without it, all share `Settings.traefik.ws_base`.
 - TTY: `/t/{route_token}/tty/ws`
-- File watcher: `/t/{route_token}/fs`
+- Watcher: `/t/{route_token}/fs`
 
 **Source of truth:**
 - The `AgentAuthStrategy` already builds these URLs.

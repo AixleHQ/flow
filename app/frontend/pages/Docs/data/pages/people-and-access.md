@@ -73,6 +73,12 @@ exactly as before, and the automatic-joining switch simply has no effect.
 name. An admin can promote an employee to admin from the row menu; an owner can
 also make a member an owner, or an owner an admin again.
 
+**Projects & teams** shows the projects each person owns or is a member of, and
+the teams they are in there; a team they are paused in is marked. Admins and
+owners also open projects through their role, which the column says in one line;
+of those projects it lists only the ones where they are in a team. You see only
+projects you can open yourself, and archived ones are left out.
+
 ## Project members
 
 A project's **Members** page controls who is on this project. **Add

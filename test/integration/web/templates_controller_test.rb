@@ -70,6 +70,20 @@ class Web::TemplatesControllerTest < ActionDispatch::IntegrationTest
                                                            version: 3, company_slug: company.slug)
   end
 
+  test "the catalog tells the sidebar what the signed-in person may do in their company" do
+    company = create(:company)
+    admin, viewer = %i[admin viewer].map do |role|
+      create(:user, role, :onboarding_completed, company: company, password: AuthHelper::TEST_PASSWORD)
+    end
+
+    { admin => [ true, true ], viewer => [ false, false ] }.each do |user, expected|
+      sign_in_as(user)
+      get templates_path
+
+      assert_inertia_props { |props| assert_equal expected, props[:permissions].values_at(:isAdmin, :canWrite) }
+    end
+  end
+
   test "an unknown template is a 404" do
     get template_path("acme", "no-such-template")
 

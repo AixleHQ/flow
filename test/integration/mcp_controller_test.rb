@@ -461,6 +461,26 @@ class McpControllerTest < ActionDispatch::IntegrationTest
     refute_includes names, "legacy_linter"
   end
 
+  test "a tool whose schema MCP clients refuse is dropped, so they still accept the list" do
+    attach_platform_tool("board_list_tasks")
+    schemas = {
+      "string_root" => { "type" => "string" },
+      "boolean_property" => { "type" => "object", "properties" => { "path" => true } }
+    }
+    schemas.each do |name, schema|
+      legacy = create(:tool, scope: @project, name: name, docker_image: "l:1")
+      @session.tools << legacy
+      legacy.update_columns(input_schema: schema)
+      legacy.update_columns(definition_digest: legacy.reload.compute_definition_digest)
+    end
+
+    names = listed_tools(rpc("tools/list")).map { |t| t["name"] }
+
+    assert_response :success
+    assert_includes names, "board_list_tasks"
+    assert_empty names & schemas.keys
+  end
+
   # ── integration-gated Coder tools ──
 
   test "an attached Coder tool surfaces once the Coder integration is active" do

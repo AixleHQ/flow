@@ -72,8 +72,7 @@ class Web::InvitationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "admin", membership.role
     assert_equal 1, invitee.reload.company_memberships.count
 
-    # The permissions shared props live on company screens — complete
-    # onboarding so the projects page renders for the fresh account.
+    # The projects page renders only once onboarding is complete.
     complete_onboarding_in(invitee, @company)
     get company_projects_path
     assert_response :success
@@ -165,7 +164,7 @@ class Web::InvitationsControllerTest < ActionDispatch::IntegrationTest
     assert_inertia_props variant: "login", invitedEmail: invitee.email
 
     sign_in_as(invitee)
-    assert_redirected_to company_projects_path
+    assert_redirected_to company_getting_started_path
 
     assert membership.reload.active?
 

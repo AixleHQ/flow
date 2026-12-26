@@ -95,6 +95,7 @@ class Web::ApplicationController < ApplicationController
                  { id: id, name: name, slug: slug, state: state, favorite: favorite_project_ids.include?(id) }
                end
         },
+        permissions: InertiaRails.always { permissions_share },
         # Present only while a free trial is running or spent, so every screen
         # can say so rather than leaving a person to work out why nothing starts.
         trial: InertiaRails.always { trial_share },
@@ -111,6 +112,34 @@ class Web::ApplicationController < ApplicationController
   end
 
   private
+
+  # What the person may do in their current company. The sidebar reads it on every
+  # signed-in page, those outside /company/<slug> included.
+  def permissions_share
+    {
+      is_admin: current_membership&.admin? || false,
+      can_manage_members: (current_membership&.admin? && !current_membership.delegated?) || false,
+      can_manage_projects: current_membership&.admin? || false,
+      # Where we host, and only there, is anyone billed — and never a
+      # company we carry. Nor one AWS bills: `bills?` says somebody pays,
+      # which is true of them, but this answers a narrower question —
+      # whether there is billing to manage HERE. Theirs is managed in their
+      # own AWS account, and HostedBillingOnly turns them away at the door,
+      # so the tab would open on a refusal.
+      can_manage_billing: ::Billing::Payer.for(current_company).bills? &&
+        !::Billing::Payer.for(current_company).subscribed_through_aws? &&
+        (current_membership&.owner? || false),
+      # The client's own admin, not an agency's (docs/design/agency-partners.md §6.4).
+      is_client_admin: (current_membership&.admin? && !current_membership.delegated?) || false,
+      is_owner: current_membership&.owner? || false,
+      # Seeing it is the wider question. A workspace AWS bills has nothing to
+      # manage here, but hiding the tab made its billing look missing rather
+      # than elsewhere -- so the tab stays and says where it is.
+      can_view_billing: ::Billing::Payer.for(current_company).bills? &&
+        (current_membership&.admin? || false),
+      can_write: current_membership.present? && !current_membership.viewer?
+    }
+  end
 
   def analytics_share
     return Analytics::DISABLED if impersonated? || current_user&.super_admin?

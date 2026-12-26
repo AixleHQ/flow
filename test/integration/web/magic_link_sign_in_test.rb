@@ -53,7 +53,7 @@ class Web::MagicLinkSignInTest < ActionDispatch::IntegrationTest
 
     post confirm_magic_link_path(token: token)
 
-    assert_redirected_to company_projects_path
+    assert_redirected_to company_getting_started_path
     assert UserSession.live.exists?(user: @user)
     assert_includes UserSession.live.find_by(user: @user).proved_provider_ids, @provider.id
 

@@ -13,7 +13,7 @@ const props = (overrides: Record<string, unknown> = {}) => ({
   running: [],
   workers: 4,
   defaultMax: 4,
-  projects: [
+  projectWorkers: [
     { id: 1, name: 'SDLC', priority: 'high', guaranteedSessions: 2, maxSessions: 3, setBeforeSplit: false },
     {
       id: 2,
@@ -277,7 +277,7 @@ describe('Company/Workers/WorkersPage', () => {
   it('marks a guarantee set before guaranteed and max were separate', () => {
     renderAuthedPage(<WorkersPage />, {
       props: props({
-        projects: [
+        projectWorkers: [
           { id: 1, name: 'SDLC', priority: 'normal', guaranteedSessions: 3, maxSessions: 3, setBeforeSplit: true },
         ],
       }),

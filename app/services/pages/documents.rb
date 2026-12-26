@@ -11,7 +11,6 @@ module Pages
       ".docx" => "docx", ".pdf" => "pdf", ".xlsx" => "sheet", ".xls" => "sheet", ".csv" => "sheet",
       ".png" => "image", ".jpg" => "image", ".jpeg" => "image", ".gif" => "image", ".webp" => "image", ".avif" => "image"
     }.freeze
-    LIMIT = 20
 
     module_function
 
@@ -24,7 +23,7 @@ module Pages
 
       Array(version.manifest).filter_map { |entry| entry["path"].to_s }
                              .select { |path| path.start_with?(FOLDER) && kind(path) }
-                             .sort.first(LIMIT)
+                             .sort
     end
 
     # What Flow's screens show: each document with its viewer's signed address.

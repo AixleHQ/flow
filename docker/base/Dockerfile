@@ -332,7 +332,7 @@ ENV LANG=C.UTF-8
 # Ports:
 #   7681 - ttyd web terminal (the session's owner)
 #   7682 - read-only ttyd (everyone else)
-#   4040 - file watcher WebSocket + HTTP API / auth-check
+#   4040 - watcher HTTP API / auth-check
 #   4041 - pasted-image upload (owner only)
 #   8443 - OpenVSCode Server (IDE)
 EXPOSE 7681 7682 4040 4041 8443

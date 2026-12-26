@@ -70,7 +70,7 @@ class Web::LegalAcceptancesTest < ActionDispatch::IntegrationTest
                                   headers: { "User-Agent" => "Browser/1.0" }
     end
 
-    assert_redirected_to company_projects_path
+    assert_redirected_to company_getting_started_path
     tos = LegalAcceptance.find_by!(document: terms_of_service.key)
     assert_equal [ @company, user, terms_of_service.version ], [ tos.company, tos.user, tos.version ]
     tou = LegalAcceptance.find_by!(document: terms_of_use.key)
@@ -141,7 +141,7 @@ class Web::LegalAcceptancesTest < ActionDispatch::IntegrationTest
 
     get legal_acceptance_path
 
-    assert_redirected_to company_projects_path
+    assert_redirected_to company_getting_started_path
   end
 
   test "signing out is still possible while held" do

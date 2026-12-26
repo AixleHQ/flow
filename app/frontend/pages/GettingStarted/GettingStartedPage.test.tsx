@@ -129,7 +129,7 @@ describe('GettingStarted/GettingStartedPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Continue tour' }));
 
-    expect(router.visit).toHaveBeenCalledWith('/templates/aixle/hello-flow');
+    expect(router.visit).toHaveBeenCalledWith('/templates/aixle/hello-flow', expect.anything());
   });
 
   it('marks a finished tour as completed and offers to replay it', async () => {

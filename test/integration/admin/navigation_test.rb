@@ -38,6 +38,6 @@ class Admin::NavigationTest < ActionDispatch::IntegrationTest
     assert_select "form[action=?][data-turbo=false]", impersonate_admin_user_path(member), count: 1
 
     post impersonate_admin_user_path(member)
-    assert_redirected_to company_projects_path
+    assert_redirected_to company_getting_started_path
   end
 end

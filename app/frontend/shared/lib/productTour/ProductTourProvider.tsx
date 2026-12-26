@@ -117,9 +117,6 @@ function loadState(page: TourPage | null): TourState {
   return { owner, watched: stored.watched, tour: page ? arriveAt(resumed, page, pendingStepId) : resumed };
 }
 
-const tourEnabled = (page: TourPage | null) =>
-  Boolean((page?.props.features as { productTour?: boolean } | undefined)?.productTour);
-
 // Takes the pending step once its page is there, and the ids the tour needs from the page. The same
 // object when nothing changed: live pages reload their props, and each reload is a navigate event.
 function arriveAt(tour: StoredTour, page: TourPage, pendingStepId: string | null | undefined): StoredTour {
@@ -295,8 +292,9 @@ export function ProductTourProvider({
     if (!tour?.pausedAt) return;
     const url = tour.pausedAt;
     notifications.hide('product-tour-paused');
-    setTour({ ...tour, pausedAt: null });
-    router.visit(url);
+    // Not before the visit ends: a visit to the page already open replaces its elements without a
+    // navigate event, and a step started earlier stays on one that is gone, with the page dimmed.
+    router.visit(url, { onFinish: () => setTour((current) => current && { ...current, pausedAt: null }) });
   }, [tour, setTour]);
 
   const dismiss = useCallback(
@@ -323,7 +321,6 @@ export function ProductTourProvider({
     [finish, highlighter, setTour],
   );
 
-  const enabled = tourEnabled(page);
   const memberHasAgent = hasAgent(page);
   const memberFirstProjectId = firstProjectId(page);
   const memberFeedbackEnabled = feedbackEnabled(page);
@@ -331,7 +328,7 @@ export function ProductTourProvider({
 
   useEffect(() => {
     if (!tour || !component) return;
-    if (!enabled || tour.pausedAt) {
+    if (tour.pausedAt) {
       highlighter().clear();
       return;
     }
@@ -410,7 +407,7 @@ export function ProductTourProvider({
       if (selector && step.targetWaitMs && !document.querySelector(selector)) {
         show({ title: step.title, description: 'One moment…', interactive: false });
       }
-      const element = selector
+      let element = selector
         ? await waitForSelector(selector, step.targetWaitMs ?? targetTimeoutMs, aborter.signal)
         : null;
       if (cancelled) return;
@@ -425,7 +422,11 @@ export function ProductTourProvider({
           { title: step.title, description: stepBody(step, ctx), interactive: false },
           canSkip ? [{ label: 'Skip this step', onClick: () => advance(step, tour, ctx) }] : [],
         );
-        return;
+        // A target behind a full page visit can land after the wait: the visit keeps the same tour, so
+        // nothing re-runs this step, and the popover above dims the whole page.
+        element = await waitForSelector(selector, APPEAR_WAIT_MS, aborter.signal);
+        if (cancelled || !element) return;
+        highlighter().clear();
       }
 
       if (element instanceof HTMLElement && step.openTarget?.(ctx)) element.click();
@@ -569,7 +570,6 @@ export function ProductTourProvider({
     tour,
     owner,
     component,
-    enabled,
     memberHasAgent,
     memberFirstProjectId,
     memberFeedbackEnabled,
@@ -633,7 +633,7 @@ export function ProductTourProvider({
     return { active: tour !== null && !paused, paused, start, resume, dismiss };
   }, [tour, start, resume, dismiss]);
 
-  const currentStep = tour && !tour.pausedAt && enabled ? findStep(tour.variant, tour.stepId) : undefined;
+  const currentStep = tour && !tour.pausedAt ? findStep(tour.variant, tour.stepId) : undefined;
   const showRunIndicator =
     currentStep?.watchRun &&
     tour?.projectId &&

@@ -142,6 +142,15 @@ module InternalTools
       assert(@runtime.execs.any? { |cmd| Array(cmd).join(" ").include?("-C /workspace/pages/#{page.public_id}/content") })
     end
 
+    test "page_publish names every document it published" do
+      page = create(:page, :published, project: @project)
+      create(:session_page, page: page, terminal_session: @session, access: "edit")
+      documents = (1..22).map { |i| format("documents/extra-%02d.csv", i) }
+      serve_folder({ "index.html" => "<h1>v2</h1>" }.merge(documents.index_with("a,b\n")))
+
+      assert_equal documents, payload(call(PagePublish, page_id: page.public_id))["documents"]
+    end
+
     test "page_publish of the same files as the latest version makes no new version" do
       page = create(:page, :published, project: @project)
       create(:session_page, page: page, terminal_session: @session, access: "edit")

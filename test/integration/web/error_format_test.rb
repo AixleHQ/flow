@@ -88,9 +88,7 @@ class Web::ErrorFormatTest < ActionDispatch::IntegrationTest
   test "finishing a product tour that does not exist" do
     sign_in_as(@user)
 
-    with_feature(:product_tour, true) do
-      patch company_product_tour_path(company_slug: @company.slug), params: { variant: "x" }, as: :json
-    end
+    patch company_product_tour_path(company_slug: @company.slug), params: { variant: "x" }, as: :json
 
     assert_refusal :unprocessable_content, "invalid_parameter"
   end

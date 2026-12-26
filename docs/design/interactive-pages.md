@@ -1151,9 +1151,9 @@ copy of it in HTML.
 
 - **What counts.** A version's files under `documents/` with a kind the viewer
   shows: `.docx`, `.pdf`, `.xlsx`, `.xls`, `.csv` and images (`Pages::Documents`,
-  `assets.ViewerKind`), at most 20 per version. The state the app hands `pages`
-  lists them per version (`versions[].documents`). `index.html` is still the
-  page and opens first.
+  `assets.ViewerKind`), all of them: the version's own limits (500 files, 20 MiB)
+  bound the list. The state the app hands `pages` lists them per version
+  (`versions[].documents`). `index.html` is still the page and opens first.
 - **The viewer.** `?view=document` on a document's signed canvas address answers
   with Flow's viewer page instead of the file: docx-preview (with JSZip) for Word,
   pdf.js for PDF, SheetJS for sheets, an `<img>` for images, and metric-compatible

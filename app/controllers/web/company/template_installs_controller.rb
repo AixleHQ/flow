@@ -100,7 +100,7 @@ class Web::Company::TemplateInstallsController < Web::Company::ApplicationContro
       template: Templates::Presenter.detail(template),
       idempotency_key: installer.idempotency_key,
       company_name: current_company.name,
-      projects: writable_projects.map { |p| { id: p.id, name: p.name } },
+      target_projects: writable_projects.map { |p| { id: p.id, name: p.name } },
       # Keyed by template data (input keys, "agents.<key>"), so sent as pairs:
       # Inertia camelizes every hash key it ships, which would mangle them.
       selection: { project_id: params[:project_id].presence&.to_i, project_name: params[:project_name],

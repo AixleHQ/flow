@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { firstStepId, nextStepId, stepPosition, TOURS, type TourContext, type TourStep } from './tours';
+import { firstStepId, nextStepId, stepPosition, TOUR_EVENTS, TOURS, type TourContext, type TourStep } from './tours';
 
 // The tour finds its targets by `data-tour` attributes on ordinary components. A refactor that drops
 // one breaks the tour without failing anything else, so every target and page a step names must exist.
@@ -75,6 +75,12 @@ describe('product tours', () => {
     expect(stepPosition('a', 'a-nav-agents')).toEqual({ step: 9, total: 13 });
     expect(stepPosition('a', 'a-recap')).toEqual({ step: 13, total: 13 });
     expect(TOURS.a.map((step) => step.chapter)).toEqual([...TOURS.a.map((step) => step.chapter)].sort((x, y) => x - y));
+  });
+
+  it('waits for the Assets tab of the reloaded board, and opens the tab itself for the picture', () => {
+    const step = (id: string) => TOURS.a.find((candidate) => candidate.id === id);
+    expect(step('a-assets-tab')?.targetWaitMs).toBeGreaterThan(0);
+    expect(step('a-picture')?.enterEvent).toBe(TOUR_EVENTS.openAssetsTab);
   });
 
   it('mentions Send feedback only where feedback is on', () => {

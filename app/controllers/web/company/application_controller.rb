@@ -13,36 +13,6 @@ class Web::Company::ApplicationController < Web::ApplicationController
 
   rescue_from Pundit::NotAuthorizedError, with: :user_not_authorized
 
-  inertia_share do
-    {
-      permissions: InertiaRails.always {
-        {
-          is_admin: current_membership&.admin? || false,
-          can_manage_members: (current_membership&.admin? && !current_membership.delegated?) || false,
-          can_manage_projects: current_membership&.admin? || false,
-          # Where we host, and only there, is anyone billed — and never a
-          # company we carry. Nor one AWS bills: `bills?` says somebody pays,
-          # which is true of them, but this answers a narrower question —
-          # whether there is billing to manage HERE. Theirs is managed in their
-          # own AWS account, and HostedBillingOnly turns them away at the door,
-          # so the tab would open on a refusal.
-          can_manage_billing: ::Billing::Payer.for(current_company).bills? &&
-            !::Billing::Payer.for(current_company).subscribed_through_aws? &&
-            (current_membership&.owner? || false),
-          # The client's own admin, not an agency's (docs/design/agency-partners.md §6.4).
-          is_client_admin: (current_membership&.admin? && !current_membership.delegated?) || false,
-          is_owner: current_membership&.owner? || false,
-          # Seeing it is the wider question. A workspace AWS bills has nothing to
-          # manage here, but hiding the tab made its billing look missing rather
-          # than elsewhere -- so the tab stays and says where it is.
-          can_view_billing: ::Billing::Payer.for(current_company).bills? &&
-            (current_membership&.admin? || false),
-          can_write: current_membership.present? && !current_membership.viewer?
-        }
-      }
-    }
-  end
-
   # For a write that is the actor's own business — a favourite, which company
   # they are on, leaving one — rather than a change to what the company owns.
   def self.allow_viewer_writes(**options)

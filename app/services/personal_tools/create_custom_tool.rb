@@ -17,7 +17,8 @@ module PersonalTools
       param :command, type: :string, description: "Shell command, run with /bin/sh -c. The tool's parameters also arrive as " \
                                     "upper-cased environment variables; a {{param}} placeholder pastes a value " \
                                     "in unescaped."
-      param :input_schema, type: :object, description: "JSON Schema for the tool's parameters."
+      param :input_schema, type: :object, description: "JSON Schema for the tool's parameters: `type: object` at the root, " \
+                                         "each parameter an object under `properties`."
       param :required_config_items, type: :array, items: { type: "string" },
                                     description: CustomToolFiles::REQUIRED_CONFIG_ITEMS_DESCRIPTION
       param :files, type: :array, items: CustomToolFiles::FILES_ITEMS, description: CustomToolFiles::FILES_DESCRIPTION

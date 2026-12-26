@@ -50,7 +50,7 @@ interface Props {
   workers: number | null;
   /** What a project with no Max at once of its own runs at most. */
   defaultMax: number;
-  projects: ProjectWorkers[];
+  projectWorkers: ProjectWorkers[];
   /** Every project's guarantee added up. */
   guaranteed: number;
   guaranteesPaused: boolean;
@@ -144,7 +144,7 @@ function WaitingCard({
   workers,
   projects,
   overdueMinutes,
-}: Pick<Props, 'waiting' | 'workers' | 'projects' | 'overdueMinutes'>) {
+}: Pick<Props, 'waiting' | 'workers' | 'overdueMinutes'> & { projects: ProjectWorkers[] }) {
   if (waiting.length === 0) {
     return (
       <Card withBorder padding={16} radius={10} component="section" aria-labelledby="waiting-heading">
@@ -300,7 +300,7 @@ const WorkersPage = () => {
     running,
     workers,
     defaultMax,
-    projects,
+    projectWorkers,
     guaranteed,
     guaranteesPaused,
     addWorkers,
@@ -346,8 +346,8 @@ const WorkersPage = () => {
           <GuaranteesPaused guaranteed={guaranteed} workers={workers} change={changeWorkers} />
         )}
         <ProjectWorkersCard
-          key={JSON.stringify(projects)}
-          projects={projects}
+          key={JSON.stringify(projectWorkers)}
+          projects={projectWorkers}
           workers={workers}
           defaultMax={defaultMax}
           guaranteed={guaranteed}
@@ -355,7 +355,7 @@ const WorkersPage = () => {
           canManage={canManage}
           trialWorkers={trialWorkers}
         />
-        <WaitingCard waiting={waiting} workers={workers} projects={projects} overdueMinutes={overdueMinutes} />
+        <WaitingCard waiting={waiting} workers={workers} projects={projectWorkers} overdueMinutes={overdueMinutes} />
         <RunningCard running={running} />
       </Stack>
     </AuthLayout>

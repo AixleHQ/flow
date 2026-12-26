@@ -31,6 +31,15 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
     assert_inertia_props { |props| assert props[:canManage] }
   end
 
+  test "the sidebar's project list stays whole beside the page's own rows" do
+    sign_in_as(@admin)
+    get company_workers_path
+
+    assert_inertia_props do |props|
+      assert_equal [ %w[Marketing active], %w[SDLC active] ], props[:projects].map { |p| p.values_at("name", "state") }
+    end
+  end
+
   test "UC-2.8: a session of a project the member cannot open shows nothing about it" do
     2.times { enqueue(@marketing) }
     mine = enqueue(@sdlc)
@@ -43,7 +52,7 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
       assert_equal [ nil, nil ], props[:running].pluck("project")
       assert_equal [ { "id" => mine.id, "project" => { "id" => @sdlc.id, "name" => "SDLC" }, "position" => 1, "cause" => "company_full" } ],
                    props[:waiting].map { |row| row.slice("id", "project", "position", "cause") }
-      assert_equal [ "SDLC" ], props[:projects].pluck("name"), "a project the member cannot open is not listed"
+      assert_equal [ "SDLC" ], props[:projectWorkers].pluck("name"), "a project the member cannot open is not listed"
     end
   end
 
@@ -86,7 +95,7 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
 
     assert_inertia_props do |props|
       assert_equal [ [ "Marketing", nil, nil ], [ "SDLC", 1, nil ] ],
-                   props[:projects].map { |p| p.values_at("name", "guaranteedSessions", "maxSessions") }
+                   props[:projectWorkers].map { |p| p.values_at("name", "guaranteedSessions", "maxSessions") }
       assert_equal 1, props[:guaranteed]
       assert_not props[:guaranteesPaused]
     end
@@ -132,7 +141,7 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@admin)
     get company_workers_path
     assert_inertia_props do |props|
-      names = props[:projects].pluck(:name)
+      names = props[:projectWorkers].pluck(:name)
       assert_includes names, "Private project · Kim Lee"
       assert_not_includes names, "Sandbox"
     end
@@ -143,7 +152,7 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
 
     sign_in_as(@employee)
     get company_workers_path
-    assert_inertia_props { |props| assert_includes props[:projects].pluck(:name), "Sandbox" }
+    assert_inertia_props { |props| assert_includes props[:projectWorkers].pluck(:name), "Sandbox" }
   end
 
   test "UC-3.9: a company admin raises a project's priority and the next freed worker follows it" do
@@ -251,7 +260,7 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@admin)
 
     get company_workers_path
-    assert_inertia_props { |props| assert props[:projects].find { |p| p["name"] == "SDLC" }["setBeforeSplit"] }
+    assert_inertia_props { |props| assert props[:projectWorkers].find { |p| p["name"] == "SDLC" }["setBeforeSplit"] }
 
     save(@sdlc, priority: "high", guaranteed: "2", max: "2")
     assert limit_for(@sdlc).set_before_split, "a new priority is not a review of the numbers"

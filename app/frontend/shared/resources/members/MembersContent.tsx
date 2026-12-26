@@ -41,6 +41,7 @@ import { ResourceCount, ResourceTableShell, ResourceTh } from 'shared/ui/Resourc
 import { StatusBadge } from 'shared/ui/StatusBadge';
 
 import { InviteMemberDrawer, type InviteProject } from './InviteMemberDrawer';
+import { type MemberProject, MemberProjectsCell } from './MemberProjectsCell';
 import type { ProjectHandover } from './projectHandover';
 import { ProjectHandoverModal } from './ProjectHandoverModal';
 
@@ -54,6 +55,8 @@ const isAdministering = (user: Member) => user.role === 'admin' || user.role ===
 
 interface MembersContentProps {
   users: Member[];
+  /** Keyed by user id. */
+  memberProjects?: Record<string, MemberProject[]>;
   basePath: string;
   title: string;
   subtitle?: string;
@@ -110,6 +113,7 @@ export function RoleTag({ role }: { role: UserRole }) {
     <Badge
       size="sm"
       variant="default"
+      miw="max-content"
       styles={{ root: ROLE_TAG_STYLES[role] }}
       leftSection={Icon ? <Icon size={12} /> : undefined}
     >
@@ -141,15 +145,15 @@ const matchesStatus = (user: Member, filter: string) => {
 };
 
 export function MemberStatusBadge({ member }: { member: Pick<Member, 'state' | 'invitationExpired'> }) {
-  if (member.state !== 'invited') return <StatusBadge state={member.state} size="sm" />;
+  if (member.state !== 'invited') return <StatusBadge state={member.state} size="sm" miw="max-content" />;
   if (member.invitationExpired) {
     return (
-      <StatusBadge tone="warning" size="sm">
+      <StatusBadge tone="warning" size="sm" miw="max-content">
         Expired
       </StatusBadge>
     );
   }
-  return <StatusBadge state="pending" size="sm" />;
+  return <StatusBadge state="pending" size="sm" miw="max-content" />;
 }
 
 function PartnerBadge({ agencyName }: { agencyName?: string | null }) {
@@ -164,6 +168,7 @@ function PartnerBadge({ agencyName }: { agencyName?: string | null }) {
 
 export const MembersContent = ({
   users,
+  memberProjects = {},
   basePath,
   title,
   subtitle,
@@ -332,13 +337,14 @@ export const MembersContent = ({
           />
         </Box>
       ) : (
-        <ResourceTableShell>
+        <ResourceTableShell minWidth={900}>
           <Table highlightOnHover>
             <Table.Thead style={{ backgroundColor: 'var(--app-bg-deep)' }}>
               <Table.Tr>
                 <ResourceTh>User</ResourceTh>
                 <ResourceTh>Role</ResourceTh>
                 <ResourceTh>Status</ResourceTh>
+                <ResourceTh>Projects &amp; teams</ResourceTh>
                 <ResourceTh>Invited</ResourceTh>
                 {canManageMembers && (
                   <ResourceTh align="right" w={60}>
@@ -402,6 +408,7 @@ export const MembersContent = ({
                               <Badge
                                 size="xs"
                                 variant="default"
+                                miw="max-content"
                                 styles={{
                                   root: {
                                     color: 'var(--app-primary)',
@@ -426,6 +433,9 @@ export const MembersContent = ({
                     </Table.Td>
                     <Table.Td>
                       <MemberStatusBadge member={user} />
+                    </Table.Td>
+                    <Table.Td>
+                      <MemberProjectsCell member={user} projects={memberProjects[user.id] ?? []} />
                     </Table.Td>
                     <Table.Td>
                       <Text size="sm" c="var(--app-text-primary)">

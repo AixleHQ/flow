@@ -703,7 +703,7 @@ tunnel. **Nothing new rides the tunnel for this**: the live view of a hosted ses
 WebSocket, reached at `websocket_url` (`/t/<token>/tty/ws` for the owner, `/view/ws` for everyone else,
 from `TerminalSessionResource`), and that URL already exists for a runner session, because a route token is
 generated for every `TerminalSession` (`before_create :generate_route_token`). Once the relay serves `/t/…`
-the page, the read-only viewers, the IDE link (`ide_url`), the file panel (`watcher_url`) and the upload
+the page, the read-only viewers, the IDE link (`ide_url`), the watcher (`watcher_url`) and the upload
 (`upload_url`) work as on hosted. What 16g changes is only what hides them:
 
 - `Runners::Selection.refusal`'s `:interactive` refusal and the new-session form's disabled runners ("can't

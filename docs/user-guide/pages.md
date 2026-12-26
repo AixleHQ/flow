@@ -490,8 +490,9 @@ secret: anyone with the password can read them in the page's source.
 
 The agent adds documents, notes for reviewers and links to Flow only when its
 step's instructions or the person ask for them: the `flow-canvas` skill tells it
-so. A version shows at most 20 documents; Word files are drawn in the browser, so
-a complex layout can differ a little from Word's.
+so. The **Show** list holds every document of the version; in Flow, type in it to
+find one by name. Word files are drawn in the browser, so a complex layout can
+differ a little from Word's.
 
 ## Reviews
 

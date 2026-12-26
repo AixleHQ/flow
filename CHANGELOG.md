@@ -22,6 +22,7 @@ governance, community health — carry none.
 - **Workflows**: a workflow has a **Runs** tab that lists its own runs, so you no longer look for them in the project's whole list. Filter them by status, sort by cost or duration, and open one from there.
 - **Teams**: the project owner or a company admin can pause a member of a team, so new runs go to the others while the member stays in the team. Nobody is notified; the member shows as **Paused** on the Teams page. Over the personal MCP server, `update_project_team` takes `paused_member_ids`.
 - **Tasks**: a board card has a ⋯ menu that moves it to the top or bottom of its column, or to another column by name.
+- **Sessions & Runs**: **Collapse all** and **Expand all** on a run's page fold or open every session card at once.
 
 ### Changed
 
@@ -29,12 +30,15 @@ governance, community health — carry none.
 - **Integrations**: where the deployment checks who connects a GitHub installation, the connection covers the repositories that person can push to, no longer the ones they can only read. Someone with read access alone cannot connect it. Connecting an installation again adds repositories to a working connection and never takes any away; to narrow it, remove it and connect again.
 - Sentry receives less from the Rails app and the Temporal worker: no Rails log lines, no values written into SQL statements, no query strings, and `[token]` in place of a path segment that works as a credential (sign-in, reset, invitation, share and chat account links, webhook addresses). For operators: Sentry Logs keep one entry per web request, so a search or alert built there on Rails log lines has to move to the application logs.
 - **Wrappers**: a custom tool receives only the arguments its input schema declares, plus `repository_id` and `BRANCH`. In a command with a here-document, `$(…)` or backticks, a `{{placeholder}}` takes only a plain word: quote the parameter's variable there instead (`"$RANGE"`).
+- **Sign-in & onboarding**: Getting started and the product tour are on for every company. New members land on Getting started after onboarding, and **Start product tour** is in everyone's user menu. An existing member who has no project yet lands there too, until they finish or turn down their tour; one who has a project counts as having finished it. For operators: a migration sorts existing members, and `FEATURE_PRODUCT_TOUR` no longer does anything and can be removed.
 
 ### Fixed
 
+- **Wrappers**: a custom tool whose input schema MCP clients refuse can no longer be saved, and one saved earlier is left out of sessions. The schema needs `type: object` at its root and an object for each parameter under `properties`; one tool without them could cost an agent every Flow tool in its session, `finish_session` included.
 - **Workflows**: a run that finishes while it is being cancelled keeps the outcome it reached first. A late cancel used to overwrite a completed run, record "cancelled" on its task and tell its owner both that it finished and that it was cancelled.
 - **Workflows**: `skip_step_run` over the personal MCP server skips the step the run is on. It used to skip the run's last step while an earlier one was running. It takes an optional `step_run_id`, needed when several steps run side by side.
 - **Workflows**: retrying a run that is still going is refused with that reason. `retry_step_run` over the personal MCP server starts a new run once the run has failed.
+- **Pages**: a page version with more than 20 documents shows all of them, in the **Show** list and in the agent's `page_publish` answer. The ones past the 20th by name used to be left out without a word, so a review could miss them. In Flow, type in the list to find a document.
 - **Workflows**: skipping a step that has already ended is refused, and says so, instead of overwriting the step's result. A step whose run was cancelled while it was finishing stays cancelled.
 - **Workflows**: skipping a running step stops its session. The agent used to keep working, and spending credits, for up to a day after its step was skipped.
 - **Workflows**: a run whose execution breaks before its first step ends as failed. It used to stay pending forever.
@@ -42,6 +46,7 @@ governance, community health — carry none.
 - **Workflows**: a step skipped before the run reached it no longer fails the run when an input it requires is missing.
 - **Profile**: a Claude Design connection that can no longer be renewed does not switch off the Claude Code login it was added to. Sessions and workflows used to stop with "Your Claude Code login has expired", minutes after a new sign-in too.
 - **Admin**: the dashboard's billable hours and expected revenue no longer include hours from before a company added a card. They count only what Stripe took for that company.
+- **Sessions & Runs**: a session no longer watches the files of its workspace. Nothing used those events, and once a large project had installed its packages the watcher could take more than 1 GB of the session's memory, so the session could be stopped for using too much. The browser IDE shows new files as before.
 - **Admin**: the dashboard's billable hours now include the last usage of a subscription that ended, by card or through AWS Marketplace.
 - **Admin**: the part of an hour before a company starts paying shows as trial on the dashboard, not as not billed.
 - **Admin**: a company taken off **Managed by Aixle** in the middle of an hour is not billed for the part of that hour it was managed.
@@ -53,6 +58,7 @@ governance, community health — carry none.
 - **Sign-in & onboarding**: rate limits on sign-in and on Flow's other endpoints count a request however its address is written.
 - **Sign-in & onboarding**: a first sign-in creates an account only for an email address its provider proved, or one at a domain the Microsoft tenant owns.
 - **Sign-in & onboarding**: in the product tour, the step "A company name" no longer leaves the Create task form dimmed and out of reach when its drawer opens slowly.
+- **Sign-in & onboarding**: the product tour no longer gets stuck on "Your one-pager" when the card opens slowly: the step waits for the card and then highlights its **Assets** tab. The next step, "Open the picture", opens that tab by itself. **Continue product tour** pressed on the page where the tour was paused no longer leaves that page dimmed.
 - **Sessions & Runs**: someone a session is shared with read-only can no longer open its terminal, IDE or upload on Kubernetes. Flow repairs the `terminal-auth` middleware of every session namespace within ten minutes of an update, without waiting for its next session.
 - **Pages**: a page's content can no longer register a service worker.
 - **Agents**: Flow no longer stores the Claude Code or Antigravity tokens a session's container reports, and renews those logins itself. If a container refreshes a Claude Code login without going through Flow, that login has to be connected again.
@@ -68,6 +74,9 @@ governance, community health — carry none.
 - **Sessions & Runs**: a session's terminal, IDE, file panel and read-only view can no longer register a service worker in the viewer's browser.
 - **Sessions & Runs**: pasting an image into the terminal and detecting a finished agent login work when sessions are served from another host than Flow.
 - **Partner agencies**: on the agency's dashboard, a client's p95 wait and its breakdown now follow the days the company was the agency's client, as the companies table does. The first and last of those days open into their hours in every time zone.
+- **Integrations**: several changes made at once in a tracker workspace connected to more than one project no longer get lost. Their webhooks could block each other and fail before the change was recorded.
+- **Companies & projects**: the project switcher at the top of the sidebar lists your projects on **Workers** and on a template's install page. It used to be empty there.
+- **Companies & projects**: an admin's sidebar keeps **Analytics**, **Sessions & Runs** and **Assets** on **Community templates**, the Inbox and the profile. They used to disappear there, and a viewer was offered **New project**.
 
 ### Removed
 

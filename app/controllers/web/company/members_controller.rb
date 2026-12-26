@@ -15,6 +15,7 @@ class Web::Company::MembersController < Web::Company::ApplicationController
 
     render inertia: "Company/Members/Index", props: {
       users: memberships.map { |m| MemberResource.new(m).to_h },
+      member_projects: MemberProjects.for_company(current_company, viewer: current_user),
       project_handover: current_membership&.admin? ? ProjectHandover.for_company(current_company) : nil,
       invite_projects: current_membership&.admin? ? invite_projects : []
     }

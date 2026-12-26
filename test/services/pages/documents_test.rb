@@ -22,10 +22,12 @@ module Pages
       assert_equal [], Documents.paths(nil)
     end
 
-    test "a version shows at most twenty documents" do
-      files(*Array.new(25) { |i| format("documents/%02d.pdf", i) })
+    test "every document of a version is listed, however many there are" do
+      documents = Array.new(25) { |i| format("documents/%02d.pdf", i) }
+      files(*documents)
 
-      assert_equal 20, Documents.paths(@version).size
+      assert_equal documents, Documents.paths(@version)
+      assert_equal documents, Documents.props(@page, @version).pluck(:path)
     end
 
     test "each document's props carry its kind and the viewer's signed address, escaped" do

@@ -20,6 +20,7 @@ import type BoardTask from 'types/generated/BoardTask';
 import type TaskWorkflowRun from 'types/generated/TaskWorkflowRun';
 
 import { formatDateTime, formatDateTimeShort } from 'shared/lib/formatDate';
+import { TOUR_EVENTS } from 'shared/lib/productTour/tours';
 
 import BoardPage from './BoardPage';
 import { GATE_CHIP_WIDTH } from './GateStatusChip';
@@ -628,6 +629,26 @@ describe('Projects/Board/BoardPage', () => {
     // Details tab is selected by default and shows the section labels.
     expect(drawer.getByText(/properties/i)).toBeInTheDocument();
     expect(drawer.getByText('Created')).toBeInTheDocument();
+  });
+
+  it('opens the Assets tab of the open drawer when the product tour asks for it', () => {
+    renderAuthedPage(<BoardPage />, {
+      props: {
+        ...populatedProps,
+        selectedTask: makeTask({ id: 1, title: 'Wire up authentication', boardColumnId: 100 }),
+        taskComments: [],
+        taskAssets: [],
+        taskActivities: [],
+        taskWorkflowRuns: [],
+      },
+    });
+    const drawer = within(screen.getByRole('dialog'));
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent(TOUR_EVENTS.openAssetsTab));
+    });
+
+    expect(drawer.getByRole('tab', { name: /Assets/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   describe('header title', () => {

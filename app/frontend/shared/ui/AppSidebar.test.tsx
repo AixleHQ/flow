@@ -449,12 +449,12 @@ describe('AppSidebar', () => {
       ...overrides,
     });
 
-    const renderWithTour = (currentUser: ReturnType<typeof tourUser>, productTour = true) =>
+    const renderWithTour = (currentUser: ReturnType<typeof tourUser>) =>
       renderAuthedPage(
         <ProductTourProvider initialPage={null} highlighter={{ show: () => {}, clear: () => {} }}>
           <AppSidebar context="company" projects={[]} />
         </ProductTourProvider>,
-        { props: { currentUser, features: { productTour } } },
+        { props: { currentUser } },
       );
 
     it('sits after Send feedback and starts the tour from the projects page', async () => {
@@ -490,7 +490,7 @@ describe('AppSidebar', () => {
       await user.click(screen.getByRole('button', { name: /Cassia Vega/ }));
       await user.click(await screen.findByRole('menuitem', { name: 'Continue product tour' }));
 
-      expect(router.visit).toHaveBeenCalledWith('/templates/aixle/hello-flow');
+      expect(router.visit).toHaveBeenCalledWith('/templates/aixle/hello-flow', expect.anything());
       localStorage.clear();
     });
 
@@ -532,9 +532,9 @@ describe('AppSidebar', () => {
       expect(router.visit).toHaveBeenCalledWith(companyProjectsPath());
     });
 
-    it('is not offered while the product tour is off', async () => {
+    it('is not offered without a tour to give', async () => {
       const user = userEvent.setup();
-      renderWithTour(tourUser(), false);
+      renderWithTour(tourUser({ productTour: null }));
 
       await user.click(screen.getByRole('button', { name: /Cassia Vega/ }));
 
