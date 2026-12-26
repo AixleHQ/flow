@@ -51,6 +51,7 @@ governance, community health — carry none.
 - **Sign-in & onboarding**: the email step of sign-in accepts at most 30 requests a minute from one address, so a list of emails can no longer be checked for their sign-in methods at speed.
 - **Sign-in & onboarding**: rate limits on sign-in and on Flow's other endpoints count a request however its address is written.
 - **Sign-in & onboarding**: a first sign-in creates an account only for an email address its provider proved, or one at a domain the Microsoft tenant owns.
+- **Sign-in & onboarding**: in the product tour, the step "A company name" no longer leaves the Create task form dimmed and out of reach when its drawer opens slowly.
 - **Sessions & Runs**: someone a session is shared with read-only can no longer open its terminal, IDE or upload on Kubernetes. Flow repairs the `terminal-auth` middleware of every session namespace within ten minutes of an update, without waiting for its next session.
 - **Pages**: a page's content can no longer register a service worker.
 - **Agents**: Flow no longer stores the Claude Code or Antigravity tokens a session's container reports, and renews those logins itself. If a container refreshes a Claude Code login without going through Flow, that login has to be connected again.
