@@ -115,6 +115,6 @@ module StubSupport
     Settings.stubs(:mcp).returns(Hashie::Mash.new(server_url: "http://mcp.test/mcp"))
     Settings.stubs(:otel).returns(Hashie::Mash.new(endpoint: "http://otel:4318"))
     Settings.stubs(:container_asset_host).returns(nil)
-    Settings.stubs(:kubernetes).returns(Hashie::Mash.new(namespace: "test-ns", ready_timeout: 0.1, ready_interval: 0))
+    Settings.stubs(:kubernetes).returns(Hashie::Mash.new(namespace: "test-ns", ready_timeout: 0.1, ready_interval: 0, api_retry_interval: 0))
   end
 end

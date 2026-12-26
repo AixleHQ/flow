@@ -209,11 +209,12 @@ module ContainerStrategies
     # Send a sequence of commands: wait for the shell prompt, send the first, then send
     # each subsequent one after a short delay (e.g. launch the CLI, then drive a slash
     # command once it is up). Which commands to send is the caller's concern.
+    # The prompt ends in `#` where the image's user is root, in `$` where it is not.
     def send_tmux_sequence(container, commands)
       return if commands.blank?
 
       first, *rest = commands
-      script = +"for i in $(seq 1 30); do tmux capture-pane -t agent -p 2>/dev/null | grep -q '\\$' && break; sleep 0.2; done; "
+      script = +"for i in $(seq 1 30); do tmux capture-pane -t agent -p 2>/dev/null | grep -qE '[$#][[:space:]]*$' && break; sleep 0.2; done; "
       script << "tmux send-keys -t agent #{Shellwords.shellescape(first)} Enter; "
       rest.each { |cmd| script << "sleep 5; tmux send-keys -t agent #{Shellwords.shellescape(cmd)} Enter; " }
       runtime.exec(container, [ "sh", "-c", script ])
@@ -387,7 +388,9 @@ module ContainerStrategies
         "traefik.http.routers.#{router_name}-fs.service" => "#{router_name}-fs",
         "traefik.http.services.#{router_name}-fs.loadbalancer.server.port" => "4040",
         "traefik.http.routers.#{router_name}-ide.rule" => "PathPrefix(`/t/#{route_token}/ide`)",
-        "traefik.http.routers.#{router_name}-ide.middlewares" => "terminal-auth@file",
+        "traefik.http.routers.#{router_name}-ide.middlewares" => "terminal-auth@file,#{router_name}-ide-compress",
+        "traefik.http.middlewares.#{router_name}-ide-compress.compress.includedcontenttypes" =>
+          ContainerRuntime::BaseRuntime::IDE_COMPRESSED_TYPES.join(","),
         "traefik.http.routers.#{router_name}-ide.service" => "#{router_name}-ide",
         "traefik.http.services.#{router_name}-ide.loadbalancer.server.port" => "8443",
         # The read-only terminal every viewer but the owner is routed to.

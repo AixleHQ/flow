@@ -747,7 +747,9 @@ kubernetes:
   # Seconds a pod may spend pulling its image before ready_timeout starts. It must stay
   # inside the start_container activity's 300 s, which also covers the readiness waits.
   image_pull_timeout: <%= ENV['K8S_IMAGE_PULL_TIMEOUT'] || 240 %>
-  ready_interval: <%= ENV['K8S_READY_INTERVAL'] || 1 %>
+  ready_interval: <%= ENV['K8S_READY_INTERVAL'] || 0.25 %>
+  # Seconds before the first repeat of a Kubernetes API call that failed in passing.
+  api_retry_interval: 1
 
 # Container Execution Framework (Epic 8)
 # The resource ceiling for one tool container, read by
