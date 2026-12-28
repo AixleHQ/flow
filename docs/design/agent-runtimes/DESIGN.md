@@ -1215,7 +1215,7 @@ The hosted branch is the existing expression, character for character.
 | `start_container` | Service, IngressRoute, wait ready | **`kubernetes`:** `prepare`, then wait for check-in with activity heartbeats, and a diagnosed failure on `bootstrap_timeout`. **`manual` and `coder`:** a `status` step only, as `DockerRuntime#start_container` waits for nothing more (§6.9.4). On `coder`, acquisition, provisioning (`prepare`, the wait for check-in under `bootstrap_timeout`) and `container.start` all belong to `create_container` (`runner-coder.md` §5.2 and §10) |
 | `exec` | `before_exec` context assembly + tmux launch via `runtime.exec`/`write_file` | Same strategy code. Each primitive is a runner op |
 | (await `container_finished`) | Unchanged | Unchanged. `finish_session` reaches the platform through the runner's proxy (§6.6) |
-| `cleanup` | Collect logs and outputs, remove the pod | Same collection via `read_file`, then `Runners::Allocator.release(environment, outcome)`, which scrubs, resets or tears down (§7) |
+| `cleanup` | Collect logs and outputs, remove the pod | Same collection: the container uploads each output itself (`Sessions::OutputUpload`), other files come via `read_file`. Then `Runners::Allocator.release(environment, outcome)`, which scrubs, resets or tears down (§7) |
 
 `SessionRuntimeOperation` (AD-5) keeps its meaning. `create_container`/`start_container`
 stay replayable because `provision` is idempotent on `key`. `exec` stays non-replayable
@@ -1710,7 +1710,9 @@ The decisions:
   it came back whole and why not (the base default is `read_file` and "whole"; `RunnerRuntime`
   fills it from the op's outcome). The cleanup (`AgentSessionStrategy#before_cleanup`) collects
   the answers of its own reads and `Sessions::LogCollector` reports what its read brought back
-  cut, from the sizes its listing gives; the runtime keeps no state of a session for it. An
+  cut, from the sizes its listing gives; the runtime keeps no state of a session for it. An output
+  goes from the container to storage with a PUT (`Sessions::OutputUpload`) and is read this way
+  only when that PUT failed and the file is 50 MB or less. An
   `exec` cut at 1 MiB outside the cleanup is logged and nothing collects it.
 - **One deadline.** The runner never uploads past the op's `deadline_at`, and the platform
   settles the op there. So an op that carries slots is given, on top of its own time, a budget

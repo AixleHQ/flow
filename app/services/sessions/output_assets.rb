@@ -8,7 +8,8 @@ module Sessions
   module OutputAssets
     module_function
 
-    # `io` is anything Shrine can upload; its bytes become the asset's first version.
+    # `io` is anything Shrine can upload, or a file already in AssetFileUploader's cache;
+    # its bytes become the asset's first version.
     def create!(session, relative, io)
       filename = File.basename(relative)
       io.define_singleton_method(:original_filename) { filename } unless io.respond_to?(:original_filename)
@@ -20,7 +21,8 @@ module Sessions
         created_by: session.user, terminal_session: session,
         status: "pending_review"
       )
-      AssetVersion.create!(asset: asset, uploaded_by: session.user, source: :session, file: io)
+      AssetVersion.create!(asset: asset, uploaded_by: session.user, source: :session,
+                           file: io.is_a?(Shrine::UploadedFile) ? io.to_json : io)
       asset
     end
 

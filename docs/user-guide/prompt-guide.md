@@ -34,7 +34,7 @@ Flow's generated context file has a soft budget of roughly 6,000 estimated token
 |---|---|---|
 | `/workspace/assets/<folder>/<name>` | Files you attached: workflow base assets, the step's assets, the run's input assets | Attach them on the workflow (Base Resources) or on the step |
 | `/workspace/assets/<name>` | **Files produced by every step this step runs after**, directly or through others | Automatic, when the earlier step wrote them to `/workspace/outputs/`. If two of them wrote the same name, the nearest one's copy wins. |
-| `/workspace/outputs/` | Whatever the agent writes here is **collected after the session** as a run asset, named by its relative path | The agent writes here. Nothing else is kept. |
+| `/workspace/outputs/` | Whatever the agent writes here is **collected after the session** as a run asset, named by its relative path. A file can hold up to 1 GB; one that could not be kept is named, with the reason, in the session's `log-collection-report.txt` | The agent writes here. Nothing else is kept. |
 | `/workspace/repo/` | Clones of the attached repositories | Attach repositories on the workflow or the step |
 | `/workspace/_bmad/` | The BMAD method files | Turn on BMAD for the step |
 

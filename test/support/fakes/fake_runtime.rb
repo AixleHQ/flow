@@ -18,6 +18,8 @@ module ContainerRuntime
   # (arrays), which callers consume as `result[0].join` / `result[2].zero?`.
   class FakeRuntime < BaseRuntime
     FULL_ID = "abcdef1234567890abcdef"
+    # One word as Shellwords.escape writes it: a space in a file name stays inside it.
+    SHELL_WORD = /(?:\\.|[^\s\\])+/
 
     # Mirrors ContainerRuntime::KubernetesRuntime::SESSION_RESOURCE_KINDS — the
     # object kinds one session owns, in the deletion order the BaseRuntime
@@ -289,7 +291,7 @@ module ContainerRuntime
       # Sessions::LogCollector has the container PUT a log straight to storage. Record the
       # transfer and let the test say what "arrived at the other end" means — the fake
       # models the container, not the object store.
-      if (m = command_string(cmd).match(/curl .*-T (\S+) (\S+)/))
+      if (m = command_string(cmd).match(/curl .*-T (#{SHELL_WORD}) (\S+)/o))
         source = Shellwords.split(m[1]).first.to_s
         target = Shellwords.split(m[2]).first.to_s
         return [ [ "" ], [ "curl: (22) no such file" ], 22 ] unless @fs.key?(source)
@@ -323,8 +325,8 @@ module ContainerRuntime
       # Agents::CodexAdapter#credential_preflight stats the auth file directly —
       # answer from the virtual FS: exit 0 + size in bytes when present, non-zero
       # exit (empty stdout) when absent, mirroring what `stat -c%s` reports.
-      if (probe = command_string(cmd).match(/\bstat -c\s*(?:%s|'%s\|%a\|%U\|%G')\s+(\S+)/))
-        path = probe[1]
+      if (probe = command_string(cmd).match(/\bstat -c\s*(?:%s|'%s\|%a\|%U\|%G')\s+(#{SHELL_WORD})/o))
+        path = Shellwords.split(probe[1]).first.to_s
         content = @unreadable_paths.include?(path) ? nil : @fs[path]
         return [ [ "" ], [ "stat: cannot stat #{path}" ], 1 ] if content.nil?
 

@@ -9,7 +9,7 @@ module Uploads
   # are downloaded from (ContainerRuntime::CallbackUrls).
   module ContainerTransfer
     # A token can only name one of these, so it can only ever reach their storages.
-    UPLOADERS = %w[SessionCheckpointUploader].freeze
+    UPLOADERS = %w[SessionCheckpointUploader WorkflowRunAssetUploader AssetFileUploader].freeze
     PURPOSE = "container_storage_transfer"
 
     Target = Data.define(:uploader, :storage_key, :id) do
