@@ -13,6 +13,19 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Changed
+
+- **Sessions & Runs**: agent CLIs raised to Claude Code 2.1.358, Codex 0.180.0, Cursor 2026.12.23, Grok 1.0.116, Kiro CLI 3.14.0, Copilot CLI 1.0.129, Antigravity CLI 1.6.4 and OpenCode 2.6.7. Gemini CLI stays on 0.60.0: newer releases stop and ask before editing build files even in `--yolo`, and nobody answers in an automatic run.
+- **Sessions & Runs**: a session with no model chosen now runs the vendor's newer default: Claude 5.6 in Claude Code and `gpt-6.3-astra` in Codex. To keep the previous one, choose the model on the step or the agent.
+- **Sessions & Runs**: Claude Code may run up to 64 subagents at once instead of 20, or 32 in a container with 4 GB of memory or less.
+- **Sessions & Runs**: Copilot CLI can search code on GitHub with the connected account, beyond the session's own repositories, and Grok also follows a repository's `.cursor/rules/*.mdc`.
+
+### Fixed
+
+- **Sessions & Runs**: a running OpenCode session takes a renewed or replaced sign-in. Before, it kept the old token and stopped when that one expired.
+- **Sessions & Runs**: Gemini CLI runs the model you choose. Before, Gemini 3.6, 3.7 and 3.8 Flash all ran as Gemini 3.5 Flash, and Gemini 4 models ignored the reasoning effort.
+- **Sessions & Runs**: Flow recognizes more usage-limit, sign-in and confirmation messages of the agent CLIs, so a session stopped by one says why sooner.
+
 ## [2.5.0] - 2026-12-27
 
 ### Added

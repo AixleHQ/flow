@@ -36,6 +36,12 @@ class PromptReadyDetectorTest < ActiveSupport::TestCase
     end
   end
 
+  %w[turn_ended_0_180_0_80x24 turn_ended_0_180_0_30x20].each do |capture|
+    test "Codex 0.180.0's box between two rules (#{capture}) takes a prompt" do
+      assert PromptReadyDetector.ready?(styled("codex", capture), agent_type: "codex")
+    end
+  end
+
   test "a narrow pane does not hide Grok's turn" do
     refute PromptReadyDetector.ready?(styled("grok", "working_40x20"), agent_type: "grok")
   end

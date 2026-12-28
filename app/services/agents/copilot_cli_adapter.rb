@@ -181,7 +181,7 @@ module Agents
       parts.join(" ")
     end
 
-    # `--acp` is in public preview on 1.0.119. The token is the bridge's environment, which
+    # `--acp` is in public preview on 1.0.129. The token is the bridge's environment, which
     # the CLI inherits, so that it is in no command line the bridge shows.
     def chat_command(mode:, model: nil, effort: nil, resume: nil)
       parts = [ "copilot", "--acp", "--allow-all", "--no-auto-update", "--disable-builtin-mcps",

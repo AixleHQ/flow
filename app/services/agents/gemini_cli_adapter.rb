@@ -19,6 +19,14 @@ module Agents
     # it reaches the session's chat turns and none of the CLI's internal utility calls.
     THINKING_LEVEL_ALIAS = "chat-base-3"
 
+    # The Gemini 3 models Gemini CLI 0.60.0 has a config for (defaultModelConfigs.ts). Any
+    # other id ending in "flash" it sends as gemini-3.5-flash, and any other model it sends
+    # without a thinking level (#newer_model_settings).
+    CLI_GEMINI_3_MODELS = %w[
+      gemini-3-pro-preview gemini-3-flash-preview gemini-3.1-pro-preview gemini-3.1-pro-preview-customtools
+      gemini-3.1-flash-lite-preview gemini-3.1-flash-lite gemini-3.5-flash
+    ].freeze
+
     def self.default_config_paths
       [ "~/.gemini/settings.json", "GEMINI.md" ]
     end
@@ -240,11 +248,10 @@ module Agents
     GEMINI_MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 
     FALLBACK_GEMINI_MODELS = [
-      { model_id: "gemini-2.5-pro", display_name: "Gemini 2.5 Pro", description: "Most capable Gemini model" },
-      { model_id: "gemini-2.5-flash", display_name: "Gemini 2.5 Flash", description: "Fast multimodal model, up to 1M tokens" },
-      { model_id: "gemini-2.5-flash-lite", display_name: "Gemini 2.5 Flash-Lite", description: "Lightweight and fast" },
-      { model_id: "gemini-2.0-flash", display_name: "Gemini 2.0 Flash", description: "Previous generation Flash model" },
-      { model_id: "gemini-3.1-pro-preview", display_name: "Gemini 3.1 Pro Preview", description: "Latest preview model" }
+      { model_id: "gemini-3.1-pro-preview", display_name: "Gemini 3.1 Pro Preview", description: "Most capable Gemini 3 model" },
+      { model_id: "gemini-3.8-flash", display_name: "Gemini 3.8 Flash", description: "Fast model for agentic coding" },
+      { model_id: "gemini-3.5-flash", display_name: "Gemini 3.5 Flash", description: "Previous-generation Flash" },
+      { model_id: "gemini-3.5-flash-lite", display_name: "Gemini 3.5 Flash-Lite", description: "Lightweight and fast" }
     ].freeze
 
     def fetch_available_models(credentials, credential: nil)
@@ -377,8 +384,29 @@ module Agents
         }
       }
       settings["model"] = { "name" => model } if model.present?
-      settings["modelConfigs"] = thinking_level_settings(effort) if effort.present?
+      model_configs = {
+        **(newer_than_cli?(model) ? newer_model_settings(model) : {}),
+        **(effort.present? ? thinking_level_settings(effort) : {})
+      }
+      settings["modelConfigs"] = model_configs if model_configs.any?
+      settings["experimental"]["dynamicModelConfiguration"] = true if newer_than_cli?(model)
       settings
+    end
+
+    def newer_than_cli?(model)
+      model.to_s.start_with?("gemini-") && !model.start_with?("gemini-2") && CLI_GEMINI_3_MODELS.exclude?(model)
+    end
+
+    # Under `dynamicModelConfiguration` the CLI sends an id it does not know unchanged. The
+    # alias gives the model Gemini 3's chat settings, thinking level included. The second one
+    # replaces the CLI's choice for compressing such a model's chat, gemini-3-pro-preview.
+    def newer_model_settings(model)
+      {
+        "customAliases" => {
+          model => { "extends" => THINKING_LEVEL_ALIAS, "modelConfig" => { "model" => model } },
+          "chat-compression-default" => { "modelConfig" => { "model" => model } }
+        }
+      }
     end
 
     def thinking_level_settings(effort)

@@ -13,11 +13,18 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
   #   turn_ended_220x50         — a wide pane
   #   turn_ended_30x20          — a narrow pane: the placeholder, the hint and the Credits line wrap
   #   turn_ended_2_34_0_80x24   — kiro-cli 2.34.0 with `--v3`, at 80x24
+  # And kiro-cli 3.14.0, which words the summary differently:
+  #   turn_ended_3_14_0_*       — the turn end at three pane sizes
+  #   working_3_14_0_80x24      — mid-turn, while a shell tool runs
+  #   background_tool_3_14_0_80x24 — the reply is in, and a command it moved to the background still runs
+  #   turn_ended_after_background_tool_3_14_0_80x24 — the turn Kiro started when that command ended
   def pane(name) = file_fixture("terminal_panes/kiro_cli/#{name}.txt").read
 
   def styled_fixture(runtime, name) = file_fixture("terminal_panes/#{runtime}/#{name}.ansi").read
 
-  %w[turn_ended_80x24 turn_ended_220x50 turn_ended_30x20 turn_ended_2_34_0_80x24].each do |capture|
+  %w[turn_ended_80x24 turn_ended_220x50 turn_ended_30x20 turn_ended_2_34_0_80x24
+     turn_ended_3_14_0_80x24 turn_ended_3_14_0_220x50 turn_ended_3_14_0_30x20
+     turn_ended_after_background_tool_3_14_0_80x24].each do |capture|
     test "a Kiro turn end captured as #{capture} is a turn end" do
       assert TurnEndDetector.idle?(pane(capture), agent_type: "kiro_cli")
     end
@@ -42,8 +49,14 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     assert TurnEndDetector.idle?(pane("turn_ended_after_nudge"), agent_type: "kiro_cli")
   end
 
-  test "a working Kiro is not at a turn end" do
-    refute TurnEndDetector.idle?(pane("working"), agent_type: "kiro_cli")
+  %w[working working_3_14_0_80x24].each do |capture|
+    test "a working Kiro captured as #{capture} is not at a turn end" do
+      refute TurnEndDetector.idle?(pane(capture), agent_type: "kiro_cli")
+    end
+  end
+
+  test "a Kiro with a command still running in the background is not at a turn end" do
+    refute TurnEndDetector.idle?(pane("background_tool_3_14_0_80x24"), agent_type: "kiro_cli")
   end
 
   test "a draft in the prompt box is a person typing, not a turn end" do

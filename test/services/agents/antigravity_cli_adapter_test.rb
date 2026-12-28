@@ -226,11 +226,12 @@ module Agents
       assert_equal({ "finish_session" => { "eager" => true } }, entry["tools"])
     end
 
-    test "default_env_vars hides the CLI logo, keeps the pinned CLI, and the proxy logs only Google's agent hosts" do
+    test "default_env_vars hides the CLI logo, keeps the pinned CLI and the login Flow reads, and the proxy logs only Google's agent hosts" do
       env = @adapter.default_env_vars(@session, callbacks: hosted_callbacks)
 
       assert_equal "1", env["AGY_CLI_HIDE_LOGO"]
       assert_equal "true", env["AGY_CLI_DISABLE_AUTO_UPDATE"]
+      assert_equal "false", env["AGY_UNIFIED_LOGIN"]
       assert_equal "oauth2.googleapis.com,cloudcode-pa.googleapis.com,daily-cloudcode-pa.googleapis.com",
                    @adapter.mitm_env["MITM_TRACKED_DOMAINS"]
       assert_equal "none", @adapter.mitm_env["MITM_LOG_BODIES"]

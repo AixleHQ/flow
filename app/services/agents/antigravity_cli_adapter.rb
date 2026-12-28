@@ -196,8 +196,8 @@ module Agents
     end
 
     # Every session container is a fresh install, so agy would run its first-run
-    # onboarding — colour scheme, then "Terms of Service & Data Use" with the telemetry
-    # box pre-ticked — at the start of every interactive session. The user went through
+    # onboarding — colour scheme, then "Terms of Service & Data Use" with its telemetry
+    # box — at the start of every interactive session. The user went through
     # it once when signing in (the auth container is not seeded with this), and this is
     # the file agy itself leaves behind after it. Consumer logins only: the "Google Cloud
     # project" login has its own enterprise terms, never observed here.
@@ -215,8 +215,8 @@ module Agents
     # telemetry (TerminalSession#full_telemetry?) its hooks report the prompt, the model's
     # output per invocation, each tool call with its arguments, error and (1.5.22+) result,
     # and the turn's end. Not tokens. A tool hook takes a matcher and its
-    # handlers; the others take handlers directly. A failing PreToolUse handler denies the
-    # tool, as does any stdout but none.
+    # handlers; the others take handlers directly. A PreToolUse handler that prints a deny
+    # decision stops the tool, so ours prints nothing.
     HOOKS_PATH = ".gemini/config/hooks.json"
     HOOK_EVENTS = %w[SessionStart PreInvocation PostInvocation PreToolUse PostToolUse Stop].freeze
     TOOL_HOOK_EVENTS = %w[PreToolUse PostToolUse].freeze
@@ -247,9 +247,11 @@ module Agents
         "AGY_CLI_HIDE_LOGO" => "1",
         # Without it the CLI, run as root, replaces the pinned /usr/local/bin/agy with the
         # vendor's newest release a second after launch (1.1.27 installed 1.4.2), so a
-        # session runs whatever shipped that day instead of the pin. Only the exact value
-        # "true" is honoured: "1", "TRUE" and "yes" still update.
+        # session runs whatever shipped that day instead of the pin.
         "AGY_CLI_DISABLE_AUTO_UPDATE" => "true",
+        # 1.6's unified login signs in through another Google client and writes its token to
+        # another file, so Flow would neither see the sign-in nor be able to refresh it.
+        "AGY_UNIFIED_LOGIN" => "false",
         **otlp_hook_env(session, callbacks[:otel])
       }
     end

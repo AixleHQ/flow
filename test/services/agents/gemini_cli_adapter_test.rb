@@ -148,9 +148,25 @@ module Agents
     end
 
     test "config_files writes no model config when no effort is set" do
-      settings = JSON.parse(@adapter.config_files({ "api_key" => "k" }, hosted_otel)["/home/gemini/.gemini/settings.json"])
+      [ hosted_otel, hosted_otel(model: "gemini-3.5-flash"), hosted_otel(model: "gemini-2.5-pro") ].each do |config|
+        settings = JSON.parse(@adapter.config_files({ "api_key" => "k" }, config)["/home/gemini/.gemini/settings.json"])
 
-      refute settings.key?("modelConfigs")
+        refute settings.key?("modelConfigs")
+        refute settings["experimental"].key?("dynamicModelConfiguration")
+      end
+    end
+
+    test "config_files has the CLI run a model it does not know as chosen, with its thinking level" do
+      %w[gemini-3.8-flash gemini-4-carbon].each do |model|
+        files = @adapter.config_files({ "api_key" => "k" }, hosted_otel(model: model, reasoning_effort: "low"))
+        settings = JSON.parse(files["/home/gemini/.gemini/settings.json"])
+
+        assert_equal true, settings.dig("experimental", "dynamicModelConfiguration") # rubocop:disable Minitest/AssertTruthy
+        assert_equal({ "extends" => "chat-base-3", "modelConfig" => { "model" => model } },
+                     settings.dig("modelConfigs", "customAliases", model))
+        assert_equal model, settings.dig("modelConfigs", "customAliases", "chat-compression-default", "modelConfig", "model")
+        assert_equal "chat-base-3", settings.dig("modelConfigs", "customOverrides", 0, "match", "model")
+      end
     end
 
     test "env_vars_from_metadata returns empty hash" do

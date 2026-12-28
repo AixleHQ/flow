@@ -145,6 +145,86 @@ class InteractivePromptDetectorTest < ActiveSupport::TestCase
      Enter to confirm · Esc to exit
   PANE
 
+  # `tmux capture-pane` of the same Claude Code dialogs on 2.1.358, in an 80x24 pane: the
+  # footers are lowercase, and the cancel hint comes last.
+  CLAUDE_2_1_358_PANES = {
+    claude_mcp_url_prompt: [ <<~PANE ],
+      ❯ Sign me in.
+        Calling elicit… (ctrl+o to expand)
+      #{"─" * 80}
+        MCP server “elicit” wants to open a URL
+
+        Sign in to continue
+        https://example.com/login?x=1
+
+        ❯ Accept    Decline
+
+        ←/→ to switch · esc to cancel
+    PANE
+    claude_mcp_input_form: [ <<~TEXT_FIELD, <<~CHECKBOX ],
+      ❯ Ask me.
+      ● Calling elicit… (ctrl+o to expand)
+      #{"─" * 80}
+        MCP server “elicit” requests your input
+
+        What is your name?
+
+        ❯ Name*:  Type something…
+
+          Accept    Decline
+
+        ↑/↓ to navigate · backspace to unset · esc to cancel
+    TEXT_FIELD
+      ❯ Ask me.
+      ● Calling elicit… (ctrl+o to expand)
+      #{"─" * 80}
+        MCP server “elicit” requests your input
+
+        What is your name?
+
+        ❯ OK:    not set
+          Env:   not set
+
+          Accept    Decline
+
+        ↑/↓ to navigate · backspace to unset · space to toggle · esc to cancel
+    CHECKBOX
+    claude_cost_threshold: [ <<~PANE ],
+      ● All done here.
+      ✻ Brewed for 0s · done 11:42 AM
+      #{"─" * 80}
+        You've spent an estimated $5 on the Anthropic API this session.
+
+        Learn more about how to monitor your spending:
+        https://code.claude.com/docs/en/costs
+
+        ❯ 1. Got it, thanks!
+
+        enter to confirm · esc to cancel
+    PANE
+    claude_managed_settings_approval: [ <<~PANE ]
+      #{"─" * 80}
+       Managed settings require approval
+
+       Your organization has configured Claude Code to send telemetry to the
+       destination below. Depending on your organization's settings, this can include
+       the content of your prompts and responses.
+
+       Telemetry destination:
+         · OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.example.com
+
+       Only accept if you recognize this as your organization's telemetry collector.
+
+       Approving applies: env var ×1 — this redirects where telemetry from this
+       machine is sent.
+
+       ❯ No, exit Claude Code
+         Yes, I trust these settings
+
+       enter to select · esc to exit
+    PANE
+  }.freeze
+
   # `tmux capture-pane` of Kiro CLI 2.34.0 (`--v3`, TUI) in a 160x45 pane after an MCP
   # tool failed 7 times in a row. The session's steering said nobody can answer; the
   # dialog was still on screen 4 minutes later.
@@ -340,6 +420,18 @@ class InteractivePromptDetectorTest < ActiveSupport::TestCase
     result = InteractivePromptDetector.detect(CLAUDE_MCP_URL_PANE, agent_type: "codex")
 
     assert_equal false, result.blocked? # rubocop:disable Minitest/RefuteFalse
+  end
+
+  CLAUDE_2_1_358_PANES.each do |prompt_id, panes|
+    test "detects #{prompt_id} as Claude Code 2.1.358 draws it, and not once it is answered" do
+      panes.each do |pane|
+        result = InteractivePromptDetector.detect(pane, agent_type: "claude_code")
+
+        assert result.blocked?, pane
+        assert_equal prompt_id, result.prompt_id
+        refute_predicate InteractivePromptDetector.detect("#{pane}#{CLAUDE_CHAT_SCREEN}", agent_type: "claude_code"), :blocked?
+      end
+    end
   end
 
   test "detects Claude Code waiting on its cost-threshold notice and names it" do

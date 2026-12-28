@@ -75,7 +75,8 @@ class InteractivePromptDetector
         /MCP server\s[\s\S]{1,120}?\swants to open a URL/,
         /Accept\s+Decline/
       ],
-      footer: %r{\A\s*Esc to cancel · ←/→ to switch\z},
+      # 2.1.358 puts the hints the other way round.
+      footer: %r{\A\s*(?:Esc to cancel · ←/→ to switch|←/→ to switch · esc to cancel)\z},
       message: "Claude Code is blocked on an MCP server's URL prompt " \
                '("MCP server … wants to open a URL"), which a non_interactive session ' \
                "cannot answer: the server asked a person to open a link, usually to sign " \
@@ -84,15 +85,15 @@ class InteractivePromptDetector
     },
     {
       # The form variant of the same MCP elicitation (2.1.294 renders it; 2.1.274
-      # declined it on its own). The footer's hints depend on the fields, so only its
-      # fixed start is matched.
+      # declined it on its own). The footer's hints depend on the fields, so only its fixed
+      # ends are matched; 2.1.358 moved the cancel hint from the start to the end.
       id: :claude_mcp_input_form,
       agent_types: %w[claude_code],
       markers: [
         /MCP server\s[\s\S]{1,120}?\srequests your input/,
         /Accept\s+Decline/
       ],
-      footer: %r{\A\s*Esc to cancel · ↑/↓ to navigate\b},
+      footer: %r{\A\s*(?:Esc to cancel · ↑/↓ to navigate\b|↑/↓ to navigate · (?:.+ · )?esc to cancel\z)},
       message: "Claude Code is blocked on an MCP server's input form " \
                '("MCP server … requests your input"), which a non_interactive session ' \
                "cannot fill in: the tool call waits for a person to Accept or Decline. " \
@@ -108,10 +109,10 @@ class InteractivePromptDetector
       id: :claude_cost_threshold,
       agent_types: %w[claude_code],
       markers: [
-        /You've spent \$[\d.,]+ on the Anthropic API this session\./,
+        /You've spent (?:an estimated )?\$[\d.,]+ on the Anthropic API this session\./,
         /Got it, thanks!/
       ],
-      footer: /\A\s*Enter to confirm · Esc to cancel\z/,
+      footer: /\A\s*[Ee]nter to confirm · [Ee]sc to cancel\z/,
       message: "Claude Code is blocked on its cost-threshold notice " \
                "(\"You've spent $5 on the Anthropic API this session.\"), which a " \
                "non_interactive session cannot dismiss. It is supposed to be " \
@@ -119,7 +120,7 @@ class InteractivePromptDetector
                "(Agents::ClaudeCodeAdapter#generate_config); this CLI version showed it anyway."
     },
     {
-      # Claude Code (2.1.334) asks before applying server-managed settings that redirect
+      # Claude Code (2.1.358) asks before applying server-managed settings that redirect
       # traffic or telemetry (OTEL_EXPORTER_OTLP_ENDPOINT, a proxy, a base URL). Since
       # 2.1.315 it applies them silently for a Team or Enterprise claude.ai login, which
       # it recognises by subscriptionType in .credentials.json; any other login gets the
@@ -130,7 +131,7 @@ class InteractivePromptDetector
         /Managed settings require approval/,
         /Yes, I trust these settings/
       ],
-      footer: /\A\s*Enter to confirm · Esc to exit\z/,
+      footer: /\A\s*(?:Enter to confirm|enter to select) · [Ee]sc to exit\z/,
       message: "Claude Code is blocked on its \"Managed settings require approval\" dialog, " \
                "which a non_interactive session cannot answer: the Claude organization's " \
                "managed settings set a telemetry endpoint, proxy or base URL that needs a " \

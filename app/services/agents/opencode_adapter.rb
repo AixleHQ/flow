@@ -275,7 +275,6 @@ module Agents
       {
         "OPENCODE_DISABLE_FREE_MODELS" => "1",
         "OPENCODE_DISABLE_AUTOUPDATE" => "1",
-        "OPENCODE_FLAGS" => "litellm",
         "OTEL_EXPORTER_OTLP_ENDPOINT" => (otel if attributes),
         "OTEL_RESOURCE_ATTRIBUTES" => attributes
       }.compact_blank

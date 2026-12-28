@@ -886,7 +886,9 @@ error ended the turn. Two sweeps cover that state:
 
 - **The reminder (every built-in runtime).** `Sessions::Monitor` reads each session's
   pane once a minute. When `TurnEndDetector` sees the runtime's idle prompt on two
-  reads of the same screen — Kiro's under a `▸ Credits: turn …` summary, Copilot's
+  reads of the same screen — Kiro's under a `turn … credits · session …` summary with no
+  `⊙ 1 tool running` line below it (a command in the background, whose end starts
+  another turn), Copilot's
   `← open sidebar · Interactive` hint four lines under its `Session: … AIC used`
   line, Antigravity's `? for shortcuts` footer with an empty input box two lines
   above it, Cursor's `→ Add a follow-up` prompt box without `ctrl+c to stop` on its

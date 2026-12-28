@@ -28,14 +28,15 @@ credentials.
   there. Neither has a setting, flag or policy rule that turns it off: both override an
   allow decision, an admin policy's included (checked against 0.65.0 on 2026-10-26, live
   against a scripted model API; rechecked on 0.66.0 on 2026-11-04, on 0.70.0 on
-  2026-11-20 and on 0.71.1 and 0.72.0 on 2026-12-02). Upstream #29833 (in every release from 0.67.0) limits the second check to
+  2026-11-20, on 0.71.1 and 0.72.0 on 2026-12-02, and on 0.74.1 and 0.75.0-preview.1 on
+  2026-12-27). Upstream #29833 (in every release from 0.67.0) limits the second check to
   external output, but running a workspace script that an earlier `find` listed still
   prompts (upstream #30004, open), and MCP tool output and `gh`/`curl` output count as
   external, so a path a Flow tool returned would prompt too. The build-file dialog stays
-  in every release. Upstream PR #30552 (open since 2026-11-30, the same change as #30268,
-  which the stale bot closed unreviewed) would skip both checks under `--yolo` in a
-  trusted folder, which `/workspace` is. Recheck when a stable release carries #30552 or
-  another switch for both checks. The weekly canary keeps reporting the
+  in every release. Upstream PR #30552, which would have skipped both checks under `--yolo` in a
+  trusted folder, is closed. Its successor #30841 only stops local output from counting as
+  untrusted and leaves the build-file dialog. Recheck when a stable release has a switch for
+  both checks. The weekly canary keeps reporting the
   newer release; that is expected until then.
 - Executable: `gemini`.
 - Authentication: `GEMINI_API_KEY`; personal OAuth is not captured or injected.
@@ -65,8 +66,8 @@ rather than an OAuth access token.
 ## MCP and `NO_PROXY` on Node 26
 
 The agent images run Node 26, whose built-in `fetch` is undici 8. Gemini CLI bundles undici 7
-(7.24.5 in 0.60.0, 7.30.1 on upstream `main` as of 2026-12-09). When `NO_PROXY` or `no_proxy` is set,
-its `createUrlTransport` (`packages/core/src/tools/mcp-client.ts`) passes an `EnvHttpProxyAgent` from
+(7.24.5 in 0.60.0; the releases from 0.70.0 bundle 7.30.1, which works on Node 26). When
+`NO_PROXY` or `no_proxy` is set, its `createUrlTransport` (`packages/core/src/tools/mcp-client.ts`) passes an `EnvHttpProxyAgent` from
 that bundled undici as the `dispatcher` of Node's `fetch`. Node 26 returns such a response with its
 status and no headers, so the MCP SDK fails `initialize` with `Streamable HTTP error: Unexpected
 content type: null` and the server shows as Disconnected. The container always exports `NO_PROXY`

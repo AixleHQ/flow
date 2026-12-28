@@ -25,7 +25,10 @@ class AuthErrorDetector
     /Invalid API key · Please run \/login/i,
     # Any CLI telling the user to log in again. The CLI name is bounded so a prompt that
     # merely mentions a login (an agent reading auth code, say) does not match.
+    # `agent` is Cursor's own name for its CLI ("Please run 'agent login' first"), an ordinary
+    # word too, so it counts only in quotes.
     /run ['"`]?(?:claude|codex|cursor-agent|cursor|gemini|grok|kiro|kiro-cli|agy|opencode) (?:auth )?login/i,
+    /run ['"`]agent login['"`]/i,
     # OAuth-level rejections, printed by the CLI when a refresh or an API call is refused.
     /invalid_grant/i,
     /OAuth token (?:has )?expired/i,
@@ -37,13 +40,16 @@ class AuthErrorDetector
     /API key not valid\. Please pass a valid API key/i,
     /\bAPI key expired\b/i,
     # Antigravity CLI 1.3.1, read from the binary: since 1.2.5 it signs the user out when
-    # Google refuses a refresh and prints this instead of a "run … login" line.
-    %r{log out \(/logout\) and log back in \(/login\)}i,
+    # Google refuses a refresh and prints this instead of a "run … login" line. 1.6 drops
+    # the "(/login)".
+    %r{log out \(/logout\) and log back in}i,
     # Antigravity CLI 1.4.7–1.5.0 at startup with a dead access token that has not expired
     # yet. The status is required: the same prefix carries a transient outage.
     /Eligibility check failed: UNAUTHENTICATED/,
     # Cursor CLI's sign-in screen, which is where it lands when the stored token is refused.
     /Press any key to log in\.\.\./,
+    # Grok 1.0.116 on a login xAI no longer accepts.
+    %r{Run /login to re-authenticate},
     # The OpenAI-compatible API's refusal of a dead key (Grok 1.0.98 on an xAI API key).
     /Incorrect API key provided/,
     # Copilot CLI 1.0.108 with a revoked or invalid token, in the TUI and with -p.

@@ -13,7 +13,7 @@
             {
               "key": "host.arch",
               "value": {
-                "stringValue": "amd64"
+                "stringValue": "arm64"
               }
             },
             {
@@ -25,7 +25,7 @@
             {
               "key": "os.version",
               "value": {
-                "stringValue": "7.0.11-orbstack-00360-gc9bc4d96ac70"
+                "stringValue": "7.2.9-orbstack-00391-g2b298d05fbd4"
               }
             },
             {
@@ -37,7 +37,7 @@
             {
               "key": "service.version",
               "value": {
-                "stringValue": "2.1.334"
+                "stringValue": "2.1.358"
               }
             }
           ]
@@ -46,7 +46,7 @@
           {
             "scope": {
               "name": "com.anthropic.claude_code",
-              "version": "2.1.334"
+              "version": "2.1.358"
             },
             "metrics": [
               {
@@ -65,13 +65,13 @@
                         {
                           "key": "user.id",
                           "value": {
-                            "stringValue": "9323dacf6a0431e0ed29592e2752d599aa7b24c1881f23ace9d360d7ffc51554"
+                            "stringValue": "17da2e658beb4d22b314f69b965fb8a2789d0b41498eef089d591ae0312fbda4"
                           }
                         },
                         {
                           "key": "session.id",
                           "value": {
-                            "stringValue": "23c258bc-d8a8-44a9-a10a-ad2efb3252e8"
+                            "stringValue": "b9f78a10-da0c-4967-a37a-8a700da5880c"
                           }
                         },
                         {
@@ -99,8 +99,8 @@
                           }
                         }
                       ],
-                      "startTimeUnixNano": "1796220970503000000",
-                      "timeUnixNano": "1796220971575000000",
+                      "startTimeUnixNano": "1798422667590000000",
+                      "timeUnixNano": "1798422667991000000",
                       "asDouble": 1
                     }
                   ],
@@ -125,13 +125,13 @@
                         {
                           "key": "user.id",
                           "value": {
-                            "stringValue": "9323dacf6a0431e0ed29592e2752d599aa7b24c1881f23ace9d360d7ffc51554"
+                            "stringValue": "17da2e658beb4d22b314f69b965fb8a2789d0b41498eef089d591ae0312fbda4"
                           }
                         },
                         {
                           "key": "session.id",
                           "value": {
-                            "stringValue": "23c258bc-d8a8-44a9-a10a-ad2efb3252e8"
+                            "stringValue": "b9f78a10-da0c-4967-a37a-8a700da5880c"
                           }
                         },
                         {
@@ -159,14 +159,20 @@
                           }
                         },
                         {
+                          "key": "canonical_model",
+                          "value": {
+                            "stringValue": "claude-sonnet-4-5"
+                          }
+                        },
+                        {
                           "key": "query_source",
                           "value": {
                             "stringValue": "main"
                           }
                         }
                       ],
-                      "startTimeUnixNano": "1796220971388000000",
-                      "timeUnixNano": "1796220971575000000",
+                      "startTimeUnixNano": "1798422667980000000",
+                      "timeUnixNano": "1798422667991000000",
                       "asDouble": 0.00049275
                     }
                   ],
@@ -191,13 +197,13 @@
                         {
                           "key": "user.id",
                           "value": {
-                            "stringValue": "9323dacf6a0431e0ed29592e2752d599aa7b24c1881f23ace9d360d7ffc51554"
+                            "stringValue": "17da2e658beb4d22b314f69b965fb8a2789d0b41498eef089d591ae0312fbda4"
                           }
                         },
                         {
                           "key": "session.id",
                           "value": {
-                            "stringValue": "23c258bc-d8a8-44a9-a10a-ad2efb3252e8"
+                            "stringValue": "b9f78a10-da0c-4967-a37a-8a700da5880c"
                           }
                         },
                         {
@@ -220,6 +226,12 @@
                         },
                         {
                           "key": "model",
+                          "value": {
+                            "stringValue": "claude-sonnet-4-5"
+                          }
+                        },
+                        {
+                          "key": "canonical_model",
                           "value": {
                             "stringValue": "claude-sonnet-4-5"
                           }
@@ -237,8 +249,8 @@
                           }
                         }
                       ],
-                      "startTimeUnixNano": "1796220971388000000",
-                      "timeUnixNano": "1796220971575000000",
+                      "startTimeUnixNano": "1798422667980000000",
+                      "timeUnixNano": "1798422667991000000",
                       "asDouble": 120
                     },
                     {
@@ -252,13 +264,13 @@
                         {
                           "key": "user.id",
                           "value": {
-                            "stringValue": "9323dacf6a0431e0ed29592e2752d599aa7b24c1881f23ace9d360d7ffc51554"
+                            "stringValue": "17da2e658beb4d22b314f69b965fb8a2789d0b41498eef089d591ae0312fbda4"
                           }
                         },
                         {
                           "key": "session.id",
                           "value": {
-                            "stringValue": "23c258bc-d8a8-44a9-a10a-ad2efb3252e8"
+                            "stringValue": "b9f78a10-da0c-4967-a37a-8a700da5880c"
                           }
                         },
                         {
@@ -281,6 +293,12 @@
                         },
                         {
                           "key": "model",
+                          "value": {
+                            "stringValue": "claude-sonnet-4-5"
+                          }
+                        },
+                        {
+                          "key": "canonical_model",
                           "value": {
                             "stringValue": "claude-sonnet-4-5"
                           }
@@ -298,8 +316,8 @@
                           }
                         }
                       ],
-                      "startTimeUnixNano": "1796220971388000000",
-                      "timeUnixNano": "1796220971575000000",
+                      "startTimeUnixNano": "1798422667980000000",
+                      "timeUnixNano": "1798422667991000000",
                       "asDouble": 7
                     },
                     {
@@ -313,13 +331,13 @@
                         {
                           "key": "user.id",
                           "value": {
-                            "stringValue": "9323dacf6a0431e0ed29592e2752d599aa7b24c1881f23ace9d360d7ffc51554"
+                            "stringValue": "17da2e658beb4d22b314f69b965fb8a2789d0b41498eef089d591ae0312fbda4"
                           }
                         },
                         {
                           "key": "session.id",
                           "value": {
-                            "stringValue": "23c258bc-d8a8-44a9-a10a-ad2efb3252e8"
+                            "stringValue": "b9f78a10-da0c-4967-a37a-8a700da5880c"
                           }
                         },
                         {
@@ -342,6 +360,12 @@
                         },
                         {
                           "key": "model",
+                          "value": {
+                            "stringValue": "claude-sonnet-4-5"
+                          }
+                        },
+                        {
+                          "key": "canonical_model",
                           "value": {
                             "stringValue": "claude-sonnet-4-5"
                           }
@@ -359,8 +383,8 @@
                           }
                         }
                       ],
-                      "startTimeUnixNano": "1796220971388000000",
-                      "timeUnixNano": "1796220971575000000",
+                      "startTimeUnixNano": "1798422667980000000",
+                      "timeUnixNano": "1798422667991000000",
                       "asDouble": 30
                     },
                     {
@@ -374,13 +398,13 @@
                         {
                           "key": "user.id",
                           "value": {
-                            "stringValue": "9323dacf6a0431e0ed29592e2752d599aa7b24c1881f23ace9d360d7ffc51554"
+                            "stringValue": "17da2e658beb4d22b314f69b965fb8a2789d0b41498eef089d591ae0312fbda4"
                           }
                         },
                         {
                           "key": "session.id",
                           "value": {
-                            "stringValue": "23c258bc-d8a8-44a9-a10a-ad2efb3252e8"
+                            "stringValue": "b9f78a10-da0c-4967-a37a-8a700da5880c"
                           }
                         },
                         {
@@ -408,6 +432,12 @@
                           }
                         },
                         {
+                          "key": "canonical_model",
+                          "value": {
+                            "stringValue": "claude-sonnet-4-5"
+                          }
+                        },
+                        {
                           "key": "query_source",
                           "value": {
                             "stringValue": "main"
@@ -420,8 +450,8 @@
                           }
                         }
                       ],
-                      "startTimeUnixNano": "1796220971388000000",
-                      "timeUnixNano": "1796220971575000000",
+                      "startTimeUnixNano": "1798422667980000000",
+                      "timeUnixNano": "1798422667991000000",
                       "asDouble": 5
                     }
                   ],
@@ -446,13 +476,13 @@
                         {
                           "key": "user.id",
                           "value": {
-                            "stringValue": "9323dacf6a0431e0ed29592e2752d599aa7b24c1881f23ace9d360d7ffc51554"
+                            "stringValue": "17da2e658beb4d22b314f69b965fb8a2789d0b41498eef089d591ae0312fbda4"
                           }
                         },
                         {
                           "key": "session.id",
                           "value": {
-                            "stringValue": "23c258bc-d8a8-44a9-a10a-ad2efb3252e8"
+                            "stringValue": "b9f78a10-da0c-4967-a37a-8a700da5880c"
                           }
                         },
                         {
@@ -480,9 +510,9 @@
                           }
                         }
                       ],
-                      "startTimeUnixNano": "1796220971550000000",
-                      "timeUnixNano": "1796220971575000000",
-                      "asDouble": 0.923
+                      "startTimeUnixNano": "1798422667989000000",
+                      "timeUnixNano": "1798422667991000000",
+                      "asDouble": 0.392
                     }
                   ],
                   "aggregationTemporality": "AGGREGATION_TEMPORALITY_DELTA",

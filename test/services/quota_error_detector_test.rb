@@ -131,7 +131,8 @@ class QuotaErrorDetectorTest < ActiveSupport::TestCase
     [ "Your API key has reached its spend limit.",
       "Your API organization has reached its spend limit.",
       "Usage limit reached. You've reached your usage limit. Increase your limits to continue using codex.",
-      "You're out of credits. Your workspace is out of credits. Add credits to continue using Codex." ].each do |line|
+      "You're out of credits. Your workspace is out of credits. Add credits to continue using Codex.",
+      "You've reached your spend limit.", "You’ve reached your spend limit." ].each do |line|
       result = QuotaErrorDetector.detect(line, agent_type: "codex")
       assert result.quota_error?, line
       assert_equal :openai, result.provider
@@ -172,6 +173,13 @@ class QuotaErrorDetectorTest < ActiveSupport::TestCase
 
   test "detects the Antigravity CLI's AI credits message as a Google quota stop" do
     result = QuotaErrorDetector.detect("Error: Your AI credits balance is too low to continue.")
+    assert result.quota_error?
+    assert_equal :gemini, result.provider
+  end
+
+  test "detects the Antigravity CLI's empty prepaid wallet as a Google quota stop" do
+    result = QuotaErrorDetector.detect("Your organization is out of prepaid AI credits. Contact your administrator to add more credits.",
+                                       agent_type: "antigravity_cli")
     assert result.quota_error?
     assert_equal :gemini, result.provider
   end
@@ -291,7 +299,9 @@ class QuotaErrorDetectorTest < ActiveSupport::TestCase
   end
 
   test "detects grok plan credit limit and spending cap messages" do
-    [ "You've hit the credit limit for your plan.", "You've hit your spending cap." ].each do |text|
+    [ "You've hit the credit limit for your plan.", "You've hit your spending cap.",
+      "You’ve hit the credit limit for your plan.", "You’ve hit your spending cap.",
+      "You’ve hit the rate limit for your plan." ].each do |text|
       result = QuotaErrorDetector.detect(text, agent_type: "grok")
       assert result.quota_error?, text
       assert_equal :xai, result.provider
@@ -315,7 +325,8 @@ class QuotaErrorDetectorTest < ActiveSupport::TestCase
       "You've reached your weekly usage limit. Please return next week to continue building.",
       "You've reached your monthly usage limit. Please return next month to continue building.",
       "You've reached your usage limit. Thanks for using Kiro - please return soon to continue building.",
-      "You've reached your overage limit"
+      "You've reached your overage limit",
+      "You've reached the monthly limit of 10,000 requests"
     ].each do |text|
       result = QuotaErrorDetector.detect(text, agent_type: "kiro_cli")
 
