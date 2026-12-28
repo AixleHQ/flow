@@ -1,7 +1,7 @@
 # Agent Runtime Registry
 
 `config/agent_runtimes.json` lists every built-in agent runtime — Claude Code, Cursor
-CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, GitHub Copilot CLI, OpenCode — with the CLI version its image
+CLI, Codex, Antigravity CLI, Grok, Kiro CLI, GitHub Copilot CLI, OpenCode — with the CLI version its image
 installs. It is the one place a runtime is enumerated for the build and for the app's
 runtime list: CI builds an image per entry, and the app validates, launches and
 describes runtimes from the same file. Before it existed, the runtime set was written out
@@ -27,12 +27,15 @@ repository's matrix still lacked it after that.
 | `cli_releases` | Where the vendor's release notes are. `{ "github": "<owner/repo>", "tag_prefix": "<prefix before the version>" }`: the canary report quotes them, and they give the newest version when `cli_latest` is `null`; pre-releases and tags that are not `X.Y.Z` are ignored. `{ "url": "<changelog page>" }`: the report links it. |
 | `reasoning_effort` | The reasoning-effort levels the pinned CLI takes, which a step's or a session's `reasoning_effort` is checked against and which the UI offers: `levels` (in order, for any model no rule names), and `models`, a list of `{ "match": "<regex on the model id>", "levels": [...] }` rules where the first match wins and `[]` means that model has none. `AgentRuntime#reasoning_effort_levels(model)` applies the rule, the only place that does, and returns no level for a blank model. A runtime that takes no level at all carries a `note` instead, saying where its effort is chosen, which the step editor and the new-session form show under the disabled select. See [Reasoning effort](#reasoning-effort). |
 
+A second list, `retired`, holds the runtimes Flow no longer runs, each with its `id`, `label`
+and `product_name` only. See [Retiring a runtime](#retiring-a-runtime).
+
 ## Who reads it
 
 | Consumer | Uses |
 | --- | --- |
-| `AgentRuntime` (`app/models/agent_runtime.rb`) | `ids` is `CompanyMembership::AVAILABLE_AGENTS`, which steps, sessions, credentials and the generated TypeScript unions validate against. `fetch(id).image` names the image `AgentBaseStrategy#resolve_image` launches, and the one `ContainerRuntime::RunnerRuntime` starts for a runner session. `Codex::Api::CLIENT_VERSION` is the Codex pin, and `Antigravity::Api::USER_AGENT` carries the Antigravity pin to the model catalogue endpoint. `Sessions::Checkpoint` records a suspended session's `cli_version`, and `Sessions::Restore` resumes its conversation only under the same pin. `reasoning_effort_levels(model)` is what a step's or session's reasoning effort is validated against, and what `CompanyMembership#agent_models_for_props` puts on each model option as `reasoning_effort_levels`. The class method `AgentRuntime.reasoning_effort_levels`, the union of every runtime's levels, is only the enum of the `create_workflow_step` and `update_workflow_step` MCP tools. |
-| `app/frontend/shared/ui/agentRuntimes.ts` | Order, labels and copy of `AGENT_RUNTIMES`. Badge colors stay in the frontend. The reasoning-effort select does not read the registry: it offers the `reasoningEffortLevels` the server sent on the selected model option. |
+| `AgentRuntime` (`app/models/agent_runtime.rb`) | `ids` is `CompanyMembership::AVAILABLE_AGENTS`, which steps, sessions, credentials and the generated TypeScript unions validate against. `retired` is outside it, and `label_for` and `product_name_for` cover both lists. `fetch(id).image` names the image `AgentBaseStrategy#resolve_image` launches, and the one `ContainerRuntime::RunnerRuntime` starts for a runner session. `Codex::Api::CLIENT_VERSION` is the Codex pin, and `Antigravity::Api::USER_AGENT` carries the Antigravity pin to the model catalogue endpoint. `Sessions::Checkpoint` records a suspended session's `cli_version`, and `Sessions::Restore` resumes its conversation only under the same pin. `reasoning_effort_levels(model)` is what a step's or session's reasoning effort is validated against, and what `CompanyMembership#agent_models_for_props` puts on each model option as `reasoning_effort_levels`. The class method `AgentRuntime.reasoning_effort_levels`, the union of every runtime's levels, is only the enum of the `create_workflow_step` and `update_workflow_step` MCP tools. |
+| `app/frontend/shared/ui/agentRuntimes.ts` | Order, labels and copy of `AGENT_RUNTIMES`. Badge colors stay in the frontend. `agentIdentity` also names the retired runtimes, and `AGENT_FILTER_OPTIONS`, the agent filter of the session lists, offers them. The reasoning-effort select does not read the registry: it offers the `reasoningEffortLevels` the server sent on the selected model option. |
 | `.github/workflows/images.yml` | The `agent-images` build matrix (with each runtime's `platforms`), the `CLI_VERSION` build arg, the canary's newest-release lookup (`bin/agent-cli-latest`), and its update report (`bin/agent-cli-report`). |
 | `bin/build-agent-images` (`make build-agents`) | Local builds, with the same build args. |
 | `bin/pull-agent-images` (`make pull-agents`) | The published images a local stack pulls and tags `aixle/<image>`, and the Dockerfile directories whose changes since that release it reports. |
@@ -76,7 +79,6 @@ catalogue does not say (task #324):
 | Copilot CLI | the CLI's ACP `reasoning_effort` option per model, captured into the credential's metadata (`docker/copilot-cli/aixle-copilot-models.mjs`) |
 | Grok | for a signed-in account, the CLI proxy's `/v1/models`, `supports_reasoning_effort` and `reasoning_efforts`; an API key's public catalogue says nothing, so the rule |
 | Kiro CLI | the API's `ListAvailableModels`, the `effort` enum in `additionalModelRequestFieldsSchema` (none without a schema); the CLI's own list carries none |
-| Gemini CLI | the models API says only `thinking`: a model that does not think takes none, the rule decides the rest |
 | Cursor CLI, Antigravity CLI | none: the model id carries the effort |
 | OpenCode | none: each model runs at its default reasoning variant |
 
@@ -106,7 +108,6 @@ docs:
 | Claude Code | 2.1.358 | `claude --effort <level>` | low, medium, high, xhigh, max | Yes, from Anthropic's catalogue (above): on 2026-11-21 the 4.6 Opus and Sonnet had no xhigh, the 4.5 Opus stopped at high, the 4.5 Haiku and Sonnet had none. The CLI steps an unsupported level down to high, or drops it, silently. An unknown word is a warning, and the session runs at the default. |
 | Cursor CLI | 2026.12.23-045d656 | None: the effort is part of the model id (`claude-opus-5-5-low`, `gpt-5.2-high`), and the model list offers every variant | none | Yes, and per model: Cursor's `AvailableModels` (`useModelParameters`) gives each model its own parameters (`effort` on Claude models, `reasoning` with `extra-high` on GPT models, only `fast` on Composer). A bracket override is accepted only as a model's complete variant string (`claude-opus-5-5[context=300k,effort=low,fast=false]`); a partial one (`composer-2.5[effort=low]`, `claude-opus-4-8[effort=low]`) makes the CLI print "Cannot use this model" and exit, checked live 2026-11-21 (task #324). |
 | Codex | 0.180.0 | No flag: the `model_reasoning_effort` config key, passed as `codex -c model_reasoning_effort=<level>` | low…xhigh; up to max on `gpt-6-luna` / `gpt-5.6-luna`; up to ultra on the Sol, Terra, Astra and Daybreak models | Yes: from the model catalog bundled in the binary (`supported_reasoning_levels`). The CLI's enum also has `none` and `minimal`, which no bundled model lists. |
-| Gemini CLI | 0.60.0 | No flag: `modelConfigs.customOverrides` in `~/.gemini/settings.json`, matching the `chat-base-3` alias with `thinkingConfig.thinkingLevel` `LOW` or `HIGH` (written by `GeminiCliAdapter#generate_settings`) | low, high | Yes: Gemini 3 models take a thinking level (HIGH is the default), Gemini 2.5 models take a token budget instead, which this setting does not cover, so `gemini-2.*` offers none. Matching the alias keeps the level off the CLI's internal utility calls. A Gemini 3 or later model the pinned CLI has no config for gets an alias of its own that extends `chat-base-3`, under `experimental.dynamicModelConfiguration`; without them the CLI sends any unknown `…flash` id as `gemini-3.5-flash`, and other unknown models without a level. |
 | Antigravity CLI | 1.6.4 | None: the effort is part of the model id (`gemini-3.8-flash-low`), and the model list offers every variant | none | Yes, and per model: `fetchAvailableModels` gives a model group its levels (`gemini-3.8-flash`: low, medium, high; the Claude and GPT-OSS models none). `--effort` applies only to a group (`--model gemini-3.8-flash --effort low`, or no `--model`); with a model id, a level the model lacks, or an unknown model, the TUI runs the account's default model and only its log says why, while print mode exits 1. Checked live 2026-11-21 (task #324). |
 | Grok | 1.0.116 | `grok --reasoning-effort <level>` (alias `--effort`), honoured in the TUI as well as headless | low, medium, high, xhigh | Yes: the model catalogue says which models support it (`reasoning_efforts` on the CLI proxy's list), and a model without reasoning effort ignores the flag. A model the account lacks runs the default model, so the session checks it against the catalogue when it is created. |
 | Kiro CLI | 3.14.0 | `kiro-cli chat --effort <level>` | low, medium, high, xhigh, max; the rules (`auto` and the Haiku models none, claude-sonnet-4.6 no xhigh) only stand in when the API does not answer | Yes, from the API's request schema per model (above). An unsupported level is lowered to high, or dropped on a model with none (3.5.0, 2026-11-21; 2.34.0 printed `failed to set effort`). |
@@ -116,7 +117,7 @@ docs:
 Every runtime but Cursor CLI, Antigravity CLI and OpenCode takes a level; the first two take
 the effort through the model id, and OpenCode runs each model at its default variant. The UI disables the select, with the reason, where the chosen
 runtime and model offer none: every Cursor, Antigravity and OpenCode model (with the registry's
-`note`), Gemini 2.5 models, and Kiro's `auto` and Haiku models.
+`note`), and Kiro's `auto` and Haiku models.
 
 The registry does not keep a per-model matrix: the catalogues above are the per-model
 truth, and the registry's rules only stand in when one does not answer. A level the select
@@ -145,7 +146,7 @@ accepts a version without a pair while it is the channel's latest, checked again
 manifest; that is how the canary builds Kiro's newest. Cursor publishes no checksums, so
 its pin is the versioned package URL alone.
 
-For the runtimes whose usage arrives over OTLP (Claude Code, Codex, Gemini CLI, Copilot CLI, OpenCode), re-capture
+For the runtimes whose usage arrives over OTLP (Claude Code, Codex, Copilot CLI, OpenCode), re-capture
 what the new CLI exports: `make build-agents`, then `bin/capture-agent-otlp <id>` writes
 `test/fixtures/files/otlp/<id>-<version>.json` (the CLI answers one prompt against a mock
 model API, its telemetry relayed through `docker/otlp-ingest`).
@@ -163,9 +164,8 @@ one stays as files in the CLI's home directory, which the restored session's not
 
 Read the vendor's release notes between the two versions against the adapter too, for more
 than credentials: a CLI can keep its login files and telemetry and still change a default
-that blocks a headless session or hides its output (Gemini CLI 0.61's build-file prompt
-under `--yolo`, Codex 0.157's background server and alternate-screen transcript), or drop
-a setting the image relies on (Antigravity 1.1.28 no longer reads `enableTelemetry`).
+that blocks a headless session or hides its output (Codex 0.157's background server and
+alternate-screen transcript), or drop a setting the image relies on (Antigravity 1.1.28 no longer reads `enableTelemetry`).
 
 Then start the old and the new image the way a session does — the adapter's config files
 and launch command in the `agent` tmux pane, for an interactive, an automatic and a login
@@ -194,3 +194,27 @@ raised.
 
 Nothing else enumerates runtimes: CI, the local build and the deployment repository pick
 the new entry up from this file.
+
+## Retiring a runtime
+
+Move its entry from `runtimes` to `retired`, never delete it: past sessions, runs and usage
+keep the `id`, and the lists, analytics and filters take its name from there. Gemini CLI
+(`gemini_cli`) is retired this way. With the entry moved, no new session, step or credential
+can name the runtime, and its image is no longer built.
+
+1. Delete the adapter, the `docker/<image>/` directory and what "Adding a runtime" above lists for it.
+   Move the logo and the badge color to the retired maps in `app/frontend/shared/ui`
+   (`RetiredAgentType`).
+2. Keep a small adapter in `AgentCredentialsService::RETIRED_ADAPTERS` with the home
+   directory and the conversation paths. A session running at the rollout lasts up to 23
+   more hours, and its cleanup, logs and checkpoint go through an adapter. Its token usage
+   is no longer read.
+3. Write a data migration that takes the runtime out of whatever starts new work: steps
+   and unfinished runs (with the model and the effort chosen for it), credentials,
+   `runtime_order` and `selected_agents`. Those columns are validated on every save, so a
+   value left behind would refuse unrelated edits.
+
+What still names the runtime afterwards goes on without it: a suspended session restores on
+the first runtime of its owner's order (`Sessions::Restore.runtime_for`), a retried run and a
+restored workflow version drop the runtime with its model and effort. A company template that
+pins a step to it is refused at install until it is published again.

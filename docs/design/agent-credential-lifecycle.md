@@ -4,7 +4,7 @@
 Layer 2 apart from the 2c lease, and Layer 4 apart from its event log; Layer 3 is open. Each
 section below marks what has landed and what has not.
 **Date:** 2026-09-17
-**Scope:** the nine agent runtimes in `CompanyMembership::AVAILABLE_AGENTS`, their stored
+**Scope:** the eight agent runtimes in `CompanyMembership::AVAILABLE_AGENTS`, their stored
 credentials, and everything that reads, refreshes, injects or recaptures them.
 
 Related: `docs/design/oauth-implementation.md` (as-built OAuth guide),
@@ -15,9 +15,8 @@ Related: `docs/design/oauth-implementation.md` (as-built OAuth guide),
 
 ## 1. The three questions this answers
 
-1. **Does every harness actually refresh?** Six of eight do since 2026-09-24; `gemini_cli`
-   stores an API key, which has nothing to refresh, and `copilot_cli` (added 2026-11-11, #684)
-   stores a GitHub token it declares with no expiry and no refresh. `opencode` renews its OAuth
+1. **Does every harness actually refresh?** All but one: `copilot_cli` stores a GitHub token it
+   declares with no expiry and no refresh. `opencode` renews its OAuth
    sign-ins server-side; its API keys have nothing to refresh. Each runtime declares why in
    `BaseAdapter#credential_lifecycle`, pinned by the contract test.
 2. **Why do sessions that end in the middle lose their credential, and why can the sweep not
@@ -49,7 +48,6 @@ Four mechanisms, each independently correct, none aware of the others:
 | `kiro_cli` | SQLite `auth_kv` rows | yes | **yes** — Kiro social endpoint, or AWS SSO OIDC `CreateToken` for Builder ID / IdC | us + container | an IdC login dies at the directory's session cap (8h measured) whatever we do — see §3.2. Rotation is per login family: Builder ID / IdC `static`, social `rotating` (§7) |
 | `antigravity_cli` | `token.{access_token,refresh_token,expiry}` | yes, except a Cloud-project login made before agy 1.6 | **yes** — `oauth2.googleapis.com/token` with the client of that login: agy's unified one, or the older one for logins made before 1.6 (both measured: 3599s, refresh token not rotated), when `Settings.agents.antigravity` holds it | us + container | the older Cloud-project login's client is unverified: no expiry published, CLI renews it |
 | `grok` | per-scope `{key, refresh_token, expires_at, oidc_issuer}` | yes | **yes** — `auth.x.ai/oauth2/token`, public client = the scope key's client id (`key` is the access token, 6h) | us + container | rotation not measured, declared `:rotating`; pre-OIDC logins without a refresh token are condemned at their expiry |
-| `gemini_cli` | API key (encrypted blob) | no | n/a | n/a | none — static by design |
 | `opencode` | one `opencode auth export` entry: an API key, or one provider's OAuth (`access`, `refresh`, `expires`, `metadata`) | yes, `value.expires` | **yes** — the provider's own token endpoint: ChatGPT, xAI, GitLab (gitlab.com or the stored instance), OpenCode Console, Snowflake (per-account host); the refresh broker answers the container's own renewal | us + container | API keys, GitHub Copilot and Poe have nothing to renew; a Snowflake or Console refresh token is single-use, so every holder goes through the broker (`docs/design/opencode-runtime/design.md`) |
 | `copilot_cli` | the GitHub token from `copilot login`'s `authTokens` (`gho_`, `ghu_` or `github_pat_`), with its host, login and kind | no | no | n/a | none declared — the adapter keeps `BaseAdapter#credential_lifecycle`'s default (`expiry: :none`, `refresh: :none`) |
 
@@ -225,7 +223,6 @@ This is what makes the answer to "does every harness refresh?" mechanical instea
 | `cursor_cli` | **done 2026-09-18** — the endpoint was found by reading the desktop IDE's own refresh code and confirmed against the live service; PR #222's `NULL`-expiry gate remains the complement | see §Cursor |
 | `antigravity_cli` | Google `oauth2.googleapis.com/token` refresh with the login's own client | **done 2026-09-24** — pair verified against a live credential; needs `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_ID`/`_SECRET` (and `ANTIGRAVITY_OAUTH_CLIENT_ID`/`_SECRET` for logins made before agy 1.6) in the environment, never in the repo (secret scanning would get Google to revoke it for every agy user) |
 | `grok` | `auth.x.ai/oauth2/token` refresh as the CLI's public client | **done 2026-09-24** — superseded the `reauth_only` declaration once production blobs showed the OIDC login stores a refresh token |
-| `gemini_cli` | declare `expiry: :none` / static; keep the OAuth picker disallowed | done by design |
 | `claude_code`, `codex` | nothing new | already both halves |
 
 ### Cursor: where the 404 actually came from

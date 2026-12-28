@@ -449,10 +449,10 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
 
     invalid = call_tool("create_workflow_step",
                         { project_id: @project.id, workflow_id: @workflow.id, name: "Too hard",
-                          required_agent_runtime: "gemini_cli", preferred_model: "gemini-3-pro",
+                          required_agent_runtime: "grok", preferred_model: "grok-build",
                           reasoning_effort: "max" })
     assert error?(invalid)
-    assert_match(/Reasoning effort max is not available for gemini_cli/, text(invalid))
+    assert_match(/Reasoning effort max is not available for grok/, text(invalid))
   end
 
   # A level and its model are kept consistent: neither the default model nor a step that

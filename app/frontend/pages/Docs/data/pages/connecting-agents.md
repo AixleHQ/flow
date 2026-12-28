@@ -1,7 +1,7 @@
 # Connecting an agent
 
 Flow runs your work on an agent you already have an account for: Claude Code,
-Codex, Gemini and so on. You connect it once, and every run you start signs in as
+Codex, Cursor and so on. You connect it once, and every run you start signs in as
 you.
 
 Connect an agent during onboarding, or later in **Profile → Account → Agent
@@ -67,17 +67,6 @@ workspace permissions. Without it, this sign-in does not work.
 2. Type the one-time code from the terminal into the page. It works for 15 minutes.
 
 OpenAI's guide: [Device code authentication](https://learn.chatgpt.com/docs/auth#preferred-device-code-authentication-beta).
-
-## Gemini CLI
-
-**You need** a Gemini API key. Signing in with a Google account does not work here.
-
-1. Open [Google AI Studio](https://aistudio.google.com/api-keys), press **Create API
-   key** and copy the key.
-2. Paste it into the terminal and press **Enter**.
-
-Google bills usage to the project the key belongs to. Google's guide:
-[Using Gemini API keys](https://aistudio.google.com/docs/api-key).
 
 ## Antigravity CLI
 

@@ -703,17 +703,6 @@ module ContainerRuntime
 
           Created file1.txt and file2.txt with sample content.
         LOG
-      when "gemini_cli"
-        <<~LOG
-          Gemini CLI v0.1.0
-          Model: gemini-2.5-pro
-
-          > Create two test files with sample content
-
-          Done. I created:
-          - file1.txt
-          - file2.txt
-        LOG
       when "grok"
         <<~LOG
           Grok 1.0.3
@@ -783,16 +772,6 @@ module ContainerRuntime
           },
           "last_refresh" => Time.now.utc.iso8601
         }.to_json
-      },
-      "gemini_cli" => {
-        path: "/home/gemini/.gemini/settings.json",
-        content: {
-          "security" => { "auth" => { "selectedType" => "gemini-api-key" } }
-        }.to_json,
-        extra_files: {
-          "/home/gemini/.gemini/gemini-credentials.json" =>
-            "9b744f9a5cab60c42a69a50f:04da5baafc2bbc778085937044112f07:2a4afe6a9c8969be3dfa312251b49ef9807b3271175bedacfc2f0f319176956cb144525368f4b9468db780e8d419f6e05ea7881b34370411bd33bdf7b913045dc9f2279f15c5b4bef8933933642f644487b5d141790619784e43c202c64016451d92"
-        }
       },
       # Grok CLI writes one file for every login flow: a map of auth scope => entry,
       # with the bearer token under "key".
@@ -927,7 +906,6 @@ module ContainerRuntime
 
     MITM_LOGS = {
       "claude_code" => "",
-      "gemini_cli" => "",
       "grok" => "",
       "kiro_cli" => "",
       "copilot_cli" => "",

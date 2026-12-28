@@ -111,7 +111,6 @@ Each adapter declares where its conversation lives and how to find its id. Paths
 | Codex | `~/.codex/sessions/`, `~/.codex/session_index.jsonl` | the rollout file name |
 | Copilot CLI | `~/.copilot/session-state/` | the directory name |
 | Cursor | `~/.cursor/chats/` | the directory name under the workspace hash, of a chat with a `meta.json`: a subagent's chat has none |
-| Gemini CLI | `~/.gemini/tmp/workspace/` | `sessionId`, first line of the chat file |
 | Grok | `~/.grok/sessions/%2Fworkspace/` | the directory name. `memory-v2/` is left out |
 | Antigravity | `~/.gemini/antigravity-cli/{conversations,brain}/`, `cache/last_conversations.json` | `last_conversations.json["/workspace"]` |
 | Kiro | `~/.kiro/sessions/`, `~/.kiro/session-index/` | the `sess_<id>` directory name |
@@ -178,7 +177,7 @@ Stored in `session_checkpoints.manifest` (`Sessions::Checkpoint#manifest`), not 
    - session config and metadata, `aixle_builder` included;
    - linked repositories, assets, tools, skills, MCP servers and config items.
 
-   Validation, preflights and admission run as for any session. A resource that has since been archived or detached is left out and listed in the restore notice. A missing agent credential stops the restore with the usual error.
+   Validation, preflights and admission run as for any session. A resource that has since been archived or detached is left out and listed in the restore notice. A missing agent credential stops the restore with the usual error. A session on a runtime Flow has since [retired](../architecture/agent-runtime-registry.md#retiring-a-runtime) goes on with the first runtime of its owner's order, without the model and effort chosen for the old one; the notice says so.
 2. The old row stays `suspended` until the new session reaches `ready`, then becomes `restored` (`TerminalSession#on_ready` calls `Sessions::Suspension.restored!`). A restore that fails at launch can be tried again.
 3. Provisioning is the usual pipeline, with two changes:
    - Repositories are set up from the manifest (§4.3) instead of a plain clone.
@@ -195,7 +194,6 @@ A new adapter method, `resume_command(conversation_id, mode:)`, is the adapter's
 | Codex | `resume <id>` (subcommand, after the global flags) |
 | Copilot CLI | `--resume=<id>` |
 | Cursor | `--resume=<id>` |
-| Gemini CLI | `--resume <id>` |
 | Grok | `--resume <id>` |
 | Antigravity | `--conversation=<id>` |
 | Kiro | `--resume-id <id>` |

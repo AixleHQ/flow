@@ -131,7 +131,6 @@ earlier session ran on. They carry no part of the credential itself.
 | Claude Code | Amazon Bedrock | `api_usage` | — | `aws_bedrock` |
 | Codex | ChatGPT sign-in | `subscription` | the ChatGPT plan (`plus`, `pro`, `team`, …) | `openai` |
 | Codex | API key | `api_usage` | — | `openai` |
-| Gemini CLI | API key | `api_usage` | — | `google` |
 | Grok | xAI sign-in | `subscription` | — | `xai` |
 | Grok | API key | `api_usage` | — | `xai` |
 | Kiro, Cursor, Copilot CLI, Antigravity | any | `subscription` | — | — |

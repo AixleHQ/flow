@@ -24,7 +24,7 @@ import { AssetPicker, type AssetPickerItem } from 'shared/components/AssetPicker
 import { analytics } from 'shared/lib/analytics';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
 import { companyProjectAixleBuilderSessionPath, companyProjectAixleBuilderStartPath } from 'shared/routes';
-import { AGENT_RUNTIMES, AGENT_SELECT_OPTIONS, isAgentType, NO_AGENT_CREDENTIALS } from 'shared/ui/agentRuntimes';
+import { AGENT_SELECT_OPTIONS, agentIdentity, NO_AGENT_CREDENTIALS } from 'shared/ui/agentRuntimes';
 import { StatusBadge } from 'shared/ui/StatusBadge';
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
@@ -215,7 +215,7 @@ const LandingPage = () => {
             </Table.Thead>
             <Table.Tbody>
               {sessions.map((s) => {
-                const agent = isAgentType(s.agentType) ? AGENT_RUNTIMES[s.agentType] : null;
+                const agent = agentIdentity(s.agentType);
                 return (
                   <Table.Tr key={s.id}>
                     <Table.Td>

@@ -201,7 +201,7 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
   end
 
   # `tmux capture-pane -p -e` of automatic workflow-step sessions on Claude Code 2.1.334,
-  # Codex 0.173.0, Gemini CLI 0.60.0 and Grok Build 1.0.98, whose step told the agent to run
+  # Codex 0.173.0 and Grok Build 1.0.98, whose step told the agent to run
   # one command and end its turn without calling an Aixle tool:
   #   automatic_turn_ended_<size>   — that turn end, at 80x24 and resized to 30x20, 40x20 and 160x45
   #   automatic_drafted_80x24       — the same, with "half typed note" typed into the box
@@ -213,7 +213,7 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     TurnEndDetector.idle?(nil, agent_type: runtime, styled: capture)
   end
 
-  AT_REST = %w[claude_code codex gemini_cli grok].freeze
+  AT_REST = %w[claude_code codex grok].freeze
 
   AT_REST.product(%w[80x24 30x20 40x20 160x45]).each do |runtime, size|
     test "#{runtime} at its empty box after a turn (#{size}) is a turn end" do
@@ -232,7 +232,7 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     end
   end
 
-  %w[claude_code gemini_cli grok].each do |runtime|
+  %w[claude_code grok].each do |runtime|
     test "#{runtime} in the middle of a turn is not at a turn end" do
       refute at_turn_end?(runtime, styled_fixture(runtime, "working_80x24"))
     end
@@ -245,12 +245,6 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
   test "a turn that an unknown model ended is a turn end too" do
     assert at_turn_end?("codex", automatic("codex", "error_turn_ended_80x24"))
     assert at_turn_end?("claude_code", automatic("claude_code", "error_turn_ended_80x24"))
-  end
-
-  # Gemini asks "Keep trying / Stop" in place of its input box; a reminder typed there would
-  # answer the dialog.
-  test "Gemini's dialog after an unknown model is not a turn end" do
-    refute at_turn_end?("gemini_cli", automatic("gemini_cli", "model_error_dialog_80x24"))
   end
 
   test "Codex running a command, or streaming its answer with nothing that says so, is not at a turn end" do

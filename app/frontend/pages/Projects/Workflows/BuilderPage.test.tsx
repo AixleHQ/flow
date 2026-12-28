@@ -1292,16 +1292,16 @@ describe('Projects/Workflows/BuilderPage', () => {
             id: 1,
             name: 'Review',
             position: 1,
-            requiredAgentRuntime: 'gemini_cli',
-            preferredModel: 'gemini-3-pro',
+            requiredAgentRuntime: 'grok',
+            preferredModel: 'grok-build',
           }),
         ],
         agentModels: [
           {
-            agentType: 'gemini_cli',
+            agentType: 'grok',
             models: [
-              { modelId: 'gemini-3-pro', displayName: 'Gemini 3 Pro', reasoningEffortLevels: ['low', 'high'] },
-              { modelId: 'gemini-2.5-pro', displayName: 'Gemini 2.5 Pro', reasoningEffortLevels: [] },
+              { modelId: 'grok-build', displayName: 'Grok Build', reasoningEffortLevels: ['low', 'high'] },
+              { modelId: 'grok-code', displayName: 'Grok Code', reasoningEffortLevels: [] },
             ],
           },
         ],
@@ -1327,16 +1327,16 @@ describe('Projects/Workflows/BuilderPage', () => {
             id: 1,
             name: 'Review',
             position: 1,
-            requiredAgentRuntime: 'gemini_cli',
-            preferredModel: 'gemini-2.5-pro',
+            requiredAgentRuntime: 'grok',
+            preferredModel: 'grok-code',
           }),
         ],
         agentModels: [
           {
-            agentType: 'gemini_cli',
+            agentType: 'grok',
             models: [
-              { modelId: 'gemini-3-pro', displayName: 'Gemini 3 Pro', reasoningEffortLevels: ['low', 'high'] },
-              { modelId: 'gemini-2.5-pro', displayName: 'Gemini 2.5 Pro', reasoningEffortLevels: [] },
+              { modelId: 'grok-build', displayName: 'Grok Build', reasoningEffortLevels: ['low', 'high'] },
+              { modelId: 'grok-code', displayName: 'Grok Code', reasoningEffortLevels: [] },
             ],
           },
         ],
@@ -1344,7 +1344,7 @@ describe('Projects/Workflows/BuilderPage', () => {
     });
 
     expect(screen.getByRole('combobox', { name: 'Reasoning effort' })).toBeDisabled();
-    expect(screen.getByText('Gemini CLI has no reasoning-effort setting for gemini-2.5-pro.')).toBeInTheDocument();
+    expect(screen.getByText('Grok has no reasoning-effort setting for grok-code.')).toBeInTheDocument();
   });
 
   it('a saved level the model does not take is shown as an error, not dropped', async () => {

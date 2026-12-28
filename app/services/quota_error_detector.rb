@@ -58,7 +58,7 @@ class QuotaErrorDetector
       # anthropic's "credit balance" pattern: Google writes "credits balance".
       /AI credits balance is too low/i,
       /You have exhausted your quota on this model/i,
-      # Gemini CLI 0.60 for an API key's daily quota, as its ACP error carries it.
+      # A Gemini API key's daily quota.
       /You have exhausted your daily quota on this model/i,
       # Antigravity CLI for a Gemini Enterprise login whose prepaid wallet is empty: 1.5.17+,
       # and 1.6's "Your organization is out of prepaid AI credits".
@@ -139,7 +139,6 @@ class QuotaErrorDetector
   AGENT_PROVIDERS = {
     "claude_code" => :anthropic,
     "codex" => :openai,
-    "gemini_cli" => :gemini,
     "antigravity_cli" => :gemini,
     "cursor_cli" => :cursor,
     "grok" => :xai,

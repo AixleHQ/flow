@@ -56,17 +56,6 @@ class PromptReadyDetector
       prompt: /\A› /, lines_below: 3, empty: :dim,
       busy: /esc to interrupt/, busy_within: 3
     },
-    # Gemini CLI 0.60.0. The box is drawn with `▄`/`▀` rows; its line is ` * ` (YOLO mode;
-    # ` > ` otherwise) and the placeholder `Type your message or @path/to/file`, which a
-    # draft replaces and a narrow pane wraps after `or`. The person's earlier prompts sit in
-    # the same kind of box higher up. Under it: the bottom row and the two-line footer, which
-    # a narrow pane wraps to three, and after the pane grows again the rows the narrow
-    # footer left behind, until Gemini next redraws. A running turn shows its spinner line
-    # above the box, ending `(esc to cancel, 8s)`. Measured at 30x20, 40x20 and 80x24.
-    "gemini_cli" => {
-      prompt: /\A [*>!] +Type your message or\b/, lines_below: 8,
-      busy: /\(esc to cancel, /, busy_within: 6
-    },
     # Grok Build 1.0.98. A bare `❯` with no placeholder, then the status line (cut with `…`
     # on a narrow pane); a draft follows the `❯`. A running turn puts a spinner line right
     # above it (`⠙ Thinking… 10s`, `⠹ Responding…`). Measured at 30x20, 40x20 and 80x24.

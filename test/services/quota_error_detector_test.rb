@@ -165,8 +165,8 @@ class QuotaErrorDetectorTest < ActiveSupport::TestCase
     assert_equal :gemini, result.provider
   end
 
-  test "detects Gemini CLI's daily quota stop" do
-    result = QuotaErrorDetector.detect("You have exhausted your daily quota on this model.", agent_type: "gemini_cli")
+  test "detects a Google model's daily quota stop" do
+    result = QuotaErrorDetector.detect("You have exhausted your daily quota on this model.", agent_type: "antigravity_cli")
     assert result.quota_error?
     assert_equal :gemini, result.provider
   end
@@ -458,7 +458,6 @@ class QuotaErrorDetectorTest < ActiveSupport::TestCase
   test "agent_type limits detection to that agent's provider" do
     gemini_status = phrase("{\"status\": \"RESOURCE_EXH", "AUSTED\"}")
 
-    assert_equal :gemini, QuotaErrorDetector.detect(gemini_status, agent_type: "gemini_cli").provider
     assert_equal :gemini, QuotaErrorDetector.detect(gemini_status, agent_type: "antigravity_cli").provider
     assert_not QuotaErrorDetector.detect(gemini_status, agent_type: "kiro_cli").quota_error?
     assert_not QuotaErrorDetector.detect(gemini_status, agent_type: "codex").quota_error?

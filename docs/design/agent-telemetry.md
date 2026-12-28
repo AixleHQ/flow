@@ -41,7 +41,6 @@ runner session's is its callback proxy).
 | --- | --- | --- | --- |
 | Claude Code 2.1.358 | logs, metrics, traces (`CLAUDE_CODE_ENHANCED_TELEMETRY_BETA`) | `OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_ASSISTANT_RESPONSES`, `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT`, `OTEL_LOG_RAW_API_BODIES`; `OTEL_METRICS_INCLUDE_{VERSION,ENTRYPOINT,REPOSITORY}` | metrics |
 | Codex 0.180.0 | logs, metrics, traces (`[otel]` exporters) | `log_user_prompt`, `log_agent_responses`, `log_guardian_assessments`, `[otel.tool_result] max_bytes = 65536` | logs (`response.completed`) |
-| Gemini CLI 0.60.0 | logs, metrics, traces (`telemetry.traces`) | `telemetry.logPrompts` | logs |
 | Copilot CLI 1.0.129 | traces, metrics (it has no logs) | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`; `OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT=SPAN_AND_EVENT` in case it is honoured | `chat` spans |
 | Grok 1.0.116 | logs, metrics (`GROK_EXTERNAL_OTEL`) | `OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT` | MITM log (no cost in OTLP) |
 | Kiro CLI 3.14.0 | metrics; logs from its hooks (§3) | none exist | credit metrics, MITM fallback |
@@ -170,13 +169,12 @@ deployment has Insights configured and the company is connected;
   Grok's export and the hooks' variables;
 - `config_files(credentials, workflow_config)` reads `workflow_config[:full_telemetry]`,
   which `SessionContextService#credential_workflow_config` sets only for a session with a
-  collector — Codex's `[otel]` table, Gemini CLI's `telemetry`, and the hooks files.
+  collector — Codex's `[otel]` table and the hooks files.
 
 Both are written when the container starts, so a change reaches the next session, not a
 running one.
 
 Without full telemetry each runtime sends what Flow's usage reads and no content: Claude
-Code its metrics; Codex its logs; Gemini CLI logs and metrics, with `logPrompts` off and
-`traces` not set; Copilot CLI its spans and metrics without message content; Kiro its credit
+Code its metrics; Codex its logs; Copilot CLI its spans and metrics without message content; Kiro its credit
 metrics; OpenCode its traces and logs, which carry no content either way. Grok exports
 nothing, and Kiro, Cursor and Antigravity get no hooks.

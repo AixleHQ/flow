@@ -644,7 +644,6 @@ agents:
     claude_code: <%= ENV['AGENT_IMAGE_CLAUDE_CODE'] %>
     cursor_cli: <%= ENV['AGENT_IMAGE_CURSOR_CLI'] %>
     codex: <%= ENV['AGENT_IMAGE_CODEX'] %>
-    gemini_cli: <%= ENV['AGENT_IMAGE_GEMINI_CLI'] %>
     antigravity_cli: <%= ENV['AGENT_IMAGE_ANTIGRAVITY_CLI'] %>
     grok: <%= ENV['AGENT_IMAGE_GROK'] %>
     kiro_cli: <%= ENV['AGENT_IMAGE_KIRO_CLI'] %>
@@ -795,7 +794,6 @@ runners:
     claude_code: <%= ENV['RUNNER_AGENT_IMAGE_CLAUDE_CODE'] %>
     cursor_cli: <%= ENV['RUNNER_AGENT_IMAGE_CURSOR_CLI'] %>
     codex: <%= ENV['RUNNER_AGENT_IMAGE_CODEX'] %>
-    gemini_cli: <%= ENV['RUNNER_AGENT_IMAGE_GEMINI_CLI'] %>
     antigravity_cli: <%= ENV['RUNNER_AGENT_IMAGE_ANTIGRAVITY_CLI'] %>
     grok: <%= ENV['RUNNER_AGENT_IMAGE_GROK'] %>
     kiro_cli: <%= ENV['RUNNER_AGENT_IMAGE_KIRO_CLI'] %>

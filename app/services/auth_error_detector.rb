@@ -12,7 +12,7 @@
 # cause. Both read the terminal log, because the terminal is the only place the CLI says it.
 #
 # The patterns are deliberately narrow — an auth verdict fails a workflow step and condemns a
-# credential, so a false positive is expensive. `claude` and `gemini` lines are copied from
+# credential, so a false positive is expensive. `claude` lines are copied from
 # production terminal logs; the rest are the shapes every CLI shares (an OAuth error code, a
 # "run <cli> login" instruction), not invented vendor prose.
 class AuthErrorDetector
@@ -27,7 +27,7 @@ class AuthErrorDetector
     # merely mentions a login (an agent reading auth code, say) does not match.
     # `agent` is Cursor's own name for its CLI ("Please run 'agent login' first"), an ordinary
     # word too, so it counts only in quotes.
-    /run ['"`]?(?:claude|codex|cursor-agent|cursor|gemini|grok|kiro|kiro-cli|agy|opencode) (?:auth )?login/i,
+    /run ['"`]?(?:claude|codex|cursor-agent|cursor|grok|kiro|kiro-cli|agy|opencode) (?:auth )?login/i,
     /run ['"`]agent login['"`]/i,
     # OAuth-level rejections, printed by the CLI when a refresh or an API call is refused.
     /invalid_grant/i,
@@ -36,7 +36,7 @@ class AuthErrorDetector
     # Codex 0.166 (PR openai/codex#57304) drops the reason from its startup line:
     # "Your access token could not be refreshed. Please log out and sign in again."
     /Your access token could not be refreshed/i,
-    # Google's own wording for a dead API key (gemini_cli), observed in production.
+    # Google's own wording for a dead API key, observed in production.
     /API key not valid\. Please pass a valid API key/i,
     /\bAPI key expired\b/i,
     # Antigravity CLI 1.3.1, read from the binary: since 1.2.5 it signs the user out when

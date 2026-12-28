@@ -31,7 +31,7 @@ Read in any order:
 - **[Partner agencies](/docs/partner-agencies)** — partners who bring workspaces and work inside them: the agency console, who works in which client, agency agent logins, Settings → Partner, and Needs attention across workspaces.
 - **[Prompt guide](/docs/prompt-guide)** — writing session instructions an agent can run.
 - **[Agents](/docs/agents)** — personas, the container, and how session context is built.
-- **[Runtimes](/docs/runtimes)** — the nine LLM CLIs (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, Copilot CLI, OpenCode), their images, credentials, and cost tracking.
+- **[Runtimes](/docs/runtimes)** — the eight LLM CLIs (Claude Code, Cursor CLI, Codex, Antigravity CLI, Grok, Kiro CLI, Copilot CLI, OpenCode), their images, credentials, and cost tracking.
 - **[Connecting an agent](/docs/connecting-agents)** — signing in to each agent, step by step, and what to do when you are stuck.
 - **[Tools](/docs/tools)** — platform and custom tools, where a tool runs, the built-in board tools, and resource resolution.
 - **[MCP servers](/docs/mcp)** — transports, the internal `aixle-tools` server, Config Items credentials, and the personal token that turns Aixle itself into an MCP server.
@@ -66,7 +66,7 @@ policies, or Bitbucket pull request statuses — does not set
 off its column's workflow until the check reports or goes stale.
 
 **A workflow is a DAG of steps.** Each step is one **Agent** session — a
-persona on one of the nine runtimes — in its own isolated container.
+persona on one of the eight runtimes — in its own isolated container.
 Sub-steps are a checklist inside that session, not sessions of their own. Steps
 run in parallel where nothing connects them, wait for the steps they depend on,
 retry or skip on failure, or pause until a person approves them.

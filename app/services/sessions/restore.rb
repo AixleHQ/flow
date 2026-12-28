@@ -23,9 +23,19 @@ module Sessions
       tracker_ids: :trackers
     }.freeze
 
+    # A session on a retired runtime goes on with the first one its owner's order can start.
+    # With none connected it keeps its own, and the launch asks the owner to connect an agent.
+    def self.runtime_for(session)
+      return session.agent_type unless AgentRuntime.retired?(session.agent_type)
+
+      Agents::RuntimeOrder.runtime_for(user_id: session.user_id, company_id: session.company_id) || session.agent_type
+    end
+
     # The new session's configuration: the suspended one's, without what has since gone.
     def self.params_for(session)
       notes = []
+      retired = AgentRuntime.retired?(session.agent_type)
+      notes << "#{AgentRuntime.label_for(session.agent_type)} is no longer available, so another agent goes on with this session." if retired
       resources = RESOURCES.to_h do |param, association|
         kept, gone = available_split(session, association)
         gone.each { |record| notes << "#{record.class.model_name.human} \"#{record.try(:name) || record.id}\" is no longer available" }
@@ -35,7 +45,8 @@ module Sessions
       metadata = session.metadata.to_h.slice("aixle_builder", "page_id")
       metadata[METADATA_KEY] = { "notes" => notes } if notes.any?
       {
-        mode: "interactive", requested_model: session.requested_model, reasoning_effort: session.reasoning_effort,
+        mode: "interactive", requested_model: (session.requested_model unless retired),
+        reasoning_effort: (session.reasoning_effort unless retired),
         session_config: session.session_config, runner_id: session.runner_id, mcp_tool_limits: session.mcp_tool_limits,
         restored_from_session_id: session.id, metadata: metadata,
         page_inputs: session.session_pages.to_h { |input| [ input.page_id, input.access.to_s ] }
@@ -137,8 +148,10 @@ module Sessions
       notes = Array(@session.metadata.to_h.dig(METADATA_KEY, "notes"))
       notes << "Files under /workspace other than the repositories were not saved: the archive was too large." unless checkpoint.workspace_included?
       if conversation && !resume?(checkpoint, conversation)
-        notes << "The earlier conversation could not be resumed#{" (the agent CLI changed from #{checkpoint.cli_version} to #{current_cli_version})" if checkpoint.cli_version != current_cli_version}. " \
-                 "Its files are in #{@adapter.home_dir} as the CLI keeps them (#{@adapter.conversation_paths.join(', ')})."
+        origin = @session.restored_from_session.agent_type
+        changed = " (the agent CLI changed from #{checkpoint.cli_version} to #{current_cli_version})" if origin == @session.agent_type && checkpoint.cli_version != current_cli_version
+        notes << "The earlier conversation could not be resumed#{changed}. Its files are in #{@adapter.home_dir} as the CLI keeps them " \
+                 "(#{AgentCredentialsService.for(origin).adapter.conversation_paths.join(', ')})."
       end
       notes << "The earlier conversation was not saved." unless conversation
       lines.select { |fields| fields.first == "REPO" && fields[2] != "ok" }.each do |_tag, id, status, branch, sha|

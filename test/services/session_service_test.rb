@@ -621,6 +621,38 @@ class SessionServiceTest < ActiveSupport::TestCase
     restore_checkpoint_storage
   end
 
+  test "a session suspended on a retired runtime goes on with its owner's first runtime" do
+    use_checkpoint_storage
+    mock_temporal_start
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+    origin = interactive_session
+    origin.update_columns(agent_type: "gemini_cli", requested_model: "gemini-3-pro", reasoning_effort: "low")
+    Sessions::Lifecycle.suspended(origin)
+    create_checkpoint(origin)
+
+    restored = SessionService.restore(session: origin, user: @user)
+
+    assert restored.persisted?, restored.errors.full_messages.to_sentence
+    assert_equal [ "claude_code", nil, nil ], [ restored.agent_type, restored.requested_model, restored.reasoning_effort ]
+    assert_includes restored.metadata.dig("restore", "notes").join, "Gemini CLI is no longer available"
+    assert_equal "gemini_cli", origin.reload.agent_type
+  ensure
+    restore_checkpoint_storage
+  end
+
+  test "a session suspended on a retired runtime asks an owner with no agent to connect one" do
+    use_checkpoint_storage
+    origin = interactive_session
+    origin.update_columns(agent_type: "gemini_cli")
+    Sessions::Lifecycle.suspended(origin)
+    create_checkpoint(origin)
+
+    error = assert_raises(AgentCredential::PreflightError) { SessionService.restore(session: origin, user: @user) }
+    assert_match(/Connect an agent/, error.message)
+  ensure
+    restore_checkpoint_storage
+  end
+
   test "only the owner can restore a suspended session" do
     use_checkpoint_storage
     origin = interactive_session
@@ -903,17 +935,17 @@ class SessionServiceTest < ActiveSupport::TestCase
   end
 
   test "a step session's generated config keeps the model and level it captured when the step changes after queueing" do
-    create(:agent_credential, user: @user, company: @company, agent_type: "gemini_cli")
-    step_run = workflow_step_run(required_agent_runtime: "gemini_cli", preferred_model: "gemini-3-pro",
+    create(:agent_credential, user: @user, company: @company, agent_type: "codex")
+    step_run = workflow_step_run(required_agent_runtime: "codex", preferred_model: "gpt-6-sol",
                                  reasoning_effort: "low")
     session = SessionService.build_for_workflow_step(step_run: step_run)
 
-    step_run.step.update!(preferred_model: "gemini-2.5-pro", reasoning_effort: nil)
+    step_run.step.update!(preferred_model: "gpt-5.2", reasoning_effort: nil)
 
     session.reload
     assembly = SessionContextService.new("ctr1", session, runtime: ContainerRuntime.for_session(session))
     config = assembly.credential_workflow_config(nil, [])
-    assert_equal "gemini-3-pro", config[:model]
+    assert_equal "gpt-6-sol", config[:model]
     assert_equal "low", config[:reasoning_effort]
   end
 

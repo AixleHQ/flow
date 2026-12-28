@@ -52,7 +52,6 @@ class AgentCredentialDashboard < Administrate::BaseDashboard
     claude_code: ->(resources) { resources.for_agent("claude_code") },
     cursor_cli: ->(resources) { resources.for_agent("cursor_cli") },
     codex: ->(resources) { resources.for_agent("codex") },
-    gemini_cli: ->(resources) { resources.for_agent("gemini_cli") },
     antigravity_cli: ->(resources) { resources.for_agent("antigravity_cli") },
     grok: ->(resources) { resources.for_agent("grok") },
     kiro_cli: ->(resources) { resources.for_agent("kiro_cli") },

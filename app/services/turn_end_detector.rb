@@ -125,7 +125,7 @@ class TurnEndDetector
     }
   }.freeze
 
-  # Claude Code 2.1.334, Codex 0.173.0, Gemini CLI 0.60.0 and Grok Build 1.0.98, measured in
+  # Claude Code 2.1.334, Codex 0.173.0 and Grok Build 1.0.98, measured in
   # automatic sessions at 30x20, 40x20, 80x24 and 160x45. Their turn end is their input box
   # at rest and empty, as PromptReadyDetector reads it on the styled screen: Claude Code and
   # Codex draw the placeholder of an empty box dim, and only the attribute tells it from a
@@ -133,8 +133,8 @@ class TurnEndDetector
   # is the CLI's argument, and its turn starts with the CLI.
   #
   # No summary marks every turn end: Codex's `Worked for 6s • 14:41` and Claude Code's
-  # `✻ Baked for 4s` are missing after a turn that a provider error ended, and Gemini and Grok
-  # keep their spinner above the box for the whole turn. What each needs besides the box:
+  # `✻ Baked for 4s` are missing after a turn that a provider error ended, and Grok
+  # keeps its spinner above the box for the whole turn. What each needs besides the box:
   AT_REST_SIGNATURES = {
     # Claude Code starts a turn by itself when a shell it left running in the background
     # ends ("Background command … completed"), so while one runs no turn has ended. The
@@ -149,7 +149,6 @@ class TurnEndDetector
     # finished turn above it: `Worked for 6s • 14:41`, or the `■` line of a turn that an
     # error or an interrupt ended, which may wrap.
     "codex" => { above: { match: /\A\s*(?:Worked for \d|■ )/, within: 8 } },
-    "gemini_cli" => {},
     "grok" => {}
   }.freeze
 

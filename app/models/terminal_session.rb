@@ -195,7 +195,7 @@ class TerminalSession < ApplicationRecord
   validates :agent_type, inclusion: {
     in: CompanyMembership::AVAILABLE_AGENTS,
     message: "%{value} is not a valid agent type"
-  }, allow_nil: true
+  }, allow_nil: true, if: :will_save_change_to_agent_type?
   validates :state, presence: true
   validates :route_token, uniqueness: true, allow_nil: true
   validates :mode, inclusion: { in: %w[interactive non_interactive] }, allow_nil: true

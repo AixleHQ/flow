@@ -70,6 +70,24 @@ class Web::Company::Projects::SessionsRenderTest < ActionDispatch::IntegrationTe
     end
   end
 
+  test "a past session on a retired runtime is still listed, found by its agent and opened" do
+    session = create(:terminal_session, :agent_session, project: @project, user: @user, state: "finished",
+                                                        total_tokens: 1_200, cost_cents: 35)
+    session.update_columns(agent_type: "gemini_cli")
+
+    get company_project_sessions_path(@project, agent_type: "gemini_cli")
+
+    assert_response :success
+    assert_inertia_props do |props|
+      props[:entries].map { |e| e.values_at(:id, :agentType, :totalTokens, :costCents) } == [ [ session.id, "gemini_cli", 1_200, 35 ] ]
+    end
+
+    get company_project_session_path(@project, session)
+
+    assert_response :success
+    assert_inertia_props { |props| props[:session].values_at(:id, :agentType) == [ session.id, "gemini_cli" ] }
+  end
+
   test "show includes workflow_context for a session that belongs to a workflow step" do
     workflow = create(:workflow, scope: @project)
     step = create(:step, workflow: workflow, name: "Draft the plan", position: 2)

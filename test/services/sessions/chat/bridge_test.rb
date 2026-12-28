@@ -99,7 +99,6 @@ module Sessions
         assert_equal [ "acp", "agent --force --disable-auto-update acp" ], commands["cursor_cli"]
         assert_equal [ "acp", "grok agent --always-approve stdio" ], commands["grok"]
         assert_equal [ "acp", "#{Agents::OpencodeAdapter::SESSION_LAUNCHER} acp" ], commands["opencode"]
-        assert commands["gemini_cli"].last.end_with?("--yolo --acp")
       end
 
       test "the checks read the bridge's state and the error it stopped on" do

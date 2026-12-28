@@ -154,7 +154,6 @@ per-project namespaces and network policies separate them.
 | `AGENT_IMAGE_CLAUDE_CODE`      | no       | derived           | Per-runtime override (a digest pin, or a different registry).    |
 | `AGENT_IMAGE_CURSOR_CLI`       | no       | derived           | Per-runtime override.                                            |
 | `AGENT_IMAGE_CODEX`            | no       | derived           | Per-runtime override.                                            |
-| `AGENT_IMAGE_GEMINI_CLI`       | no       | derived           | Per-runtime override.                                            |
 | `AGENT_IMAGE_ANTIGRAVITY_CLI`  | no       | derived           | Per-runtime override.                                            |
 | `AGENT_IMAGE_GROK`             | no       | derived           | Per-runtime override.                                            |
 | `AGENT_IMAGE_KIRO_CLI`         | no       | derived           | Per-runtime override.                                            |
@@ -222,7 +221,6 @@ to the release they run.
 | `RUNNER_AGENT_IMAGE_CLAUDE_CODE`          | no       | derived                | Per-runtime override for runner sessions.                               |
 | `RUNNER_AGENT_IMAGE_CURSOR_CLI`           | no       | derived                | Per-runtime override for runner sessions.                               |
 | `RUNNER_AGENT_IMAGE_CODEX`                | no       | derived                | Per-runtime override for runner sessions.                               |
-| `RUNNER_AGENT_IMAGE_GEMINI_CLI`           | no       | derived                | Per-runtime override for runner sessions.                               |
 | `RUNNER_AGENT_IMAGE_ANTIGRAVITY_CLI`      | no       | derived                | Per-runtime override for runner sessions.                               |
 | `RUNNER_AGENT_IMAGE_GROK`                 | no       | derived                | Per-runtime override for runner sessions.                               |
 | `RUNNER_AGENT_IMAGE_KIRO_CLI`             | no       | derived                | Per-runtime override for runner sessions.                               |

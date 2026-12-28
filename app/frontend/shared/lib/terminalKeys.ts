@@ -6,8 +6,8 @@ type KeyLike = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'shiftKey' | 'al
 // which is what the agent CLIs' prompts understand. xterm.js sends nothing for them.
 const MAC_LINE_KEYS: Record<string, string> = { ArrowLeft: '\x01', ArrowRight: '\x05' };
 
-// ESC CR, which xterm.js sends for Alt+Enter: Claude Code, Codex and Gemini CLI break
-// the prompt's line on it. xterm.js sends Shift+, Ctrl+ and Cmd+Enter as a bare CR,
+// ESC CR, which xterm.js sends for Alt+Enter: Claude Code and Codex break the
+// prompt's line on it. xterm.js sends Shift+, Ctrl+ and Cmd+Enter as a bare CR,
 // indistinguishable from Enter, so they would submit the prompt instead.
 const NEWLINE = '\x1b\r';
 

@@ -6,7 +6,7 @@ module GitCredentials
   # Since git 2.35.2 a repository whose owner is not the current user is refused
   # ("detected dubious ownership"), root included. The clone is chowned to the
   # adapter's `container_uid` (1001), but several agent images (Kiro CLI, Codex,
-  # Gemini CLI, Grok, Antigravity, Copilot, Cursor) run as root, so every git
+  # Grok, Antigravity, Copilot, Cursor) run as root, so every git
   # command the agent ran in its own repository failed.
   #
   # `safe.directory` is read only from system, global and command-line config —

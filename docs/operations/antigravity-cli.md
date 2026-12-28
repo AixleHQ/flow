@@ -1,6 +1,6 @@
 # Antigravity CLI integration
 
-Aixle runs Antigravity CLI as a separate runtime (`antigravity_cli`); it does not replace Gemini CLI.
+Aixle runs Antigravity CLI as the `antigravity_cli` runtime.
 
 The runtime image pins `agy` (1.6.4, `cli_version` in `config/agent_runtimes.json`) and
 verifies Google's published SHA-256 checksum during the build.

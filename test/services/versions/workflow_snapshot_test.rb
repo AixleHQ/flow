@@ -91,10 +91,26 @@ class Versions::WorkflowSnapshotTest < ActiveSupport::TestCase
     assert_equal [ "composer-2.5", nil ], [ @build.reload.preferred_model, @build.reasoning_effort ]
   end
 
+  test "a runtime retired since the version was saved comes back as none, with its model and level" do
+    Versions.save!(@workflow, actor: @actor) do
+      @build.update!(required_agent_runtime: "grok", preferred_model: "grok-build", reasoning_effort: "low")
+    end
+    v1 = @workflow.latest_version
+    steps = v1.snapshot["steps"]
+    EntityVersion.where(id: v1.id)
+                 .update_all(snapshot: v1.snapshot.merge("steps" => [ steps.first.merge("required_agent_runtime" => "gemini_cli"), *steps.drop(1) ]))
+    Versions.save!(@workflow, actor: @actor) { @build.update!(preferred_model: "grok-code") }
+
+    Versions.revert!(@workflow, to: v1.reload, actor: @actor)
+
+    @build.reload
+    assert_equal [ nil, nil, nil ], [ @build.required_agent_runtime, @build.preferred_model, @build.reasoning_effort ]
+  end
+
   # A key a snapshot lacks is a column added after that version was saved, so the
   # revert gives it the column's default rather than keeping the row's current value.
   test "reverting to a snapshot without a column restores that column's default" do
-    Versions.save!(@workflow, actor: @actor) { @build.update!(required_agent_runtime: "gemini_cli") }
+    Versions.save!(@workflow, actor: @actor) { @build.update!(required_agent_runtime: "grok") }
     v1 = @workflow.latest_version
     legacy = v1.snapshot.except("description").merge(
       "steps" => v1.snapshot["steps"].map do |step|
@@ -116,7 +132,7 @@ class Versions::WorkflowSnapshotTest < ActiveSupport::TestCase
 
     @build.reload
     assert_nil @workflow.reload.description
-    assert_equal "gemini_cli", @build.required_agent_runtime
+    assert_equal "grok", @build.required_agent_runtime
     assert_nil @build.preferred_model
     assert_nil @build.reasoning_effort, "a nullable column with no default comes back nil"
     assert_equal "fail", @build.on_failure, "a NOT NULL column comes back as its default"

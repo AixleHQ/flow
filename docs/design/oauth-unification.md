@@ -146,7 +146,7 @@ Oauth::TokenService.access_token_for(server, user: session.user)
 # - returns a fresh access token or raises Oauth::ReauthRequired
 ```
 
-The token is injected as `Authorization: Bearer <token>` into the rendered per-CLI config. Adapters (`claude_code`, `gemini_cli`, `codex`, `cursor_cli`) need **zero changes** — they receive a ready header exactly like a resolved `config_item:` today.
+The token is injected as `Authorization: Bearer <token>` into the rendered per-CLI config. Adapters (`claude_code`, `codex`, `cursor_cli`) need **zero changes** — they receive a ready header exactly like a resolved `config_item:` today.
 
 ### 4.5 Proactive refresh — Temporal sweep
 

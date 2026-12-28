@@ -222,21 +222,6 @@ class SessionContextServiceTest < ActiveSupport::TestCase
     assert servers.key?("context7")
   end
 
-  test "generate_mcp_config generates Gemini CLI format" do
-    server = create(:mcp_server, :custom, name: "tavily", url: "https://tavily.com/mcp",
-                    transport: "sse", scope: @project, headers: {})
-    session = create(:terminal_session, user: @user, project: @project, agent_type: "gemini_cli")
-    session.mcp_servers << server
-
-    result = context_service(session).generate_mcp_config
-
-    settings_path = "/home/gemini/.gemini/settings.json"
-    assert result.key?(settings_path)
-    config = JSON.parse(result[settings_path])
-    assert config["mcpServers"]["tavily"]["trust"]
-    assert_equal "https://tavily.com/mcp", config["mcpServers"]["tavily"]["httpUrl"]
-  end
-
   test "generate_mcp_config generates Codex TOML format" do
     server = create(:mcp_server, :custom, name: "tavily", url: "https://tavily.com/mcp",
                     transport: "sse", scope: @project, headers: {})
@@ -444,21 +429,21 @@ class SessionContextServiceTest < ActiveSupport::TestCase
     context_service(session, "abc123", runtime: runtime_mock).inject_mcp_config
   end
 
-  test "inject_mcp_config merges Gemini settings" do
+  test "inject_mcp_config merges into the JSON file a CLI already has" do
     server = create(:mcp_server, :custom, name: "tavily", url: "https://tavily.com/mcp",
                     transport: "sse", scope: @project, headers: {})
-    session = create(:terminal_session, user: @user, project: @project, agent_type: "gemini_cli")
+    session = create(:terminal_session, user: @user, project: @project, agent_type: "antigravity_cli")
     session.mcp_servers << server
 
     runtime_mock = mock("runtime")
 
     # read_file returns existing settings
-    existing_settings = { "security" => { "auth" => { "selectedType" => "oauth-personal" } } }
-    runtime_mock.expects(:read_file).with("abc123", "/home/gemini/.gemini/settings.json").returns(existing_settings.to_json)
+    existing_settings = { "security" => { "trusted" => true } }
+    runtime_mock.expects(:read_file).with("abc123", "/home/antigravity/.gemini/config/mcp_config.json").returns(existing_settings.to_json)
 
     # Write merged settings
     runtime_mock.expects(:write_file).with do |ctr, path, content|
-      next false unless ctr == "abc123" && path == "/home/gemini/.gemini/settings.json"
+      next false unless ctr == "abc123" && path == "/home/antigravity/.gemini/config/mcp_config.json"
 
       parsed = JSON.parse(content)
       parsed["security"].present? && parsed["mcpServers"]["tavily"].present?
@@ -684,11 +669,6 @@ class SessionContextServiceTest < ActiveSupport::TestCase
     assert_equal "/workspace/AGENTS.md", adapter.context_file_path
   end
 
-  test "Gemini adapter context_file_path returns home dir GEMINI.md" do
-    adapter = Agents::GeminiCliAdapter.new
-    assert_equal "/home/gemini/.gemini/GEMINI.md", adapter.context_file_path
-  end
-
   test "Cursor adapter context_file_path returns workspace AGENTS.md" do
     adapter = Agents::CursorCliAdapter.new
     assert_equal "/workspace/AGENTS.md", adapter.context_file_path
@@ -755,7 +735,6 @@ class SessionContextServiceTest < ActiveSupport::TestCase
     {
       "claude_code" => "/home/claude/.claude/CLAUDE.md",
       "codex" => "/workspace/AGENTS.md",
-      "gemini_cli" => "/home/gemini/.gemini/GEMINI.md",
       "cursor_cli" => "/workspace/AGENTS.md",
       "grok" => "/home/grok/.grok/rules/aixle-session-context.md"
     }.each do |agent_type, expected_path|
@@ -816,17 +795,6 @@ class SessionContextServiceTest < ActiveSupport::TestCase
     assert_equal "codex --yolo -c projects./workspace.trust_level=trusted", result
   end
 
-  test "Gemini adapter session_command returns gemini --yolo for interactive mode" do
-    adapter = Agents::GeminiCliAdapter.new
-    assert_equal "env -u NO_PROXY -u no_proxy gemini --yolo", adapter.session_command(mode: "interactive")
-  end
-
-  test "Gemini adapter session_command returns yolo command for non_interactive mode" do
-    adapter = Agents::GeminiCliAdapter.new
-    result = adapter.session_command(mode: "non_interactive")
-    assert_equal "env -u NO_PROXY -u no_proxy gemini --yolo", result
-  end
-
   test "Grok adapter session_command returns grok --yolo --minimal for both modes" do
     adapter = Agents::GrokAdapter.new
     assert_equal "grok --yolo --minimal", adapter.session_command(mode: "interactive")
@@ -855,13 +823,12 @@ class SessionContextServiceTest < ActiveSupport::TestCase
   # Story 9.8: assemble_session_context
   # ====================================================================
 
-  # Gemini CLI takes its thinking level from settings.json, written with the credential.
   test "credential_workflow_config carries the session's reasoning effort" do
-    session = create(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "gemini_cli",
-                                                        requested_model: "gemini-3-pro", reasoning_effort: "low")
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "codex",
+                                                        requested_model: "gpt-6-sol", reasoning_effort: "low")
 
     config = context_service(session).credential_workflow_config(nil, [])
-    assert_equal "gemini-3-pro", config[:model]
+    assert_equal "gpt-6-sol", config[:model]
     assert_equal "low", config[:reasoning_effort]
   end
 
@@ -874,7 +841,7 @@ class SessionContextServiceTest < ActiveSupport::TestCase
   end
 
   test "credential_workflow_config carries no reasoning effort for a session without one" do
-    session = create(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "gemini_cli")
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "codex")
 
     assert_not context_service(session).credential_workflow_config(nil, []).key?(:reasoning_effort)
   end
@@ -1079,12 +1046,6 @@ class SessionContextServiceTest < ActiveSupport::TestCase
     paths = Agents::CodexAdapter.default_config_paths
     assert_includes paths, "~/.codex/config.toml"
     assert_includes paths, "AGENTS.md"
-  end
-
-  test "Gemini adapter has default_config_paths" do
-    paths = Agents::GeminiCliAdapter.default_config_paths
-    assert_includes paths, "~/.gemini/settings.json"
-    assert_includes paths, "GEMINI.md"
   end
 
   test "Cursor adapter has default_config_paths" do
