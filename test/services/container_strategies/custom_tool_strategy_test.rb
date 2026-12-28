@@ -124,6 +124,34 @@ class ContainerStrategies::CustomToolStrategyTest < ActiveSupport::TestCase
     assert_match(ContainerStrategies::CustomToolStrategy::START_GATE, error.message)
   end
 
+  test "start_container goes on when the gate's answer was lost and the command has already ended" do
+    @tool.tool_files.create!(path: "/workspace/script.py", content: "print('hi')")
+    runtime = stub_container_runtime.fail_write(ContainerStrategies::CustomToolStrategy::START_GATE,
+      reason: "exec connection closed before the exit status (2 attempts)", exit_code: nil)
+    runtime.stubs(:container_status).returns(:running, :terminated)
+    strategy = build_strategy
+
+    assert_equal({}, strategy.start_container(container_id: "ctr-1"))
+  end
+
+  test "start_container fails when the gate's answer was lost and the container is still waiting" do
+    @tool.tool_files.create!(path: "/workspace/script.py", content: "print('hi')")
+    stub_container_runtime.fail_write(ContainerStrategies::CustomToolStrategy::START_GATE,
+      reason: "exec connection closed before the exit status (2 attempts)", exit_code: nil)
+    strategy = build_strategy
+
+    error = assert_raises(ContainerRuntime::WriteFileError) { strategy.start_container(container_id: "ctr-1") }
+    assert_match("exec connection closed before the exit status (2 attempts)", error.reason)
+  end
+
+  test "start_container does not wait for a container that refused the gate" do
+    @tool.tool_files.create!(path: "/workspace/script.py", content: "print('hi')")
+    runtime = stub_container_runtime.fail_write(ContainerStrategies::CustomToolStrategy::START_GATE)
+    runtime.expects(:container_status).never
+
+    assert_raises(ContainerRuntime::WriteFileError) { build_strategy.start_container(container_id: "ctr-1") }
+  end
+
   test "a tool image whose user cannot write the workspace is told how to fix the image" do
     @tool.tool_files.create!(path: "/workspace/script.py", content: "print('hi')")
     runtime = stub_container_runtime.fail_write("/workspace/script.py", reason: "Cannot open: Permission denied")
@@ -233,7 +261,7 @@ class ContainerStrategies::CustomToolStrategyTest < ActiveSupport::TestCase
   def build_strategy(parameters: {}, project: nil, tool_result_id: nil)
     ContainerStrategies::CustomToolStrategy.new(
       tool: @tool, parameters: parameters,
-      project: project, timeout: 300, tool_result_id: tool_result_id
+      project: project, timeout: 300, tool_result_id: tool_result_id, gate_status_interval: 0
     )
   end
 end

@@ -214,7 +214,7 @@ module ContainerStrategies
 
       runtime.wait_for_ready(resolve_container(container_id))
       store_tool_files(container_id)
-      runtime.write_file!(container_id, START_GATE, "")
+      open_start_gate(container_id)
 
       {}
     end
@@ -254,12 +254,12 @@ module ContainerStrategies
       raise
     end
 
-    # ... interpolate_command, verified_bytes, executable_path?, resolve_config_items, inject_project_env
+    # ... open_start_gate, ended_soon?, interpolate_command, verified_bytes, executable_path?, resolve_config_items, inject_project_env
   end
 end
 ```
 
-**Files:** the tool's files are written once the container is up, then the start gate opens and the command runs. A write refused with `Permission denied` under `/workspace` raises `ImageNotWritable`: the image is the tool owner's to fix, so the failure is benign and is not reported to Sentry.
+**Files:** the tool's files are written once the container is up, then the start gate opens and the command runs. A write refused with `Permission denied` under `/workspace` raises `ImageNotWritable`: the image is the tool owner's to fix, so the failure is benign and is not reported to Sentry. When the gate's write fails without an answer from the container, and the container has ended within about 5 seconds, the run goes on to `exec`, which collects its result.
 
 **Security:** No bind mounts, no docker socket. `build_host_config_with_limits` applies Settings-based memory/CPU/pids limits.
 
