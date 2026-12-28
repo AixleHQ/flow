@@ -217,9 +217,10 @@ module ContainerRuntime
       false
     end
 
-    # An exec that stalled or never connected is tried once more: the tar replaces the
-    # file whole, so a first one still running writes the same bytes. A tar that answered
-    # is not repeated.
+    # An exec that timed out, or whose container could not be reached, is tried once more.
+    # The accepted risk: a stalled tar may have only part of the archive, and leaves a cut
+    # file if it finishes after the second one. Any other broken connection reads as exit 1
+    # and is not repeated, like a tar that answered.
     def write_file!(id, path, content, mode: 0o644, uid: 0, gid: 0, timeout: EXEC_TIMEOUT_SECONDS)
       raise WriteFileError.new(path: path, reason: "no path given") if path.blank?
 
