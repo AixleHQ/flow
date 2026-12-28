@@ -188,6 +188,15 @@ module Agents
       assert_in_delta 300.0, @adapter.send(:usage_cost_cents, "claude-sonnet-5-5-high", 1_000_000, 100_000, 0)
     end
 
+    test "prices the Gemini Helium, Hydrogen, Carbon and Neon models of the 1.6.4 catalogue" do
+      four_levels = %w[gemini-helium gemini-4-hydrogen gemini-4-neon].product(%w[xhigh high medium low])
+      three_levels = %w[gemini-4-carbon].product(%w[high medium low])
+      model_ids = (four_levels + three_levels).map { |family, effort| "#{family}-#{effort}" }
+
+      assert_empty model_ids - AntigravityCliAdapter::MODEL_PRICING.keys
+      assert_in_delta 232.5, @adapter.send(:usage_cost_cents, "gemini-helium-high", 1_000_000, 100_000, 1_000_000)
+    end
+
     test "warns when a catalogue model has no configured pricing" do
       Rails.logger.expects(:warn)
                   .with('[AntigravityCliAdapter] no configured pricing for model "new-unpriced-model"')
