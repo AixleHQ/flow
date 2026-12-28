@@ -36,8 +36,9 @@ module ContainerStrategies
       private
 
       def build_message
-        "#{super}. The tool image runs as a user that cannot write #{@working_dir}: create #{@working_dir} in the image " \
-          "and give it to that user (for example, RUN mkdir -p #{@working_dir} && chown <user> #{@working_dir})."
+        directory = File.dirname(path)
+        "#{super}. The tool image runs as a user that cannot write #{directory}: create it in the image and give " \
+          "#{@working_dir} to that user (for example, RUN mkdir -p #{directory} && chown -R <user> #{@working_dir})."
       end
     end
 
@@ -193,10 +194,12 @@ module ContainerStrategies
     # The gate can open although its write fails when only the answer was lost. The command
     # has then started, or already ended, and #exec waits for it and collects its result:
     # failing the call here would drop its output and invite a second run of the command.
+    # An exit code proves nothing either: a second write is killed when the command ends
+    # the container.
     def open_start_gate(container_id)
       runtime.write_file!(container_id, START_GATE, "")
     rescue ContainerRuntime::WriteFileError => e
-      raise if e.exit_code || !gate_opened?(container_id)
+      raise unless gate_opened?(container_id)
 
       Rails.logger.warn("[CustomToolStrategy] #{e.message}, but the command has started or ended: collecting its result")
     end

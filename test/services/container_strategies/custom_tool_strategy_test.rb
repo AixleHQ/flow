@@ -154,12 +154,12 @@ class ContainerStrategies::CustomToolStrategyTest < ActiveSupport::TestCase
     assert_match("exec connection closed before the exit status (2 attempts)", error.reason)
   end
 
-  test "start_container does not wait for a container that refused the gate" do
+  test "start_container goes on when the second gate write was killed with the container" do
     @tool.tool_files.create!(path: "/workspace/script.py", content: "print('hi')")
-    runtime = stub_container_runtime.fail_write(ContainerStrategies::CustomToolStrategy::START_GATE)
-    runtime.expects(:container_status).never
+    runtime = stub_container_runtime.fail_write(ContainerStrategies::CustomToolStrategy::START_GATE, exit_code: 137)
+    runtime.set_container_status(:terminated)
 
-    assert_raises(ContainerRuntime::WriteFileError) { build_strategy.start_container(container_id: "ctr-1") }
+    assert_equal({}, build_strategy.start_container(container_id: "ctr-1"))
   end
 
   test "a tool image whose user cannot write the workspace is told how to fix the image" do
@@ -171,8 +171,20 @@ class ContainerStrategies::CustomToolStrategyTest < ActiveSupport::TestCase
     end
 
     assert_match(/Permission denied/, error.message)
-    assert_match(/chown <user> \/workspace/, error.message)
+    assert_match(/chown -R <user> \/workspace/, error.message)
     assert_nil runtime.fs[ContainerStrategies::CustomToolStrategy::START_GATE]
+  end
+
+  test "a tool image whose user cannot write one directory of the workspace is told which one" do
+    @tool.tool_files.create!(path: "/workspace/lib/helper.py", content: "print('hi')")
+    stub_container_runtime.fail_write("/workspace/lib/helper.py", reason: "Cannot open: Permission denied")
+
+    error = assert_raises(ContainerStrategies::CustomToolStrategy::ImageNotWritable) do
+      build_strategy.start_container(container_id: "ctr-1")
+    end
+
+    assert_includes error.message, "cannot write /workspace/lib:"
+    assert_includes error.message, "mkdir -p /workspace/lib && chown -R <user> /workspace"
   end
 
   test "a workspace file refused for no known reason is not blamed on the image" do

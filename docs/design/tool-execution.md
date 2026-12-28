@@ -259,7 +259,7 @@ module ContainerStrategies
 end
 ```
 
-**Files:** the tool's files are written once the container is up, then the start gate opens and the command runs. A write refused with `Permission denied` under `/workspace` raises `ImageNotWritable`: the image is the tool owner's to fix, so the failure is benign and is not reported to Sentry. When the gate's write fails without an answer from the container, the strategy checks for about 5 seconds (longer when the checks themselves stall) whether the gate file is there or the container has ended; if so, the command has started and the run goes on to `exec`, which collects its result.
+**Files:** the tool's files are written once the container is up, then the start gate opens and the command runs. A write refused with `Permission denied` under `/workspace` raises `ImageNotWritable`: the image is the tool owner's to fix, so the failure is benign and is not reported to Sentry. When the gate's write fails, the strategy checks for about 5 seconds (longer when the checks themselves stall) whether the gate file is there or the container has ended; if so, the command has started and the run goes on to `exec`, which collects its result.
 
 **Security:** No bind mounts, no docker socket. `build_host_config_with_limits` applies Settings-based memory/CPU/pids limits.
 

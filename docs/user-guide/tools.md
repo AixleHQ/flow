@@ -105,9 +105,10 @@ with `read_tool_result`.
 A tool's files are written into the running container before its command
 starts, and where Aixle runs containers on Kubernetes they are written as the
 image's own user. An image that runs as a non-root user must therefore own
-`/workspace`, for example
-`RUN mkdir -p /workspace && chown <user> /workspace` ahead of its `USER` line.
-Otherwise the call fails with `Permission denied`, and the error says so.
+`/workspace` and the directories in it, for example
+`RUN mkdir -p /workspace && chown -R <user> /workspace` after its last `COPY`
+and ahead of its `USER` line. Otherwise the call fails with
+`Permission denied`, and the error names the directory.
 
 A tool receives the parameters its input schema lists under `properties`, and
 no others:
