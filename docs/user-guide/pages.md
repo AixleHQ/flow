@@ -892,7 +892,6 @@ How several gates on one task decide, and a board that also routes on CI, are in
 | Messages waiting for the agent | 50, members' included; past that the page refuses visitors' new messages until the agent catches up. Members in Flow can still write |
 | Open reviews | One per page, and only on a page with a published version |
 | One review submission | 200 notes, 64 KB |
-| Documents a version shows | 20, from its `documents/` folder |
 | Feedback on one review from visitors with the password | 100; members' feedback is not counted |
 | Title / brief / review note | 200 / 4,000 / 4,000 characters |
 | A password you set | 12 characters at least; Flow's own are 24 |

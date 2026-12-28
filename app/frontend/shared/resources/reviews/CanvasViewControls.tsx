@@ -38,6 +38,9 @@ export function CanvasViewControls({ documents, current, onShow, annotations, cl
           onChange={(value) => value && onShow(value)}
           allowDeselect={false}
           searchable
+          // A click on already selected text makes the browser drop the selection after onClick,
+          // so typing would join the shown name. Collapsing it first keeps the select() below.
+          onMouseDown={(event) => event.button === 0 && event.currentTarget.setSelectionRange(0, 0)}
           onClick={(event) => event.currentTarget.select()}
           nothingFoundMessage="No documents match"
           comboboxProps={{ withinPortal: true }}
