@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "open3"
 require "rubygems/package"
 require "socket"
 
@@ -410,21 +409,7 @@ module ContainerRuntime
       assert_equal 2, server.execs.size
     end
 
-    test "write_file! tries again when the exec could not run, and gives the reason the API server sent" do
-      Settings.kubernetes.stubs(:api_retry_interval).returns(0)
-      reason = "error executing command in container: container not running"
-      error = nil
-
-      server = with_exec_server(->(_command, _stdin) { [ "", "", reason ] }) do
-        error = assert_raises(WriteFileError) { @runtime.write_file!(exec_handle, "/tmp/x", "hello") }
-      end
-
-      assert_match(/container not running \(2 attempts\)/, error.message)
-      assert_nil error.exit_code
-      assert_equal 2, server.execs.size
-    end
-
-    test "exec that could not run answers exit 1 and logs why" do
+    test "exec whose Status has no exit code answers exit 1 without breaking the parser" do
       reason = "error executing command in container: container not running"
       result = nil
 
@@ -435,122 +420,7 @@ module ContainerRuntime
       end
 
       assert_equal 1, result.last
-      assert_match("container not running", logs)
-    end
-
-    test "write_file! tries again when the connection breaks, and says what broke" do
-      Settings.kubernetes.stubs(:api_retry_interval).returns(0)
-      error = nil
-
-      server = with_exec_server(->(_command, _stdin) { [ "", "", 0 ] }, ending: :eof_before_status) do
-        error = assert_raises(WriteFileError) { @runtime.write_file!(exec_handle, "/tmp/x", "hello") }
-      end
-
-      assert_match(/exec connection failed: .+ \(2 attempts\)/, error.message)
-      assert_equal 2, server.execs.size
-    end
-
-    test "write_file! tries again when the API server refuses the connection" do
-      Settings.kubernetes.stubs(:api_retry_interval).returns(0)
-      connect = ExecWebsocket.method(:connect)
-      calls = 0
-      refused_once = lambda do |*args, **options, &block|
-        calls += 1
-        raise Errno::ECONNREFUSED if calls == 1
-
-        connect.call(*args, **options, &block)
-      end
-
-      server = with_exec_server(->(_command, _stdin) { [ "", "", 0 ] }) do
-        ExecWebsocket.stub(:connect, refused_once) { assert @runtime.write_file!(exec_handle, "/tmp/x", "hello") }
-      end
-
-      assert_equal 1, server.execs.size
-      assert_equal 2, calls
-    end
-
-    test "write_file! puts the whole file in place, and a truncated upload leaves the old one alone" do
-      Dir.mktmpdir do |dir|
-        path = File.join(dir, "it's a script.sh")
-        received = nil
-        pod = lambda do |command, stdin|
-          out, err, status = Open3.capture3(*command, stdin_data: stdin.byteslice(0, received || stdin.bytesize), binmode: true)
-          [ out, err, status.exitstatus ]
-        end
-        content = "x" * 100_000
-        owner = { mode: 0o700, uid: Process.uid, gid: Process.gid }
-
-        server = with_exec_server(pod) do
-          assert @runtime.write_file!(exec_handle, path, content, **owner)
-          received = 50_000
-          assert_raises(WriteFileError) { @runtime.write_file!(exec_handle, path, "y" * 100_000, **owner) }
-        end
-
-        assert_equal 2, server.execs.size
-        assert_equal content, File.read(path)
-        assert_equal 0o700, File.stat(path).mode & 0o777
-        assert_equal [ File.basename(path) ], Dir.children(dir)
-      end
-    end
-
-    test "write_file! writes a file whose path is longer than a tar name holds" do
-      Dir.mktmpdir do |dir|
-        parent = File.join(dir, "d" * 120)
-        path = File.join(parent, "script.py")
-        pod = lambda do |command, stdin|
-          out, err, status = Open3.capture3(*command, stdin_data: stdin, binmode: true)
-          [ out, err, status.exitstatus ]
-        end
-
-        with_exec_server(pod) do
-          assert @runtime.write_file!(exec_handle, path, "print(1)", uid: Process.uid, gid: Process.gid)
-        end
-
-        assert_equal "print(1)", File.read(path)
-        assert_equal [ "script.py" ], Dir.children(parent)
-      end
-    end
-
-    test "write_file! refuses a path that is a directory" do
-      Dir.mktmpdir do |dir|
-        path = File.join(dir, "taken")
-        Dir.mkdir(path)
-        File.write(File.join(path, "kept.txt"), "kept")
-        pod = lambda do |command, stdin|
-          out, err, status = Open3.capture3(*command, stdin_data: stdin, binmode: true)
-          [ out, err, status.exitstatus ]
-        end
-        error = nil
-
-        server = with_exec_server(pod) do
-          error = assert_raises(WriteFileError) do
-            @runtime.write_file!(exec_handle, path, "print(1)", uid: Process.uid, gid: Process.gid)
-          end
-        end
-
-        assert_match(/is a directory/, error.message)
-        assert_equal [ "kept.txt" ], Dir.children(path)
-        assert_equal [ "taken" ], Dir.children(dir)
-        assert_equal 1, server.execs.size
-      end
-    end
-
-    test "write_file! tries again when the stream closes without an exit status" do
-      Settings.kubernetes.stubs(:api_retry_interval).returns(0)
-      error = nil
-
-      server = with_exec_server(->(_command, _stdin) { [ "", "", 0 ] }, ending: :close_before_status) do
-        error = assert_raises(WriteFileError) { @runtime.write_file!(exec_handle, "/tmp/x", "hello") }
-      end
-
-      assert_match(/exec connection closed before the exit status \(2 attempts\)/, error.message)
-      assert_equal 2, server.execs.size
-    end
-
-    test "write_file still counts a stream closed without an exit status as written" do
-      with_exec_server(->(_command, _stdin) { [ "", "", 0 ] }, ending: :close_before_status) do
-        assert @runtime.write_file(exec_handle, "/tmp/x", "hello")
-      end
+      refute_match(/undefined method/, logs)
     end
 
     test "exec raises a timeout only to a caller that asks" do

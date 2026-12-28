@@ -67,13 +67,6 @@ module ContainerRuntime
     CREATE_ATTEMPTS = 3
     EXEC_TIMEOUT_SECONDS = 30
     WRITE_ATTEMPTS = 2
-    EXTRACT = [ "/bin/sh", "-c", "tar -xf - -C /" ].freeze
-    # stdin is read to its end on a refusal too: closing it early can break the connection
-    # before the exit status and the reason come back.
-    EXTRACT_AND_RENAME = <<~'SH'.strip.freeze
-      if [ -d "$3" ]; then cat >/dev/null; echo "$3 is a directory" >&2; exit 1; fi
-      mkdir -p "$1" && tar -xf - -C "$1" && mv -f "$1/$2" "$3" || { code=$?; cat >/dev/null; rm -f "$1/$2"; exit "$code"; }
-    SH
     # Kubeclient raises a timeout or a broken connection as an HttpError without
     # a status, which reads as 0.
     TRANSIENT_API_STATUSES = [ 0, 429, 500, 502, 503, 504 ].freeze
@@ -212,7 +205,7 @@ module ContainerRuntime
       return false if path.blank?
 
       handle = resolve_handle(id)
-      exit_code, stderr = tar_write(handle, path, content, command: EXTRACT, mode: mode, uid: uid, gid: gid)
+      exit_code, stderr = tar_write(handle, path, content, mode: mode, uid: uid, gid: gid)
       return true if exit_code.zero?
 
       log_refused_write(handle, path, exit_code, stderr)
@@ -224,21 +217,17 @@ module ContainerRuntime
       false
     end
 
-    # An exec that stalled or lost its connection is tried once more. Its tar may still be
-    # running with only part of the archive, so each attempt extracts under a name of its
-    # own and renames it once whole. A tar that answered is not repeated.
+    # An exec that stalled or never connected is tried once more: the tar replaces the
+    # file whole, so a first one still running writes the same bytes. A tar that answered
+    # is not repeated.
     def write_file!(id, path, content, mode: 0o644, uid: 0, gid: 0, timeout: EXEC_TIMEOUT_SECONDS)
       raise WriteFileError.new(path: path, reason: "no path given") if path.blank?
 
       handle = resolve_handle(id)
       attempt = 1
       begin
-        target = "/#{normalize_tar_path(path)}"
-        staged = ".aixle-#{SecureRandom.hex(8)}"
-        command = [ "/bin/sh", "-c", EXTRACT_AND_RENAME, "sh", File.dirname(target), staged, target ]
-        exit_code, stderr = tar_write(handle, staged, content, command: command, mode: mode, uid: uid, gid: gid,
-                                      timeout: timeout, require_status: true)
-      rescue ExecTimeoutError, ExecConnectionError, ContainerUnreachableError => e
+        exit_code, stderr = tar_write(handle, path, content, mode: mode, uid: uid, gid: gid, timeout: timeout)
+      rescue ExecTimeoutError, ContainerUnreachableError => e
         Rails.logger.warn("[KubernetesRuntime] write_file #{path} into #{handle.namespace}/#{handle.pod_name} " \
                           "failed, attempt #{attempt} of #{WRITE_ATTEMPTS}: #{e.message}")
         raise WriteFileError.new(path: path, reason: "#{e.message} (#{attempt} attempts)") if attempt >= WRITE_ATTEMPTS
@@ -870,20 +859,17 @@ module ContainerRuntime
     end
 
     # → [exit_code, stderr]
-    def tar_write(handle, path, content, command:, mode:, uid:, gid:, timeout: EXEC_TIMEOUT_SECONDS,
-                  require_status: false)
+    def tar_write(handle, path, content, mode:, uid:, gid:, timeout: EXEC_TIMEOUT_SECONDS)
       tar_io = build_tar_stream(path, content.to_s, mode: mode, uid: uid, gid: gid)
       _stdout, stderr, exit_code = exec_via_websocket(
         handle,
-        command,
+        [ "/bin/sh", "-c", "tar -xf - -C /" ],
         stdin_io: tar_io,
         binary: true,
         close_stdin_on_eof: true,
         timeout: timeout,
         raise_on_timeout: true,
-        raise_on_connection_error: true,
-        raise_on_unreachable: true,
-        require_status: require_status
+        raise_on_unreachable: true
       )
       # The binary stream's bytes cannot be joined to a non-ASCII path in a message.
       [ exit_code.to_i, stderr.to_s.dup.force_encoding(Encoding::UTF_8) ]
@@ -912,7 +898,6 @@ module ContainerRuntime
       stdout = +""
       stderr = +""
       exit_code = 0
-      failure = nil
       status_received = false
       done = false
       error = nil
@@ -925,7 +910,6 @@ module ContainerRuntime
       runtime = self
 
       exit_code_parser = method(:exit_code_from_status_payload)
-      failure_parser = method(:failure_without_exit_code)
 
       # Register the callbacks inside the connect block: it yields the client
       # *before* the socket opens and the reader thread starts. Registering them
@@ -986,7 +970,6 @@ module ContainerRuntime
           when 3
             mutex.synchronize do
               exit_code = exit_code_parser.call(payload)
-              failure = failure_parser.call(payload)
               status_received = true
               done = true
               cv.broadcast
@@ -1055,9 +1038,6 @@ module ContainerRuntime
 
       if timed_out && opts[:raise_on_timeout]
         raise ExecTimeoutError, "exec timed out after #{timeout}s"
-      elsif failure
-        Rails.logger.warn("[KubernetesRuntime] Exec failed without an exit code: #{failure}")
-        raise ExecConnectionError, failure if opts[:require_status]
       elsif unreachable
         raise unreachable
       elsif error.is_a?(StandardError)
@@ -1067,12 +1047,10 @@ module ContainerRuntime
       elsif !status_received
         # v4 and v5 exec both send a Status on channel 3 before closing, Success
         # included, so a close without one is a cut stream, not a finished command.
-        # Except to a caller that passes `require_status`, it still reports exit 0
-        # (a write_file then reads as written): this measures how often that
-        # happens before it is made a failure for every caller.
+        # It still reports exit 0 (a write_file then reads as written): this
+        # measures how often that happens before it is made a failure.
         Rails.logger.warn("[KubernetesRuntime] Exec stream closed before its exit status: " \
                           "#{handle.namespace}/#{handle.pod_name} (stdin: #{stdin_io ? 'yes' : 'no'})")
-        raise ExecConnectionError, "exec connection closed before the exit status" if opts[:require_status]
       end
 
       [ stdout, stderr, exit_code ]
@@ -1081,7 +1059,7 @@ module ContainerRuntime
       # Answering that with a failed exec let a timed-out attempt carry on against a
       # container its workflow had already torn down.
       raise if Temporalio::Error.canceled?(e)
-      raise if e.is_a?(ExecTimeoutError) || e.is_a?(ExecConnectionError)
+      raise if e.is_a?(ExecTimeoutError)
 
       # Tearing the connection down from the reader thread can also break a
       # write still in flight on this one (IOError: stream closed in another
@@ -1093,7 +1071,6 @@ module ContainerRuntime
         raise unreachable if opts[:raise_on_unreachable]
       else
         Rails.logger.warn("[KubernetesRuntime] Exec failed: #{e.message}")
-        raise ExecConnectionError, "exec connection failed: #{e.message}" if opts[:raise_on_connection_error]
       end
 
       [ "", "", 1 ]
@@ -1147,27 +1124,14 @@ module ContainerRuntime
       status = JSON.parse(payload)
       return 0 if status.is_a?(Hash) && status["status"] == "Success"
 
-      code = status.is_a?(Hash) ? exit_code_cause(status)&.fetch("message", nil).to_s : ""
+      causes = status.is_a?(Hash) ? status.dig("details", "causes") : nil
+      exit_cause = Array(causes).find { |cause| cause["reason"] == "ExitCode" }
+      code = exit_cause ? exit_cause["message"].to_s : ""
       return code.to_i if code.match?(/\A-?\d+\z/)
 
       1
     rescue JSON::ParserError
       1
-    end
-
-    def exit_code_cause(status)
-      Array(status.dig("details", "causes")).find { |cause| cause["reason"] == "ExitCode" }
-    end
-
-    # What a Status says when it is a failure with no exit code: the command never ran, or
-    # the node cannot tell how it ended. nil for any other Status.
-    def failure_without_exit_code(payload)
-      status = JSON.parse(payload)
-      return unless status.is_a?(Hash) && status["status"] == "Failure" && exit_code_cause(status).nil?
-
-      status["message"].presence || "the exec failed without an exit code"
-    rescue JSON::ParserError
-      nil
     end
 
     def websocket_closed?(ws, ws_state)

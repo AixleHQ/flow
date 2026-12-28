@@ -17,8 +17,7 @@ governance, community health — carry none.
 
 - **Sessions & Runs**: a large output file no longer holds up a company's queue. The container now uploads each output to storage itself, up to 1 GB a file; an output that could not be kept is named, with the reason, in the session's `log-collection-report.txt`. A collection cut short three times ends the session as failed instead of repeating.
 - **Wrappers**: a custom tool whose files cannot be written into its container now says why. When the image runs as a user that cannot write `/workspace`, the error says so and how to fix the image.
-- **Wrappers**: where Aixle runs containers on Kubernetes, a custom tool's file whose path is longer than 100 characters now reaches the container under its full name.
-- **Sessions & Runs**: a session no longer fails to start because one write into its container stalled or lost its connection: Flow tries the write once more, and if that fails too, the error names the file and the reason.
+- **Sessions & Runs**: a session no longer fails to start because one write into its container stalled: Flow tries the write once more, and if that fails too, the error names the file and the reason.
 
 ## [2.5.0] - 2026-12-27
 
