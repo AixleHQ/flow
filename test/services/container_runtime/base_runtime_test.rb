@@ -25,6 +25,14 @@ module ContainerRuntime
       assert_raises(NotImplementedError) { @runtime.read_file_result("id", "/a") }
     end
 
+    test "write_file! raises when write_file reports the file did not land, and returns true when it did" do
+      runtime = Class.new(BaseRuntime) { def write_file(_id, path, _content, **) = path == "/a" }.new
+
+      assert_equal true, runtime.write_file!("id", "/a", "content") # rubocop:disable Minitest/AssertTruthy
+      error = assert_raises(WriteFileError) { runtime.write_file!("id", "/b", "content") }
+      assert_equal "could not write /b into the container", error.message
+    end
+
     # -- Lifecycle --
 
     test "pull_image raises NotImplementedError" do

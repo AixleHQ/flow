@@ -142,6 +142,8 @@ benign only during cleanup, and everything else to non-retryable and reported.
 The admitted launch path (`AdmittedPhaseActivity`) deliberately does not retry a
 runtime phase: an unknown outcome may be a half-sent request, so it pins the
 reservation for reconciliation instead (AD-5 in the session-admission design).
+`CustomToolStrategy::ImageNotWritable` is the exception to the classification:
+the activity raises it as non-retryable and benign in any phase.
 
 | Error | retryable | benign | non_retryable | Rationale |
 |--------|-----------|--------|---------------|-------------|
@@ -150,6 +152,7 @@ reservation for reconciliation instead (AD-5 in the session-admission design).
 | Container NotFound (during cleanup) | no | **yes** | yes | Container already deleted — expected |
 | Container NotFound (during exec) | no | no | yes | Real problem — the container disappeared |
 | Image pull failed (registry down) | yes | no | no | Transient, retry helps |
+| Custom tool image whose user cannot write /workspace (ImageNotWritable) | no | **yes** | yes | The tool owner's image to fix; the tool result says how |
 | Kubernetes tool pod still cannot pull its image after 60 s, or its image name can never resolve | no | no | yes | The kubelet has been retrying on its own; report its reason instead of waiting out the tool's timeout |
 | Invalid input / ArgumentError | no | no | yes | Pointless to retry |
 | RecordNotFound (race condition) | no | **yes** | yes | Session deleted by another process |

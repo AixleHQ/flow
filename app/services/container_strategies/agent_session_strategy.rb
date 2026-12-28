@@ -404,10 +404,8 @@ module ContainerStrategies
 
     def write_bridge!(container, adapter)
       uid = adapter.container_uid
-      return if runtime.write_file(container, Sessions::Chat::Bridge::SCRIPT_PATH, Sessions::Chat::Bridge::SCRIPT,
-                                   mode: 0o644, uid: uid, gid: uid)
-
-      raise "Could not write the chat bridge into the container"
+      runtime.write_file!(container, Sessions::Chat::Bridge::SCRIPT_PATH, Sessions::Chat::Bridge::SCRIPT,
+                          mode: 0o644, uid: uid, gid: uid)
     end
 
     def submit_prompt_once_tools_listed!(container, session)
@@ -437,9 +435,7 @@ module ContainerStrategies
     # survives the respawn. The runtime says which shell starts the process
     # (ContainerRuntime::BaseRuntime#pane_shell).
     def launch_as_pane_process(container, session, cmd, uid)
-      unless runtime.write_file(container, LAUNCH_PATH, "#{cmd}\n", mode: 0o700, uid: uid, gid: uid)
-        raise "Could not write the session's launch script into the container"
-      end
+      runtime.write_file!(container, LAUNCH_PATH, "#{cmd}\n", mode: 0o700, uid: uid, gid: uid)
 
       shell = runtime.pane_shell(session)
       script = "for i in $(seq 1 30); do tmux has-session -t agent 2>/dev/null && break; sleep 0.2; done; " \
@@ -453,9 +449,7 @@ module ContainerStrategies
     end
 
     def write_prompt!(container, prompt, uid)
-      return if runtime.write_file(container, PROMPT_PATH, prompt.to_s, mode: 0o600, uid: uid, gid: uid)
-
-      raise "Could not write the session's prompt into the container"
+      runtime.write_file!(container, PROMPT_PATH, prompt.to_s, mode: 0o600, uid: uid, gid: uid)
     end
 
     # Built once per cleanup: resolving the session's attached secrets decrypts
