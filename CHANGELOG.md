@@ -16,6 +16,7 @@ governance, community health — carry none.
 ### Fixed
 
 - **Sessions & Runs**: a large output file no longer holds up a company's queue. The container now uploads each output to storage itself, up to 1 GB a file; an output that could not be kept is named, with the reason, in the session's `log-collection-report.txt`. A collection cut short three times ends the session as failed instead of repeating.
+- **Tasks**: picking up a board card that failed to render no longer replaces the whole board with the crash screen. The card is dragged as its number and title.
 
 ## [2.5.0] - 2026-12-27
 
