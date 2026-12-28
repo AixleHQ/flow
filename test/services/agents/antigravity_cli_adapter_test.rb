@@ -4,6 +4,9 @@ require "test_helper"
 
 module Agents
   class AntigravityCliAdapterTest < ActiveSupport::TestCase
+    LEGACY_TOKEN_FILE = "/home/antigravity/.gemini/antigravity-cli/antigravity-oauth-token"
+    UNIFIED_TOKEN_FILE = "#{LEGACY_TOKEN_FILE}-unified".freeze
+
     setup do
       @adapter = AntigravityCliAdapter.new
       @company = create(:company)
@@ -12,9 +15,15 @@ module Agents
       @session = create(:terminal_session, :running, user: @user, project: @project)
     end
 
-    test "uses the OAuth token file agy itself writes on login" do
-      assert_equal "/home/antigravity/.gemini/antigravity-cli/antigravity-oauth-token", @adapter.config_path
-      assert_equal @adapter.config_path, @adapter.auth_watch_path
+    test "watches, collects and takes back the token files of both logins" do
+      files = [ LEGACY_TOKEN_FILE, UNIFIED_TOKEN_FILE ]
+
+      assert_equal files.join(","), @adapter.auth_watch_path
+      assert_equal files, @adapter.auth_file_paths.first(2)
+      assert_equal files, @adapter.writeback_file_paths
+    end
+
+    test "a sign-in is complete once its file holds an access token, and keeps only what a session needs" do
       assert @adapter.auth_complete?('{"token":{"access_token":"tok-123"},"auth_method":"consumer"}')
       refute @adapter.auth_complete?('{"auth_method":"consumer"}')
       refute @adapter.auth_complete?("{}")
@@ -26,19 +35,71 @@ module Agents
       )
     end
 
+    test "keeps a unified sign-in's plan and project, not the account's email" do
+      captured = @adapter.extract_credentials({
+        "token" => { "access_token" => "tok-123", "refresh_token" => "refresh-123" }, "auth_method" => "gcp",
+        "unified" => true, "tier_display_name" => "Pro", "project_id" => "demo-project", "region" => "global",
+        "id_token_email" => "dev@example.com", "id_token_hd" => "example.com"
+      }.to_json)
+
+      assert_equal(
+        { "access_token" => "tok-123", "refresh_token" => "refresh-123", "auth_method" => "gcp", "unified" => true,
+          "tier_display_name" => "Pro", "project_id" => "demo-project", "region" => "global" },
+        captured
+      )
+    end
+
+    # A session launched on the older login holds both files after it was handed a new one.
+    test "the unified sign-in wins when a container holds both token files" do
+      older = { "token" => { "access_token" => "tok-old", "refresh_token" => "rt-old" }, "auth_method" => "consumer" }
+      unified = { "token" => { "access_token" => "tok-new", "refresh_token" => "rt-new" }, "auth_method" => "consumer",
+                  "unified" => true }
+      contents = { LEGACY_TOKEN_FILE => older.to_json, UNIFIED_TOKEN_FILE => unified.to_json }
+      files = @adapter.auth_file_paths.index_with { |path| contents[path] }.compact
+
+      captured = CredentialCapture.from_files(files, adapter: @adapter)
+
+      assert_equal({ "access_token" => "tok-new", "refresh_token" => "rt-new", "auth_method" => "consumer",
+                     "unified" => true }, captured)
+    end
+
     test "extract_credentials returns nothing for a file with no token block yet" do
       assert_equal({}, @adapter.extract_credentials('{"enableTelemetry":false,"trustedWorkspaces":["/workspace"]}'))
     end
 
-    test "writes OAuth settings and credentials in the exact shape agy itself writes" do
+    test "writes a login made before the unified one to the older token file, in the shape agy itself writes" do
       credentials = { "access_token" => "tok-123", "refresh_token" => "refresh-123", "auth_method" => "consumer" }
       files = @adapter.config_files(credentials)
       settings = JSON.parse(files["/home/antigravity/.gemini/antigravity-cli/settings.json"])
       assert_equal({ "showTips" => false, "trustedWorkspaces" => [ "/workspace" ], "altScreenMode" => "never" }, settings)
       assert_equal(
         { "token" => { "access_token" => "tok-123", "refresh_token" => "refresh-123" }, "auth_method" => "consumer" },
-        JSON.parse(files[@adapter.config_path])
+        JSON.parse(files[LEGACY_TOKEN_FILE])
       )
+      assert_not_includes files.keys, UNIFIED_TOKEN_FILE
+    end
+
+    # Without `"unified": true` or the empty file beside the token agy 1.6.4 shows its login screen.
+    test "writes a unified login with the marks agy looks for before it signs in" do
+      credentials = { "access_token" => "tok-123", "refresh_token" => "refresh-123", "auth_method" => "gcp",
+                      "unified" => true, "project_id" => "demo-project", "region" => "global" }
+      files = @adapter.config_files(credentials)
+
+      assert_equal(
+        { "token" => { "access_token" => "tok-123", "refresh_token" => "refresh-123" }, "auth_method" => "gcp",
+          "unified" => true, "project_id" => "demo-project", "region" => "global" },
+        JSON.parse(files[UNIFIED_TOKEN_FILE])
+      )
+      assert_equal "", files["#{UNIFIED_TOKEN_FILE}-session"]
+      assert_not_includes files.keys, LEGACY_TOKEN_FILE
+    end
+
+    test "a refreshed token is delivered as the token files alone" do
+      login = { "access_token" => "tok-123", "auth_method" => "consumer" }
+
+      assert_equal [ LEGACY_TOKEN_FILE ], @adapter.credential_files(login).keys
+      assert_equal [ UNIFIED_TOKEN_FILE, "#{UNIFIED_TOKEN_FILE}-session" ],
+                   @adapter.credential_files(login.merge("unified" => true)).keys
     end
 
     test "marks a consumer login's first-run onboarding as done, as agy itself records it" do
@@ -69,7 +130,17 @@ module Agents
       assert_not_includes files.keys, "/home/antigravity/.gemini/config/hooks.json"
     end
 
-    test "leaves onboarding to agy for a login that is not a consumer one" do
+    test "marks the enterprise onboarding as done for a unified Google Cloud login" do
+      files = @adapter.config_files({ "access_token" => "tok-123", "auth_method" => "gcp", "unified" => true })
+
+      assert_equal(
+        { "consumerOnboardingComplete" => false, "enterpriseOnboardingComplete" => true,
+          "onboardingComplete" => false, "previousAuthMethod" => "gcp" },
+        JSON.parse(files["/home/antigravity/.gemini/antigravity-cli/cache/onboarding.json"])
+      )
+    end
+
+    test "leaves onboarding to agy for an older login that is not a consumer one" do
       files = @adapter.config_files({ "access_token" => "tok-123", "auth_method" => "gcp" })
 
       assert_not_includes files.keys, "/home/antigravity/.gemini/antigravity-cli/cache/onboarding.json"
@@ -235,12 +306,12 @@ module Agents
       assert_equal({ "finish_session" => { "eager" => true } }, entry["tools"])
     end
 
-    test "default_env_vars hides the CLI logo, keeps the pinned CLI and the login Flow reads, and the proxy logs only Google's agent hosts" do
+    test "default_env_vars hides the CLI logo, keeps the pinned CLI, and the proxy logs only Google's agent hosts" do
       env = @adapter.default_env_vars(@session, callbacks: hosted_callbacks)
 
       assert_equal "1", env["AGY_CLI_HIDE_LOGO"]
       assert_equal "true", env["AGY_CLI_DISABLE_AUTO_UPDATE"]
-      assert_equal "false", env["AGY_UNIFIED_LOGIN"]
+      assert_not_includes env.keys, "AGY_UNIFIED_LOGIN"
       assert_equal "oauth2.googleapis.com,cloudcode-pa.googleapis.com,daily-cloudcode-pa.googleapis.com",
                    @adapter.mitm_env["MITM_TRACKED_DOMAINS"]
       assert_equal "none", @adapter.mitm_env["MITM_LOG_BODIES"]
@@ -341,6 +412,23 @@ module Agents
       assert_nil result[:error_code]
     end
 
+    test "credential_preflight accepts a login made before the unified one" do
+      runtime, container = preflight_runtime(
+        { "token" => { "access_token" => "tok-123" }, "auth_method" => "consumer" }.to_json, path: LEGACY_TOKEN_FILE
+      )
+
+      assert @adapter.credential_preflight(runtime, container, "abc123")[:valid]
+    end
+
+    test "credential_preflight reports a container without either token file" do
+      runtime, container = preflight_runtime(nil)
+
+      result = @adapter.credential_preflight(runtime, container, "abc123")
+
+      refute result[:valid]
+      assert_equal "auth_file_missing", result[:error_code]
+    end
+
     test "credential_preflight rejects a migrated API-key credential" do
       runtime, container = preflight_runtime({ "token" => { "api_key" => "legacy-key" } }.to_json)
 
@@ -355,10 +443,10 @@ module Agents
     # Google installed-app OAuth, measured on a production credential: a 3599s access
     # token and no rotated refresh token in the response.
 
-    def consumer_credential(auth_method: "consumer", refresh_token: "rt-1")
+    def consumer_credential(auth_method: "consumer", refresh_token: "rt-1", unified: nil)
       create(:agent_credential, user: @user, agent_type: "antigravity_cli", config_data: {
         "access_token" => "at-old", "refresh_token" => refresh_token, "token_type" => "Bearer",
-        "expiry" => 5.minutes.from_now.utc.iso8601(9), "auth_method" => auth_method
+        "expiry" => 5.minutes.from_now.utc.iso8601(9), "auth_method" => auth_method, "unified" => unified
       }.compact)
     end
 
@@ -381,6 +469,34 @@ module Agents
       assert_equal "at-new", JSON.parse(@adapter.generate_config(stored).to_json).dig("token", "access_token")
     end
 
+    # Google refuses a refresh token sent with another client than the one that issued it.
+    test "refresh! renews a unified login, on a plan or a Google Cloud project, with that login's own client" do
+      request = stub_request(:post, AntigravityCliAdapter::GOOGLE_TOKEN_URL)
+        .with(body: { grant_type: "refresh_token", refresh_token: "rt-1",
+                      client_id: Settings.agents.antigravity.unified_oauth_client_id,
+                      client_secret: Settings.agents.antigravity.unified_oauth_client_secret })
+        .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                   body: { access_token: "at-new", expires_in: 3599, token_type: "Bearer" }.to_json)
+
+      %w[consumer gcp].each do |auth_method|
+        credential = consumer_credential(auth_method: auth_method, unified: true)
+
+        assert_equal :refreshed, @adapter.refresh!(credential)[:status]
+        assert_equal [ "at-new", true ], credential.reload.config_data.values_at("access_token", "unified")
+        credential.destroy!
+      end
+      assert_requested request, times: 2
+    end
+
+    test "a unified login is left to the CLI while the platform holds only the older client" do
+      Settings.agents.antigravity.stubs(:unified_oauth_client_id).returns(nil)
+      credential = consumer_credential(unified: true)
+
+      assert_nil credential.expires_at
+      assert_equal :not_needed, @adapter.refresh!(credential)[:status]
+      assert_equal :server, @adapter.credential_lifecycle[:refresh]
+    end
+
     test "refresh! treats a revoked grant as permanent" do
       credential = consumer_credential
       stub_request(:post, AntigravityCliAdapter::GOOGLE_TOKEN_URL)
@@ -393,9 +509,9 @@ module Agents
       assert result[:permanent]
     end
 
-    # agy's other embedded client belongs to the Cloud-project login, unverified — so that
+    # Which client the older login used for a Google Cloud project is unverified, so that
     # login publishes no expiry and is left to the CLI rather than refreshed with a guess.
-    test "a login other than consumer publishes no expiry and is not refreshed server-side" do
+    test "an older login other than consumer publishes no expiry and is not refreshed server-side" do
       credential = consumer_credential(auth_method: "cloud_project")
 
       assert_nil credential.expires_at
@@ -539,9 +655,8 @@ module Agents
 
     private
 
-    def preflight_runtime(auth_content)
-      filesystem = {}
-      filesystem[@adapter.config_path] = auth_content unless auth_content.nil?
+    def preflight_runtime(auth_content, path: UNIFIED_TOKEN_FILE)
+      filesystem = { path => auth_content }.compact
       runtime = ContainerRuntime::FakeRuntime.new(agent_type: "antigravity_cli", filesystem: filesystem)
       [ runtime, runtime.resolve_container("abc123") ]
     end

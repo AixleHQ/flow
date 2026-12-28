@@ -186,15 +186,16 @@ class InteractivePromptDetector
     },
     {
       # The same CLI's first-run onboarding, which holds the `-i` prompt too. Flow writes
-      # cache/onboarding.json, which skips it, for a consumer (Google OAuth) login only.
+      # cache/onboarding.json, which skips it, except for a Google Cloud project login made
+      # before agy 1.6.
       id: :antigravity_onboarding,
       agent_types: %w[antigravity_cli],
       markers: [ /Welcome to Antigravity CLI!/, /Choose your color scheme:/ ],
       footer: /\A\s*(?:↑\/↓ Navigate · enter Confirm|(?:auto|plan|accept-edits) · .+)\z/,
       message: "Antigravity CLI is blocked on its first-run onboarding (\"Choose your color " \
                'scheme:"), which a non_interactive session cannot answer. Flow skips it with ' \
-               "cache/onboarding.json only for a Google OAuth (consumer) login; sign in to " \
-               "Antigravity with Google OAuth, or run the step interactively."
+               "cache/onboarding.json, except for a Google Cloud project login made before " \
+               "Antigravity CLI 1.6; sign in to Antigravity again, or run the step interactively."
     },
     {
       # Read from the 1.0.108 bundle: offered on a model's rate limit unless

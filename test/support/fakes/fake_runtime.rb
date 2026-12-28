@@ -824,9 +824,9 @@ module ContainerRuntime
       # Agents::AntigravityCliAdapter's header comment). The quota probe the
       # cleanup runs reads `/usage` through the command router, not this file.
       "antigravity_cli" => {
-        path: "/home/antigravity/.gemini/antigravity-cli/antigravity-oauth-token",
+        path: "/home/antigravity/.gemini/antigravity-cli/antigravity-oauth-token-unified",
         content: { "token" => { "access_token" => "tok-123", "refresh_token" => "refresh-123" },
-                   "auth_method" => "consumer" }.to_json
+                   "auth_method" => "consumer", "unified" => true }.to_json
       },
       # What `copilot login` leaves in config.json with no keychain (1.0.108): the comment
       # lines the CLI writes at the top, the trusted folder seeded before login, and the

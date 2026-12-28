@@ -83,10 +83,11 @@ Google bills usage to the project the key belongs to. Google's guide:
 
 **You need** a Google account with access to Antigravity.
 
-1. Keep **Google OAuth** selected and press **Enter**. If your company gave you a
-   Google Cloud project for this, choose **Use a Google Cloud project**.
+1. Keep **Continue with Google** selected and press **Enter**.
 2. Click the link and sign in with Google.
 3. Copy the code the page shows, paste it into the terminal and press **Enter**.
+4. Under **Select plan**, keep your plan selected and press **Enter**. If your company
+   gave you a Google Cloud project for this, choose **Other plan options** and enter it.
 
 Google's guide: [Remote sign-in](https://antigravity.google/docs/install/?tab=cli#remote-ssh-oauth-flow).
 It describes a remote server, and the steps are the same here.

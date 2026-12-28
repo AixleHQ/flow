@@ -15,6 +15,7 @@ governance, community health — carry none.
 
 ### Changed
 
+- **Agents**: signing in to Antigravity uses Google's new sign-in, where you also choose the plan or a Google Cloud project. Existing connections keep working. For operators: set `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_ID` and `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_SECRET` to have Flow renew the new logins; the old pair stays for logins made before this release.
 - **Sessions & Runs**: agent CLIs raised to Claude Code 2.1.358, Codex 0.180.0, Cursor 2026.12.23, Grok 1.0.116, Kiro CLI 3.14.0, Copilot CLI 1.0.129, Antigravity CLI 1.6.4 and OpenCode 2.6.7. Gemini CLI stays on 0.60.0: newer releases stop and ask before editing build files even in `--yolo`, and nobody answers in an automatic run.
 - **Sessions & Runs**: a session with no model chosen now runs the vendor's newer default: Claude 5.6 in Claude Code and `gpt-6.3-astra` in Codex. To keep the previous one, choose the model on the step or the agent.
 - **Sessions & Runs**: Claude Code may run up to 64 subagents at once instead of 20, or 32 in a container with 4 GB of memory or less.
