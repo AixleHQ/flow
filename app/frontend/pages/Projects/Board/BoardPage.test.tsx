@@ -440,6 +440,26 @@ describe('Projects/Board/BoardPage', () => {
     expect(card).toHaveAttribute('draggable', 'false');
   });
 
+  it('keeps the board up when a card that failed to render is picked up', async () => {
+    // React reports every caught render error to console.error; the error is the point of the test.
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const [first, second] = populatedProps.tasks;
+    renderAuthedPage(<BoardPage />, {
+      props: { ...populatedProps, tasks: [{ ...first, tags: 'boom' as unknown as string[] }, second] },
+    });
+
+    act(() => screen.getByRole('button', { name: /Wire up authentication/ }).focus());
+    await userEvent.keyboard(' ');
+
+    // The card in its column and the copy being dragged.
+    expect(screen.getAllByText('Wire up authentication')).toHaveLength(2);
+    expect(screen.getByText('Render dashboard charts')).toBeInTheDocument();
+
+    // An unfinished drag keeps its document listeners and swallows Enter in later tests.
+    await userEvent.keyboard('{Escape}');
+    consoleError.mockRestore();
+  });
+
   it('leaves modifier-clicks to the browser instead of doing SPA navigation', async () => {
     renderAuthedPage(<BoardPage />, { props: populatedProps });
 

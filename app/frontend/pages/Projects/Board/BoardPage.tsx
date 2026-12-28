@@ -105,6 +105,7 @@ import { BoardPresetPicker } from './BoardPresetPicker';
 import { BoardSettingsDialog } from './BoardSettingsDialog';
 import { BoardSwitcher } from './BoardSwitcher';
 import { andJoin, searchedNumber, tasksStay } from './boardText';
+import { CardErrorBoundary } from './CardErrorBoundary';
 import type { ColumnPick } from './ColumnCombobox';
 import { columnSelectData, groupOfColumn, NOT_ON_ANY_BOARD } from './columnGroups';
 import { notifyMovedOffBoard } from './movedOffBoard';
@@ -1418,7 +1419,9 @@ const BoardPage = () => {
             <DragOverlay dropAnimation={{ duration: 200, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' }}>
               {activeTask ? (
                 <Box w={280} style={{ transform: 'rotate(2deg)', filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.3))' }}>
-                  <TaskCardUI task={activeTask} isDragOverlay />
+                  <CardErrorBoundary task={activeTask}>
+                    <TaskCardUI task={activeTask} isDragOverlay />
+                  </CardErrorBoundary>
                 </Box>
               ) : null}
             </DragOverlay>
