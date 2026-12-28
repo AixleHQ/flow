@@ -134,6 +134,16 @@ class ContainerStrategies::CustomToolStrategyTest < ActiveSupport::TestCase
     assert_equal({}, strategy.start_container(container_id: "ctr-1"))
   end
 
+  test "start_container goes on when the gate's answer was lost and the command is still running" do
+    @tool.tool_files.create!(path: "/workspace/script.py", content: "print('hi')")
+    runtime = stub_container_runtime.fail_write(ContainerStrategies::CustomToolStrategy::START_GATE,
+      reason: "exec connection closed before the exit status (2 attempts)", exit_code: nil)
+    runtime.answer_exec(ContainerStrategies::CustomToolStrategy::START_GATE, stdout: "open\n")
+    strategy = build_strategy
+
+    assert_equal({}, strategy.start_container(container_id: "ctr-1"))
+  end
+
   test "start_container fails when the gate's answer was lost and the container is still waiting" do
     @tool.tool_files.create!(path: "/workspace/script.py", content: "print('hi')")
     stub_container_runtime.fail_write(ContainerStrategies::CustomToolStrategy::START_GATE,

@@ -912,6 +912,7 @@ module ContainerRuntime
       stdout = +""
       stderr = +""
       exit_code = 0
+      failure = nil
       status_received = false
       done = false
       error = nil
@@ -924,6 +925,7 @@ module ContainerRuntime
       runtime = self
 
       exit_code_parser = method(:exit_code_from_status_payload)
+      failure_parser = method(:failure_without_exit_code)
 
       # Register the callbacks inside the connect block: it yields the client
       # *before* the socket opens and the reader thread starts. Registering them
@@ -984,6 +986,7 @@ module ContainerRuntime
           when 3
             mutex.synchronize do
               exit_code = exit_code_parser.call(payload)
+              failure = failure_parser.call(payload)
               status_received = true
               done = true
               cv.broadcast
@@ -1052,6 +1055,9 @@ module ContainerRuntime
 
       if timed_out && opts[:raise_on_timeout]
         raise ExecTimeoutError, "exec timed out after #{timeout}s"
+      elsif failure
+        Rails.logger.warn("[KubernetesRuntime] Exec failed without an exit code: #{failure}")
+        raise ExecConnectionError, failure if opts[:require_status]
       elsif unreachable
         raise unreachable
       elsif error.is_a?(StandardError)
@@ -1141,14 +1147,27 @@ module ContainerRuntime
       status = JSON.parse(payload)
       return 0 if status.is_a?(Hash) && status["status"] == "Success"
 
-      causes = status.is_a?(Hash) ? status.dig("details", "causes") : nil
-      exit_cause = Array(causes).find { |cause| cause["reason"] == "ExitCode" }
-      code = exit_cause && exit_cause["message"].to_s
+      code = status.is_a?(Hash) ? exit_code_cause(status)&.fetch("message", nil).to_s : ""
       return code.to_i if code.match?(/\A-?\d+\z/)
 
       1
     rescue JSON::ParserError
       1
+    end
+
+    def exit_code_cause(status)
+      Array(status.dig("details", "causes")).find { |cause| cause["reason"] == "ExitCode" }
+    end
+
+    # What a Status says when it is a failure with no exit code: the command never ran, or
+    # the node cannot tell how it ended. nil for any other Status.
+    def failure_without_exit_code(payload)
+      status = JSON.parse(payload)
+      return unless status.is_a?(Hash) && status["status"] == "Failure" && exit_code_cause(status).nil?
+
+      status["message"].presence || "the exec failed without an exit code"
+    rescue JSON::ParserError
+      nil
     end
 
     def websocket_closed?(ws, ws_state)

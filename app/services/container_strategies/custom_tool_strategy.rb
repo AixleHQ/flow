@@ -18,6 +18,7 @@ module ContainerStrategies
     START_GATE = "/tmp/.aixle-tool-start"
     GATE_STATUS_CHECKS = 6
     GATE_STATUS_INTERVAL = 1
+    GATE_EXEC_TIMEOUT = 5
     PLACEHOLDER = /\{\{([^{}]+)\}\}/
     # A here-document or a command substitution changes how the shell reads quotes
     # inside it, which a scan for quotes cannot follow.
@@ -189,23 +190,34 @@ module ContainerStrategies
       input[:tool].tool_files.any?
     end
 
-    # The write can fail after the gate has opened, when only its answer was lost. A
-    # container that has ended by then is collected by #exec: failing the call here would
-    # drop its output and invite a second run of the command.
+    # The gate can open although its write fails when only the answer was lost. The command
+    # has then started, or already ended, and #exec waits for it and collects its result:
+    # failing the call here would drop its output and invite a second run of the command.
     def open_start_gate(container_id)
       runtime.write_file!(container_id, START_GATE, "")
     rescue ContainerRuntime::WriteFileError => e
-      raise if e.exit_code || !ended_soon?(container_id)
+      raise if e.exit_code || !gate_opened?(container_id)
 
-      Rails.logger.warn("[CustomToolStrategy] #{e.message}, but the container has ended: collecting its result")
+      Rails.logger.warn("[CustomToolStrategy] #{e.message}, but the command has started or ended: collecting its result")
     end
 
-    # Kubernetes records that a pod has ended a moment after its command has.
-    def ended_soon?(container_id)
+    # Polled because Kubernetes records that a pod has ended a moment after its command has.
+    def gate_opened?(container_id)
       GATE_STATUS_CHECKS.times do |check|
         sleep input.fetch(:gate_status_interval, GATE_STATUS_INTERVAL) if check.positive?
-        return true if runtime.container_status(container_id) == :terminated
+        return true if runtime.container_status(container_id) == :terminated || gate_present?(container_id)
       end
+      false
+    end
+
+    # Asks for a word on stdout: an exec whose stream was cut reads as exit 0.
+    def gate_present?(container_id)
+      stdout, = runtime.exec(container_id, [ "/bin/sh", "-c", "[ -e #{START_GATE} ] && echo open" ],
+                             stdout: true, stderr: true, timeout: GATE_EXEC_TIMEOUT)
+      Array(stdout).join.strip == "open"
+    rescue StandardError => e
+      raise if Temporalio::Error.canceled?(e)
+
       false
     end
 

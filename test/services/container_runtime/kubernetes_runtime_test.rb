@@ -410,6 +410,34 @@ module ContainerRuntime
       assert_equal 2, server.execs.size
     end
 
+    test "write_file! tries again when the exec could not run, and gives the reason the API server sent" do
+      Settings.kubernetes.stubs(:api_retry_interval).returns(0)
+      reason = "error executing command in container: container not running"
+      error = nil
+
+      server = with_exec_server(->(_command, _stdin) { [ "", "", reason ] }) do
+        error = assert_raises(WriteFileError) { @runtime.write_file!(exec_handle, "/tmp/x", "hello") }
+      end
+
+      assert_match(/container not running \(2 attempts\)/, error.message)
+      assert_nil error.exit_code
+      assert_equal 2, server.execs.size
+    end
+
+    test "exec that could not run answers exit 1 and logs why" do
+      reason = "error executing command in container: container not running"
+      result = nil
+
+      logs = capture_rails_log do
+        with_exec_server(->(_command, _stdin) { [ "", "", reason ] }) do
+          result = @runtime.exec(exec_handle, [ "true" ], timeout: 5)
+        end
+      end
+
+      assert_equal 1, result.last
+      assert_match("container not running", logs)
+    end
+
     test "write_file! tries again when the connection breaks, and says what broke" do
       Settings.kubernetes.stubs(:api_retry_interval).returns(0)
       error = nil
