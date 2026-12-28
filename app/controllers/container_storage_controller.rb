@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# Where a storage cannot sign its own URLs, an agent container puts a session archive
-# here and fetches it back (Uploads::ContainerTransfer). The token in the query is the
+# Where a storage cannot sign its own URLs, an agent container puts a session archive or
+# an output here, and fetches the archive back (Uploads::ContainerTransfer). The token in the query is the
 # authentication: it names one object and one method, and expires.
 class ContainerStorageController < ActionController::API
   MAX_BYTES = Sessions::Checkpoint::MAX_BYTES + 64.megabytes

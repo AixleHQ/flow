@@ -5,6 +5,7 @@ require "test_helper"
 module ContainerStrategies
   class WorkflowStepStrategyTest < ActiveSupport::TestCase
     include CheckpointStorageHelper
+    include ContainerUploadHelper
 
     setup do
       @company = create(:company)
@@ -123,6 +124,39 @@ module ContainerStrategies
       assert asset.file.present?, "expected the collected output to have an attached file"
 
       assert_operator session.session_logs.reload.count, :>=, 1
+    end
+
+    test "before_cleanup has the container upload its outputs, and reports one it could not keep" do
+      runtime = stub_container_runtime(agent_type: "claude_code")
+      receive_container_uploads(runtime)
+      runtime.fs["/workspace/outputs/lost.bin"] = "x"
+      runtime.fail_read("/workspace/outputs/lost.bin")
+      create(:agent_credential, user: @user, agent_type: "claude_code")
+      session, _step_run, _step, workflow_run = create_workflow_step_session
+
+      build_strategy(session: session).before_cleanup(container_id: "abc123")
+
+      assert_includes runtime.uploads.map { |u| u[:path] }, "/workspace/outputs/result.md"
+      asset = workflow_run.workflow_run_assets.sole
+      assert_equal [ "result.md", "text/markdown" ], [ asset.name, asset.content_type ]
+      assert_equal "# Result\n\nGenerated output.\n", asset.file.read
+      assert_includes session.session_logs.find_by!(name: Sessions::LogCollector::REPORT_NAME).file.read,
+                      "/workspace/outputs/lost.bin — could not be read"
+    end
+
+    test "discard_collected takes back only what was stored since the given time" do
+      stub_container_runtime(agent_type: "claude_code")
+      create(:agent_credential, user: @user, agent_type: "claude_code")
+      session, step_run, _step, workflow_run = create_workflow_step_session
+      strategy = build_strategy(session: session)
+      earlier = create(:workflow_run_asset, workflow_run: workflow_run, produced_by_step_run: step_run, created_at: 1.hour.ago)
+      started_at = Time.current
+      strategy.before_cleanup(container_id: "abc123")
+
+      strategy.discard_collected(since: started_at)
+
+      assert_equal [ earlier ], workflow_run.workflow_run_assets.reload.to_a
+      assert_empty session.session_logs.reload
     end
 
     test "before_cleanup still collects the step's outputs when its logs cannot be collected" do

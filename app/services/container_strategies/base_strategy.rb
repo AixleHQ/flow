@@ -89,6 +89,8 @@ module ContainerStrategies
       {}
     end
 
+    def discard_collected(since:); end
+
     def cleanup(container_id: nil, image: nil, **)
       return { status: :skipped } if container_id.blank?
 
