@@ -67,6 +67,10 @@ module ContainerRuntime
     CREATE_ATTEMPTS = 3
     EXEC_TIMEOUT_SECONDS = 30
     WRITE_ATTEMPTS = 2
+    EXTRACT = [ "/bin/sh", "-c", "tar -xf - -C /" ].freeze
+    EXTRACT_AND_RENAME = <<~'SH'.strip.freeze
+      tar -xf - -C / && mv -f "$1" "$2" || { code=$?; rm -f "$1"; exit "$code"; }
+    SH
     # Kubeclient raises a timeout or a broken connection as an HttpError without
     # a status, which reads as 0.
     TRANSIENT_API_STATUSES = [ 0, 429, 500, 502, 503, 504 ].freeze
@@ -205,7 +209,7 @@ module ContainerRuntime
       return false if path.blank?
 
       handle = resolve_handle(id)
-      exit_code, stderr = tar_write(handle, path, content, mode: mode, uid: uid, gid: gid)
+      exit_code, stderr = tar_write(handle, path, content, command: EXTRACT, mode: mode, uid: uid, gid: gid)
       return true if exit_code.zero?
 
       log_refused_write(handle, path, exit_code, stderr)
@@ -217,17 +221,20 @@ module ContainerRuntime
       false
     end
 
-    # An exec that stalled or never connected is tried once more: the tar replaces the
-    # file whole, so a first one still running writes the same bytes. A tar that answered
-    # is not repeated.
+    # An exec that stalled or lost its connection is tried once more. Its tar may still be
+    # running with only part of the archive, so each attempt extracts under a name of its
+    # own and renames it once whole. A tar that answered is not repeated.
     def write_file!(id, path, content, mode: 0o644, uid: 0, gid: 0, timeout: EXEC_TIMEOUT_SECONDS)
       raise WriteFileError.new(path: path, reason: "no path given") if path.blank?
 
       handle = resolve_handle(id)
       attempt = 1
       begin
-        exit_code, stderr = tar_write(handle, path, content, mode: mode, uid: uid, gid: gid, timeout: timeout)
-      rescue ExecTimeoutError, ContainerUnreachableError => e
+        target = "/#{normalize_tar_path(path)}"
+        staged = File.join(File.dirname(target), ".aixle-#{SecureRandom.hex(8)}")
+        exit_code, stderr = tar_write(handle, staged, content, mode: mode, uid: uid, gid: gid, timeout: timeout,
+                                      command: [ "/bin/sh", "-c", EXTRACT_AND_RENAME, "sh", staged, target ])
+      rescue ExecTimeoutError, ExecConnectionError, ContainerUnreachableError => e
         Rails.logger.warn("[KubernetesRuntime] write_file #{path} into #{handle.namespace}/#{handle.pod_name} " \
                           "failed, attempt #{attempt} of #{WRITE_ATTEMPTS}: #{e.message}")
         raise WriteFileError.new(path: path, reason: "#{e.message} (#{attempt} attempts)") if attempt >= WRITE_ATTEMPTS
@@ -859,16 +866,17 @@ module ContainerRuntime
     end
 
     # → [exit_code, stderr]
-    def tar_write(handle, path, content, mode:, uid:, gid:, timeout: EXEC_TIMEOUT_SECONDS)
+    def tar_write(handle, path, content, command:, mode:, uid:, gid:, timeout: EXEC_TIMEOUT_SECONDS)
       tar_io = build_tar_stream(path, content.to_s, mode: mode, uid: uid, gid: gid)
       _stdout, stderr, exit_code = exec_via_websocket(
         handle,
-        [ "/bin/sh", "-c", "tar -xf - -C /" ],
+        command,
         stdin_io: tar_io,
         binary: true,
         close_stdin_on_eof: true,
         timeout: timeout,
         raise_on_timeout: true,
+        raise_on_connection_error: true,
         raise_on_unreachable: true
       )
       # The binary stream's bytes cannot be joined to a non-ASCII path in a message.
@@ -1071,6 +1079,7 @@ module ContainerRuntime
         raise unreachable if opts[:raise_on_unreachable]
       else
         Rails.logger.warn("[KubernetesRuntime] Exec failed: #{e.message}")
+        raise ExecConnectionError, "exec connection failed: #{e.message}" if opts[:raise_on_connection_error]
       end
 
       [ "", "", 1 ]

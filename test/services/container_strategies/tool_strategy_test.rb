@@ -14,6 +14,8 @@ class ContainerStrategies::ToolStrategyTest < ActiveSupport::TestCase
     exec_config = strategy.phase_config(:exec)
     assert_equal 120, exec_config[:timeout]
 
+    assert_equal 300, strategy.phase_config(:start_container)[:timeout]
+
     cleanup_config = strategy.phase_config(:cleanup)
     assert_equal 60, cleanup_config[:timeout]
     assert cleanup_config[:always]

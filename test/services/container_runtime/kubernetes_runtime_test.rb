@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "open3"
 require "rubygems/package"
 require "socket"
 
@@ -407,6 +408,61 @@ module ContainerRuntime
 
       assert_equal "could not write /tmp/x into the container: exec timed out after 1s (2 attempts)", error.message
       assert_equal 2, server.execs.size
+    end
+
+    test "write_file! tries again when the connection breaks, and says what broke" do
+      Settings.kubernetes.stubs(:api_retry_interval).returns(0)
+      error = nil
+
+      server = with_exec_server(->(_command, _stdin) { [ "", "", 0 ] }, ending: :eof_before_status) do
+        error = assert_raises(WriteFileError) { @runtime.write_file!(exec_handle, "/tmp/x", "hello") }
+      end
+
+      assert_match(/exec connection failed: .+ \(2 attempts\)/, error.message)
+      assert_equal 2, server.execs.size
+    end
+
+    test "write_file! tries again when the API server refuses the connection" do
+      Settings.kubernetes.stubs(:api_retry_interval).returns(0)
+      connect = ExecWebsocket.method(:connect)
+      calls = 0
+      refused_once = lambda do |*args, **options, &block|
+        calls += 1
+        raise Errno::ECONNREFUSED if calls == 1
+
+        connect.call(*args, **options, &block)
+      end
+
+      server = with_exec_server(->(_command, _stdin) { [ "", "", 0 ] }) do
+        ExecWebsocket.stub(:connect, refused_once) { assert @runtime.write_file!(exec_handle, "/tmp/x", "hello") }
+      end
+
+      assert_equal 1, server.execs.size
+      assert_equal 2, calls
+    end
+
+    test "write_file! puts the whole file in place, and a truncated upload leaves the old one alone" do
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "it's a script.sh")
+        received = nil
+        pod = lambda do |command, stdin|
+          out, err, status = Open3.capture3(*command, stdin_data: stdin.byteslice(0, received || stdin.bytesize), binmode: true)
+          [ out, err, status.exitstatus ]
+        end
+        content = "x" * 100_000
+        owner = { mode: 0o700, uid: Process.uid, gid: Process.gid }
+
+        server = with_exec_server(pod) do
+          assert @runtime.write_file!(exec_handle, path, content, **owner)
+          received = 50_000
+          assert_raises(WriteFileError) { @runtime.write_file!(exec_handle, path, "y" * 100_000, **owner) }
+        end
+
+        assert_equal 2, server.execs.size
+        assert_equal content, File.read(path)
+        assert_equal 0o700, File.stat(path).mode & 0o777
+        assert_equal [ File.basename(path) ], Dir.children(dir)
+      end
     end
 
     test "exec raises a timeout only to a caller that asks" do
