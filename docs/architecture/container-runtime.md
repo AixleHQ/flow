@@ -470,9 +470,10 @@ end
 # ToolExecutionStrategy
 def phase_config(phase)
   case phase
-  when :exec    then { timeout: [input[:timeout] || 300, 1800].min }
-  when :cleanup then { timeout: 60, always: true }
-  else               { timeout: 120 }
+  when :start_container then { timeout: 300 }
+  when :exec            then { timeout: [input[:timeout] || 300, 1800].min }
+  when :cleanup         then { timeout: 60, always: true }
+  else                       { timeout: 120 }
   end
 end
 ```

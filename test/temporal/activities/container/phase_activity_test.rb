@@ -86,6 +86,23 @@ module Activities
         assert_not_equal TemporalExceptions::BENIGN, failed.category
       end
 
+      test "a tool image that cannot hold its files is expected, any other failed write is reported" do
+        project = create(:project, company: @company, owner: @user)
+        tool = create(:tool, scope: project, docker_image: "node:20", command: "node /workspace/main.js")
+        tool.tool_files.create!(path: "/workspace/main.js", content: "1")
+        input = { phase: "start_container", tool_id: tool.id, state: { container_id: "c1" } }
+
+        @runtime.fail_write("/workspace/main.js", reason: "Cannot open: Permission denied")
+        image = assert_raises(Temporalio::Error::ApplicationError) { run_activity(PhaseActivity, input) }
+        assert image.non_retryable
+        assert_equal TemporalExceptions::BENIGN, image.category
+
+        @runtime.fail_write("/workspace/main.js")
+        other = assert_raises(Temporalio::Error::ApplicationError) { run_activity(PhaseActivity, input) }
+        assert other.non_retryable
+        assert_not_equal TemporalExceptions::BENIGN, other.category
+      end
+
       # ArgumentError (the other class rescued alongside PhaseError here) has no #details, and a
       # PhaseError can wrap an original error that isn't a diagnostic at all — both must fall back
       # to no details instead of raising while building the ApplicationError.

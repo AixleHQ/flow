@@ -23,6 +23,22 @@ module ContainerStrategies
     # A value made only of these reads the same to the shell wherever it is written.
     PLAIN_WORD = %r{\A[A-Za-z0-9@%+=:,./_-]*\z}
 
+    # The tool image's own fault, which its owner fixes: PhaseActivity keeps it out of Sentry.
+    class ImageNotWritable < ContainerRuntime::WriteFileError
+      def initialize(error, working_dir:)
+        @working_dir = working_dir
+        super(path: error.path, exit_code: error.exit_code, reason: error.reason)
+      end
+
+      private
+
+      def build_message
+        directory = File.dirname(path)
+        "#{super}. The tool image runs as a user that cannot write #{directory}: create it in the image and give " \
+          "#{@working_dir} to that user (for example, RUN mkdir -p #{directory} && chown -R <user> #{@working_dir})."
+      end
+    end
+
     def before_create_container(**)
       tool = input[:tool]
       raise ArgumentError, "Tool requires docker_image" if tool.docker_image.blank?
@@ -53,7 +69,7 @@ module ContainerStrategies
 
       runtime.wait_for_ready(resolve_container(container_id))
       store_tool_files(container_id)
-      raise "could not open the start gate of the tool container" unless runtime.write_file(container_id, START_GATE, "")
+      runtime.write_file!(container_id, START_GATE, "")
 
       {}
     end
@@ -178,10 +194,12 @@ module ContainerStrategies
       input[:tool].tool_files.each do |tf|
         content = tf.binary? ? verified_bytes(tf) : (tf.content || "")
         mode = executable_path?(tf.path) ? 0o755 : 0o644
-        next if runtime.write_file(container_id, tf.path, content, mode: mode)
-
-        raise "could not write #{tf.path} into the tool container"
+        runtime.write_file!(container_id, tf.path, content, mode: mode)
       end
+    rescue ContainerRuntime::WriteFileError => e
+      raise ImageNotWritable.new(e, working_dir: build_working_dir) if e.permission_denied? && e.path.to_s.start_with?("#{build_working_dir}/")
+
+      raise
     end
 
     def verified_bytes(tool_file)

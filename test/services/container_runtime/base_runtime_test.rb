@@ -25,6 +25,14 @@ module ContainerRuntime
       assert_raises(NotImplementedError) { @runtime.read_file_result("id", "/a") }
     end
 
+    test "write_file! raises when write_file reports the file did not land, and returns true when it did" do
+      runtime = Class.new(BaseRuntime) { def write_file(_id, path, _content, **) = path == "/a" }.new
+
+      assert_equal true, runtime.write_file!("id", "/a", "content") # rubocop:disable Minitest/AssertTruthy
+      error = assert_raises(WriteFileError) { runtime.write_file!("id", "/b", "content") }
+      assert_equal "could not write /b into the container", error.message
+    end
+
     # -- Lifecycle --
 
     test "pull_image raises NotImplementedError" do
@@ -141,6 +149,21 @@ module ContainerRuntime
       tar = tar_bytes([ [ "workspace/outputs/", "", "5" ] ])
 
       assert_nil @runtime.send(:extract_from_tar, tar, "report.md")
+    end
+
+    test "build_tar_stream adds a long-name entry only past 100 bytes" do
+      entries = lambda do |path|
+        tar = @runtime.send(:build_tar_stream, path, "x")
+        Gem::Package::TarReader.new(tar).map { |entry| [ entry.header.typeflag, entry.read ] }
+      ensure
+        tar&.close!
+      end
+
+      assert_equal [ "0" ], entries.call("/#{'a' * 100}").map(&:first)
+
+      long = entries.call("/#{'a' * 101}")
+      assert_equal [ "L", "0" ], long.map(&:first)
+      assert_equal "#{'a' * 101}\0", long.first.last
     end
 
     private

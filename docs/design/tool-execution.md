@@ -109,9 +109,10 @@ module ContainerStrategies
 
     def phase_config(phase)
       case phase
-      when :exec    then { timeout: exec_timeout }
-      when :cleanup then { timeout: 60, always: true }
-      else               { timeout: 120 }
+      when :start_container then { timeout: 300 }
+      when :exec            then { timeout: exec_timeout }
+      when :cleanup         then { timeout: 60, always: true }
+      else                       { timeout: 120 }
       end
     end
 
@@ -200,15 +201,22 @@ module ContainerStrategies
     def build_working_dir = "/workspace"
 
     def build_cmd
-      tool = input[:tool]
-      command = interpolate_command(tool.command || "/bin/sh", input[:parameters] || {})
+      command = interpolate_command(input[:tool].command.presence || "/bin/sh", parameters)
+      return ["/bin/sh", "-c", command] unless stages_files?
 
-      if tool.tool_files.any?
-        setup = tool.tool_files.map { |tf| file_setup_cmd(tf) }
-        ["/bin/sh", "-c", (setup + [command]).join(" && ")]
-      else
-        ["/bin/sh", "-c", command]
-      end
+      ["/bin/sh", "-c",
+       "until [ -e #{START_GATE} ]; do sleep 0.2 2>/dev/null || sleep 1; done; exec /bin/sh -c #{Shellwords.escape(command)}"]
+    end
+
+    def start_container(container_id:, **)
+      super
+      return {} unless stages_files?
+
+      runtime.wait_for_ready(resolve_container(container_id))
+      store_tool_files(container_id)
+      runtime.write_file!(container_id, START_GATE, "")
+
+      {}
     end
 
     def build_env_vars
@@ -230,10 +238,28 @@ module ContainerStrategies
 
     private
 
-    # ... interpolate_command, file_setup_cmd, resolve_config_items, inject_project_env
+    def stages_files?
+      input[:tool].tool_files.any?
+    end
+
+    def store_tool_files(container_id)
+      input[:tool].tool_files.each do |tf|
+        content = tf.binary? ? verified_bytes(tf) : (tf.content || "")
+        mode = executable_path?(tf.path) ? 0o755 : 0o644
+        runtime.write_file!(container_id, tf.path, content, mode: mode)
+      end
+    rescue ContainerRuntime::WriteFileError => e
+      raise ImageNotWritable.new(e, working_dir: build_working_dir) if e.permission_denied? && e.path.to_s.start_with?("#{build_working_dir}/")
+
+      raise
+    end
+
+    # ... interpolate_command, verified_bytes, executable_path?, resolve_config_items, inject_project_env
   end
 end
 ```
+
+**Files:** the tool's files are written once the container is up, then the start gate opens and the command runs. A write refused with `Permission denied` under `/workspace` raises `ImageNotWritable`: the image is the tool owner's to fix, so the failure is benign and is not reported to Sentry.
 
 **Security:** No bind mounts, no docker socket. `build_host_config_with_limits` applies Settings-based memory/CPU/pids limits.
 

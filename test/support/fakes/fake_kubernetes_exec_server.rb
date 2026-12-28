@@ -16,8 +16,10 @@ require "websocket"
 # channel 3, a close frame with code 1000, then the TCP close.
 #
 # The pod is a block: it receives the exec's command and stdin and returns
-# [stdout, stderr, exit_code]. Every exec is recorded in #execs, and anything
-# the client sent that the server could not parse lands in #errors.
+# [stdout, stderr, exit_code]. A String in place of the exit code is why the
+# command could not be run, answered as a Status with no exit code. Every exec is
+# recorded in #execs, and anything the client sent that the server could not parse
+# lands in #errors.
 class FakeKubernetesExecServer
   FRAME_BYTES = 32 * 1024
   # As much as a read can take, like ContainerRuntime::ExecWebsocket::READ_CHUNK_BYTES.
@@ -233,6 +235,11 @@ class FakeKubernetesExecServer
   end
 
   def status_json(exit_code)
+    if exit_code.is_a?(String)
+      return { metadata: {}, status: "Failure", reason: "InternalError", message: exit_code,
+               details: { causes: [ { message: exit_code } ] }, code: 500 }.to_json
+    end
+
     return { metadata: {}, status: "Success" }.to_json if exit_code.zero?
 
     { metadata: {}, status: "Failure",

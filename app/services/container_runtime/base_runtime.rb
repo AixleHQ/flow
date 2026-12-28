@@ -21,6 +21,7 @@ module ContainerRuntime
   #
   # == File I/O (tar-based, works on running containers)
   #   write_file(id, path, content, mode:, uid:, gid:) → true/false
+  #   write_file!(id, path, content, mode:, uid:, gid:) → true, or raises WriteFileError
   #   read_file(id, path)                              → String | nil
   #   read_file_result(id, path)                       → ContainerRuntime::FileRead
   #
@@ -69,6 +70,8 @@ module ContainerRuntime
     # What the proxy compresses on a session's IDE route. Pages are left out: they are
     # small, and one that repeats its query string must not be compressed with a secret.
     IDE_COMPRESSED_TYPES = %w[text/javascript application/javascript text/css application/json image/svg+xml font/ttf].freeze
+
+    TAR_NAME_BYTES = 100
 
     # -- Lifecycle ------------------------------------------------------------
 
@@ -188,6 +191,11 @@ module ContainerRuntime
       raise NotImplementedError, "#{self.class.name} must implement #write_file"
     end
 
+    # Same as #write_file, but a file that did not land raises WriteFileError.
+    def write_file!(id, path, content, mode: 0o644, uid: 0, gid: 0)
+      write_file(id, path, content, mode: mode, uid: uid, gid: gid) || raise(WriteFileError.new(path: path))
+    end
+
     # Read a single file from the container. Returns content string or nil.
     def read_file(_id, _path)
       raise NotImplementedError, "#{self.class.name} must implement #read_file"
@@ -304,6 +312,8 @@ module ContainerRuntime
       tar_io = Tempfile.new("aixle-tar")
       tar_io.binmode
 
+      # The header's name field cuts a longer path silently: GNU tar's long-name entry carries it whole.
+      write_tar_entry(tar_io, "././@LongLink", "#{normalized}\0", typeflag: "L") if normalized.bytesize > TAR_NAME_BYTES
       write_tar_entry(tar_io, normalized, content, mode: mode, uid: uid, gid: gid)
       write_tar_eof(tar_io)
 
@@ -340,10 +350,10 @@ module ContainerRuntime
       nil
     end
 
-    def write_tar_entry(io, name, content, mode: 0o644, uid: 0, gid: 0)
+    def write_tar_entry(io, name, content, mode: 0o644, uid: 0, gid: 0, typeflag: "0")
       header = Gem::Package::TarHeader.new(
         name: name, mode: mode, size: content.bytesize,
-        prefix: "", uid: uid, gid: gid, typeflag: "0", mtime: Time.now
+        prefix: "", uid: uid, gid: gid, typeflag: typeflag, mtime: Time.now
       )
       io.write(header)
       io.write(content)

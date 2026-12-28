@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "open3"
 require "rubygems/package"
 require "socket"
 
@@ -224,6 +225,16 @@ module ContainerRuntime
       end
     end
 
+    test "write_file! lets the activity's cancellation through" do
+      cancelled = ->(_url, **_options, &_block) { raise Temporalio::Error::CanceledError, "Activity canceled" }
+
+      with_exec_server(->(_command, _stdin) { [ "", "", 0 ] }) do
+        ExecWebsocket.stub(:connect, cancelled) do
+          assert_raises(Temporalio::Error::CanceledError) { @runtime.write_file!(exec_handle, "/tmp/file.txt", "hello") }
+        end
+      end
+    end
+
     test "read_file returns nil when path blank" do
       assert_nil @runtime.read_file("id", "")
       assert_nil @runtime.read_file("id", nil)
@@ -354,6 +365,93 @@ module ContainerRuntime
 
       assert_equal false, result # rubocop:disable Minitest/RefuteFalse
       assert_match(%r{write_file /workspace/db_query.py into default/pod exited 2: tar: workspace/db_query.py: Cannot open: Permission denied}, logs)
+    end
+
+    test "write_file! raises with what the pod's tar said, and does not try again" do
+      refusal = "tar: workspace/x.py: Cannot open: Permission denied\n"
+      error = nil
+
+      server = with_exec_server(->(_command, _stdin) { [ "", refusal, 2 ] }) do
+        error = assert_raises(WriteFileError) { @runtime.write_file!(exec_handle, "/workspace/x.py", "print(1)") }
+      end
+
+      assert_equal refusal.strip, error.reason
+      assert_includes error.message, refusal.strip
+      assert_equal 2, error.exit_code
+      assert_predicate error, :permission_denied?
+      assert_equal 1, server.execs.size
+    end
+
+    test "write_file! writes again when the first exec stalls" do
+      Settings.kubernetes.stubs(:api_retry_interval).returns(0)
+      calls = 0
+      pod = lambda do |_command, _stdin|
+        calls += 1
+        Queue.new.pop(timeout: 3) if calls == 1
+        [ "", "", 0 ]
+      end
+
+      server = with_exec_server(pod) do
+        assert @runtime.write_file!(exec_handle, "/tmp/x", "hello", timeout: 1)
+      end
+
+      assert_equal 2, server.execs.size
+    end
+
+    test "write_file! that stalls twice says so" do
+      Settings.kubernetes.stubs(:api_retry_interval).returns(0)
+      error = nil
+
+      server = with_exec_server(->(_command, _stdin) { [ "", "", 0 ] }, stall: :stdin) do
+        error = assert_raises(WriteFileError) { @runtime.write_file!(exec_handle, "/tmp/x", "hello", timeout: 1) }
+      end
+
+      assert_equal "could not write /tmp/x into the container: exec timed out after 1s (2 attempts)", error.message
+      assert_equal 2, server.execs.size
+    end
+
+    test "write_file! writes a file whose path is longer than a tar name holds" do
+      pod = lambda do |command, stdin|
+        out, err, status = Open3.capture3(*command, stdin_data: stdin, binmode: true)
+        [ out, err, status.exitstatus ]
+      end
+
+      Dir.mktmpdir do |dir|
+        paths = [
+          File.join(dir, "a" * 40, "b" * (120 - dir.bytesize - 47), "a.sh"),
+          File.join(dir, "#{'n' * 180}.py"),
+          File.join(dir, "ф" * 80, "script.py")
+        ]
+
+        with_exec_server(pod) do
+          paths.each do |path|
+            @runtime.write_file!(exec_handle, path, "print(1)", uid: Process.uid, gid: Process.gid)
+
+            assert_equal "print(1)", File.read(path)
+          end
+        end
+      end
+    end
+
+    test "exec whose Status has no exit code answers exit 1 without breaking the parser" do
+      reason = "error executing command in container: container not running"
+      result = nil
+
+      logs = capture_rails_log do
+        with_exec_server(->(_command, _stdin) { [ "", "", reason ] }) do
+          result = @runtime.exec(exec_handle, [ "true" ], timeout: 5)
+        end
+      end
+
+      assert_equal 1, result.last
+      refute_match(/undefined method/, logs)
+    end
+
+    test "exec raises a timeout only to a caller that asks" do
+      with_exec_server(->(_command, _stdin) { [ "", "", 0 ] }, stall: :stdin) do
+        assert_equal 1, @runtime.exec(exec_handle, [ "true" ], timeout: 1).last
+        assert_raises(ExecTimeoutError) { @runtime.exec(exec_handle, [ "true" ], timeout: 1, raise_on_timeout: true) }
+      end
     end
 
     test "exec reports the command's stdout, stderr and non-zero exit code" do

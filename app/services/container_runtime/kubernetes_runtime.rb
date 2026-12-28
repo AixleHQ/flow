@@ -65,6 +65,8 @@ module ContainerRuntime
     # have been applied, and the next attempt then gets the 409 that
     # #create_or_find_identical verifies.
     CREATE_ATTEMPTS = 3
+    EXEC_TIMEOUT_SECONDS = 30
+    WRITE_ATTEMPTS = 2
     # Kubeclient raises a timeout or a broken connection as an HttpError without
     # a status, which reads as 0.
     TRANSIENT_API_STATUSES = [ 0, 429, 500, 502, 503, 504 ].freeze
@@ -203,27 +205,48 @@ module ContainerRuntime
       return false if path.blank?
 
       handle = resolve_handle(id)
-      tar_io = build_tar_stream(path, content.to_s, mode: mode, uid: uid, gid: gid)
-      cmd = [ "/bin/sh", "-c", "tar -xf - -C /" ]
-      _stdout, stderr, exit_code = exec_via_websocket(
-        handle,
-        cmd,
-        stdin_io: tar_io,
-        binary: true,
-        close_stdin_on_eof: true
-      )
-      return true if exit_code.to_i.zero?
+      exit_code, stderr = tar_write(handle, path, content, mode: mode, uid: uid, gid: gid)
+      return true if exit_code.zero?
 
-      Rails.logger.warn("[KubernetesRuntime] write_file #{path} into #{handle.namespace}/#{handle.pod_name} " \
-                        "exited #{exit_code}: #{stderr.to_s.scrub.strip.truncate(300)}")
+      log_refused_write(handle, path, exit_code, stderr)
       false
     rescue StandardError => e
       raise if Temporalio::Error.canceled?(e)
 
       Rails.logger.warn("[KubernetesRuntime] write_file failed for #{path}: #{e.message}")
       false
-    ensure
-      tar_io&.close!
+    end
+
+    # An exec that timed out, or whose container could not be reached, is tried once more.
+    # The accepted risk: a stalled tar may have only part of the archive, and leaves a cut
+    # file if it finishes after the second one. Any other broken connection reads as exit 1
+    # and is not repeated, like a tar that answered.
+    def write_file!(id, path, content, mode: 0o644, uid: 0, gid: 0, timeout: EXEC_TIMEOUT_SECONDS)
+      raise WriteFileError.new(path: path, reason: "no path given") if path.blank?
+
+      handle = resolve_handle(id)
+      attempt = 1
+      begin
+        exit_code, stderr = tar_write(handle, path, content, mode: mode, uid: uid, gid: gid, timeout: timeout)
+      rescue ExecTimeoutError, ContainerUnreachableError => e
+        Rails.logger.warn("[KubernetesRuntime] write_file #{path} into #{handle.namespace}/#{handle.pod_name} " \
+                          "failed, attempt #{attempt} of #{WRITE_ATTEMPTS}: #{e.message}")
+        raise WriteFileError.new(path: path, reason: "#{e.message} (#{attempt} attempts)") if attempt >= WRITE_ATTEMPTS
+
+        sleep api_retry_interval
+        attempt += 1
+        retry
+      end
+      return true if exit_code.zero?
+
+      log_refused_write(handle, path, exit_code, stderr)
+      raise WriteFileError.new(path: path, exit_code: exit_code, reason: stderr)
+    rescue WriteFileError
+      raise
+    rescue StandardError => e
+      raise if Temporalio::Error.canceled?(e)
+
+      raise WriteFileError.new(path: path, reason: e.message)
     end
 
     def read_file(id, path)
@@ -836,12 +859,36 @@ module ContainerRuntime
       exit_code.to_i.zero? && stdout_lines.join.include?("open")
     end
 
+    # → [exit_code, stderr]
+    def tar_write(handle, path, content, mode:, uid:, gid:, timeout: EXEC_TIMEOUT_SECONDS)
+      tar_io = build_tar_stream(path, content.to_s, mode: mode, uid: uid, gid: gid)
+      _stdout, stderr, exit_code = exec_via_websocket(
+        handle,
+        [ "/bin/sh", "-c", "tar -xf - -C /" ],
+        stdin_io: tar_io,
+        binary: true,
+        close_stdin_on_eof: true,
+        timeout: timeout,
+        raise_on_timeout: true,
+        raise_on_unreachable: true
+      )
+      # The binary stream's bytes cannot be joined to a non-ASCII path in a message.
+      [ exit_code.to_i, stderr.to_s.dup.force_encoding(Encoding::UTF_8) ]
+    ensure
+      tar_io&.close!
+    end
+
+    def log_refused_write(handle, path, exit_code, stderr)
+      Rails.logger.warn("[KubernetesRuntime] write_file #{path} into #{handle.namespace}/#{handle.pod_name} " \
+                        "exited #{exit_code}: #{stderr.scrub.strip.truncate(300)}")
+    end
+
     def exec_via_websocket(handle, cmd, opts)
       params = build_exec_params(handle, cmd, opts)
       url = build_exec_url(handle, params)
       headers = websocket_headers(close_stdin: opts[:close_stdin_on_eof])
       timeout = opts[:timeout].to_i
-      timeout = 30 if timeout <= 0
+      timeout = EXEC_TIMEOUT_SECONDS if timeout <= 0
 
       stdout_io = opts[:stdout_io]
       stderr_io = opts[:stderr_io]
@@ -857,6 +904,7 @@ module ContainerRuntime
       error = nil
       error_reported = false
       unreachable = nil
+      timed_out = false
       mutex = Mutex.new
       cv = ConditionVariable.new
       ws_state = { closed: false }
@@ -975,6 +1023,7 @@ module ContainerRuntime
       mutex.synchronize do
         cv.wait(mutex, timeout) unless done
         unless done
+          timed_out = true
           exit_code = 1
           error = "exec timeout after #{timeout}s"
         end
@@ -988,7 +1037,9 @@ module ContainerRuntime
         Rails.logger.warn("[KubernetesRuntime] Failed to close WebSocket: #{e.message}")
       end
 
-      if unreachable
+      if timed_out && opts[:raise_on_timeout]
+        raise ExecTimeoutError, "exec timed out after #{timeout}s"
+      elsif unreachable
         raise unreachable
       elsif error.is_a?(StandardError)
         raise error
@@ -1009,6 +1060,7 @@ module ContainerRuntime
       # Answering that with a failed exec let a timed-out attempt carry on against a
       # container its workflow had already torn down.
       raise if Temporalio::Error.canceled?(e)
+      raise if e.is_a?(ExecTimeoutError)
 
       # Tearing the connection down from the reader thread can also break a
       # write still in flight on this one (IOError: stream closed in another
@@ -1075,7 +1127,7 @@ module ContainerRuntime
 
       causes = status.is_a?(Hash) ? status.dig("details", "causes") : nil
       exit_cause = Array(causes).find { |cause| cause["reason"] == "ExitCode" }
-      code = exit_cause && exit_cause["message"].to_s
+      code = exit_cause ? exit_cause["message"].to_s : ""
       return code.to_i if code.match?(/\A-?\d+\z/)
 
       1

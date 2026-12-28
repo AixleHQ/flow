@@ -47,7 +47,7 @@ module ContainerRuntime
       @unreachable_execs = []
       @raising_execs = []
       @unreadable_paths = []
-      @unwritable_paths = []
+      @unwritable_paths = {}
       @uploads = []
       @upload_handler = nil
       @terminal_pane = ""
@@ -128,8 +128,8 @@ module ContainerRuntime
     # Write failure injection: both real runtimes answer false for a file they could
     # not place (tar stream or exec error, tar exiting non-zero) rather than raising.
     # `path` is a String or, for names with a random part, a Regexp.
-    def fail_write(path)
-      @unwritable_paths << path
+    def fail_write(path, reason: nil)
+      @unwritable_paths[path] = reason
       self
     end
 
@@ -365,13 +365,20 @@ module ContainerRuntime
     end
 
     def write_file(_id, path, content, mode: 0o644, uid: 0, gid: 0)
-      return false if @unwritable_paths.any? { |unwritable| unwritable === path.to_s }
+      return false if @unwritable_paths.any? { |unwritable, _reason| unwritable === path.to_s }
 
       @write_hooks&.delete(path.to_s)&.call
 
       @fs[path] = content
       @written_files[path] = { mode: mode, uid: uid, gid: gid }
       true
+    end
+
+    def write_file!(id, path, content, mode: 0o644, uid: 0, gid: 0)
+      refused = @unwritable_paths.find { |unwritable, _reason| unwritable === path.to_s }
+      raise WriteFileError.new(path: path, exit_code: 2, reason: refused.last) if refused
+
+      super
     end
 
     # What was written where, for tests that care who owns it.

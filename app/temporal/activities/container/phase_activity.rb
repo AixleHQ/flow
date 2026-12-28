@@ -28,9 +28,14 @@ module Activities
 
       # A transient runtime failure is retried; a missing object is expected only
       # while cleaning up; everything else fails the phase and is reported —
-      # including every other cleanup failure, which leaves something behind.
+      # including every other cleanup failure, which leaves something behind. A
+      # tool image that cannot hold its files is its owner's to fix, so it is expected.
       def classified(error)
         details = phase_error_details(error)
+        if error.original_error.is_a?(ContainerStrategies::CustomToolStrategy::ImageNotWritable)
+          return TemporalExceptions.non_retryable(error, benign: true, details: details)
+        end
+
         case ContainerService::ErrorClassification.classify(error.original_error)
         when :transient then TemporalExceptions.wrap(error, retryable: true, details: details)
         when :gone then TemporalExceptions.non_retryable(error, benign: @cleanup_phase, details: details)

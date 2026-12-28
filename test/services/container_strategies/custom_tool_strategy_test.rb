@@ -120,8 +120,42 @@ class ContainerStrategies::CustomToolStrategyTest < ActiveSupport::TestCase
     @tool.tool_files.create!(path: "/workspace/script.py", content: "print('hi')")
     stub_container_runtime.fail_write(ContainerStrategies::CustomToolStrategy::START_GATE)
 
-    error = assert_raises(RuntimeError) { build_strategy.start_container(container_id: "ctr-1") }
-    assert_match(/start gate/, error.message)
+    error = assert_raises(ContainerRuntime::WriteFileError) { build_strategy.start_container(container_id: "ctr-1") }
+    assert_match(ContainerStrategies::CustomToolStrategy::START_GATE, error.message)
+  end
+
+  test "a tool image whose user cannot write the workspace is told how to fix the image" do
+    @tool.tool_files.create!(path: "/workspace/script.py", content: "print('hi')")
+    runtime = stub_container_runtime.fail_write("/workspace/script.py", reason: "Cannot open: Permission denied")
+
+    error = assert_raises(ContainerStrategies::CustomToolStrategy::ImageNotWritable) do
+      build_strategy.start_container(container_id: "ctr-1")
+    end
+
+    assert_match(/Permission denied/, error.message)
+    assert_match(/chown -R <user> \/workspace/, error.message)
+    assert_nil runtime.fs[ContainerStrategies::CustomToolStrategy::START_GATE]
+  end
+
+  test "a tool image whose user cannot write one directory of the workspace is told which one" do
+    @tool.tool_files.create!(path: "/workspace/lib/helper.py", content: "print('hi')")
+    stub_container_runtime.fail_write("/workspace/lib/helper.py", reason: "Cannot open: Permission denied")
+
+    error = assert_raises(ContainerStrategies::CustomToolStrategy::ImageNotWritable) do
+      build_strategy.start_container(container_id: "ctr-1")
+    end
+
+    assert_includes error.message, "cannot write /workspace/lib:"
+    assert_includes error.message, "mkdir -p /workspace/lib && chown -R <user> /workspace"
+  end
+
+  test "a workspace file refused for no known reason is not blamed on the image" do
+    @tool.tool_files.create!(path: "/workspace/script.py", content: "print('hi')")
+    stub_container_runtime.fail_write("/workspace/script.py")
+
+    error = assert_raises(ContainerRuntime::WriteFileError) { build_strategy.start_container(container_id: "ctr-1") }
+
+    assert_instance_of ContainerRuntime::WriteFileError, error
   end
 
   test "a tool without files runs its command directly" do

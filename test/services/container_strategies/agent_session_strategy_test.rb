@@ -900,10 +900,10 @@ module ContainerStrategies
       runtime_mock = mock("runtime")
       strategy.stubs(:runtime).returns(runtime_mock)
       runtime_mock.stubs(:pane_shell).returns("bash")
-      runtime_mock.expects(:write_file)
+      runtime_mock.expects(:write_file!)
                   .with(container_mock, "/tmp/.aixle-prompt", "Run tests", mode: 0o600, uid: 1001, gid: 1001)
                   .returns(true)
-      runtime_mock.expects(:write_file)
+      runtime_mock.expects(:write_file!)
                   .with(container_mock, "/tmp/.aixle-launch", "codex --yolo -i #{prompt}\n", mode: 0o700, uid: 1001, gid: 1001)
                   .returns(true)
       runtime_mock.expects(:exec).with do |container, command|
@@ -927,6 +927,21 @@ module ContainerStrategies
 
       respawn = runtime.execs.map { |argv| argv.fetch(2) }.find { |script| script.include?("respawn-pane") }
       assert_equal "/opt/aixle/host-bin/host-shell -ic 'exec bash /tmp/.aixle-launch'", Shellwords.split(respawn).last
+    ensure
+      cleanup_runtime_overrides
+    end
+
+    test "a launch script that did not land fails the launch with the reason" do
+      @session.update!(mode: "non_interactive", initial_prompt: "Run tests")
+      runtime = stub_container_runtime
+      runtime.fail_write("/tmp/.aixle-launch", reason: "exec timed out after 30s (2 attempts)")
+
+      error = assert_raises(ContainerRuntime::WriteFileError) do
+        build_strategy.send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+      end
+
+      assert_equal "could not write /tmp/.aixle-launch into the container: exec timed out after 30s (2 attempts)", error.message
+      assert(runtime.execs.none? { |argv| argv.join(" ").include?("respawn-pane") })
     ensure
       cleanup_runtime_overrides
     end
