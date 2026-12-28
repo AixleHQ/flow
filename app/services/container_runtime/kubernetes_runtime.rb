@@ -68,8 +68,11 @@ module ContainerRuntime
     EXEC_TIMEOUT_SECONDS = 30
     WRITE_ATTEMPTS = 2
     EXTRACT = [ "/bin/sh", "-c", "tar -xf - -C /" ].freeze
+    # stdin is read to its end on a refusal too: closing it early can break the connection
+    # before the exit status and the reason come back.
     EXTRACT_AND_RENAME = <<~'SH'.strip.freeze
-      tar -xf - -C / && mv -f "$1" "$2" || { code=$?; rm -f "$1"; exit "$code"; }
+      if [ -d "$3" ]; then cat >/dev/null; echo "$3 is a directory" >&2; exit 1; fi
+      mkdir -p "$1" && tar -xf - -C "$1" && mv -f "$1/$2" "$3" || { code=$?; cat >/dev/null; rm -f "$1/$2"; exit "$code"; }
     SH
     # Kubeclient raises a timeout or a broken connection as an HttpError without
     # a status, which reads as 0.
@@ -231,9 +234,10 @@ module ContainerRuntime
       attempt = 1
       begin
         target = "/#{normalize_tar_path(path)}"
-        staged = File.join(File.dirname(target), ".aixle-#{SecureRandom.hex(8)}")
-        exit_code, stderr = tar_write(handle, staged, content, mode: mode, uid: uid, gid: gid, timeout: timeout,
-                                      command: [ "/bin/sh", "-c", EXTRACT_AND_RENAME, "sh", staged, target ])
+        staged = ".aixle-#{SecureRandom.hex(8)}"
+        command = [ "/bin/sh", "-c", EXTRACT_AND_RENAME, "sh", File.dirname(target), staged, target ]
+        exit_code, stderr = tar_write(handle, staged, content, command: command, mode: mode, uid: uid, gid: gid,
+                                      timeout: timeout, require_status: true)
       rescue ExecTimeoutError, ExecConnectionError, ContainerUnreachableError => e
         Rails.logger.warn("[KubernetesRuntime] write_file #{path} into #{handle.namespace}/#{handle.pod_name} " \
                           "failed, attempt #{attempt} of #{WRITE_ATTEMPTS}: #{e.message}")
@@ -866,7 +870,8 @@ module ContainerRuntime
     end
 
     # → [exit_code, stderr]
-    def tar_write(handle, path, content, command:, mode:, uid:, gid:, timeout: EXEC_TIMEOUT_SECONDS)
+    def tar_write(handle, path, content, command:, mode:, uid:, gid:, timeout: EXEC_TIMEOUT_SECONDS,
+                  require_status: false)
       tar_io = build_tar_stream(path, content.to_s, mode: mode, uid: uid, gid: gid)
       _stdout, stderr, exit_code = exec_via_websocket(
         handle,
@@ -877,7 +882,8 @@ module ContainerRuntime
         timeout: timeout,
         raise_on_timeout: true,
         raise_on_connection_error: true,
-        raise_on_unreachable: true
+        raise_on_unreachable: true,
+        require_status: require_status
       )
       # The binary stream's bytes cannot be joined to a non-ASCII path in a message.
       [ exit_code.to_i, stderr.to_s.dup.force_encoding(Encoding::UTF_8) ]
@@ -1055,10 +1061,12 @@ module ContainerRuntime
       elsif !status_received
         # v4 and v5 exec both send a Status on channel 3 before closing, Success
         # included, so a close without one is a cut stream, not a finished command.
-        # It still reports exit 0 (a write_file then reads as written): this
-        # measures how often that happens before it is made a failure.
+        # Except to a caller that passes `require_status`, it still reports exit 0
+        # (a write_file then reads as written): this measures how often that
+        # happens before it is made a failure for every caller.
         Rails.logger.warn("[KubernetesRuntime] Exec stream closed before its exit status: " \
                           "#{handle.namespace}/#{handle.pod_name} (stdin: #{stdin_io ? 'yes' : 'no'})")
+        raise ExecConnectionError, "exec connection closed before the exit status" if opts[:require_status]
       end
 
       [ stdout, stderr, exit_code ]
@@ -1067,7 +1075,7 @@ module ContainerRuntime
       # Answering that with a failed exec let a timed-out attempt carry on against a
       # container its workflow had already torn down.
       raise if Temporalio::Error.canceled?(e)
-      raise if e.is_a?(ExecTimeoutError)
+      raise if e.is_a?(ExecTimeoutError) || e.is_a?(ExecConnectionError)
 
       # Tearing the connection down from the reader thread can also break a
       # write still in flight on this one (IOError: stream closed in another

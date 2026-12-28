@@ -38,7 +38,9 @@ class FakeKubernetesExecServer
   # ping:     send a ping before the output and expect a pong back
   # ending:   :close_frame as the API server does; :eof_after_status drops the
   #           TCP connection after the Status without a close frame;
-  #           :eof_before_status drops it right after the output
+  #           :eof_before_status drops it right after the output;
+  #           :close_before_status sends the output and the close frame but
+  #           no Status
   # stall:    :handshake accepts the TCP connection and never answers it;
   #           :stdin answers the upgrade and then never reads. Both hold the
   #           connection until #stop.
@@ -172,8 +174,8 @@ class FakeKubernetesExecServer
     bytes << frame(:binary, channel(1, ""))
     each_frame_of(stdout) { |chunk| bytes << frame(:binary, channel(1, chunk)) }
     each_frame_of(stderr) { |chunk| bytes << frame(:binary, channel(2, chunk)) }
-    bytes << frame(:binary, channel(3, status_json(exit_code))) unless @ending == :eof_before_status
-    bytes << frame(:close, "") if @ending == :close_frame
+    bytes << frame(:binary, channel(3, status_json(exit_code))) unless %i[eof_before_status close_before_status].include?(@ending)
+    bytes << frame(:close, "") if %i[close_frame close_before_status].include?(@ending)
 
     if @drip
       bytes.each_char.each_slice(3) { |piece| socket.write(piece.join) }

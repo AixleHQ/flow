@@ -465,6 +465,66 @@ module ContainerRuntime
       end
     end
 
+    test "write_file! writes a file whose path is longer than a tar name holds" do
+      Dir.mktmpdir do |dir|
+        parent = File.join(dir, "d" * 120)
+        path = File.join(parent, "script.py")
+        pod = lambda do |command, stdin|
+          out, err, status = Open3.capture3(*command, stdin_data: stdin, binmode: true)
+          [ out, err, status.exitstatus ]
+        end
+
+        with_exec_server(pod) do
+          assert @runtime.write_file!(exec_handle, path, "print(1)", uid: Process.uid, gid: Process.gid)
+        end
+
+        assert_equal "print(1)", File.read(path)
+        assert_equal [ "script.py" ], Dir.children(parent)
+      end
+    end
+
+    test "write_file! refuses a path that is a directory" do
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "taken")
+        Dir.mkdir(path)
+        File.write(File.join(path, "kept.txt"), "kept")
+        pod = lambda do |command, stdin|
+          out, err, status = Open3.capture3(*command, stdin_data: stdin, binmode: true)
+          [ out, err, status.exitstatus ]
+        end
+        error = nil
+
+        server = with_exec_server(pod) do
+          error = assert_raises(WriteFileError) do
+            @runtime.write_file!(exec_handle, path, "print(1)", uid: Process.uid, gid: Process.gid)
+          end
+        end
+
+        assert_match(/is a directory/, error.message)
+        assert_equal [ "kept.txt" ], Dir.children(path)
+        assert_equal [ "taken" ], Dir.children(dir)
+        assert_equal 1, server.execs.size
+      end
+    end
+
+    test "write_file! tries again when the stream closes without an exit status" do
+      Settings.kubernetes.stubs(:api_retry_interval).returns(0)
+      error = nil
+
+      server = with_exec_server(->(_command, _stdin) { [ "", "", 0 ] }, ending: :close_before_status) do
+        error = assert_raises(WriteFileError) { @runtime.write_file!(exec_handle, "/tmp/x", "hello") }
+      end
+
+      assert_match(/exec connection closed before the exit status \(2 attempts\)/, error.message)
+      assert_equal 2, server.execs.size
+    end
+
+    test "write_file still counts a stream closed without an exit status as written" do
+      with_exec_server(->(_command, _stdin) { [ "", "", 0 ] }, ending: :close_before_status) do
+        assert @runtime.write_file(exec_handle, "/tmp/x", "hello")
+      end
+    end
+
     test "exec raises a timeout only to a caller that asks" do
       with_exec_server(->(_command, _stdin) { [ "", "", 0 ] }, stall: :stdin) do
         assert_equal 1, @runtime.exec(exec_handle, [ "true" ], timeout: 1).last
