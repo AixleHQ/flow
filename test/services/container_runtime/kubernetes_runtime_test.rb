@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "open3"
 require "rubygems/package"
 require "socket"
 
@@ -407,6 +408,29 @@ module ContainerRuntime
 
       assert_equal "could not write /tmp/x into the container: exec timed out after 1s (2 attempts)", error.message
       assert_equal 2, server.execs.size
+    end
+
+    test "write_file! writes a file whose path is longer than a tar name holds" do
+      pod = lambda do |command, stdin|
+        out, err, status = Open3.capture3(*command, stdin_data: stdin, binmode: true)
+        [ out, err, status.exitstatus ]
+      end
+
+      Dir.mktmpdir do |dir|
+        paths = [
+          File.join(dir, "a" * 40, "b" * (120 - dir.bytesize - 47), "a.sh"),
+          File.join(dir, "#{'n' * 180}.py"),
+          File.join(dir, "ф" * 80, "script.py")
+        ]
+
+        with_exec_server(pod) do
+          paths.each do |path|
+            @runtime.write_file!(exec_handle, path, "print(1)", uid: Process.uid, gid: Process.gid)
+
+            assert_equal "print(1)", File.read(path)
+          end
+        end
+      end
     end
 
     test "exec whose Status has no exit code answers exit 1 without breaking the parser" do

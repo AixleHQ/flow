@@ -151,6 +151,21 @@ module ContainerRuntime
       assert_nil @runtime.send(:extract_from_tar, tar, "report.md")
     end
 
+    test "build_tar_stream adds a long-name entry only past 100 bytes" do
+      entries = lambda do |path|
+        tar = @runtime.send(:build_tar_stream, path, "x")
+        Gem::Package::TarReader.new(tar).map { |entry| [ entry.header.typeflag, entry.read ] }
+      ensure
+        tar&.close!
+      end
+
+      assert_equal [ "0" ], entries.call("/#{'a' * 100}").map(&:first)
+
+      long = entries.call("/#{'a' * 101}")
+      assert_equal [ "L", "0" ], long.map(&:first)
+      assert_equal "#{'a' * 101}\0", long.first.last
+    end
+
     private
 
     # Builds raw tar bytes entry by entry so each header layout (regular file, GNU

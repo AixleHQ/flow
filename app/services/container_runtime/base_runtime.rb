@@ -71,6 +71,8 @@ module ContainerRuntime
     # small, and one that repeats its query string must not be compressed with a secret.
     IDE_COMPRESSED_TYPES = %w[text/javascript application/javascript text/css application/json image/svg+xml font/ttf].freeze
 
+    TAR_NAME_BYTES = 100
+
     # -- Lifecycle ------------------------------------------------------------
 
     def pull_image(_image)
@@ -310,6 +312,8 @@ module ContainerRuntime
       tar_io = Tempfile.new("aixle-tar")
       tar_io.binmode
 
+      # The header's name field cuts a longer path silently: GNU tar's long-name entry carries it whole.
+      write_tar_entry(tar_io, "././@LongLink", "#{normalized}\0", typeflag: "L") if normalized.bytesize > TAR_NAME_BYTES
       write_tar_entry(tar_io, normalized, content, mode: mode, uid: uid, gid: gid)
       write_tar_eof(tar_io)
 
@@ -346,10 +350,10 @@ module ContainerRuntime
       nil
     end
 
-    def write_tar_entry(io, name, content, mode: 0o644, uid: 0, gid: 0)
+    def write_tar_entry(io, name, content, mode: 0o644, uid: 0, gid: 0, typeflag: "0")
       header = Gem::Package::TarHeader.new(
         name: name, mode: mode, size: content.bytesize,
-        prefix: "", uid: uid, gid: gid, typeflag: "0", mtime: Time.now
+        prefix: "", uid: uid, gid: gid, typeflag: typeflag, mtime: Time.now
       )
       io.write(header)
       io.write(content)
