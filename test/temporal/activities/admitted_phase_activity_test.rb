@@ -437,4 +437,49 @@ class AdmittedPhaseActivityTest < ActiveSupport::TestCase
 
     assert @admission.reload.released_at
   end
+
+  # The kernel's OOM kill takes the whole worker process with it: no rescue runs.
+  class WorkerKilled < Exception; end # rubocop:disable Lint/InheritException
+
+  def stub_collection(&collect)
+    calls = []
+    strategy = Object.new
+    strategy.define_singleton_method(:discard_collected) { |since:| calls << [ :discard, since ] }
+    strategy.define_singleton_method(:before_cleanup) do |**state|
+      calls << [ :collect, state.keys ]
+      collect.call(calls.count { |name, _| name == :collect })
+    end
+    @session.stubs(:strategy).returns(strategy)
+    SessionAdmission.stubs(:find).with(@admission.id).returns(@admission)
+    @admission.stubs(:terminal_session).returns(@session)
+    @runtime.stubs(:cleanup_session)
+    @runtime.stubs(:session_absent?).returns(false)
+    calls
+  end
+
+  test "a collection repeated after its worker died first takes back what the last one stored" do
+    calls = stub_collection { |attempt| attempt == 1 ? raise(WorkerKilled) : {} }
+    started_at = Time.current.floor(6)
+
+    travel_to(started_at) { assert_raises(WorkerKilled) { cleanup } }
+    cleanup
+
+    assert_equal %i[collect discard collect], calls.map(&:first)
+    assert_equal started_at.to_i, calls[1].last.to_i
+    assert_not_includes calls.last.last, :collection_attempts
+  end
+
+  test "a collection that keeps killing its worker is given up and the session ends with the reason" do
+    calls = stub_collection { raise WorkerKilled }
+    @session.update!(ready_at: 1.hour.ago, finishing_at: Time.current)
+    3.times { assert_raises(WorkerKilled) { cleanup } }
+
+    @runtime.stubs(:session_absent?).returns(false, true)
+    @activity.run(Hashie::Mash.new(phase: "cleanup", admission_id: @admission.id, error: TerminalSession::WORKFLOW_ENDED_ERROR))
+
+    assert_equal 3, calls.count { |name, _| name == :collect }
+    assert_equal [ "failed", Activities::Container::AdmittedPhaseActivity::COLLECTION_ABANDONED_ERROR ],
+                 [ @session.reload.state, @session.error_message ]
+    assert @admission.reload.released_at, "the session still holds its slot"
+  end
 end

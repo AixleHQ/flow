@@ -27,6 +27,13 @@ module Activities
         Runners::Errors::NoEnvironment
       ].freeze
 
+      # The reconciler repeats a cleanup that did not finish for as long as the container is
+      # there. A collection that kills its worker would do so on every pass, and hold the
+      # session's slot, so after this many the session ends without it.
+      MAX_COLLECTION_ATTEMPTS = 3
+      COLLECTION_ABANDONED_ERROR =
+        "The session's logs and outputs could not be collected: #{MAX_COLLECTION_ATTEMPTS} attempts were cut short".freeze
+
       def run(input)
         admission = SessionAdmission.find(input.admission_id)
         phase = input.phase.to_s
@@ -113,9 +120,9 @@ module Activities
         error.is_a?(SessionAdmissionService::Stopped) && !error.is_a?(SessionAdmissionService::StalePermit)
       end
 
-      # `cleanup_collected` is bookkeeping for this activity's own retries; the
-      # strategies take the phase state and would choke on an unknown keyword.
-      def strategy_state(state) = state.except(:cleanup_collected)
+      # Bookkeeping for this activity's own retries; the strategies take the phase
+      # state and would choke on an unknown keyword.
+      def strategy_state(state) = state.except(:cleanup_collected, :collection_attempts, :collection_started_at)
 
       def record_failed_operation(operation, error)
         return unless operation
@@ -268,14 +275,30 @@ module Activities
         # Decided once, with the container still there to take the checkpoint from, and
         # kept in the phase state so a retried cleanup finalizes the same way.
         state[:suspend] = true if Sessions::Suspension.due?(session.reload, session.ending_error(state[:error]))
-        begin
-          session.strategy.before_cleanup(**strategy_state(state))
-        rescue StandardError => e
-          state[:error] ||= "Output collection failed: #{e.message}"
+        attempt = record_collection_attempt!(admission, state)
+        if attempt > MAX_COLLECTION_ATTEMPTS
+          state[:error] = TerminalSession.preferred_error_message(COLLECTION_ABANDONED_ERROR, state[:error])
+        else
+          begin
+            session.strategy.discard_collected(since: Time.iso8601(state[:collection_started_at])) if attempt > 1
+            session.strategy.before_cleanup(**strategy_state(state))
+          rescue StandardError => e
+            state[:error] ||= "Output collection failed: #{e.message}"
+          end
         end
         state[:cleanup_collected] = true
         admission.update!(phase_state: state)
         state
+      end
+
+      # Written before the collection starts: one that takes its worker down with it leaves
+      # nothing else behind to count by. Only the bookkeeping, because the rest of `state`
+      # is not settled until the collection is over.
+      def record_collection_attempt!(admission, state)
+        state[:collection_attempts] = state[:collection_attempts].to_i + 1
+        state[:collection_started_at] ||= Time.current.iso8601(6)
+        admission.update!(phase_state: admission.phase_state.merge(state.slice(:collection_attempts, :collection_started_at).stringify_keys))
+        state[:collection_attempts]
       end
     end
   end

@@ -25,6 +25,7 @@ governance, community health — carry none.
 - **Sessions & Runs**: a running OpenCode session takes a renewed or replaced sign-in. Before, it kept the old token and stopped when that one expired.
 - **Sessions & Runs**: Gemini CLI runs the model you choose. Before, Gemini 3.6, 3.7 and 3.8 Flash all ran as Gemini 3.5 Flash, and Gemini 4 models ignored the reasoning effort.
 - **Sessions & Runs**: Flow recognizes more usage-limit, sign-in and confirmation messages of the agent CLIs, so a session stopped by one says why sooner.
+- **Sessions & Runs**: a large output file no longer holds up a company's queue. The container now uploads each output to storage itself, up to 1 GB a file; an output that could not be kept is named, with the reason, in the session's `log-collection-report.txt`. A collection cut short three times ends the session as failed instead of repeating.
 
 ## [2.5.0] - 2026-12-27
 

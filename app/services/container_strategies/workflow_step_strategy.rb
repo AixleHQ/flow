@@ -48,6 +48,11 @@ module ContainerStrategies
       { logs_count: logs_count, outputs_count: outputs_count }
     end
 
+    def discard_collected(since:)
+      super
+      current_terminal_session.step_run&.produced_workflow_run_assets&.where(created_at: since..)&.destroy_all
+    end
+
     def before_exec(container_id:, **)
       result = super
       inject_prior_step_outputs(container_id)
@@ -94,36 +99,26 @@ module ContainerStrategies
       count = 0
       uncollected = []
 
+      upload = Sessions::OutputUpload.new(session: session, container: container, runtime: runtime, uploader: WorkflowRunAssetUploader)
+
       files.each do |file_path|
         relative = file_path.sub("#{output_dir}/", "")
-        read = read_file_result_or_nil(container, file_path)
-        uncollected.concat(uncollected_note(file_path, read))
-        content = read&.content
-        if content.blank?
-          Rails.logger.warn("[WorkflowStepStrategy] Skipped output #{file_path}: #{content.nil? ? 'unreadable' : 'empty'}")
-          next
-        end
+        output = upload.call(file_path)
+        uncollected << output.note if output.note
+        next if output.file.nil?
 
-        tmpfile = Tempfile.new([ "wf_output_", File.extname(relative) ])
-        tmpfile.binmode
-        tmpfile.write(content)
-        tmpfile.rewind
-
-        content_type = Marcel::MimeType.for(tmpfile, name: relative)
-
-        workflow_run.workflow_run_assets.create!(
+        # As data, not as the file: Shrine uploads an assigned file object into the cache again.
+        asset = workflow_run.workflow_run_assets.new(
           name: relative,
           produced_by_step_run: step_run,
-          content_type: content_type,
-          file_size: content.bytesize,
           s3_key: "workflow_runs/#{workflow_run.id}/steps/#{step_run.id}/#{relative}",
-          file: tmpfile
+          file: output.file.to_json
         )
+        asset.update!(content_type: asset.file.mime_type, file_size: asset.file.size)
         count += 1
       rescue StandardError => e
         Rails.logger.warn("[WorkflowStepStrategy] Failed to collect output #{file_path}: #{e.message}")
-      ensure
-        tmpfile&.close!
+        uncollected << "#{file_path} — could not be stored: #{e.message}"
       end
 
       Collection.of(count, uncollected)

@@ -224,6 +224,14 @@ module ContainerStrategies
       { logs_count: logs_count, outputs_count: outputs_count }
     end
 
+    # Takes back what a collection that never finished had stored since `since`, so the
+    # one repeating it leaves no second copy of each log and output.
+    def discard_collected(since:)
+      session = current_terminal_session
+      session.session_logs.where(created_at: since..).destroy_all
+      Asset.pending_review.where(terminal_session: session, created_at: since..).destroy_all
+    end
+
     # At most this many lines of the cleanup's uncollected-files report are written.
     MAX_UNCOLLECTED_NOTES = 50
 
@@ -543,30 +551,18 @@ module ContainerStrategies
       count = 0
       uncollected = []
 
+      upload = Sessions::OutputUpload.new(session: session, container: container, runtime: runtime, uploader: AssetFileUploader)
+
       files.each do |file_path|
-        relative = file_path.sub("#{output_dir}/", "")
-        filename = File.basename(relative)
-        read = read_file_result_or_nil(container, file_path)
-        uncollected.concat(uncollected_note(file_path, read))
-        content = read&.content
-        if content.blank?
-          # A dropped output used to leave no trace at all — the asset simply never
-          # appeared. Log it, so an unreadable file is distinguishable from an empty one.
-          Rails.logger.warn("[AgentSession] Skipped output #{file_path}: #{content.nil? ? 'unreadable' : 'empty'}")
-          next
-        end
+        output = upload.call(file_path)
+        uncollected << output.note if output.note
+        next if output.file.nil?
 
-        tmpfile = Tempfile.new([ "output-", File.extname(filename) ])
-        tmpfile.binmode
-        tmpfile.write(content)
-        tmpfile.rewind
-
-        Sessions::OutputAssets.create!(session, relative, tmpfile)
+        Sessions::OutputAssets.create!(session, file_path.sub("#{output_dir}/", ""), output.file)
         count += 1
       rescue StandardError => e
         Rails.logger.warn("[AgentSession] Failed to collect output #{file_path}: #{e.message}")
-      ensure
-        tmpfile&.close!
+        uncollected << "#{file_path} — could not be stored: #{e.message}"
       end
 
       Collection.of(count, uncollected)
