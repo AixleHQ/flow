@@ -1153,6 +1153,24 @@ module Agents
       assert_nil @adapter.token_expires_at({ "state_b64" => Base64.strict_encode64(corrupt) })
     end
 
+    # CVE-2026-159502: quick_check passes this file, and SQLite before 3.55.0 overflows
+    # the stack on the first read of auth_kv.
+    test "a state database whose token table is a deeply nested view is refused" do
+      blob = Tempfile.create([ "kiro-nested", ".sqlite3" ]) do |file|
+        db = SQLite3::Database.new(file.path)
+        db.execute("CREATE TABLE view_0 (key TEXT, value TEXT)")
+        names = (0...100).map { |i| "view_#{i}" } << "auth_kv"
+        names.each_cons(2) do |source, name|
+          db.execute("CREATE VIEW #{name} AS #{"SELECT * FROM (" * 50}SELECT * FROM #{source}#{")" * 50}")
+        end
+        db.close
+        File.binread(file.path)
+      end
+      Rails.logger.expects(:warn).with(regexp_matches(/nested too deep/))
+
+      assert_nil @adapter.token_expires_at({ "state_b64" => Base64.strict_encode64(blob) })
+    end
+
     test "a refresh will not write into a database whose token table carries triggers" do
       blob = Base64.strict_decode64(refreshable_credentials(key: "kirocli:social:token")["state_b64"])
       rigged = Tempfile.create([ "kiro-rigged", ".sqlite3" ]) do |file|
