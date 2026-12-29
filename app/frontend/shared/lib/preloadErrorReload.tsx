@@ -20,11 +20,6 @@ const RELOAD_AT_KEY = 'vitePreloadReloadedAt';
 // reloading again won't help, so we stop to avoid an endless reload loop.
 const RELOAD_GUARD_MS = 10_000;
 
-// The page lives on for a moment after a reload starts, and its stylesheet and
-// script fail one after the other: the second must not count as a failed reload.
-// Bounded, because the user can stop the reload and stay on this page.
-const RELOAD_SETTLE_MS = 3_000;
-
 // Stable id so repeated errors update a single notification instead of stacking.
 const NOTIFICATION_ID = 'vite-preload-error';
 
@@ -34,7 +29,6 @@ type ChunkError = { kind: ChunkKind; url: string | null; message: string };
 let pendingVisitUrl: string | null = null;
 let chunkFailed = false;
 let chunkStuck = false;
-let autoReloadStartedAt = 0;
 const reportedKinds = new Set<ChunkKind>();
 
 const readReloadedAt = (): number => {
@@ -122,8 +116,6 @@ const handlePreloadError = (event: Event): void => {
   event.preventDefault();
   chunkFailed = true;
 
-  if (Date.now() - autoReloadStartedAt < RELOAD_SETTLE_MS) return;
-
   const reloadedAt = readReloadedAt();
   if (reloadedAt && Date.now() - reloadedAt < RELOAD_GUARD_MS) {
     chunkStuck = true;
@@ -137,7 +129,6 @@ const handlePreloadError = (event: Event): void => {
     return;
   }
 
-  autoReloadStartedAt = Date.now();
   reloadForNewVersion(pendingVisitUrl);
 };
 
@@ -190,7 +181,6 @@ export const registerPreloadErrorReload = (): (() => void) => {
     pendingVisitUrl = null;
     chunkFailed = false;
     chunkStuck = false;
-    autoReloadStartedAt = 0;
     reportedKinds.clear();
     registered = false;
   };

@@ -125,34 +125,6 @@ describe('registerPreloadErrorReload', () => {
     expect(Number(window.sessionStorage.getItem(RELOAD_AT_KEY))).toBeGreaterThan(0);
   });
 
-  it('reloads once and reports nothing when the stylesheet and the script fail before the reload', async () => {
-    const events = captureSentryEvents();
-    unregister = registerPreloadErrorReload();
-
-    renderPage(<div />);
-    dispatchPreloadError(CSS_ERROR);
-    const second = dispatchPreloadError(JS_ERROR);
-    await Sentry.flush(2000);
-
-    expect(second.defaultPrevented).toBe(true);
-    expect(reloadSpy).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText('Part of the page failed to load')).not.toBeInTheDocument();
-    expect(events).toHaveLength(0);
-  });
-
-  it('handles a failure again when the automatic reload never replaced the page', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    unregister = registerPreloadErrorReload();
-    renderPage(<div />);
-    startVisit('get', '/company/projects/7/board');
-    dispatchPreloadError(JS_ERROR);
-
-    await act(() => vi.advanceTimersByTimeAsync(5_000));
-    dispatchPreloadError(JS_ERROR);
-
-    expect(await screen.findByText('Part of the page failed to load')).toBeInTheDocument();
-  });
-
   it('goes on to the page being visited when the chunk belonged to that visit', () => {
     unregister = registerPreloadErrorReload();
 

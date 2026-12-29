@@ -56,9 +56,8 @@ describe('handleBootFailure', () => {
     expect(reloadSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('shows nothing while the automatic reload is under way, even when a second chunk fails', () => {
+  it('shows nothing while the automatic reload is under way', () => {
     unregister = registerPreloadErrorReload();
-    dispatchPreloadError();
     dispatchPreloadError();
     expect(reloadSpy).toHaveBeenCalledTimes(1);
 
