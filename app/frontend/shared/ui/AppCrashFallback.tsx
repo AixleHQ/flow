@@ -2,6 +2,8 @@ import { router } from '@inertiajs/react';
 import { Button, Group, Stack, Text, Title } from '@mantine/core';
 import { useEffect } from 'react';
 
+import { reloadForNewVersion } from 'shared/lib/preloadErrorReload';
+
 interface AppCrashFallbackProps {
   resetError: () => void;
 }
@@ -31,11 +33,15 @@ export function AppCrashFallback({ resetError }: AppCrashFallbackProps) {
   );
 }
 
-/**
- * The last resort, for a failure in the providers themselves: nothing from the
- * theme is available here, so it uses the browser's own colors.
- */
-export function ProviderCrashFallback() {
+interface BareScreenProps {
+  title: string;
+  text: string;
+  action: string;
+  onAction: () => void;
+}
+
+/** Nothing from the theme is available here, so it uses the browser's own colors. */
+function BareScreen({ title, text, action, onAction }: BareScreenProps) {
   return (
     <div
       role="alert"
@@ -51,11 +57,34 @@ export function ProviderCrashFallback() {
         color: 'CanvasText',
       }}
     >
-      <h1 style={{ fontSize: 22, margin: 0 }}>The app could not start</h1>
-      <p style={{ margin: 0 }}>The error has been reported.</p>
-      <button type="button" onClick={() => window.location.reload()}>
-        Reload the page
+      <h1 style={{ fontSize: 22, margin: 0 }}>{title}</h1>
+      <p style={{ margin: 0 }}>{text}</p>
+      <button type="button" onClick={onAction}>
+        {action}
       </button>
     </div>
+  );
+}
+
+/** The last resort, for a failure in the providers themselves. */
+export function ProviderCrashFallback() {
+  return (
+    <BareScreen
+      title="The app could not start"
+      text="The error has been reported."
+      action="Reload the page"
+      onAction={() => window.location.reload()}
+    />
+  );
+}
+
+export function PageLoadFallback() {
+  return (
+    <BareScreen
+      title="Part of the page failed to load"
+      text="Reload to try again."
+      action="Reload"
+      onAction={() => reloadForNewVersion()}
+    />
   );
 }

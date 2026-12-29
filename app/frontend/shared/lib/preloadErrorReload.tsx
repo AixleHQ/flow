@@ -28,6 +28,7 @@ type ChunkError = { kind: ChunkKind; url: string | null; message: string };
 
 let pendingVisitUrl: string | null = null;
 let chunkFailed = false;
+let chunkStuck = false;
 const reportedKinds = new Set<ChunkKind>();
 
 const readReloadedAt = (): number => {
@@ -117,6 +118,7 @@ const handlePreloadError = (event: Event): void => {
 
   const reloadedAt = readReloadedAt();
   if (reloadedAt && Date.now() - reloadedAt < RELOAD_GUARD_MS) {
+    chunkStuck = true;
     showLoadFailedPrompt();
     reportStuckChunk(describeChunkError((event as Event & { payload?: unknown }).payload));
     return;
@@ -135,6 +137,9 @@ const handlePreloadError = (event: Event): void => {
  * fails with "Page not found" for a component that does exist.
  */
 export const chunkLoadFailed = (): boolean => chunkFailed;
+
+/** Whether a chunk failed again right after the automatic reload, so no further reload is coming. */
+export const chunkLoadStuck = (): boolean => chunkStuck;
 
 let registered = false;
 
@@ -175,6 +180,7 @@ export const registerPreloadErrorReload = (): (() => void) => {
     removeFinish();
     pendingVisitUrl = null;
     chunkFailed = false;
+    chunkStuck = false;
     reportedKinds.clear();
     registered = false;
   };
