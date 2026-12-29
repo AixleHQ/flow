@@ -29,6 +29,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Profile**: **Sign out everywhere else** works when only an Aixle app, such as Aixle Work, is signed in besides this browser. The Sessions block counts signed-in apps too, and the confirmation says that MCP clients and the personal MCP token are cut off as well.
 - **Sessions & Runs**: a running OpenCode session takes a renewed or replaced sign-in. Before, it kept the old token and stopped when that one expired.
 - **Sessions & Runs**: Flow recognizes more usage-limit, sign-in and confirmation messages of the agent CLIs, so a session stopped by one says why sooner.
 - **Sessions & Runs**: an Antigravity session on Gemini Helium, Hydrogen, Carbon or Neon shows its cost. Before, it showed $0, also on the free plan's default model.

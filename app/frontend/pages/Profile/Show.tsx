@@ -139,6 +139,8 @@ interface Props {
   languageOptions: string[];
   // Live browser sign-ins other than this one.
   otherSessionsCount?: number;
+  // Aixle's own apps (Aixle Work, the CLI) signed in as this person; MCP clients are not counted.
+  signedInAppsCount?: number;
   agentModels: AgentModelsEntry[];
   cableStream?: string;
   // Deferred (group "limits"): absent until Inertia's follow-up request lands.
@@ -328,14 +330,34 @@ function TeamsSection({ teams }: { teams: ProfileTeam[] }) {
   );
 }
 
-function SessionsSection({ otherSessionsCount }: { otherSessionsCount: number }) {
+function sessionsSummary(browsers: number, apps: number): string {
+  const appsText = apps === 1 ? '1 app' : `${apps} apps`;
+  if (browsers === 0) {
+    return apps === 0
+      ? 'You are signed in on this browser only.'
+      : `You are signed in on this browser only, and in ${appsText}.`;
+  }
+  const browsersText = `You are also signed in on ${browsers} other ${browsers === 1 ? 'browser' : 'browsers'}`;
+  return apps === 0 ? `${browsersText}.` : `${browsersText} and in ${appsText}.`;
+}
+
+function SessionsSection({
+  otherSessionsCount,
+  signedInAppsCount,
+}: {
+  otherSessionsCount: number;
+  signedInAppsCount: number;
+}) {
   const [signingOut, setSigningOut] = useState(false);
 
   const signOutOthers = () => {
     modals.openConfirmModal({
       title: 'Sign out everywhere else',
       children: (
-        <Text size="sm">Every other browser signed in to your account is signed out. This one stays signed in.</Text>
+        <Text size="sm">
+          Every other browser and every Aixle app signed in to your account is signed out. Connected MCP clients are
+          disconnected and your personal MCP token stops working. This browser stays signed in.
+        </Text>
       ),
       labels: { confirm: 'Sign out', cancel: 'Cancel' },
       confirmProps: { color: 'red' },
@@ -355,9 +377,7 @@ function SessionsSection({ otherSessionsCount }: { otherSessionsCount: number })
         Sessions
       </Title>
       <Text size="sm" c="dimmed" mb="md">
-        {otherSessionsCount === 0
-          ? 'You are signed in on this browser only.'
-          : `You are also signed in on ${otherSessionsCount} other ${otherSessionsCount === 1 ? 'browser' : 'browsers'}.`}
+        {sessionsSummary(otherSessionsCount, signedInAppsCount)}
       </Text>
       <Button
         variant="light"
@@ -366,7 +386,7 @@ function SessionsSection({ otherSessionsCount }: { otherSessionsCount: number })
         leftSection={<IconDoorExit size={14} />}
         onClick={signOutOthers}
         loading={signingOut}
-        disabled={otherSessionsCount === 0}
+        disabled={otherSessionsCount === 0 && signedInAppsCount === 0}
       >
         Sign out everywhere else
       </Button>
@@ -1156,6 +1176,7 @@ function ProfilePage({
   pendingInvitations,
   projectHandovers,
   otherSessionsCount,
+  signedInAppsCount,
   agentModels,
   cableStream,
   usageLimits,
@@ -1383,7 +1404,7 @@ function ProfilePage({
             />
             <AgentDefaultsSection profile={profile} agentModels={agentModels} />
             <TeamsSection teams={projectTeams ?? []} />
-            <SessionsSection otherSessionsCount={otherSessionsCount ?? 0} />
+            <SessionsSection otherSessionsCount={otherSessionsCount ?? 0} signedInAppsCount={signedInAppsCount ?? 0} />
           </Box>
         </Box>
       </Box>

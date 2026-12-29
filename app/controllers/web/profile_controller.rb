@@ -22,7 +22,8 @@ class Web::ProfileController < Web::ApplicationController
       project_handovers: project_handovers,
       project_teams: project_teams,
       language_options: CompanyMembership::AGENT_LANGUAGES,
-      other_sessions_count: current_user.user_sessions.live.where.not(id: current_user_session&.id).count,
+      other_sessions_count: other_sessions_count,
+      signed_in_apps_count: signed_in_apps_count,
       agent_models: current_membership&.agent_models_for_props || [],
       cable_stream: inertia_cable_stream(current_user),
       # Plan-usage windows are fetched from runtime vendors over HTTP, so they
@@ -88,10 +89,16 @@ class Web::ProfileController < Web::ApplicationController
     }, encrypt_history: true
   end
 
-  # Ends every other browser this person is signed in on; this one stays.
+  # Ends every other browser and app this person is signed in on; this browser stays.
   def sign_out_other_sessions
-    ended = UserSession.revoke_all_for!(current_user, except: current_user_session)
-    redirect_to profile_path, notice: "Signed out of #{ended} other #{'session'.pluralize(ended)}"
+    browsers = other_sessions_count
+    apps = signed_in_apps_count
+    UserSession.revoke_all_for!(current_user, except: current_user_session)
+
+    ended = []
+    ended << "#{browsers} other #{'browser'.pluralize(browsers)}" if browsers.positive?
+    ended << "#{apps} #{'app'.pluralize(apps)}" if apps.positive?
+    redirect_to profile_path, notice: ended.any? ? "Signed out of #{ended.to_sentence}" : "Signed out everywhere else"
   end
 
   # Enable / rotate in one action: the previous token stops working the
@@ -209,6 +216,14 @@ class Web::ProfileController < Web::ApplicationController
   end
 
   private
+
+  def other_sessions_count
+    current_user.user_sessions.live.where.not(id: current_user_session&.id).count
+  end
+
+  def signed_in_apps_count
+    current_user.mcp_auth_grants.active.signing_in_apps.count
+  end
 
   def runtime_order_only?
     params[:profile].respond_to?(:keys) && params[:profile].keys == [ "runtime_order" ]
