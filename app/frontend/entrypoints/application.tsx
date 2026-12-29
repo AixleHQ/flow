@@ -15,6 +15,7 @@ import { holdBrowserHistory } from 'shared/lib/unsaved-changes/guards';
 import { cssVariablesResolver, mantineTheme } from 'shared/theme/mantineTheme';
 import { InertiaRouteIndicator } from 'shared/ui';
 import { AppCrashFallback, ProviderCrashFallback } from 'shared/ui/AppCrashFallback';
+import { handleBootFailure } from 'shared/ui/bootFailure';
 import type { SharedSettings } from 'shared/ui/types';
 
 // Persist the chosen color scheme. Key matches the inline anti-flash script in
@@ -97,4 +98,4 @@ createInertiaApp({
       </Sentry.ErrorBoundary>
     );
   },
-});
+}).catch(handleBootFailure);

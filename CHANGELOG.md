@@ -16,6 +16,7 @@ governance, community health — carry none.
 ### Fixed
 
 - **Sessions & Runs**: a large output file no longer holds up a company's queue. The container now uploads each output to storage itself, up to 1 GB a file; an output that could not be kept is named, with the reason, in the session's `log-collection-report.txt`. A collection cut short three times ends the session as failed instead of repeating.
+- **Companies & projects**: when a page's script fails to load even after the automatic reload, the screen says so and has a **Reload** button. It used to stay blank.
 
 ## [2.5.0] - 2026-12-27
 
