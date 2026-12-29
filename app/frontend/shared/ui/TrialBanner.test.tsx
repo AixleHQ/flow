@@ -143,6 +143,39 @@ describe('TrialBanner', () => {
     expect(screen.getByRole('button', { name: 'Add a card' })).toBeInTheDocument();
   });
 
+  it("offers an agency's person no button, though they can make changes", () => {
+    renderPage(<TrialBanner />, {
+      props: { trial, permissions: buildSharedPermissions({ canWrite: true, canPayBilling: false }) },
+    });
+
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it("tells somebody who may not pay that the workspace's people can pay the invoice", () => {
+    renderPage(<TrialBanner />, {
+      props: {
+        trial: { ...blocked, status: 'payment_failed' as const },
+        permissions: buildSharedPermissions({ canWrite: true, canPayBilling: false }),
+      },
+    });
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Someone in your workspace can pay the open invoice to carry on.',
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('points at us after a failed payment where there is nowhere to pay', () => {
+    renderPage(<TrialBanner />, {
+      props: { trial: { ...blocked, status: 'payment_failed' as const, canPay: false }, permissions: admin },
+    });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Talk to us to carry on.');
+    expect(screen.getByRole('status')).not.toHaveTextContent('Someone in your workspace');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('points at us when there is not', () => {
     renderPage(<TrialBanner />, {
       props: { trial: { ...blocked, canPay: false }, permissions: admin },

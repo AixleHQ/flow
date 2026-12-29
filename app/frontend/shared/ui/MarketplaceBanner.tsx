@@ -29,11 +29,18 @@ const SUBSCRIPTIONS_URL = 'https://aws.amazon.com/marketplace/library';
  * AWS account, and there is no number of ours worth putting on every screen.
  */
 export const MarketplaceBanner = () => {
-  const { marketplace } = usePage<Partial<SharedProps> & { [key: string]: unknown }>().props;
+  const { marketplace, permissions } = usePage<Partial<SharedProps> & { [key: string]: unknown }>().props;
   if (!marketplace) return null;
 
   const waiting = marketplace.status === 'awaiting_subscription';
   const Icon = waiting ? IconHourglassHigh : IconAlertTriangle;
+  const maySubscribe = permissions?.canPayBilling !== false;
+  const mayOpenBilling = permissions?.canViewBilling !== false;
+  const carryOn = !maySubscribe
+    ? 'Someone in your workspace can subscribe again in AWS Marketplace to carry on.'
+    : !mayOpenBilling
+      ? 'Subscribe again in AWS Marketplace to carry on.'
+      : 'Subscribe again in AWS Marketplace to carry on, or pay by card.';
 
   return (
     <div className={`${classes.root} ${classes.blocked}`} role="status">
@@ -47,27 +54,27 @@ export const MarketplaceBanner = () => {
         ) : (
           <>
             Your AWS Marketplace subscription has ended, so no new sessions start. Anything already running finishes.
-            Your data is kept. Subscribe again in AWS Marketplace to carry on, or pay by card.
+            Your data is kept. {carryOn}
           </>
         )}
       </p>
-      {!waiting && (
-        <>
-          <Button
-            className={classes.cta}
-            component="a"
-            href={marketplace.listingUrl ?? SUBSCRIPTIONS_URL}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Subscribe again in AWS Marketplace
-          </Button>
-          {/* Not a checkout: the card is offered on the Billing tab, beside
-              what AWS was billed this month, and only there. */}
-          <Button className={classes.cta} component={Link} href={companySettingsBillingPath()}>
-            Pay by card instead
-          </Button>
-        </>
+      {!waiting && maySubscribe && (
+        <Button
+          className={classes.cta}
+          component="a"
+          href={marketplace.listingUrl ?? SUBSCRIPTIONS_URL}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Subscribe again in AWS Marketplace
+        </Button>
+      )}
+      {/* Not a checkout: the card is offered on the Billing tab, beside
+          what AWS was billed this month, and only there. */}
+      {!waiting && maySubscribe && mayOpenBilling && (
+        <Button className={classes.cta} component={Link} href={companySettingsBillingPath()}>
+          Pay by card instead
+        </Button>
       )}
     </div>
   );

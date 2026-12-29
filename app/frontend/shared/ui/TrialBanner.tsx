@@ -45,7 +45,7 @@ export const TrialBanner = () => {
   // second subscription and bill the same minutes twice.
   const unpaid = blocked && trial.status === 'payment_failed';
   const ended = blocked && trial.status === 'canceled';
-  const mayPay = trial.canPay && (permissions?.canWrite ?? permissions?.isAdmin);
+  const mayPay = trial.canPay && (permissions?.canPayBilling ?? permissions?.canWrite ?? permissions?.isAdmin);
   const carryOn = mayPay
     ? 'Add a card to carry on.'
     : trial.canPay
@@ -59,8 +59,12 @@ export const TrialBanner = () => {
       <p className={classes.text}>
         {unpaid ? (
           <>
-            Your last payment did not go through, so no new sessions start. Anything already running finishes. Pay the
-            open invoice to carry on.
+            Your last payment did not go through, so no new sessions start. Anything already running finishes.{' '}
+            {mayPay
+              ? 'Pay the open invoice to carry on.'
+              : trial.canPay
+                ? 'Someone in your workspace can pay the open invoice to carry on.'
+                : 'Talk to us to carry on.'}
           </>
         ) : ended ? (
           <>

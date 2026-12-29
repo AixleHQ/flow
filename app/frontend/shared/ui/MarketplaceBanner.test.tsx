@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it } from 'vitest';
 
+import { buildSharedPermissions } from 'test/factories/sharedProps';
 import { renderPage, screen } from 'test/renderPage';
 
 import { MarketplaceBanner } from './MarketplaceBanner';
@@ -57,5 +58,30 @@ describe('MarketplaceBanner', () => {
       'href',
       '/company/settings/billing',
     );
+  });
+
+  it("offers an agency's person neither AWS nor a card", () => {
+    renderPage(<MarketplaceBanner />, {
+      props: {
+        marketplace: { status: 'canceled' },
+        permissions: buildSharedPermissions({ canPayBilling: false, canViewBilling: false }),
+      },
+    });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Someone in your workspace can subscribe again');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('does not point a member who cannot open Billing at it', () => {
+    renderPage(<MarketplaceBanner />, {
+      props: {
+        marketplace: { status: 'canceled' },
+        permissions: buildSharedPermissions({ canPayBilling: true, canViewBilling: false }),
+      },
+    });
+
+    expect(screen.getByRole('link', { name: 'Subscribe again in AWS Marketplace' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Pay by card instead' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).not.toHaveTextContent('pay by card');
   });
 });

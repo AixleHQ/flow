@@ -200,10 +200,10 @@ tells the client how to ask for it.
 ### 6.4 What the agency's people never get, whatever their role
 
 - **Impersonation.** An operator tool only.
-- **The client's billing and workers.** Adding a card, paying an invoice, cancelling, choosing AWS and changing the
-  number of workers are refused for a membership with an `agency_id` (`SettingsPolicy#manage_capacity?` and the billing
-  policies). The card and the subscription are the client's, and a partner paid on worker hours who can raise the
-  worker limit is paid to raise it.
+- **The client's billing and workers.** Opening Settings → Billing is refused, and its tab hidden. Adding a card,
+  paying an invoice, cancelling, choosing AWS and changing the number of workers are refused for a membership with an
+  `agency_id` (`SettingsPolicy#manage_capacity?` and the billing policies). The card and the subscription are
+  the client's, and a partner paid on worker hours who can raise the worker limit is paid to raise it.
 - **The client's own people and the way in.** Changing the role of, suspending or removing a member who is not the
   agency's, and the sign-in methods, identity providers, SCIM and domain verification. An agency admin who could do
   these could lock the client out of its own workspace.

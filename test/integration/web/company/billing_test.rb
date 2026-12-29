@@ -35,6 +35,42 @@ class Web::Company::BillingTest < ActionDispatch::IntegrationTest
     assert_not @company.reload.billing_cancellation_scheduled?
   end
 
+  test "an agency's admin in the client neither opens the page nor is offered its tab or a card" do
+    agency = create(:agency)
+    AgencyAttachment.start!(agency: agency, company: @company, source: "operator")
+    agency_admin = create(:agency_membership, :all_clients, agency: agency, client_role: "admin",
+                                                            user: create(:user, password: AuthHelper::TEST_PASSWORD)).user
+    sign_in_as(agency_admin)
+
+    get company_settings_billing_path
+
+    assert_redirected_to root_path
+    assert_equal "You are not authorized to perform this action.", flash[:alert]
+
+    get company_settings_path
+
+    assert_response :success
+    assert_inertia_props do |props|
+      assert props[:permissions][:isAdmin]
+      assert_equal false, props[:permissions][:canViewBilling] # rubocop:disable Minitest/RefuteFalse
+      assert_equal false, props[:permissions][:canPayBilling] # rubocop:disable Minitest/RefuteFalse
+      true
+    end
+  end
+
+  test "an admin of the client's own is offered the tab and may pay" do
+    admin = create(:user, :onboarding_completed, company: @company, membership_role: "admin",
+                   password: AuthHelper::TEST_PASSWORD)
+    sign_in_as(admin)
+
+    get company_settings_path
+
+    assert_inertia_props do |props|
+      assert props[:permissions][:canViewBilling]
+      assert props[:permissions][:canPayBilling]
+    end
+  end
+
   test "a paying company sees its period" do
     billing = billing_props[:billing]
 
