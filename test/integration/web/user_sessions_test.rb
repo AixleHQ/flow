@@ -93,6 +93,22 @@ class Web::UserSessionsTest < ActionDispatch::IntegrationTest
     assert_equal "Signed out of 1 other browser and 2 apps", flash[:notice]
   end
 
+  test "an operator impersonating someone cannot sign them out everywhere else" do
+    elsewhere = UserSession.start!(user: @user)
+    grant = create(:mcp_auth_grant, user: @user)
+    @user.regenerate_mcp_token!
+    sign_in_as(create(:user, :super_admin, password: AuthHelper::TEST_PASSWORD))
+    post impersonate_admin_user_path(@user)
+
+    delete sign_out_other_sessions_profile_path
+
+    assert_redirected_to profile_path
+    assert_match(/while impersonating/, flash[:alert])
+    assert_nil elsewhere.reload.revoked_at
+    assert_nil grant.reload.revoked_at
+    assert_predicate @user.reload, :mcp_enabled?
+  end
+
   test "suspending the account ends its sessions" do
     sign_in_as(@user)
 

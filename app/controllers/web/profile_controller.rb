@@ -91,6 +91,8 @@ class Web::ProfileController < Web::ApplicationController
 
   # Ends every other browser and app this person is signed in on; this browser stays.
   def sign_out_other_sessions
+    return redirect_to(profile_path, alert: "Sessions cannot be signed out while impersonating.") if impersonated?
+
     browsers = other_sessions_count
     apps = signed_in_apps_count
     UserSession.revoke_all_for!(current_user, except: current_user_session)
