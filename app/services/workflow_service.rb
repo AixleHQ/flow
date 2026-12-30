@@ -324,7 +324,10 @@ class WorkflowService
       Analytics.track(event, company: project.company, project: project)
     end
 
+    # A run started on a runtime that has since been retired starts again without it, and
+    # without the model picked for it.
     def start_retry_run(run)
+      retired = AgentRuntime.retired?(run.agent_runtime)
       new_run = start(
         workflow: run.workflow,
         project: run.project,
@@ -334,8 +337,8 @@ class WorkflowService
         overrides: run.step_overrides,
         input_asset_ids: run.input_asset_ids,
         repository_ids: run.repository_ids,
-        agent_runtime: run.agent_runtime,
-        shared_context: run.shared_context,
+        agent_runtime: (run.agent_runtime unless retired),
+        shared_context: retired ? run.shared_context.to_h.except("requested_model") : run.shared_context,
         source: :retry,
         retried_from: run,
         team: run.team

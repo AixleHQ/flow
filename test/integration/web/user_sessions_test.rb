@@ -59,6 +59,56 @@ class Web::UserSessionsTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "the profile counts signed-in apps apart from browsers and MCP clients" do
+    sign_in_as(@user)
+    create(:mcp_auth_grant, user: @user)
+    create(:mcp_auth_grant, :mcp_only, user: @user)
+    create(:mcp_auth_grant, user: @user, revoked_at: Time.current)
+
+    get profile_path
+
+    assert_inertia_props do |props|
+      assert_equal 0, props[:otherSessionsCount]
+      assert_equal 1, props[:signedInAppsCount]
+    end
+  end
+
+  test "signing out everywhere else with only an app signed in ends the app and says so" do
+    sign_in_as(@user)
+    grant = create(:mcp_auth_grant, user: @user)
+
+    delete sign_out_other_sessions_profile_path
+
+    assert grant.reload.revoked_at
+    assert_equal "Signed out of 1 app", flash[:notice]
+  end
+
+  test "signing out everywhere else names both the browsers and the apps it ended" do
+    UserSession.start!(user: @user)
+    sign_in_as(@user)
+    create_list(:mcp_auth_grant, 2, user: @user)
+
+    delete sign_out_other_sessions_profile_path
+
+    assert_equal "Signed out of 1 other browser and 2 apps", flash[:notice]
+  end
+
+  test "an operator impersonating someone cannot sign them out everywhere else" do
+    elsewhere = UserSession.start!(user: @user)
+    grant = create(:mcp_auth_grant, user: @user)
+    @user.regenerate_mcp_token!
+    sign_in_as(create(:user, :super_admin, password: AuthHelper::TEST_PASSWORD))
+    post impersonate_admin_user_path(@user)
+
+    delete sign_out_other_sessions_profile_path
+
+    assert_redirected_to profile_path
+    assert_match(/while impersonating/, flash[:alert])
+    assert_nil elsewhere.reload.revoked_at
+    assert_nil grant.reload.revoked_at
+    assert_predicate @user.reload, :mcp_enabled?
+  end
+
   test "suspending the account ends its sessions" do
     sign_in_as(@user)
 

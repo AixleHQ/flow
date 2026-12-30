@@ -216,6 +216,20 @@ class TriggerBindingTest < ActiveSupport::TestCase
     assert binding.matches?(click)
   end
 
+  test "a button trigger's conditions on the clicker decide who may click, not which button it listens for" do
+    binding = create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user, clickable_by: "anyone",
+                                       event_type: Chat::ACTION_EVENT_TYPE,
+                                       filter_predicate: { "action.id" => "review_approve", "aixle_user_id" => @user.id, "actor.id" => "U1" })
+    click = { "provider" => "slack", "action" => { "id" => "review_approve" }, "actor" => { "id" => "U1" } }
+
+    assert binding.matches_action?(click)
+    assert_not binding.matches?(click)
+    assert binding.link_may_admit?(click)
+    assert_not binding.link_may_admit?(click.merge("actor" => { "id" => "U2" }))
+    assert_not binding.matches?(click.merge("aixle_user_id" => @user.id, "actor" => { "id" => "U2" }))
+    assert binding.matches?(click.merge("aixle_user_id" => @user.id))
+  end
+
   test "replacing a chat trigger's conditions keeps its messenger" do
     binding = create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user, enabled: false,
                                        event_type: "chat.message", filter_predicate: { "provider" => "teams" })

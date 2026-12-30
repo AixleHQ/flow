@@ -4,7 +4,7 @@ require "test_helper"
 
 # Request-level authorization matrix for the billing tab and its controls.
 #
-# Policies: Web::Company::BillingPolicy => admin? (owners are admins too)
+# Policies: Web::Company::BillingPolicy => client_admin? (owners are admins too; never an agency's person)
 #   Web::Company::BillingCancellationsPolicy => owner?
 #   Web::Company::{BillingCheckouts,BillingInvoicePayments}Policy => !read_only?
 #   (anyone who can change anything may pay; reading the tab is the admins',

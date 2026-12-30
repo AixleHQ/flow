@@ -46,6 +46,7 @@ class Web::Company::UsersController < Web::Company::ApplicationController
       # the viewer redacts the prompt and metadata of sessions the owner keeps
       # private, and the row renders as a lock instead of disappearing.
       sessions: inertia_scroll(scope) { |records|
+        Sessions::Suspension.preload_for(records, current_user)
         records.map { |s| TerminalSessionResource.new(s, params: { viewer: current_user }).to_h }
       },
       sessions_stream: inertia_cable_stream(current_company, membership.user, :sessions),

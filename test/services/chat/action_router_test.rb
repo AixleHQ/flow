@@ -203,6 +203,37 @@ class Chat::ActionRouterTest < ActiveJob::TestCase
     assert_equal 1, fake_slack.updated_messages.size
   end
 
+  test "a trigger for one Aixle user offers the account link to an unlinked clicker and refuses a linked one it does not name" do
+    button_trigger(@acme, clickable_by: "anyone", filter_predicate: { "action.id" => "review_approve", "aixle_user_id" => @acme[:owner].id })
+    WorkflowService.expects(:enqueue).never
+
+    click
+    link(create(:user, :employee, company: @acme[:company]), "U0PERSON2")
+    click(user: "U0PERSON2")
+
+    assert_match(/\ALink your Aixle account to use this button: /, ephemeral_texts.first)
+    assert_equal [ Chat::ActionRouter::NOT_NAMED ], ephemeral_texts.drop(1)
+
+    link(@acme[:owner])
+    WorkflowService.unstub(:enqueue)
+    WorkflowService.expects(:enqueue).once.returns(@started)
+
+    click
+
+    assert_equal 1, fake_slack.updated_messages.size
+  end
+
+  test "a trigger for named Slack accounts refuses anyone else without offering a link that would not help" do
+    button_trigger(@acme, filter_predicate: { "action.id" => "review_approve", "actor.id" => { "op" => "in", "value" => %w[U0PERSON2] } })
+    WorkflowService.expects(:enqueue).never
+
+    click
+    click(user: "U0PERSON2")
+
+    assert_equal Chat::ActionRouter::NOT_NAMED, ephemeral_texts.first
+    assert_match(/\ALink your Aixle account to use this button: /, ephemeral_texts.last)
+  end
+
   test "a click that starts nothing gives the buttons back and says so" do
     button_trigger(@acme)
     link(@acme[:owner])

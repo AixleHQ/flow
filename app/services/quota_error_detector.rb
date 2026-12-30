@@ -58,10 +58,12 @@ class QuotaErrorDetector
       # anthropic's "credit balance" pattern: Google writes "credits balance".
       /AI credits balance is too low/i,
       /You have exhausted your quota on this model/i,
-      # Gemini CLI 0.60 for an API key's daily quota, as its ACP error carries it.
+      # A Gemini API key's daily quota.
       /You have exhausted your daily quota on this model/i,
-      # Antigravity CLI 1.5.17+ for a Gemini Enterprise login whose prepaid wallet is empty.
-      /prepaid balance is insufficient/i
+      # Antigravity CLI for a Gemini Enterprise login whose prepaid wallet is empty: 1.5.17+,
+      # and 1.6's "Your organization is out of prepaid AI credits".
+      /prepaid balance is insufficient/i,
+      /out of prepaid AI credits/i
     ],
     openai: [
       /You exceeded your current quota/i,
@@ -72,6 +74,8 @@ class QuotaErrorDetector
       /You['’]ve hit your usage limit/i,
       # Codex 0.172+ (openai/codex#62329) names the API spend limit that stopped it.
       /Your API (?:key|project|organization) has reached its spend limit/i,
+      # Codex 0.180 (openai/codex#66999) for a gateway's own spend limit.
+      /You['’]ve reached your spend limit/i,
       # Codex's TUI for a workspace owner whose workspace ran out.
       /You['’]ve reached your usage limit/i,
       /Your workspace is out of credits/i
@@ -88,19 +92,21 @@ class QuotaErrorDetector
       /out of credits/i,
       /usage balance exhausted/i,
       /Add credits and retry/i,
-      /You'?ve hit the rate limit for your plan/i,
+      /You['’]?ve hit the rate limit for your plan/i,
       /You hit your (?:weekly|free usage) limit/i,
       /Purchase credits to keep using Grok/i,
       /reached your free Grok Build usage limit/i,
-      /You'?ve hit the credit limit for your plan/i,
-      /You'?ve hit your spending cap/i
+      /You['’]?ve hit the credit limit for your plan/i,
+      /You['’]?ve hit your spending cap/i
     ],
     # Kiro meters in credits, and its CLI exits 1 for every failure — a bad flag and an
     # exhausted plan are the same exit code — so the rendered message is the only thing
     # that tells a quota stop apart from a crash.
     kiro: [
       /reached your (?:hourly |daily |weekly |monthly )?usage limit/i,
-      /reached your overage limit/i
+      /reached your overage limit/i,
+      # Kiro CLI 3.14 on an Amazon Q Developer Pro plan.
+      /reached the monthly limit of [\d,]+ requests/i
     ],
     # Copilot CLI 1.0.108's own limit messages, read from its bundle. A model's rate limit
     # is not here: `continueOnAutoMode` (Agents::CopilotCliAdapter::SETTINGS) switches the
@@ -133,7 +139,6 @@ class QuotaErrorDetector
   AGENT_PROVIDERS = {
     "claude_code" => :anthropic,
     "codex" => :openai,
-    "gemini_cli" => :gemini,
     "antigravity_cli" => :gemini,
     "cursor_cli" => :cursor,
     "grok" => :xai,

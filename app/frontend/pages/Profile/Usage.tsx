@@ -10,7 +10,7 @@ import { PeriodFilter } from 'shared/analytics/PeriodFilter';
 import { formatTokens } from 'shared/lib/formatUsage';
 import { UsageAnalytics } from 'shared/resources/usage/UsageAnalytics';
 import { type SharedProps } from 'shared/ui';
-import { AGENT_RUNTIMES, agentLabel, isAgentType } from 'shared/ui/agentRuntimes';
+import { agentIdentity, agentLabel } from 'shared/ui/agentRuntimes';
 import { sessionStatusTone, StatusBadge } from 'shared/ui/StatusBadge';
 
 import { ProfileTabs } from './ProfileTabs';
@@ -77,7 +77,7 @@ function SessionsPanel() {
             </Table.Thead>
             <Table.Tbody>
               {sessions.map((s) => {
-                const agentColor = isAgentType(s.agentType) ? AGENT_RUNTIMES[s.agentType].mantineColor : 'gray';
+                const agentColor = agentIdentity(s.agentType)?.mantineColor ?? 'gray';
                 const stateConfig = STATE_CONFIG[s.state] ?? { label: s.state };
                 const typeLabel = SESSION_TYPE_LABELS[s.sessionType] ?? s.sessionType;
                 return (

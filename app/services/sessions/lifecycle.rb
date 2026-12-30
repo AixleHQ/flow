@@ -114,13 +114,17 @@ module Sessions
     # Ends an interactive session the way the 23-hour limit does: its files and its
     # conversation are kept for Restore (Sessions::Suspension). The cleanup activity
     # reads the request off the session, so the signal is the same one Finish sends.
-    def suspend(session)
-      unless Sessions::Suspension.supported?(session) && session.container_up? && session.temporal_workflow_id.present?
+    # `by` is whoever asked; the owner is told when it was not them.
+    def suspend(session, by: nil)
+      unless Sessions::Suspension.possible?(session) && session.temporal_workflow_id.present?
         raise TerminalSession::InvalidStateError, "This session cannot be suspended"
       end
 
       stop_admission_operations(session)
-      session.change_jsonb!(:metadata) { |doc| doc[Sessions::Suspension::REQUESTED_KEY] = Time.current.utc.iso8601 }
+      session.change_jsonb!(:metadata) do |doc|
+        doc[Sessions::Suspension::REQUESTED_KEY] = Time.current.utc.iso8601
+        doc[Sessions::Suspension::REQUESTED_BY_KEY] = by.id if by && by.id != session.user_id
+      end
       transition!(session, :start_finishing)
       signal_container_finished(session)
       session
@@ -303,16 +307,16 @@ module Sessions
       # A page agent suspends whenever its page goes quiet; its owner is not told each time.
       unless session.page_agent?
         ActiveRecord.after_all_transactions_commit { SessionMailer.suspended(session.id).deliver_later }
-        announce_suspension(session, "suspended")
+        announce_suspension(session, "suspended", actor: Sessions::Suspension.requested_by(session))
       end
     end
 
-    def announce_suspension(session, stage)
+    def announce_suspension(session, stage, actor: nil)
       company = session.project&.company || session.company
       return unless company
 
       Notifications.publish("session.suspended", subject: session, project: session.project, company: company,
-                                                 stage: stage)
+                                                 actor: actor, stage: stage)
     end
 
     # The session that continued a suspended one reached `ready`: the suspended one is

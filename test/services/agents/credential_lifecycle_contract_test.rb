@@ -114,7 +114,7 @@ module Agents
     # Today's answer, pinned so a change to the matrix is a deliberate edit rather than a
     # side effect. See docs/design/agent-credential-lifecycle.md §2 for why each is where
     # it is, and §Layer 1 for what closes the gaps.
-    # gemini_cli is the one runtime left out, and deliberately: its credential is an API key.
+    # copilot_cli is the one runtime left out, and deliberately: its token does not expire.
     test "every runtime whose login can expire is refreshed server-side" do
       assert_equal %w[antigravity_cli claude_code codex cursor_cli grok kiro_cli opencode].sort,
                    AgentCredential.refreshable_agent_types.sort

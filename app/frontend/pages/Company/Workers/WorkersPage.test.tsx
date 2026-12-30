@@ -54,11 +54,11 @@ describe('Company/Workers/WorkersPage', () => {
     );
   });
 
-  it('UC-2.8: lists the waiting sessions in the order they start, hiding a project the viewer cannot open', () => {
+  it('UC-2.8: lists the waiting sessions in the order they start, with only the person of a project the viewer cannot open', () => {
     renderAuthedPage(<WorkersPage />, {
       props: props({
         waiting: [
-          { id: 11, project: null, since, position: 1, cause: 'company_full', projectMax: 4 },
+          { id: 11, project: null, person: 'Dana K.', since, position: 1, cause: 'company_full', projectMax: 4 },
           {
             id: 12,
             project: { id: 1, name: 'SDLC' },
@@ -83,6 +83,7 @@ describe('Company/Workers/WorkersPage', () => {
     const rows = within(waiting).getAllByRole('row').slice(1);
     expect(within(rows[0]).getByText('1')).toBeInTheDocument();
     expect(within(rows[0]).getByText('Another project')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('Dana K.')).toBeInTheDocument();
     expect(within(rows[0]).getByText('All 4 of your workers are busy')).toBeInTheDocument();
     expect(within(rows[1]).getByText('High')).toBeInTheDocument();
     expect(within(rows[1]).getByRole('link', { name: 'Ship › Review' })).toBeInTheDocument();
@@ -113,7 +114,7 @@ describe('Company/Workers/WorkersPage', () => {
 
     const row = within(card('Waiting')).getAllByRole('row')[1];
     expect(within(row).getByRole('link', { name: 'Agent session' })).toBeInTheDocument();
-    expect(within(row).getByText('Dana K. is waiting')).toBeInTheDocument();
+    expect(within(row).getByText('Dana K.')).toBeInTheDocument();
     expect(within(row).getByText('A person is waiting')).toBeInTheDocument();
     expect(within(row).getByText('—')).toBeInTheDocument();
   });
@@ -183,6 +184,82 @@ describe('Company/Workers/WorkersPage', () => {
     expect(within(row).getByRole('link', { name: 'Report › Collect' })).toBeInTheDocument();
     expect(within(row).getByText('Started by hand')).toBeInTheDocument();
     expect(within(row).getByText('42 min')).toBeInTheDocument();
+  });
+
+  describe('Suspend on a running session', () => {
+    const held = {
+      id: 31,
+      project: null,
+      person: 'Dana K.',
+      since,
+      mine: false,
+      canSuspend: true,
+      pageAgent: false,
+      suspending: false,
+    };
+    const suspendPath = '/company/workers/running/31/suspend';
+
+    it('asks an admin first, and says what becomes of the work', async () => {
+      renderAuthedPage(<WorkersPage />, { props: props({ running: [held] }) });
+
+      await userEvent.click(within(card('Running now')).getByRole('button', { name: 'Suspend' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Suspend Dana K.’s session?' });
+      expect(dialog).toHaveTextContent('only they can restore it');
+      expect(router.post).not.toHaveBeenCalled();
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Suspend' }));
+      expect(router.post).toHaveBeenCalledWith(suspendPath, {}, expect.anything());
+    });
+
+    it('says a page’s agent is woken by its page', async () => {
+      renderAuthedPage(<WorkersPage />, { props: props({ running: [{ ...held, pageAgent: true }] }) });
+
+      await userEvent.click(within(card('Running now')).getByRole('button', { name: 'Suspend' }));
+
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('the next message on the page wakes it');
+      expect(dialog).not.toHaveTextContent('only they can restore it');
+    });
+
+    it('suspends one’s own session at once', async () => {
+      renderAuthedPage(<WorkersPage />, { props: props({ running: [{ ...held, mine: true }] }) });
+
+      await userEvent.click(within(card('Running now')).getByRole('button', { name: 'Suspend' }));
+
+      expect(router.post).toHaveBeenCalledWith(suspendPath, {}, expect.anything());
+    });
+
+    it('says when its person was last active, or that they closed the terminal, once that is known', () => {
+      const activeAt = new Date(Date.now() - 40 * 60_000).toISOString();
+      const rows = [held, { ...held, id: 32, person: 'Joane Hill' }, { ...held, id: 33, person: 'Kim Lund' }];
+      renderAuthedPage(<WorkersPage />, {
+        props: props({
+          running: rows,
+          terminalPresence: [
+            { id: 31, open: true, activeAt },
+            { id: 32, open: false, activeAt: null },
+          ],
+        }),
+      });
+
+      expect(screen.getByRole('row', { name: /Dana K\./ })).toHaveTextContent('Active 40 min ago');
+      expect(screen.getByRole('row', { name: /Joane Hill/ })).toHaveTextContent('Terminal closed');
+      expect(screen.getByRole('row', { name: /Kim Lund/ })).not.toHaveTextContent(/Active|Terminal/);
+    });
+
+    it('shows a session whose files are being saved, and offers nothing for one that cannot be suspended', () => {
+      renderAuthedPage(<WorkersPage />, {
+        props: props({
+          running: [
+            { ...held, canSuspend: false, suspending: true },
+            { ...held, id: 32, canSuspend: false },
+          ],
+        }),
+      });
+
+      expect(within(card('Running now')).getByText('Suspending…')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument();
+    });
   });
 
   it('puts how projects get workers first, then what waits, then what runs', () => {

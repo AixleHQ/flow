@@ -131,11 +131,16 @@ class StepRunResource < ApplicationResource
 
   # == Suspend and restore (Sessions::Suspension) ==
 
-  # The owner of the step's live interactive session may suspend it.
+  # The owner of the step's live interactive session may suspend it, and a company admin.
   typelize :boolean
   attribute :suspendable do |sr|
     ts = sr.terminal_session
-    ts.present? && ts.container_up? && owned_by_viewer?(ts) && Sessions::Suspension.supported?(ts)
+    ts.present? && Sessions::Suspension.allowed?(ts, params[:viewer]) && Sessions::Suspension.possible?(ts)
+  end
+
+  typelize :boolean
+  attribute :session_owned_by_viewer do |sr|
+    sr.terminal_session.present? && owned_by_viewer?(sr.terminal_session)
   end
 
   # A suspended step its session's owner can restore, and until when.

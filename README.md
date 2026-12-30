@@ -13,6 +13,7 @@ opening a terminal.
 [![CI](https://github.com/AixleHQ/flow/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/AixleHQ/flow/actions/workflows/ci.yml?query=branch%3Adevelop)
 [![Backend coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FAixleHQ%2Fflow%2Fbadges%2Fbackend-coverage.json)](https://github.com/AixleHQ/flow/actions/workflows/ci.yml?query=branch%3Adevelop)
 [![Frontend coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FAixleHQ%2Fflow%2Fbadges%2Ffrontend-coverage.json)](https://github.com/AixleHQ/flow/actions/workflows/ci.yml?query=branch%3Adevelop)
+[![Go coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FAixleHQ%2Fflow%2Fbadges%2Fgo-coverage.json)](https://github.com/AixleHQ/flow/actions/workflows/ci.yml?query=branch%3Adevelop)
 
 ![Aixle Flow — a card is dragged into an automated column; the bound workflow runs Plan, Implement, Run tests and Open PR across Claude Code, Codex and Cursor CLI, each in its own container, and the sessions table shows the tokens and cost each step spent](docs/assets/demo.gif)
 
@@ -34,7 +35,7 @@ It is the only open platform we know of that combines:
 
 - A **board** with column → workflow bindings (drop a card, trigger a run)
 - A **DAG workflow engine** with retries, approval gates, and parallel steps
-- **Container-isolated** agent execution (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok CLI, Kiro CLI, Copilot CLI, OpenCode)
+- **Container-isolated** agent execution (Claude Code, Cursor CLI, Codex, Antigravity CLI, Grok CLI, Kiro CLI, Copilot CLI, OpenCode)
 - **MCP-native** tool integration
 - **Per-session cost tracking** in tokens and cents
 - **Temporal** under the hood for durable, long-running runs
@@ -100,7 +101,7 @@ coding agent with this repository open will get a setup together quickly; ask in
 
 - **Backend** — Ruby on Rails 8, PostgreSQL, Redis, Temporal
 - **Frontend** — React 19, Inertia.js, Mantine 9, Vite, TypeScript
-- **Agents** — Claude Code, Cursor CLI, OpenAI Codex CLI, Gemini CLI, Antigravity CLI,
+- **Agents** — Claude Code, Cursor CLI, OpenAI Codex CLI, Antigravity CLI,
   xAI Grok CLI, Kiro CLI, GitHub Copilot CLI, OpenCode (each runs in its own container — Docker locally, Kubernetes in
   production)
 - **Protocols** — MCP for tools, ActionCable for live updates

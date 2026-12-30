@@ -54,7 +54,7 @@ Browser ──Inertia──▶ Rails (web)          Agent containers ──▶ R
 - **Authorization:** [Pundit](https://github.com/varvet/pundit) policies in
   `app/policies/`, matched to controllers by
   `AuthorizationConcern#dynamic_authorize!`. The policy namespace mirrors the
-  controller namespace. Roles are per company (`admin`, `employee`, `viewer`);
+  controller namespace. Roles are per company (`owner`, `admin`, `employee`, `viewer`);
   the platform super admin is a flag on `User` and works in `/admin`.
 - **Encryption:** `ActiveSupport::MessageEncryptor` (the `Encryptable`
   concern) for agent credentials, integration and OAuth credentials,
@@ -128,7 +128,7 @@ The heart of the platform: running agents and tools safely and reproducibly.
   `WorkflowExecutionWorkflow` walks a workflow run's steps. Scheduled sweeps
   are declared in `app/temporal/schedules.yml`.
 - **Agent adapters:** one per runtime in `app/services/agents/` — Claude Code,
-  Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, Copilot CLI and
+  Cursor CLI, Codex, Antigravity CLI, Grok, Kiro CLI, Copilot CLI and
   OpenCode. Each
   defines auth paths, config generation, and usage/cost collection; see
   [`docs/user-guide/runtimes.md`](docs/user-guide/runtimes.md).

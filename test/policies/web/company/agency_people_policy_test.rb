@@ -24,7 +24,9 @@ class Web::Company::AgencyPeoplePolicyTest < ActiveSupport::TestCase
 
     refusals = {
       Web::Company::SettingsPolicy => :manage_capacity?,
+      Web::Company::BillingPolicy => :show?,
       Web::Company::BillingCheckoutsPolicy => :create?,
+      Web::Company::BillingInvoicePaymentsPolicy => :create?,
       Web::Company::BillingCancellationsPolicy => :create?,
       Web::Company::AuthPoliciesPolicy => :update?,
       Web::Company::IdentityProvidersPolicy => :create?,

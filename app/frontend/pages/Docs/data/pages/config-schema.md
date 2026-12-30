@@ -154,7 +154,6 @@ per-project namespaces and network policies separate them.
 | `AGENT_IMAGE_CLAUDE_CODE`      | no       | derived           | Per-runtime override (a digest pin, or a different registry).    |
 | `AGENT_IMAGE_CURSOR_CLI`       | no       | derived           | Per-runtime override.                                            |
 | `AGENT_IMAGE_CODEX`            | no       | derived           | Per-runtime override.                                            |
-| `AGENT_IMAGE_GEMINI_CLI`       | no       | derived           | Per-runtime override.                                            |
 | `AGENT_IMAGE_ANTIGRAVITY_CLI`  | no       | derived           | Per-runtime override.                                            |
 | `AGENT_IMAGE_GROK`             | no       | derived           | Per-runtime override.                                            |
 | `AGENT_IMAGE_KIRO_CLI`         | no       | derived           | Per-runtime override.                                            |
@@ -165,8 +164,10 @@ per-project namespaces and network policies separate them.
 | `AGENT_CREDENTIAL_REFRESH_URL` | no       | derived from `INTERNAL_BASE_URL` | Where the in-container proxy hands a CLI's OAuth refresh, so every container of one login refreshes under one lock instead of each spending the same single-use refresh token. Internal host only: the request carries the same per-session key as the write-back. |
 | `AGENT_AUTH_PAUSE_LIMIT_MINUTES` | no     | `720`             | How long a workflow step whose agent's login was refused stays paused, waiting for the login to be renewed, before it fails. |
 | `AGENT_LOGIN_TTL_SECONDS`      | no       | `3600`            | How long an agent login (onboarding, profile) may stay unfinished before its container is removed. A login abandoned for this long is closed; the user starts a fresh one. |
-| `ANTIGRAVITY_OAUTH_CLIENT_ID`  | no       | —                 | Google OAuth client `agy` signs a consumer login in with. With the secret, Antigravity tokens are refreshed server-side; unset, only the CLI in the container renews them. |
-| `ANTIGRAVITY_OAUTH_CLIENT_SECRET` | no    | —                 | The matching secret. Never commit it: secret scanning reports it to Google, which revokes the client for every `agy` user. |
+| `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_ID` | no | —                 | Google OAuth client `agy` signs in with since 1.6. With the secret, Antigravity tokens are refreshed server-side; unset, only the CLI in the container renews them. |
+| `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_SECRET` | no | —             | The matching secret. Never commit it: secret scanning reports it to Google, which revokes the client for every `agy` user. |
+| `ANTIGRAVITY_OAUTH_CLIENT_ID`  | no       | —                 | The same for logins made before `agy` 1.6, which use another client. |
+| `ANTIGRAVITY_OAUTH_CLIENT_SECRET` | no    | —                 | The matching secret, under the same rule. |
 | `KIRO_CREDIT_USD`              | no       | `0.10`            | What one Kiro credit is reported as in a session's cost, in USD: its price at the models' API rates, not what the Kiro plan charges. |
 | `COPILOT_AI_CREDIT_USD`        | no       | `0.01`            | What one GitHub AI credit is reported as in a session's cost, in USD. GitHub prices a credit at $0.01 and charges each model call at that model's API rate, so the default is already the API-equivalent figure. |
 
@@ -220,7 +221,6 @@ to the release they run.
 | `RUNNER_AGENT_IMAGE_CLAUDE_CODE`          | no       | derived                | Per-runtime override for runner sessions.                               |
 | `RUNNER_AGENT_IMAGE_CURSOR_CLI`           | no       | derived                | Per-runtime override for runner sessions.                               |
 | `RUNNER_AGENT_IMAGE_CODEX`                | no       | derived                | Per-runtime override for runner sessions.                               |
-| `RUNNER_AGENT_IMAGE_GEMINI_CLI`           | no       | derived                | Per-runtime override for runner sessions.                               |
 | `RUNNER_AGENT_IMAGE_ANTIGRAVITY_CLI`      | no       | derived                | Per-runtime override for runner sessions.                               |
 | `RUNNER_AGENT_IMAGE_GROK`                 | no       | derived                | Per-runtime override for runner sessions.                               |
 | `RUNNER_AGENT_IMAGE_KIRO_CLI`             | no       | derived                | Per-runtime override for runner sessions.                               |
@@ -248,6 +248,7 @@ to the release they run.
 | `K8S_RUNTIME_LIMITS_CPU`          | no       | `1000m`                                                | Agent pod CPU limit.                                        |
 | `K8S_RUNTIME_LIMITS_MEMORY`       | no       | `1Gi`                                                  | Agent pod memory limit.                                     |
 | `K8S_RESTRICTED_AGENT_PODS`   | no       | `false`           | `true` applies the Pod Security *restricted* profile to agent pods: non-root, every capability dropped, RuntimeDefault seccomp. Requires agent images that run as a non-root user. Without it agent pods still run with no privilege escalation and no raw sockets. |
+| `K8S_AGENT_USER_NAMESPACES`   | no       | `false`           | `true` runs agent and tool pods in a user namespace of their own (`hostUsers: false`): root in the container is an unprivileged user on the node, and installing packages works as before. Needs Kubernetes 1.33 or newer and nodes with Linux 6.3, containerd 2.0 and runc 1.2 or newer; on an older node the pods do not start. In such a pod `tar` run as root cannot unpack a file whose owner id is above 65535 without `--no-same-owner`. |
 | `K8S_SERVICE_PORTS`               | no       | `7681,4040`                                            | Ports the agent pod's service exposes.                      |
 | `K8S_WORKSPACE_DIR`               | no       | `/workspace`                                           | Workspace directory inside the pod.                         |
 | `K8S_EKS_VPC_CIDR`                | no       | `10.10.0.0/16`                                         | Cluster VPC CIDR, allowed through the agent egress policy.   |

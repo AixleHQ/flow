@@ -5,6 +5,7 @@ module Activities
     class ReconcileAdmissionsActivity < Base
       def run(_input = nil)
         SessionAdmissionReconciler.run
+        WorkerQueueNotice.check
         { reconciled: true }
       end
     end

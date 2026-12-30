@@ -353,8 +353,8 @@ function checkAuthComplete(configContent, requiredKeys = AUTH_REQUIRED_KEYS) {
   }
 
   // `__present__` sentinel: the watched file existing with non-empty content IS the
-  // completion signal — no JSON key check. Used when the credential is an opaque or
-  // encrypted blob (e.g. Gemini's gemini-credentials.json), and to avoid matching a
+  // completion signal — no JSON key check. Used when the credential is not JSON with a
+  // known key (e.g. Grok's auth.json, keyed by auth scope), and to avoid matching a
   // config file written at auth-METHOD selection (before the credential is entered),
   // which would otherwise report success prematurely and close the auth container.
   if (requiredKeys.includes('__present__')) {

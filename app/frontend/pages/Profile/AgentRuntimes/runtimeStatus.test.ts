@@ -33,7 +33,7 @@ describe('runtimeStatus', () => {
   });
 
   it('keeps a working login connected though the server cannot renew it by itself', () => {
-    expect(runtimeStatus(credential({ agentType: 'gemini_cli', reauthRequired: true }))).toBe('connected');
+    expect(runtimeStatus(credential({ agentType: 'copilot_cli', reauthRequired: true }))).toBe('connected');
   });
 });
 

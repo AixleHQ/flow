@@ -15,7 +15,6 @@ module ContainerStrategies
       # Device-code, not the default browser flow: the auth container cannot receive
       # a localhost OAuth callback, so the user completes login on their own device.
       "codex" => "codex login --device-auth",
-      "gemini_cli" => "gemini",
       "antigravity_cli" => "agy",
       # Device-code, not the default browser flow: nothing in the container can open a
       # browser, so this is the only Grok login that completes here — it prints a URL
@@ -44,7 +43,6 @@ module ContainerStrategies
       "claude_code" => "claude",
       "cursor_cli" => "agent",
       "codex" => "codex --yolo",
-      "gemini_cli" => "#{Agents::GeminiCliAdapter::LAUNCHER} --yolo",
       "antigravity_cli" => "agy --dangerously-skip-permissions",
       "grok" => "grok --yolo",
       # --v3 skips Kiro 3.0's first-launch engine choice (V3 is the default since 3.0).
@@ -360,18 +358,8 @@ module ContainerStrategies
       Agents::CredentialCapture.from_files(
         auth_files,
         adapter: adapter,
-        hostname_resolver: -> { extract_container_hostname },
         log_prefix: strategy_name
       )
-    end
-
-    def extract_container_hostname
-      session = TerminalSession.find(input[:session_id])
-      container = resolve_container(session.container_id)
-      result = runtime.exec(container, [ "hostname" ])
-      result[0].join.strip
-    rescue StandardError
-      ""
     end
 
     def traefik_labels(route_token, router_name)

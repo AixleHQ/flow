@@ -12,7 +12,6 @@ class BmadMethodInjector
     "claude_code" => { tool: "claude-code", skills_dir: ".claude/skills" },
     "cursor_cli" => { tool: "cursor", skills_dir: ".agents/skills" },
     "codex" => { tool: "codex", skills_dir: ".agents/skills" },
-    "gemini_cli" => { tool: "gemini-cli", skills_dir: ".agents/skills" },
     "antigravity_cli" => { tool: "antigravity-cli", skills_dir: ".agents/skills" },
     # The installer has a `grok` id (.grok/skills), but Grok CLI's `[compat.claude]`
     # scanning of `.claude/skills` is what Flow verified and relies on.

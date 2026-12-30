@@ -388,7 +388,7 @@ image of its own, on the pattern of `runner-relay` (decision 13).
   events over ActionCable, as the rest of the app does.
 - **Language and image.** Go, like `runner-relay`: a static binary in a small
   image (`pages/Dockerfile`), built and pushed by `images.yml` with the other
-  images and versioned with releases, with a CI job like the relay's.
+  images and versioned with releases, with a step in CI's `Go` job like the relay's.
 - **Configuration.** `PAGES_DOMAIN`, `PAGES_LISTEN`, `PAGES_RAILS_URL`,
   `PAGES_INTERNAL_TOKEN`, `PAGES_SIGNING_KEY`, `PAGES_REDIS_URL`, and storage:
   `s3` (bucket, region, read-only on the pages prefix) or `dir` (a read-only

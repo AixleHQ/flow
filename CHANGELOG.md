@@ -15,6 +15,40 @@ governance, community health — carry none.
 
 ### Added
 
+- **Sessions & Runs**: a company admin or owner can suspend a colleague's interactive session, on its page, its run's page or **Workers**. The worker goes back to the queue, the work is kept, and the session's person gets a message naming who suspended it; only they can restore it.
+- **Companies & projects**: the **Workers** page names the person each running and waiting session belongs to, also for a project you cannot open, so you know whom to ask. Suspend your own interactive sessions there too.
+- **Inbox**: company admins and owners are told when sessions have waited 15 minutes for a worker while an interactive session holds one. The item says how many wait and whose sessions hold the workers, and closes by itself once the queue moves on. **Workers** also shows when a session's person was last active in its terminal.
+- **Sessions & Runs**: on Kubernetes, agent and tool containers can run with a root user that has no rights on the node. For operators: set `K8S_AGENT_USER_NAMESPACES=true`; it needs Kubernetes 1.33 and nodes with Linux 6.3 and containerd 2.0 or newer.
+
+### Changed
+
+- **Agents**: signing in to Antigravity uses Google's new sign-in, where you also choose the plan or a Google Cloud project. Existing connections keep working. For operators: set `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_ID` and `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_SECRET` to have Flow renew the new logins; the old pair stays for logins made before this release.
+- **Sessions & Runs**: agent CLIs raised to Claude Code 2.1.358, Codex 0.180.0, Cursor 2026.12.23, Grok 1.0.116, Kiro CLI 3.14.0, Copilot CLI 1.0.129, Antigravity CLI 1.6.4 and OpenCode 2.6.7.
+- **Sessions & Runs**: a session with no model chosen now runs the vendor's newer default: Claude 5.6 in Claude Code and `gpt-6.3-astra` in Codex. To keep the previous one, choose the model on the step or the agent.
+- **Sessions & Runs**: Claude Code may run up to 64 subagents at once instead of 20, or 32 in a container with 4 GB of memory or less.
+- **Sessions & Runs**: Copilot CLI can search code on GitHub with the connected account, beyond the session's own repositories, and Grok also follows a repository's `.cursor/rules/*.mdc`.
+
+### Fixed
+
+- **Profile**: **Sign out everywhere else** works when only an Aixle app, such as Aixle Work, is signed in besides this browser. The Sessions block counts signed-in apps too, and the confirmation says that MCP clients and the personal MCP token are cut off as well.
+- **Profile**: an operator impersonating someone can no longer press **Sign out everywhere else** for them, which also cut off their apps, MCP clients and personal MCP token. **Sign out everywhere** in the admin panel still does it, and is recorded.
+- **Sessions & Runs**: a running OpenCode session takes a renewed or replaced sign-in. Before, it kept the old token and stopped when that one expired.
+- **Sessions & Runs**: Flow recognizes more usage-limit, sign-in and confirmation messages of the agent CLIs, so a session stopped by one says why sooner.
+- **Sessions & Runs**: an Antigravity session on Gemini Helium, Hydrogen, Carbon or Neon shows its cost. Before, it showed $0, also on the free plan's default model.
+- **Sessions & Runs**: **Finish session** on a run's page works for a company admin who did not start the run. It was offered to them and failed.
+- **Partner agencies**: an agency's people no longer reach a client's Billing page, whatever their role there. Its tab is hidden from them, and the banner about a trial, an unpaid invoice or an ended AWS Marketplace subscription still says where the workspace stands but offers them no way to pay.
+- **Sessions & Runs**: a large output file no longer holds up a company's queue. The container now uploads each output to storage itself, up to 1 GB a file; an output that could not be kept is named, with the reason, in the session's `log-collection-report.txt`. A collection cut short three times ends the session as failed instead of repeating.
+- **Triggers & gates**: someone who clicks a Slack button meant for a certain Aixle user, and has not linked their Slack account, is now offered the link. They used to be told that the button isn't connected to a workflow. Someone the trigger's conditions leave out is told that the button is for other people.
+- **Pages**: typing in the **Show** list always replaces the shown name. After Escape and another click, the text used to join it ("Pagesheet"), so no document was found.
+
+### Removed
+
+- **Agents**: Gemini CLI is no longer an agent you can connect or choose. Past sessions keep its name, logo, logs and cost. A step set to it now runs on the runtime order of the person the run belongs to, a suspended Gemini session goes on with another agent, and saved Gemini API keys are deleted. For Google's models, connect Antigravity CLI. The API and the MCP tools refuse `gemini_cli`, and a company template with a step set to it has to be published again. For operators: `AGENT_IMAGE_GEMINI_CLI` and `RUNNER_AGENT_IMAGE_GEMINI_CLI` do nothing any more, and the `flow-gemini-cli` image is not published.
+
+## [2.5.0] - 2026-12-27
+
+### Added
+
 - **Company members**: the Members page shows the projects each person is on and their teams in them. It names only projects you can open yourself.
 - **Pages**: a page's agent can move the page's own task to another column, and that column's workflow starts, when its setup step has `board_move_task`. This applies to existing pages too: if a page's setup step already has the tool, anyone who can write in its chat can now ask for a move.
 - **Pages**: a workflow step can show its page to everyone in the company: ask for it in the step's instructions, and the agent passes `shared_with_company` to `page_create` or `page_publish`. A page's own agent cannot change it.
@@ -2544,7 +2578,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.4.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.5.0...develop
+[2.5.0]: https://github.com/AixleHQ/flow/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/AixleHQ/flow/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/AixleHQ/flow/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/AixleHQ/flow/compare/v2.1.2...v2.2.0

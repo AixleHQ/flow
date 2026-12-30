@@ -48,6 +48,22 @@ class Web::Company::SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_inertia_page "Company/Sessions/Index"
   end
 
+  test "index lists colleagues' running interactive steps without N+1 queries" do
+    colleague = create(:user, :employee, :onboarding_completed, company: @company)
+    project = create(:project, company: @company, owner: @user)
+    2.times do
+      run = create(:workflow_run, project: project, user: colleague)
+      create(:step_run, workflow_run: run, state: "running",
+                        terminal_session: create(:terminal_session, :running, user: colleague, project: project,
+                                                                              session_type: "workflow_step", mode: "interactive"))
+    end
+
+    get company_sessions_path
+
+    assert_response :success
+    assert_equal [ true, true ], inertia.props[:sessions].pluck(:suspendable)
+  end
+
   test "index loads session list without N+1 queries" do
     project = create(:project, company: @company, owner: @user)
     tool = create(:tool, scope: project)

@@ -25,6 +25,7 @@ export const buildStepRun = (overrides: Partial<StepRun> = {}): StepRun => ({
   costCents: 0,
   liveViewPrivate: false,
   suspendable: false,
+  sessionOwnedByViewer: true,
   restorable: false,
   restoreExpiresAt: null,
   sessionIds: [],

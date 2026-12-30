@@ -260,11 +260,11 @@ module Agents
       }
     end
 
-    # A stray XAI_API_KEY outranks a stored session token in the CLI's credential
-    # resolution, so a key left in the environment by another source would silently
-    # bill a different account than the one the user authenticated. Drop it whenever
-    # this credential is NOT an API-key login (when it is, #default_env_vars puts the
-    # right value back).
+    # The CLI falls back to XAI_API_KEY when it has no stored login it can use, so a key
+    # left in the environment by another source would bill a different account than the one
+    # the user authenticated, instead of failing the session. Drop it whenever this
+    # credential is NOT an API-key login (when it is, #default_env_vars puts the right
+    # value back).
     def conflicting_env_keys(credentials)
       credentials.is_a?(Hash) && credentials["api_key"].present? ? [] : %w[XAI_API_KEY]
     end
@@ -802,6 +802,8 @@ module Agents
     #   * always-approve — the container is the sandbox, so tool calls are not gated
     #     (`--yolo` on the session command sets the same mode; this covers the login
     #     terminal and any CLI the user starts by hand).
+    #   * prompt suggestions off — after a turn the CLI can draw a suggested prompt in the
+    #     empty box, where PromptReadyDetector takes it for a person's draft.
     #   * folder trust off — un-gates repo-local MCP/LSP/hooks so no session blocks on
     #     "Trust the authors of this folder?".
     #   * auto-update off — the image pins the CLI version; a self-update inside a
@@ -819,6 +821,7 @@ module Agents
 
         [ui]
         permission_mode = "always-approve"
+        prompt_suggestions = false
 
         [folder_trust]
         enabled = false

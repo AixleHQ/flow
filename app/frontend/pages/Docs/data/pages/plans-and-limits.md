@@ -99,11 +99,12 @@ invoice**. A new card can be added once it is paid.
 | The number of workers | Any **owner** of the workspace, on Settings → General |
 | Guaranteeing some of them to one project, or capping one | Any owner or admin, on that project's settings |
 | Removing the limit entirely | Nobody — a workspace without a limit is one nobody is invoiced for. Ask us |
-| Adding a card, paying an unpaid invoice | Anyone in the workspace who can make changes (not a viewer), from the banner; owners also on Settings → Billing |
+| Adding a card, paying an unpaid invoice | Anyone in the workspace who can make changes (not a viewer, nor a partner agency's people), from the banner; owners also on Settings → Billing |
 | Cancelling | Any owner, on Settings → Billing |
 
 Admins who are not owners see Settings → Billing, with the owners to ask; see
-[Team & access](/docs/people-and-access).
+[Team & access](/docs/people-and-access). A partner agency's people do not see it,
+whatever their role.
 
 Raising your limit costs more per hour from the moment you raise it. Lowering it
 costs less from the moment you lower it. Nothing is prorated at the end of a

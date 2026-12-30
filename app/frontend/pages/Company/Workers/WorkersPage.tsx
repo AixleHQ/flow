@@ -1,7 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Anchor, Button, Card, Group, Stack, Table, Text, Title } from '@mantine/core';
 import { IconPlayerPause } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { AuthLayout } from 'layouts/AuthLayout';
 
@@ -12,10 +12,16 @@ import {
   shortWait,
   waitedFor,
 } from 'shared/lib/launchStatus';
-import { companyProjectSessionPath, companySettingsPath, companyWorkersMoveToTopPath } from 'shared/routes';
+import {
+  companyProjectSessionPath,
+  companySettingsPath,
+  companyWorkersMoveToTopPath,
+  companyWorkersSuspendPath,
+} from 'shared/routes';
 import { type AddWorkers, AddWorkersPrompt, StatusBadge } from 'shared/ui';
 import { PageHeader } from 'shared/ui/PageHeader';
 import { ResourceTh } from 'shared/ui/ResourceTable';
+import { SuspendSessionModal } from 'shared/ui/sessions';
 
 import { type ProjectWorkers, ProjectWorkersCard } from './ProjectWorkersCard';
 import { priorityLabel } from './workerPriority';
@@ -28,6 +34,7 @@ interface SessionRow {
   sessionId?: number;
   /** Opened by a person, who waits for it. */
   agentSession?: boolean;
+  /** Whose session it is, named for a project the viewer cannot open too: whom to ask about it. */
   person?: string | null;
   workflowName?: string | null;
   stepName?: string | null;
@@ -43,9 +50,27 @@ interface WaitingRow extends SessionRow {
   canMove: boolean;
 }
 
+interface RunningRow extends SessionRow {
+  mine: boolean;
+  /** Interactive, and the viewer's own or in the viewer's company to run. */
+  canSuspend: boolean;
+  pageAgent: boolean;
+  /** Suspended already; it keeps the worker until its files are saved. */
+  suspending: boolean;
+}
+
+/** Whether a session's person has its terminal open, and when they were last active in it. */
+interface TerminalPresence {
+  id: number;
+  open: boolean;
+  activeAt: string | null;
+}
+
 interface Props {
   waiting: WaitingRow[];
-  running: SessionRow[];
+  running: RunningRow[];
+  /** Of the sessions the viewer may suspend; arrives after the page, and lacks any that did not answer. */
+  terminalPresence?: TerminalPresence[];
   /** What the company may run; null when it has no limit. */
   workers: number | null;
   /** What a project with no Max at once of its own runs at most. */
@@ -64,6 +89,7 @@ interface Props {
 }
 
 const ANOTHER_PROJECT = 'Another project';
+const SUSPENDING_POLL_MS = 5000;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -82,28 +108,18 @@ function CardHead({ id, title, aside }: { id: string; title: ReactNode; aside?: 
   );
 }
 
-function Work({ row, waiting }: { row: SessionRow; waiting?: boolean }) {
+function Work({ row }: { row: SessionRow }) {
   if (!row.project) return <Text size="sm">—</Text>;
   const what = row.workflowName
     ? [row.workflowName, row.stepName].filter(Boolean).join(' › ')
     : row.agentSession
       ? 'Agent session'
       : 'Session';
+  if (!row.sessionId) return <Text size="sm">{what}</Text>;
   return (
-    <>
-      {row.sessionId ? (
-        <Anchor component={Link} href={companyProjectSessionPath(row.project.id, row.sessionId)} size="sm">
-          {what}
-        </Anchor>
-      ) : (
-        <Text size="sm">{what}</Text>
-      )}
-      {waiting && row.agentSession && row.person && (
-        <Text size="xs" c="var(--app-text-tertiary)">
-          {row.person} is waiting
-        </Text>
-      )}
-    </>
+    <Anchor component={Link} href={companyProjectSessionPath(row.project.id, row.sessionId)} size="sm">
+      {what}
+    </Anchor>
   );
 }
 
@@ -176,12 +192,13 @@ function WaitingCard({
         }
         aside={`Next worker goes to: a person waiting → waited over ${overdueMinutes} min → priority → longest wait`}
       />
-      <Table.ScrollContainer minWidth={860}>
+      <Table.ScrollContainer minWidth={960}>
         <Table horizontalSpacing={14} verticalSpacing={11}>
           <Table.Thead>
             <Table.Tr>
               <ResourceTh>Next</ResourceTh>
               <ResourceTh>Project</ResourceTh>
+              <ResourceTh>Person</ResourceTh>
               <ResourceTh>Workflow › step</ResourceTh>
               <ResourceTh>Task</ResourceTh>
               <ResourceTh>Waiting</ResourceTh>
@@ -201,8 +218,9 @@ function WaitingCard({
                     </Text>
                   )}
                 </Table.Td>
+                <Table.Td className={classes.cell}>{row.person ?? '—'}</Table.Td>
                 <Table.Td className={classes.cell}>
-                  <Work row={row} waiting />
+                  <Work row={row} />
                 </Table.Td>
                 <Table.Td className={classes.cell}>
                   <Task row={row} />
@@ -232,7 +250,47 @@ function WaitingCard({
   );
 }
 
-function RunningCard({ running }: { running: SessionRow[] }) {
+function Presence({ presence }: { presence: TerminalPresence | undefined }) {
+  if (!presence) return null;
+  return (
+    <Text size="xs" c="var(--app-text-tertiary)" title="In the session's terminal. Work in its IDE does not show here.">
+      {presence.open && presence.activeAt ? `Active ${shortWait(presence.activeAt)} ago` : 'Terminal closed'}
+    </Text>
+  );
+}
+
+function RunningCard({ running, terminalPresence = [] }: Pick<Props, 'running' | 'terminalPresence'>) {
+  const [asking, setAsking] = useState<RunningRow | null>(null);
+  const [askOpened, setAskOpened] = useState(false);
+  const [sending, setSending] = useState(false);
+  const suspending = running.some((row) => row.suspending);
+  const presenceOf = new Map(terminalPresence.map((presence) => [presence.id, presence]));
+
+  useEffect(() => {
+    if (!suspending) return undefined;
+    const timer = setInterval(() => router.reload({ only: ['running', 'waiting', 'addWorkers'] }), SUSPENDING_POLL_MS);
+    return () => clearInterval(timer);
+  }, [suspending]);
+
+  const suspend = (row: RunningRow) => {
+    setSending(true);
+    router.post(
+      companyWorkersSuspendPath(row.id),
+      {},
+      {
+        preserveScroll: true,
+        onFinish: () => {
+          setSending(false);
+          setAskOpened(false);
+        },
+      },
+    );
+  };
+  const ask = (row: RunningRow) => {
+    setAsking(row);
+    setAskOpened(true);
+  };
+
   return (
     <Card withBorder padding={0} radius={10} component="section" aria-labelledby="running-heading">
       <CardHead id="running-heading" title="Running now" aside="What each busy worker is doing" />
@@ -241,14 +299,16 @@ function RunningCard({ running }: { running: SessionRow[] }) {
           No session is running.
         </Text>
       ) : (
-        <Table.ScrollContainer minWidth={760}>
+        <Table.ScrollContainer minWidth={860}>
           <Table horizontalSpacing={14} verticalSpacing={11}>
             <Table.Thead>
               <Table.Tr>
                 <ResourceTh>Project</ResourceTh>
+                <ResourceTh>Person</ResourceTh>
                 <ResourceTh>Workflow › step</ResourceTh>
                 <ResourceTh>Task</ResourceTh>
                 <ResourceTh>Running for</ResourceTh>
+                <Table.Th />
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -258,19 +318,50 @@ function RunningCard({ running }: { running: SessionRow[] }) {
                     <span className={classes.dot} aria-hidden />
                     {row.project?.name ?? ANOTHER_PROJECT}
                   </Table.Td>
+                  <Table.Td className={classes.cell}>{row.person ?? '—'}</Table.Td>
                   <Table.Td className={classes.cell}>
                     <Work row={row} />
                   </Table.Td>
                   <Table.Td className={classes.cell}>
                     <Task row={row} />
                   </Table.Td>
-                  <Table.Td className={classes.cell}>{shortWait(row.since)}</Table.Td>
+                  <Table.Td className={classes.cell}>
+                    {shortWait(row.since)}
+                    {row.canSuspend && <Presence presence={presenceOf.get(row.id)} />}
+                  </Table.Td>
+                  <Table.Td className={classes.cell} ta="right">
+                    {row.suspending ? (
+                      <Text size="xs" c="var(--app-text-tertiary)">
+                        Suspending…
+                      </Text>
+                    ) : (
+                      row.canSuspend && (
+                        <Button
+                          variant="default"
+                          size="compact-xs"
+                          title="Frees the worker. The session's files and conversation are kept."
+                          loading={sending && !askOpened}
+                          onClick={() => (row.mine ? suspend(row) : ask(row))}
+                        >
+                          Suspend
+                        </Button>
+                      )
+                    )}
+                  </Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
           </Table>
         </Table.ScrollContainer>
       )}
+      <SuspendSessionModal
+        opened={askOpened}
+        onClose={() => setAskOpened(false)}
+        onConfirm={() => asking && suspend(asking)}
+        loading={sending}
+        person={asking?.person}
+        pageAgent={asking?.pageAgent}
+      />
     </Card>
   );
 }
@@ -307,6 +398,7 @@ const WorkersPage = () => {
     overdueMinutes,
     canManage,
     trialWorkers,
+    terminalPresence,
   } = usePage<Props>().props;
 
   const changeWorkers = canManage && (
@@ -356,7 +448,7 @@ const WorkersPage = () => {
           trialWorkers={trialWorkers}
         />
         <WaitingCard waiting={waiting} workers={workers} projects={projectWorkers} overdueMinutes={overdueMinutes} />
-        <RunningCard running={running} />
+        <RunningCard running={running} terminalPresence={terminalPresence} />
       </Stack>
     </AuthLayout>
   );

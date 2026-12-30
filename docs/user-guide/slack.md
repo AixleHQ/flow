@@ -341,6 +341,8 @@ this choice), then fill in:
 - **Who can click**: **Project members (linked Slack accounts)** by default:
   the person must have linked their Slack account to an Aixle account that can
   open the project. **Anyone in the channel** lets everyone in.
+  Over the API or MCP, a condition on `aixle_user_id` (an Aixle user) or
+  `actor.id` (a Slack user ID) narrows it to certain people.
 - **Close the buttons after the first click** (on by default): the first click
   that starts a run replaces that button row with who chose what and a link to
   the run, so the decision is taken once.
@@ -368,8 +370,9 @@ gets a message only they can see:
 | Message | Why |
 | --- | --- |
 | *"This button isn't connected to a workflow, so the click did nothing."* | No enabled button trigger of the posting project listens for this button in this channel |
-| *"Link your Aixle account to use this button: link my Aixle account."* | The trigger is for project members and this Slack account is not linked yet |
+| *"Link your Aixle account to use this button: link my Aixle account."* | The trigger is for project members, or for certain Aixle users, and this Slack account is not linked yet |
 | *"Only members of the project behind this message can use its buttons."* | The linked account cannot open the project |
+| *"Only the people this button was set up for can use it."* | The trigger has a condition on who clicks, and this person does not meet it |
 | *"<@someone> already chose Approve here."* | The buttons were closed by an earlier click |
 | *"No run started from this click."* | The workflow refused to start, for example while its trigger cools down. The buttons stay |
 

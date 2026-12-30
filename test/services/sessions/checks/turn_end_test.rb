@@ -55,7 +55,7 @@ module Sessions
         assert_equal "ready", @session.state
       end
 
-      # Codex, Claude Code, Gemini CLI and Grok are read off the styled screen the same pass
+      # Codex, Claude Code and Grok are read off the styled screen the same pass
       # captures (TurnEndDetector::AT_REST_SIGNATURES).
       test "a Codex turn end on two reads gets the reminder, and Codex streaming its answer does not" do
         @session.update!(agent_type: "codex")

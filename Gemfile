@@ -139,7 +139,7 @@ gem "mcp"
 
 # Only for PostHog::MCP, the MCP analytics of the personal MCP server
 # (Analytics::MCPCalls). Events still leave through Analytics::CaptureJob, not its client.
-gem "posthog-ruby", "~> 3.49", require: false
+gem "posthog-ruby", "~> 3.51", require: false
 
 # SSE frame parser for the mcp gem's HTTP CLIENT. The gem leaves it out of its
 # gemspec so server-only users don't carry it, and `require`s it lazily the
@@ -209,31 +209,31 @@ gem "shrine", "~> 3.12"
 # session logs and step outputs. Nothing else requires it: the app does not load
 # Active Storage, which would.
 gem "marcel", "~> 1.0"
-gem "aws-sdk-s3", "~> 1.249"
+gem "aws-sdk-s3", "~> 1.250"
 
 # Bedrock runtime, for the cloud-connection health check: the only way to tell a user
 # their permission set cannot actually invoke a model is to try. Claude Code hides
 # Bedrock errors, so without this the failure surfaces as an agent that never answers.
 # (STS, SSO and SSO-OIDC clients already ship inside aws-sdk-core.)
-gem "aws-sdk-bedrockruntime", "~> 1.101"
+gem "aws-sdk-bedrockruntime", "~> 1.102"
 
 # Bedrock control plane, for listing the inference profiles an account can actually invoke.
 # That list is the only truthful model catalogue for a Bedrock connection — it includes the
 # account's own application inference profiles, which is what enterprise deployments pin.
-gem "aws-sdk-bedrock", "~> 1.111"
+gem "aws-sdk-bedrock", "~> 1.112"
 
 # AWS Marketplace metering. Only an installation bought through Marketplace ever
 # calls it, and only from the pod whose service account carries the role.
-gem "aws-sdk-marketplacemetering", "~> 1.122"
+gem "aws-sdk-marketplacemetering", "~> 1.123"
 
 # Asked at registration what state the agreement is already in, because the
 # event that would say so races the buyer's arrival on the fulfilment page.
-gem "aws-sdk-marketplaceagreement", "~> 1.66"
+gem "aws-sdk-marketplaceagreement", "~> 1.67"
 
 # The queue a rule in the seller account delivers SaaS subscription events into.
 # Unlike the metering call above, that queue is in THIS account, so it is read
 # with the pod's own identity rather than the seller role.
-gem "aws-sdk-sqs", "~> 1.134"
+gem "aws-sdk-sqs", "~> 1.135"
 gem "image_processing", "~> 2.3"
 gem "ruby-vips", "~> 2.3" # image_processing 2.0 no longer declares it; shrine.rb requires image_processing/vips
 
@@ -250,7 +250,7 @@ gem "lograge", "~> 0.16.0"
 # a SQLite file rather than a JSON document, so Agents::KiroCliAdapter has to open that
 # file to lift the bearer token and profile ARN its API calls need. Every other runtime
 # hands us JSON and needs nothing here.
-gem "sqlite3", "~> 2.10"
+gem "sqlite3", "~> 2.12"
 
 # Time-based one-time codes: a step-up method in production, not just a test
 # fixture — User#totp_secret and Auth::Methods::Totp both run on it.

@@ -3,41 +3,31 @@
 require "shellwords"
 
 module Agents
-  # Google Antigravity CLI adapter.
+  # Google Antigravity CLI adapter. The login is driven through the real `agy`, like every
+  # other runtime's: Google's redirect page shows a code the user pastes into the terminal,
+  # so the container never has to receive a callback, and with no D-Bus session bus `agy`
+  # keeps the token in a file instead of the OS keyring.
   #
-  # Auth model (confirmed against the real 1.1.27 `agy` binary, and against a
-  # completed live Google OAuth login on a container host — see PR #179 review):
-  # run with no flags and no GEMINI_API_KEY, its interactive welcome prompt only
-  # offers "Google OAuth" or "Use a Google Cloud project" — both end up going
-  # through the same Google OAuth authorization-code flow (just different
-  # scopes), and neither offers a raw-API-key option. That flow uses a
-  # Google-hosted redirect (`https://antigravity.google/oauth-callback`), not a
-  # localhost callback, so it never needs the container to receive anything: the
-  # user opens the printed URL in their own browser and either gets redirected
-  # straight through, or pastes the resulting authorization code back into the
-  # terminal by hand. And in a container specifically — confirmed via the CLI's
-  # own log output ("composite_token_storage.go: Using file-based token storage
-  # because no D-Bus session bus detected") — `agy` automatically persists the
-  # login to a file instead of the host OS keyring, exactly like every other
-  # adapter's CLI-driven login here. So, per review feedback, this adapter
-  # drives the real `agy` login directly (default #auth_launch_commands_for,
-  # same as Gemini/Codex/Claude) instead of a bespoke script, and captures
-  # whatever `agy` writes under its own config directory.
-  #
-  # A completed real login confirmed the token lands at
-  # `~/.gemini/antigravity-cli/antigravity-oauth-token` (no file extension), as
-  # `{"token":{"access_token":...,"token_type":"Bearer","refresh_token":...,
-  # "expiry":"<ISO8601>"},"auth_method":"consumer"}` — nested under `token`,
-  # unlike GeminiCliAdapter's flat `oauth_creds.json`. `auth_method` reflects
-  # which welcome-prompt option was used ("consumer" for "Google OAuth"); it is
-  # kept alongside the token so a future Cloud-project-specific need (e.g. a
-  # required GOOGLE_CLOUD_PROJECT env var) has it on hand.
+  # `agy` has two logins, each with its own Google OAuth client and token file; a token is
+  # only good with the client that issued it. Since 1.6 every new sign-in is the unified
+  # one, and logins made before it keep working from the older file. The files, their
+  # shapes and what was measured: docs/operations/antigravity-cli.md.
   class AntigravityCliAdapter < BaseAdapter
     SETTINGS_PATH = ".gemini/antigravity-cli/settings.json"
     OAUTH_TOKEN_PATH = ".gemini/antigravity-cli/antigravity-oauth-token"
+    UNIFIED_TOKEN_PATH = "#{OAUTH_TOKEN_PATH}-unified".freeze
+    # Empty, and required: without it agy ignores the unified token and shows the login screen.
+    UNIFIED_SESSION_PATH = "#{UNIFIED_TOKEN_PATH}-session".freeze
+    TOKEN_KEYS = %w[access_token refresh_token token_type expiry].freeze
+    # The sign-in's choices, kept beside the token: `unified` tells the two logins apart, and
+    # a Google Cloud login without its `project_id` starts at the login screen. The account's
+    # email, which agy also writes here, is left out: agy adds it back itself.
+    LOGIN_KEYS = %w[auth_method unified tier_display_name project_id region].freeze
     ONBOARDING_PATH = ".gemini/antigravity-cli/cache/onboarding.json"
     CONSUMER_ONBOARDING = { "consumerOnboardingComplete" => true, "enterpriseOnboardingComplete" => false,
                             "onboardingComplete" => true }.freeze
+    ENTERPRISE_ONBOARDING = { "consumerOnboardingComplete" => false, "enterpriseOnboardingComplete" => true,
+                              "onboardingComplete" => false, "previousAuthMethod" => "gcp" }.freeze
     WORKSPACE = "/workspace"
 
     # The metadata key under which the last `/usage` probe's snapshot is stored,
@@ -61,6 +51,7 @@ module Agents
       "gemini-3.6-flash-medium" => { input: 1.50, output: 9.00, cache_read: 0.15 },
       "gemini-3.6-flash-low" => { input: 1.50, output: 9.00, cache_read: 0.15 },
       "gemini-pro-agent" => { input: 2.50, output: 15.00, cache_read: 0.25 },
+      "gemini-3.1-pro-high" => { input: 2.50, output: 15.00, cache_read: 0.25 },
       "gemini-3.1-pro-low" => { input: 2.50, output: 15.00, cache_read: 0.25 },
       "claude-sonnet-4-6" => { input: 3.00, output: 15.00, cache_read: 0.30 },
       "claude-opus-4-6-thinking" => { input: 5.00, output: 25.00, cache_read: 0.50 },
@@ -69,6 +60,21 @@ module Agents
       "gemini-4-argon-high" => { input: 4.00, output: 20.00, cache_read: 0.20 },
       "gemini-4-argon-medium" => { input: 4.00, output: 20.00, cache_read: 0.20 },
       "gemini-4-argon-low" => { input: 4.00, output: 20.00, cache_read: 0.20 },
+      "gemini-4-carbon-high" => { input: 4.00, output: 20.00, cache_read: 0.20 },
+      "gemini-4-carbon-medium" => { input: 4.00, output: 20.00, cache_read: 0.20 },
+      "gemini-4-carbon-low" => { input: 4.00, output: 20.00, cache_read: 0.20 },
+      "gemini-4-neon-xhigh" => { input: 3.00, output: 15.00, cache_read: 0.15 },
+      "gemini-4-neon-high" => { input: 3.00, output: 15.00, cache_read: 0.15 },
+      "gemini-4-neon-medium" => { input: 3.00, output: 15.00, cache_read: 0.15 },
+      "gemini-4-neon-low" => { input: 3.00, output: 15.00, cache_read: 0.15 },
+      "gemini-4-hydrogen-xhigh" => { input: 1.50, output: 7.50, cache_read: 0.075 },
+      "gemini-4-hydrogen-high" => { input: 1.50, output: 7.50, cache_read: 0.075 },
+      "gemini-4-hydrogen-medium" => { input: 1.50, output: 7.50, cache_read: 0.075 },
+      "gemini-4-hydrogen-low" => { input: 1.50, output: 7.50, cache_read: 0.075 },
+      "gemini-helium-xhigh" => { input: 1.50, output: 7.50, cache_read: 0.075 },
+      "gemini-helium-high" => { input: 1.50, output: 7.50, cache_read: 0.075 },
+      "gemini-helium-medium" => { input: 1.50, output: 7.50, cache_read: 0.075 },
+      "gemini-helium-low" => { input: 1.50, output: 7.50, cache_read: 0.075 },
       "claude-opus-5-5-max" => { input: 4.00, output: 20.00, cache_read: 0.20 },
       "claude-opus-5-5-high" => { input: 4.00, output: 20.00, cache_read: 0.20 },
       "claude-opus-5-5-medium" => { input: 4.00, output: 20.00, cache_read: 0.20 },
@@ -103,22 +109,26 @@ module Agents
     end
 
     def home_dir = "/home/antigravity"
-    def config_path = "#{home_dir}/#{OAUTH_TOKEN_PATH}"
+    def config_path = "#{home_dir}/#{UNIFIED_TOKEN_PATH}"
+    def legacy_config_path = "#{home_dir}/#{OAUTH_TOKEN_PATH}"
 
     # Google installed-app OAuth: a 1h access token and a refresh token Google does not
     # rotate (measured on a production credential 2026-09-24: `expires_in` 3599, no
     # `refresh_token` in the response). Renewable server-side only when the platform
-    # holds agy's OAuth client — see Settings.agents.antigravity.
+    # holds the OAuth client of that login — see Settings.agents.antigravity.
     def credential_lifecycle
-      return { expiry: :none, refresh: :container_only, rotation: :static, nominal_ttl: 1.hour }.freeze unless oauth_client
+      if oauth_client(unified: true).nil? && oauth_client(unified: false).nil?
+        return { expiry: :none, refresh: :container_only, rotation: :static, nominal_ttl: 1.hour }.freeze
+      end
 
       { expiry: :token, refresh: :server, rotation: :static, nominal_ttl: 1.hour }.freeze
     end
 
     GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
-    # agy embeds a second client for the "Use a Google Cloud project" login. Which login
-    # uses it is unverified, so those credentials publish no expiry and stay with the CLI.
-    SERVER_REFRESHABLE_AUTH_METHODS = %w[consumer].freeze
+    # The unified login signs in before the plan is chosen, so its one client renews both.
+    # Which client the older login used for a Google Cloud project is unverified: those
+    # credentials publish no expiry and stay with the CLI.
+    SERVER_REFRESHABLE_AUTH_METHODS = { true => %w[consumer gcp], false => %w[consumer] }.freeze
 
     def token_expires_at(credentials)
       return nil unless server_refreshable?(credentials)
@@ -135,9 +145,10 @@ module Agents
       refresh_token = credentials["refresh_token"]
       return { status: :error, detail: "no refresh token stored — sign in again", permanent: true } if refresh_token.blank?
 
+      client = oauth_client(unified: unified?(credentials))
       response = Net::HTTP.post_form(URI(GOOGLE_TOKEN_URL), {
         grant_type: "refresh_token", refresh_token: refresh_token,
-        client_id: oauth_client[:id], client_secret: oauth_client[:secret]
+        client_id: client[:id], client_secret: client[:secret]
       })
       body = parse_json(response.body)
       unless response.is_a?(Net::HTTPSuccess) && body["access_token"].present?
@@ -154,17 +165,17 @@ module Agents
       { status: :refreshed, detail: nil }
     end
 
-    # Watch the OAuth token file, not settings.json: settings.json is written
-    # up front by #auth_setup_files, before the user has logged in at all, so
-    # watching it would report success prematurely.
-    def auth_watch_path = config_path
+    # Watch the token files, not settings.json: settings.json is written up front by
+    # #auth_setup_files, before the user has logged in at all, so watching it would report
+    # success prematurely. agy writes the unified file only once a plan is chosen.
+    def auth_watch_path = token_paths.join(",")
 
-    def auth_file_paths = [ config_path, "#{home_dir}/#{SETTINGS_PATH}" ]
+    def auth_file_paths = [ *token_paths, "#{home_dir}/#{SETTINGS_PATH}" ]
 
     # agy renews its Google token inside the container; that is all it may report.
-    def rotatable_credential_keys = %w[access_token refresh_token token_type expiry]
+    def rotatable_credential_keys = TOKEN_KEYS
 
-    def writeback_file_paths = [ config_path ]
+    def writeback_file_paths = token_paths
     def auth_required_keys = %w[token.access_token]
 
     def auth_complete?(content)
@@ -176,9 +187,7 @@ module Agents
       token = parsed["token"]
       return {} unless token.is_a?(Hash)
 
-      token.slice("access_token", "refresh_token", "token_type", "expiry")
-           .merge("auth_method" => parsed["auth_method"])
-           .compact
+      token.slice(*TOKEN_KEYS).merge(parsed.slice(*LOGIN_KEYS)).compact
     end
 
     # A Google sign-in runs on the account's plan quota.
@@ -189,24 +198,26 @@ module Agents
     # Rebuilds the exact shape `agy` itself writes, so a container seeded from a
     # stored credential looks identical to one that just logged in live.
     def generate_config(credentials, _workflow_config = {})
-      {
-        "token" => credentials.except("auth_method"),
-        "auth_method" => credentials["auth_method"]
-      }.compact
+      { "token" => credentials.slice(*TOKEN_KEYS), **credentials.slice(*LOGIN_KEYS) }.compact
+    end
+
+    def credential_files(credentials)
+      token = generate_config(credentials).to_json
+      return { legacy_config_path => token } unless unified?(credentials)
+
+      { config_path => token, "#{home_dir}/#{UNIFIED_SESSION_PATH}" => "" }
     end
 
     # Every session container is a fresh install, so agy would run its first-run
-    # onboarding — colour scheme, then "Terms of Service & Data Use" with the telemetry
-    # box pre-ticked — at the start of every interactive session. The user went through
+    # onboarding — colour scheme, then "Terms of Service & Data Use" with its telemetry
+    # box — at the start of every interactive session. The user went through
     # it once when signing in (the auth container is not seeded with this), and this is
-    # the file agy itself leaves behind after it. Consumer logins only: the "Google Cloud
-    # project" login has its own enterprise terms, never observed here.
+    # the file agy itself leaves behind after it. Not for the older login's Google Cloud
+    # project, whose onboarding was never observed.
     def config_files(credentials, workflow_config = {})
-      files = {
-        "#{home_dir}/#{SETTINGS_PATH}" => settings.to_json,
-        config_path => generate_config(credentials).to_json
-      }
-      files["#{home_dir}/#{ONBOARDING_PATH}"] = CONSUMER_ONBOARDING.to_json if credentials["auth_method"] == "consumer"
+      files = { "#{home_dir}/#{SETTINGS_PATH}" => settings.to_json, **credential_files(credentials) }
+      onboarding = onboarding_for(credentials)
+      files["#{home_dir}/#{ONBOARDING_PATH}"] = onboarding.to_json if onboarding
       files["#{home_dir}/#{HOOKS_PATH}"] = telemetry_hooks.to_json if workflow_config[:full_telemetry]
       files
     end
@@ -215,8 +226,8 @@ module Agents
     # telemetry (TerminalSession#full_telemetry?) its hooks report the prompt, the model's
     # output per invocation, each tool call with its arguments, error and (1.5.22+) result,
     # and the turn's end. Not tokens. A tool hook takes a matcher and its
-    # handlers; the others take handlers directly. A failing PreToolUse handler denies the
-    # tool, as does any stdout but none.
+    # handlers; the others take handlers directly. A PreToolUse handler that prints a deny
+    # decision stops the tool, so ours prints nothing.
     HOOKS_PATH = ".gemini/config/hooks.json"
     HOOK_EVENTS = %w[SessionStart PreInvocation PostInvocation PreToolUse PostToolUse Stop].freeze
     TOOL_HOOK_EVENTS = %w[PreToolUse PostToolUse].freeze
@@ -247,8 +258,7 @@ module Agents
         "AGY_CLI_HIDE_LOGO" => "1",
         # Without it the CLI, run as root, replaces the pinned /usr/local/bin/agy with the
         # vendor's newest release a second after launch (1.1.27 installed 1.4.2), so a
-        # session runs whatever shipped that day instead of the pin. Only the exact value
-        # "true" is honoured: "1", "TRUE" and "yes" still update.
+        # session runs whatever shipped that day instead of the pin.
         "AGY_CLI_DISABLE_AUTO_UPDATE" => "true",
         **otlp_hook_env(session, callbacks[:otel])
       }
@@ -288,10 +298,15 @@ module Agents
     # allowing them through would make interactive sessions fall back to login
     # and leave automatic sessions waiting indefinitely.
     def credential_preflight(runtime, container, container_id)
-      details = credential_file_metadata(runtime, container_id, config_path)
+      path = config_path
+      details = credential_file_metadata(runtime, container_id, path)
+      unless details[:exists]
+        path = legacy_config_path
+        details = credential_file_metadata(runtime, container_id, path)
+      end
       return details.merge(valid: false, error_code: "auth_file_missing") unless details[:exists]
 
-      stdout, _stderr, status = runtime.exec(container, [ "cat", config_path ], stdout: true, stderr: true)
+      stdout, _stderr, status = runtime.exec(container, [ "cat", path ], stdout: true, stderr: true)
       return details.merge(valid: false, error_code: "auth_file_missing") unless status.to_i.zero?
 
       return details.merge(valid: true, error_code: nil) if auth_complete?(Array(stdout).join)
@@ -558,15 +573,33 @@ module Agents
       { models: FALLBACK_MODELS, source: :fallback }
     end
 
-    def oauth_client
-      config = Settings.agents.antigravity
-      return nil if config&.oauth_client_id.blank? || config.oauth_client_secret.blank?
+    # The unified file last: Agents::CredentialCapture lets a later file win, and a session
+    # that was handed a newer login (#deliver_credential) holds both.
+    def token_paths = [ legacy_config_path, config_path ]
 
-      { id: config.oauth_client_id, secret: config.oauth_client_secret }
+    def unified?(credentials) = credentials["unified"] == true
+
+    def onboarding_for(credentials)
+      case credentials["auth_method"]
+      when "consumer" then CONSUMER_ONBOARDING
+      when "gcp" then ENTERPRISE_ONBOARDING if unified?(credentials)
+      end
+    end
+
+    def oauth_client(unified:)
+      config = Settings.agents.antigravity
+      id, secret = if unified
+        [ config&.unified_oauth_client_id, config&.unified_oauth_client_secret ]
+      else
+        [ config&.oauth_client_id, config&.oauth_client_secret ]
+      end
+      { id: id, secret: secret } if id.present? && secret.present?
     end
 
     def server_refreshable?(credentials)
-      oauth_client.present? && SERVER_REFRESHABLE_AUTH_METHODS.include?(credentials["auth_method"])
+      unified = unified?(credentials)
+      oauth_client(unified: unified).present? &&
+        SERVER_REFRESHABLE_AUTH_METHODS.fetch(unified).include?(credentials["auth_method"])
     end
 
     def settings

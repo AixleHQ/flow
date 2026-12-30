@@ -12,6 +12,7 @@ module Notifications
       Kinds::NeedsAction::ConnectionNeedsReconnect,
       Kinds::NeedsAction::JoinRequested,
       Kinds::Agency::RequestReceived,
+      Kinds::Workers::HeldUp,
       Kinds::Runs::FailedMine,
       Kinds::Runs::FailedTriggered,
       Kinds::Runs::FinishedMine,

@@ -21,6 +21,7 @@ class Web::Company::SessionsController < Web::Company::ApplicationController
 
     render inertia: "Company/Sessions/Index", props: {
       sessions: inertia_scroll(scope) { |records|
+        Sessions::Suspension.preload_for(records, current_user)
         records.map { |s| TerminalSessionResource.new(s, params: { viewer: current_user }).to_h }
       },
       filters: feed_filters.merge(type: list_type),
@@ -43,6 +44,7 @@ class Web::Company::SessionsController < Web::Company::ApplicationController
                                                :tools, :skills, :mcp_servers, :config_items,
                                                :input_assets, :repositories, :runner)
 
+    Sessions::Suspension.preload_for(sessions, current_user)
     render json: { sessions: sessions.map { |s| TerminalSessionResource.new(s, params: { viewer: current_user }).to_h } }
   end
 

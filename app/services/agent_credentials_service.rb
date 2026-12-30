@@ -16,13 +16,15 @@ class AgentCredentialsService
     "claude_code" => Agents::ClaudeCodeAdapter,
     "cursor_cli" => Agents::CursorCliAdapter,
     "codex" => Agents::CodexAdapter,
-    "gemini_cli" => Agents::GeminiCliAdapter,
     "antigravity_cli" => Agents::AntigravityCliAdapter,
     "grok" => Agents::GrokAdapter,
     "kiro_cli" => Agents::KiroCliAdapter,
     "copilot_cli" => Agents::CopilotCliAdapter,
     "opencode" => Agents::OpencodeAdapter
   }.freeze
+
+  # For the sessions a retired runtime (AgentRuntime.retired) leaves behind.
+  RETIRED_ADAPTERS = { "gemini_cli" => Agents::RetiredGeminiCliAdapter }.freeze
 
   attr_reader :adapter, :agent_type
 
@@ -31,7 +33,7 @@ class AgentCredentialsService
   def initialize(agent_type, runtime: nil)
     @agent_type = agent_type
     @runtime = runtime
-    adapter_class = ADAPTERS[agent_type]
+    adapter_class = ADAPTERS[agent_type] || RETIRED_ADAPTERS[agent_type]
     raise ArgumentError, "Unknown agent type: #{agent_type}" unless adapter_class
 
     @adapter = adapter_class.new

@@ -98,7 +98,6 @@ rm -f /tmp/.aixle-bmad-answers-<hex>.toml
 | `claude_code` | `claude-code` | `.claude/skills/<name>/SKILL.md` |
 | `cursor_cli` | `cursor` | `.agents/skills/<name>/SKILL.md` |
 | `codex` | `codex` | `.agents/skills/<name>/SKILL.md` |
-| `gemini_cli` | `gemini-cli` | `.agents/skills/<name>/SKILL.md` |
 | `antigravity_cli` | `antigravity-cli` | `.agents/skills/<name>/SKILL.md` |
 | `grok` | `claude-code` | `.claude/skills/<name>/SKILL.md` — Grok CLI reads Claude Code's skills; the 7.x `grok` id (`.grok/skills`) is not used |
 | `kiro_cli` | `kiro-cli` | `.kiro/skills/<name>/SKILL.md` |

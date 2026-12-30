@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { phName } from 'shared/lib/analytics';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
 import { companyProjectSessionsPath } from 'shared/routes';
-import { AGENT_SELECT_OPTIONS } from 'shared/ui/agentRuntimes';
+import { AGENT_FILTER_OPTIONS } from 'shared/ui/agentRuntimes';
 import {
   DateRangeFilter,
   formatListSort,
@@ -238,7 +238,7 @@ const SessionsRunsPage = ({
         <Select
           placeholder="Agent"
           aria-label="Filter by agent"
-          data={AGENT_SELECT_OPTIONS}
+          data={AGENT_FILTER_OPTIONS}
           value={filters.agentType ?? null}
           onChange={(v) => navigate({ agentType: v ?? undefined })}
           clearable

@@ -47,16 +47,15 @@ user signed in with an API key) and the entry holds the bearer token under
 
 - **Watcher.** `AUTH_REQUIRED_KEYS` resolves a required key by splitting on
   `.`, and every scope key is a URL full of dots, so no scope is addressable
-  that way. The adapter uses the `__present__` sentinel (as `gemini_cli`
-  does for its encrypted blob) and puts the real check server-side:
+  that way. The adapter uses the `__present__` sentinel (the file
+  is there and not empty) and puts the real check server-side:
   `#auth_complete?` requires valid JSON with at least one scope entry
   carrying a non-blank token.
 - **One artifact, every flow.** Because all four login flows write the same
   file, capturing `auth.json` supports an API-key login too, without a
   second code path. When the captured blob carries the `xai::api_key` scope,
   the adapter lifts the key out as a flat `api_key` field and injects it as
-  `XAI_API_KEY` for the session — the same per-company injection
-  `gemini_cli` does, so the vendor bill lands on the company that ran the
+  `XAI_API_KEY` for the session, so the vendor bill lands on the company that ran the
   session.
 - **A stray key is a hazard.** `XAI_API_KEY` outranks a stored session token
   in the CLI's own credential resolution, so a key left in the environment
@@ -108,7 +107,7 @@ those.
 - **Session command:** `grok --yolo --minimal` (+ `--model <id>` when the session pins
   one). `--yolo` is xAI's documented alias for `--always-approve`, i.e.
   permission mode `bypassPermissions` — the direct equivalent of
-  `codex --yolo` and `gemini --yolo`. The container is the sandbox.
+  `codex --yolo`. The container is the sandbox.
   `--minimal` prints the conversation into the terminal scrollback. The default
   TUI draws on the alternate screen, and `--no-alt-screen` still repaints a
   single frame. Either way the live terminal and the stored log replay would

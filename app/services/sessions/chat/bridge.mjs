@@ -6,7 +6,7 @@
 //                   [--prompt-file F] [--resume ID] [--dir D] -- <agent command…>
 //
 // Dialects:
-//   acp     the Agent Client Protocol, which Gemini, Antigravity, Cursor, Kiro, Copilot,
+//   acp     the Agent Client Protocol, which Antigravity, Cursor, Kiro, Copilot,
 //           Grok and OpenCode speak natively (`<cli> acp`, `--acp`, `agent stdio`).
 //   claude  Claude Code's own `-p --input-format stream-json --output-format stream-json`.
 //   codex   `codex app-server`, OpenAI's JSON-RPC protocol for clients of Codex.
@@ -462,7 +462,7 @@ function acp() {
       return;
     }
     if (!ACP_KEEP.has(kind)) return;
-    // A loaded conversation is replayed to us, and Gemini CLI 0.60 sends part of it after
+    // A loaded conversation is replayed to us, and an agent may send part of it after
     // its answer to session/load (#settle): until the first message of ours, an update is history.
     if (replaying && TURN_KINDS.has(kind)) {
       if (replaying === 'record') record(slim(update));

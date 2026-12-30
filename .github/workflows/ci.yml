@@ -190,7 +190,7 @@ jobs:
   checks:
     name: Checks
     if: ${{ !cancelled() }}
-    needs: [ lint, system, rails, vitest, coverage, secret-scan, runner, runner-relay, pages, mcp-proxy ]
+    needs: [ lint, system, rails, vitest, coverage, secret-scan, go ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -208,7 +208,7 @@ jobs:
 
   coverage-badges:
     name: Coverage Badges
-    needs: [ coverage ]
+    needs: [ coverage, go ]
     # Every run measures coverage; develop is the branch the README advertises.
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
     # Pushes run side by side, so their writes to the `badges` branch take turns.
@@ -227,10 +227,11 @@ jobs:
         env:
           BACKEND: ${{ needs.coverage.outputs.backend-line-coverage }}
           FRONTEND: ${{ needs.coverage.outputs.frontend-line-coverage }}
+          GO: ${{ needs.go.outputs.coverage }}
         run: |
           set -euo pipefail
 
-          if [ -z "$BACKEND" ] && [ -z "$FRONTEND" ]; then
+          if [ -z "$BACKEND" ] && [ -z "$FRONTEND" ] && [ -z "$GO" ]; then
             echo "::warning::no coverage numbers were produced, nothing to publish"
             exit 0
           fi
@@ -249,7 +250,7 @@ jobs:
           # keeps that branch out of the checked-out tree entirely.
           if git ls-remote --exit-code --heads origin badges >/dev/null 2>&1; then
             # Fetched in full, unlike the shallow checkout above: the branch is
-            # two JSON files deep, and a complete history keeps the push simple.
+            # three JSON files deep, and a complete history keeps the push simple.
             git fetch origin badges:badges
             git worktree add ../badges badges
           else
@@ -283,6 +284,7 @@ jobs:
 
           render "$BACKEND"  "backend coverage"  backend-coverage.json
           render "$FRONTEND" "frontend coverage" frontend-coverage.json
+          render "$GO"       "go coverage"       go-coverage.json
 
           cd ../badges
           git add --all
@@ -296,184 +298,51 @@ jobs:
               commit -m "chore(ci): coverage badges for ${GITHUB_SHA:0:7}"
           git push origin badges
 
-  # aixle-runner, the self-contained Go module under runner/ (DESIGN.md §14.1). No path
-  # filter: the whole job takes about a minute, and it is part of `Checks`, so a Go failure
-  # blocks a merge like any other check.
-  runner:
-    name: Runner (Go)
+  # Every Go module, in one job: a run already starts most of the 20 jobs the org may have
+  # running at once. The modules go one after another on purpose. Each reuses the packages the
+  # ones before it compiled, and side by side they starve the runner's timing tests of CPU.
+  go:
+    name: Go
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: runner
+    timeout-minutes: 15
+    outputs:
+      coverage: ${{ steps.coverage.outputs.percent }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          # The version pinned in go.mod's `go` line.
           go-version-file: runner/go.mod
           # Keeps this job out of the 10 GB Actions cache (see build-cache): the
-          # module's dependencies download in seconds.
+          # modules' dependencies download in seconds.
           cache: false
 
-      - name: gofmt
+      - name: runner
+        run: bin/check-go runner amd64 arm64
+
+      - name: runner-relay
+        if: ${{ !cancelled() }}
+        run: bin/check-go runner-relay
+
+      - name: pages
+        if: ${{ !cancelled() }}
+        run: bin/check-go pages
+
+      - name: mcp-proxy
+        if: ${{ !cancelled() }}
+        run: bin/check-go mcp-proxy
+
+      - name: otlp-ingest
+        if: ${{ !cancelled() }}
+        run: bin/check-go docker/otlp-ingest
+
+      - name: Coverage
+        id: coverage
         run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "::error::gofmt would reformat these files:"
-            echo "$unformatted"
-            exit 1
-          fi
-
-      - name: go vet
-        run: go vet ./...
-
-      # The conformance tests against runner/protocol/fixtures/v1/ included
-      # (internal/protocol/conformance_test.go).
-      - name: go test
-        run: go test -race ./...
-
-      - name: Build linux/amd64 and linux/arm64
-        run: |
-          for arch in amd64 arm64; do
-            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags "-s -w" \
-              -o "$RUNNER_TEMP/aixle-runner-linux-$arch" ./cmd/aixle-runner
-          done
-
-  # The runner relay, the self-contained Go module under runner-relay/
-  # (docs/design/agent-runtimes/runner-relay.md §2.1). It requires the runner module's
-  # runner/protocol/tunnel package through `replace => ../runner`, so a change in that
-  # package is tested here too. No path filter, as for the runner job above: it is part of
-  # `Checks`, and takes about a minute.
-  runner-relay:
-    name: runner-relay (Go)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: runner-relay
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          # The version pinned in go.mod's `go` line.
-          go-version-file: runner-relay/go.mod
-          cache: false
-
-      - name: gofmt
-        run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "::error::gofmt would reformat these files:"
-            echo "$unformatted"
-            exit 1
-          fi
-
-      - name: go vet
-        run: go vet ./...
-
-      # go.mod and go.sum must be what `go mod tidy` would write: the Docker build
-      # downloads exactly what go.sum lists.
-      - name: go mod tidy
-        run: |
-          go mod tidy
-          git diff --exit-code -- go.mod go.sum
-
-      - name: go test
-        run: go test -race ./...
-
-      - name: Build
-        run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/aixle-runner-relay" ./cmd/aixle-runner-relay
-
-  pages:
-    name: pages (Go)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: pages
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          # The version pinned in go.mod's `go` line.
-          go-version-file: pages/go.mod
-          cache: false
-
-      - name: gofmt
-        run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "::error::gofmt would reformat these files:"
-            echo "$unformatted"
-            exit 1
-          fi
-
-      - name: go vet
-        run: go vet ./...
-
-      # go.mod and go.sum must be what `go mod tidy` would write: the Docker build
-      # downloads exactly what go.sum lists.
-      - name: go mod tidy
-        run: |
-          go mod tidy
-          git diff --exit-code -- go.mod go.sum
-
-      - name: go test
-        run: go test -race ./...
-
-      - name: Build
-        run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/aixle-pages" ./cmd/aixle-pages
-
-  # The MCP proxy (docs/design/mcp-step-tool-allowlist.md §4.2), a module of its own as
-  # pages is.
-  mcp-proxy:
-    name: mcp-proxy (Go)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: mcp-proxy
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          # The version pinned in go.mod's `go` line.
-          go-version-file: mcp-proxy/go.mod
-          cache: false
-
-      - name: gofmt
-        run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "::error::gofmt would reformat these files:"
-            echo "$unformatted"
-            exit 1
-          fi
-
-      - name: go vet
-        run: go vet ./...
-
-      # go.mod and go.sum must be what `go mod tidy` would write: the Docker build
-      # downloads exactly what go.sum lists.
-      - name: go mod tidy
-        run: |
-          go mod tidy
-          git diff --exit-code -- go.mod go.sum
-
-      - name: go test
-        run: go test -race ./...
-
-      - name: Build
-        run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/aixle-mcp-proxy" ./cmd/aixle-mcp-proxy
+          percent=$(bin/go-coverage coverage/go/*.out)
+          echo "Go coverage: $percent%"
+          echo "percent=$percent" >> "$GITHUB_OUTPUT"
 
   secret-scan:
     name: Secret Scan

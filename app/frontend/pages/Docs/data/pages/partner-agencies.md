@@ -47,7 +47,7 @@ agent logins: one set, the agency's, serves every client (see [Agency agent logi
 The rest keeps the client in charge of its own account. Whatever their role, the agency's people
 never:
 
-- change the client's billing or its number of workers;
+- see or change the client's billing, or change its number of workers;
 - invite, change or remove the client's own people;
 - change how the client signs in: sign-in methods, SSO connections, directory sync, domain
   verification;

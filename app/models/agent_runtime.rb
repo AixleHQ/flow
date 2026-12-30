@@ -5,11 +5,29 @@
 # was actually published.
 AgentRuntime = Data.define(:id, :label, :product_name, :image, :cli_version, :reasoning_effort) do
   def self.all
-    @all ||= JSON.parse(Rails.root.join("config/agent_runtimes.json").read).fetch("runtimes").map do |entry|
+    @all ||= registry.fetch("runtimes").map do |entry|
       new(id: entry.fetch("id"), label: entry.fetch("label"), product_name: entry.fetch("product_name"),
           image: entry.fetch("image"), cli_version: entry.fetch("cli_version"), reasoning_effort: entry["reasoning_effort"])
     end.freeze
   end
+
+  # Runtimes no session starts on any more. `ids` leaves them out, so nothing new can name
+  # one; past sessions keep theirs, and label_for and product_name_for still know it.
+  def self.retired
+    @retired ||= registry.fetch("retired").map do |entry|
+      new(id: entry.fetch("id"), label: entry.fetch("label"), product_name: entry.fetch("product_name"),
+          image: nil, cli_version: nil, reasoning_effort: nil)
+    end.freeze
+  end
+
+  def self.retired?(id)
+    retired.any? { |runtime| runtime.id == id.to_s }
+  end
+
+  def self.registry
+    JSON.parse(Rails.root.join("config/agent_runtimes.json").read)
+  end
+  private_class_method :registry
 
   def self.ids
     all.map(&:id)
@@ -20,12 +38,12 @@ AgentRuntime = Data.define(:id, :label, :product_name, :image, :cli_version, :re
   end
 
   def self.label_for(id)
-    all.find { |runtime| runtime.id == id.to_s }&.label || id.to_s.humanize
+    (all + retired).find { |runtime| runtime.id == id.to_s }&.label || id.to_s.humanize
   end
 
   # The product's own name ("OpenAI Codex" where the label is "Codex"), as the profile's runtime cards show it.
   def self.product_name_for(id)
-    all.find { |runtime| runtime.id == id.to_s }&.product_name || label_for(id)
+    (all + retired).find { |runtime| runtime.id == id.to_s }&.product_name || label_for(id)
   end
 
   # Every effort level any runtime takes for any model, in order. The enum of the

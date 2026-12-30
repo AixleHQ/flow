@@ -359,7 +359,7 @@ copy-and-compare path.
 
 ## 5. Testing
 
-- **Go** (`runner/…`, as the `Runner (Go)` job runs them):
+- **Go** (`runner/…`, as the `runner` step of CI's `Go` job runs them):
   - `cli`: `--mode machine` with no credentials and the three variables registers once and runs; with credentials
     and the variables it registers nothing (a fake gateway fails the test on a `register` call); a refused
     token writes no credentials and exits non-zero; no token in any output.

@@ -25,8 +25,9 @@ class TurnEndDetector
   OPENCODE_STATUS_AT_REST = /\A(?!.*\besc (?:interrupt|stop)\b).+ · /
 
   SIGNATURES = {
-    # Kiro CLI 3.0.0 and 2.34.0 (`--v3`, TUI). A finished turn prints its
-    # `▸ Credits: turn …` summary, then the prompt box comes back with its placeholder.
+    # Kiro CLI 3.14.0, 3.0.0 and 2.34.0 (`--v3`, TUI). A finished turn prints its summary,
+    # `turn 0.24 credits · session …` (`▸ Credits: turn …` before 3.10.3), then the prompt box
+    # comes back with its placeholder.
     # While a turn runs, the same line reads `Kiro is working · 6s`; with a draft typed
     # into it, it shows the draft. Below the prompt sits a right-aligned hint line
     # (`/sessions to resume · /copy to clipboard`).
@@ -41,6 +42,10 @@ class TurnEndDetector
     #
     # A turn that ended on a provider error (task #208, case 2) leaves the same screen,
     # with the error line above the summary.
+    #
+    # Kiro starts a turn by itself when a command it left running in the background ends, so
+    # while `⊙ 1 tool running · ctrl+g to view` shows under the summary no turn has ended
+    # (3.14.0). Agents::KiroCliAdapter::CLI_SETTINGS stops Kiro from moving commands there.
     "kiro_cli" => {
       prompt: /\A\s*›\s+ask a question\b/,
       # Lines the CLI draws under the prompt's first line: the rest of a wrapped
@@ -49,7 +54,8 @@ class TurnEndDetector
       # The turn summary, above the status chrome between it and the prompt: separators,
       # the trust and root notices (up to four lines when the root warning is not
       # shortened), and the model line, each of which wraps on a narrow pane.
-      above: { match: /\A\s*▸ Credits: turn [\d.,]+ • session/, within: 12 }
+      above: { match: /\A\s*(?:▸ Credits: turn [\d.,]+ • session|turn [\d.,]+ credits ·)/, within: 12 },
+      busy_above: { match: /\A\s*⊙ \d+ .*\brunning\b/, within: 12 }
     },
     # Copilot CLI 1.0.108 (TUI). The pane ends on a hint line under the prompt box. A
     # finished turn leaves `← open sidebar · Interactive · …`, cut down to `Interactive`
@@ -119,7 +125,7 @@ class TurnEndDetector
     }
   }.freeze
 
-  # Claude Code 2.1.334, Codex 0.173.0, Gemini CLI 0.60.0 and Grok Build 1.0.98, measured in
+  # Claude Code 2.1.334, Codex 0.173.0 and Grok Build 1.0.98, measured in
   # automatic sessions at 30x20, 40x20, 80x24 and 160x45. Their turn end is their input box
   # at rest and empty, as PromptReadyDetector reads it on the styled screen: Claude Code and
   # Codex draw the placeholder of an empty box dim, and only the attribute tells it from a
@@ -127,8 +133,8 @@ class TurnEndDetector
   # is the CLI's argument, and its turn starts with the CLI.
   #
   # No summary marks every turn end: Codex's `Worked for 6s • 14:41` and Claude Code's
-  # `✻ Baked for 4s` are missing after a turn that a provider error ended, and Gemini and Grok
-  # keep their spinner above the box for the whole turn. What each needs besides the box:
+  # `✻ Baked for 4s` are missing after a turn that a provider error ended, and Grok
+  # keeps its spinner above the box for the whole turn. What each needs besides the box:
   AT_REST_SIGNATURES = {
     # Claude Code starts a turn by itself when a shell it left running in the background
     # ends ("Background command … completed"), so while one runs no turn has ended. The
@@ -143,7 +149,6 @@ class TurnEndDetector
     # finished turn above it: `Worked for 6s • 14:41`, or the `■` line of a turn that an
     # error or an interrupt ended, which may wrap.
     "codex" => { above: { match: /\A\s*(?:Worked for \d|■ )/, within: 8 } },
-    "gemini_cli" => {},
     "grok" => {}
   }.freeze
 
@@ -163,6 +168,7 @@ class TurnEndDetector
     screen = current_screen(text)
     prompt_at = screen.rindex { |line| line.match?(signature[:prompt]) }
     return false if prompt_at.nil? || prompt_at < screen.length - 1 - signature[:lines_below_prompt]
+    return false if busy_above?(screen, prompt_at, signature)
 
     Array.wrap(signature[:above]).all? do |above|
       lines_above(screen, prompt_at, above).any? { |line| line.match?(above[:match]) }
@@ -178,14 +184,19 @@ class TurnEndDetector
     return false if prompt_at.nil?
     return false if signature[:busy_below] && screen[(prompt_at + 1)..].any? { |line| line.match?(signature[:busy_below]) }
 
-    busy_above = signature[:busy_above]
-    return false if busy_above && lines_above(screen, prompt_at, busy_above).any? { |line| line.match?(busy_above[:match]) }
+    return false if busy_above?(screen, prompt_at, signature)
 
     Array.wrap(signature[:above]).all? do |above|
       lines_above(screen, prompt_at, above).any? { |line| line.match?(above[:match]) }
     end
   end
   private_class_method :at_rest?
+
+  def self.busy_above?(screen, prompt_at, signature)
+    busy = signature[:busy_above]
+    busy.present? && lines_above(screen, prompt_at, busy).any? { |line| line.match?(busy[:match]) }
+  end
+  private_class_method :busy_above?
 
   # What has to show above the prompt for the screen to be a finished turn: a line
   # `within` that many lines of it (a turn summary), or the line exactly `at` that many

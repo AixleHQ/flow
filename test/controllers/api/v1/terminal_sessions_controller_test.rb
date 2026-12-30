@@ -129,19 +129,19 @@ module Api
 
       # session_type is the caller's choice here, so workflow_step grants no exemption.
       test "create refuses a level the runtime does not take, whatever the session type" do
-        create(:agent_credential, user: @user, company: @company, agent_type: "gemini_cli")
+        create(:agent_credential, user: @user, company: @company, agent_type: "kiro_cli")
 
         %w[agent_session workflow_step].each do |session_type|
           assert_no_difference -> { TerminalSession.count } do
             post :create, body: {
-              terminalSession: { sessionType: session_type, agentType: "gemini_cli", projectId: @project.id,
-                                 requestedModel: "gemini-3-pro", reasoningEffort: "medium" }
+              terminalSession: { sessionType: session_type, agentType: "kiro_cli", projectId: @project.id,
+                                 requestedModel: "claude-opus-5.5", reasoningEffort: "ultra" }
             }.to_json, as: :json
           end
 
           assert_response :unprocessable_entity
           assert_includes JSON.parse(response.body)["message"],
-                          "Reasoning effort medium is not available for gemini_cli with model gemini-3-pro (choose one of: low, high)"
+                          "Reasoning effort ultra is not available for kiro_cli with model claude-opus-5.5 (choose one of: low, medium, high, xhigh, max)"
           assert_equal "validation_failed", JSON.parse(response.body)["code"]
         end
       end
@@ -190,6 +190,83 @@ module Api
         post :finish, params: { id: ts.id }
 
         assert_response :success
+      end
+
+      # == someone else's session ==
+
+      def colleague_session(project: @project, owner: create(:user, :onboarding_completed, company: @company), **attrs)
+        create(:terminal_session, :running, user: owner, project: project, mode: "interactive", state: "ready",
+                                            temporal_workflow_id: "wf-1", **attrs)
+      end
+
+      def colleague_step(run_owner: create(:user, :onboarding_completed, company: @company))
+        run = create(:workflow_run, project: @project, user: run_owner)
+        colleague_session(owner: run_owner, session_type: "workflow_step").tap do |session|
+          create(:step_run, workflow_run: run, terminal_session: session, state: "running")
+        end
+      end
+
+      test "a company admin suspends a colleague's session, on the record" do
+        TemporalService.stubs(:send_signal)
+        admin = create(:user, :admin, :onboarding_completed, company: @company)
+        sign_in admin
+        [ colleague_session(session_type: "agent_session"), colleague_step ].each do |session|
+          post :suspend, params: { id: session.id }
+
+          assert_response :success
+          assert_equal "finishing", session.reload.state
+          assert_equal admin, Sessions::Suspension.requested_by(session)
+        end
+      end
+
+      test "a colleague who is not an admin suspends nobody else's session" do
+        employee = create(:user, :employee, :onboarding_completed, company: @company)
+        @project.add_collaborator(employee)
+        sign_in employee
+        session = colleague_session(session_type: "agent_session")
+
+        post :suspend, params: { id: session.id }
+
+        assert_response :not_found
+        assert_equal "ready", session.reload.state
+      end
+
+      test "a session of a project hidden from the admin is not found" do
+        colleague = create(:user, :onboarding_completed, company: @company)
+        sandbox = create(:project, company: @company, owner: colleague, visibility: "private")
+        session = colleague_session(project: sandbox, owner: colleague, session_type: "agent_session")
+        sign_in create(:user, :admin, :onboarding_completed, company: @company)
+
+        post :suspend, params: { id: session.id }
+
+        assert_response :not_found
+        assert_equal "ready", session.reload.state
+      end
+
+      test "a company admin finishes the step of a colleague's run, as the run's page offers" do
+        TemporalService.stubs(:send_signal)
+        session = colleague_step
+        sign_in create(:user, :admin, :onboarding_completed, company: @company)
+
+        post :finish, params: { id: session.id }
+
+        assert_response :success
+        assert_equal "finishing", session.reload.state
+      end
+
+      test "finishing a session outside a run stays its owner's, and a run's step its controllers'" do
+        sign_in create(:user, :admin, :onboarding_completed, company: @company)
+        solo = colleague_session(session_type: "agent_session")
+        post :finish, params: { id: solo.id }
+        assert_response :not_found
+
+        employee = create(:user, :employee, :onboarding_completed, company: @company)
+        @project.add_collaborator(employee)
+        sign_in employee
+        step = colleague_step
+        post :finish, params: { id: step.id }
+        assert_response :not_found
+        assert_equal %w[ready ready], [ solo, step ].map { |session| session.reload.state }
       end
 
       test "terminal_log streams the captured log for a finished session" do

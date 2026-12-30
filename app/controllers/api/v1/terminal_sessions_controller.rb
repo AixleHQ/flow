@@ -77,17 +77,17 @@ module Api
         head :ok
       end
 
-      # @summary Finish an active terminal session
+      # @summary Finish an active terminal session: one's own, or a step of a run one may control
       def finish
-        session = current_user.terminal_sessions.find(params[:id])
+        session = find_steerable_session { |found| found.step_run&.workflow_run&.controllable_by?(current_user) }
         Sessions::Lifecycle.finish(session)
         render json: TerminalSessionResource.new(session, params: { viewer: current_user }).to_h
       end
 
-      # @summary Suspend an interactive session, keeping its files and conversation for Restore
+      # @summary Suspend an interactive session, keeping its files and conversation for its owner to Restore
       def suspend
-        session = current_user.terminal_sessions.find(params[:id])
-        Sessions::Lifecycle.suspend(session)
+        session = find_steerable_session { |found| Sessions::Suspension.allowed?(found, current_user) }
+        Sessions::Lifecycle.suspend(session, by: current_user)
         render json: TerminalSessionResource.new(session.reload, params: { viewer: current_user }).to_h
       end
 
@@ -255,6 +255,18 @@ module Api
         else
           current_user.terminal_sessions.find_by!(route_token: id)
         end
+      end
+
+      # One's own session, or one in a project the caller can open that the block lets them
+      # steer. 404 for any other, like every action on someone else's session.
+      def find_steerable_session
+        own = current_user.terminal_sessions.find_by(id: params[:id])
+        return own if own
+
+        session = TerminalSession.readable_by(current_user).find(params[:id])
+        raise ActiveRecord::RecordNotFound unless yield(session)
+
+        session
       end
 
       # Read-only lookup for the log replay: the user's own sessions PLUS

@@ -86,9 +86,17 @@ module Versions
         def restorable_step(step, project)
           sub_steps = Array(step["sub_steps"]).map { |sub| with_column_defaults(::SubStep, SUB_STEP_FIELDS, sub) }
           lists = STEP_REFERENCES.keys.index_with { [] }.merge(STEP_TOOL_LIMITS => {})
-          attrs = with_column_defaults(::Step, STEP_FIELDS, lists.merge(step)).merge("sub_steps" => sub_steps)
+          attrs = without_retired_runtime(with_column_defaults(::Step, STEP_FIELDS, lists.merge(step))).merge("sub_steps" => sub_steps)
           attrs.merge("reasoning_effort" => restorable_effort(attrs),
                       "runner_id" => restorable_runner_id(project, attrs["runner_id"]))
+        end
+
+        # A retired runtime restores as none, together with the model and the level chosen
+        # for it, as the migration that retired it left the step itself.
+        def without_retired_runtime(attrs)
+          return attrs unless AgentRuntime.retired?(attrs["required_agent_runtime"])
+
+          attrs.merge("required_agent_runtime" => nil, "preferred_model" => nil, "reasoning_effort" => nil)
         end
 
         # A level the step's runtime no longer takes (task #324: Cursor CLI and Antigravity

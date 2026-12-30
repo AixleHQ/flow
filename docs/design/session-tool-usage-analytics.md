@@ -131,7 +131,6 @@ exported to Aixle Insights). So phase 2 covers those sessions only.
 | Runtime | Names tool calls? | Source | Proposal |
 | --- | --- | --- | --- |
 | Claude Code | yes: `claude_code.tool_result` log event with `tool_name`, `success`, `duration_ms`; documented in its monitoring page. User-configured MCP tools show as `mcp_tool` unless `OTEL_LOG_TOOL_DETAILS=1`, which Flow sets with full telemetry; then `tool_parameters` carries `mcp_server_name` and `mcp_tool_name` | OTLP logs | include: built-in tools and other MCP servers |
-| Gemini CLI | yes: `gemini_cli.tool_call` log event with `function_name`, `success`, `duration_ms`, `tool_type` (`native` or `mcp`), `mcp_server_name`; documented in its telemetry page | OTLP logs | include |
 | Cursor CLI | yes: `preToolUse` / `postToolUse` / `postToolUseFailure` hook events carry tool, duration and failure; verified live 2026-11-13 (`agent-telemetry.md` §3) | hook log records | include |
 | Kiro CLI | `PreToolUse` / `PostToolUse` hook events carry the tool name, but its tool hooks were not seen live (the account had no quota) | hook log records | exclude until verified live |
 | Antigravity CLI | `PreToolUse` / `PostToolUse` carry the tool name and error; the event name moves into the payload from 1.5.4 | hook log records | exclude: the format is still changing |

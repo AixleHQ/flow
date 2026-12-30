@@ -3,7 +3,7 @@ import { router } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { answerFetch } from 'test/fetchStub';
-import { act, renderAuthedPage, screen, userEvent, waitFor } from 'test/renderPage';
+import { act, renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
 import type { ListEntry } from './listEntry';
 import SessionsRunsPage, { type SessionsRunsPageProps } from './SessionsRunsPage';
@@ -292,6 +292,22 @@ describe('Projects/Sessions/SessionsRunsPage', () => {
     expect(router.get).toHaveBeenCalledWith(
       '/company/projects/7/sessions',
       expect.objectContaining({ agent_type: 'codex' }),
+      expect.anything(),
+    );
+  });
+
+  it('still names a past session on a runtime Flow has retired, with its logo and a filter for it', async () => {
+    renderWith(seed({ entries: [buildSessionEntry({ agentType: 'gemini_cli' } as Partial<ListEntry>)], total: 1 }));
+
+    const row = within(screen.getByRole('link', { name: /Gemini CLI/ }));
+    expect(row.getByRole('presentation')).toHaveAttribute('src', expect.stringContaining('gemini'));
+
+    await userEvent.click(screen.getByPlaceholderText('Agent'));
+    await userEvent.click(await screen.findByRole('option', { name: 'Gemini CLI' }));
+
+    expect(router.get).toHaveBeenCalledWith(
+      '/company/projects/7/sessions',
+      expect.objectContaining({ agent_type: 'gemini_cli' }),
       expect.anything(),
     );
   });

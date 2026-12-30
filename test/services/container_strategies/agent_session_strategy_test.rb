@@ -752,6 +752,21 @@ module ContainerStrategies
       cleanup_runtime_overrides
     end
 
+    # Such a session was running when the release that retired the runtime went out.
+    test "a session on a retired runtime is cleaned up with its logs and terminal kept" do
+      runtime = stub_container_runtime
+      runtime.fs["/var/log/context.log"] = "assembled context\n"
+      runtime.fs["/var/log/mitm/http.log"] = "POST /v1beta/models\n"
+      @session.update_columns(agent_type: "gemini_cli")
+
+      build_strategy(agent_type: "gemini_cli").before_cleanup(container_id: "abc123")
+
+      assert_equal "assembled context\n", @session.session_logs.find_by!(name: "context.log").file.read
+      assert_equal "POST /v1beta/models\n", @session.session_logs.find_by!(name: "http.log").file.read
+    ensure
+      cleanup_runtime_overrides
+    end
+
     test "before_cleanup persists nothing for a declared log that is empty" do
       runtime = stub_container_runtime
       runtime.fs["/var/log/context.log"] = ""
@@ -794,17 +809,6 @@ module ContainerStrategies
     end
 
     # == Credential metadata env vars ==
-
-    test "builds env vars with credential metadata for gemini" do
-      @session.update!(agent_type: "gemini_cli")
-      @credential.update!(agent_type: "gemini_cli", metadata: { "google_cloud_project" => "my-project" })
-      strategy = build_strategy(agent_type: "gemini_cli")
-
-      env_vars = strategy.build_env_vars
-
-      # GeminiCliAdapter no longer maps metadata to env vars (API key auth)
-      refute env_vars.any? { |v| v == "GOOGLE_CLOUD_PROJECT=my-project" }
-    end
 
     # == Grok ==
 

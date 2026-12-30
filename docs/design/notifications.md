@@ -63,6 +63,7 @@ of it.
 | `agent_credential.needs_login` | credential owner | on | the credential works again | where `AgentCredentialMailer.refresh_failed` is sent today |
 | `oauth_credential.needs_reconnect` | credential owner (user-owned credentials) | on | the credential is reconnected | where `OauthMailer.refresh_failed` is sent today |
 | `membership.join_requested` | the company's admins (admin-only switch) | on | any admin accepts or removes the membership | `Auth::DomainAutoJoin`, the `invited` branch |
+| `workers.held_up` | the company's admins and owners (admin-only switch), where we host | on | no session waits for the company's workers any more, or no interactive session holds one | `WorkerQueueNotice`, every minute ([worker-priorities.md](./worker-priorities.md) §8.1) |
 
 ### Runs
 

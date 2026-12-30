@@ -452,10 +452,10 @@ module Agents
       assert_nil @adapter.default_env_vars(nil)["OTEL_EXPORTER_OTLP_ENDPOINT"]
     end
 
-    test "a session has no free models, no self-update and LiteLLM's sign-in switched on" do
+    test "a session has no free models and no self-update" do
       env = @adapter.default_env_vars(@session)
 
-      assert_equal %w[1 1 litellm], env.values_at("OPENCODE_DISABLE_FREE_MODELS", "OPENCODE_DISABLE_AUTOUPDATE", "OPENCODE_FLAGS")
+      assert_equal %w[1 1], env.values_at("OPENCODE_DISABLE_FREE_MODELS", "OPENCODE_DISABLE_AUTOUPDATE")
     end
 
     test "each step span is a call, with the cached tokens counted apart and OpenCode's cost" do

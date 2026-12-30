@@ -83,7 +83,7 @@ class SessionService
       return restore_step(session) if session.workflow_step?
 
       create_and_start(user: user, project: session.project, session_type: "agent_session",
-                       agent_type: session.agent_type, configured_agent: session.configured_agent,
+                       agent_type: Sessions::Restore.runtime_for(session), configured_agent: session.configured_agent,
                        params: Sessions::Restore.params_for(session))
     end
 

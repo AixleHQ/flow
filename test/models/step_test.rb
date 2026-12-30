@@ -153,12 +153,12 @@ class StepTest < ActiveSupport::TestCase
   end
 
   test "a level the step's runtime does not take is rejected, naming the ones it does" do
-    step = build(:step, workflow: @workflow, required_agent_runtime: "gemini_cli", preferred_model: "gemini-3-pro",
-                        reasoning_effort: "medium")
+    step = build(:step, workflow: @workflow, required_agent_runtime: "grok", preferred_model: "grok-build",
+                        reasoning_effort: "max")
 
     assert_not step.valid?
     assert_includes step.errors[:reasoning_effort],
-                    "medium is not available for gemini_cli with model gemini-3-pro (choose one of: low, high)"
+                    "max is not available for grok with model grok-build (choose one of: low, medium, high, xhigh)"
   end
 
   # A level and its model are kept consistent: on the default model there is nothing to
@@ -218,7 +218,7 @@ class StepTest < ActiveSupport::TestCase
     step = create(:step, workflow: @workflow, required_agent_runtime: "claude_code", preferred_model: "claude-opus-5.5",
                          reasoning_effort: "xhigh")
 
-    assert_not step.update(required_agent_runtime: "gemini_cli")
+    assert_not step.update(required_agent_runtime: "antigravity_cli")
     assert_equal "claude_code", step.reload.required_agent_runtime
 
     assert step.update(required_agent_runtime: "kiro_cli"), step.errors.full_messages.to_sentence

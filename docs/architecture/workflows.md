@@ -886,14 +886,16 @@ error ended the turn. Two sweeps cover that state:
 
 - **The reminder (every built-in runtime).** `Sessions::Monitor` reads each session's
   pane once a minute. When `TurnEndDetector` sees the runtime's idle prompt on two
-  reads of the same screen — Kiro's under a `▸ Credits: turn …` summary, Copilot's
+  reads of the same screen — Kiro's under a `turn … credits · session …` summary with no
+  `⊙ 1 tool running` line below it (a command in the background, whose end starts
+  another turn), Copilot's
   `← open sidebar · Interactive` hint four lines under its `Session: … AIC used`
   line, Antigravity's `? for shortcuts` footer with an empty input box two lines
   above it, Cursor's `→ Add a follow-up` prompt box without `ctrl+c to stop` on its
   line (before its first turn the box reads `→ Plan, search, build anything`),
   OpenCode's `/workspace:<branch>` footer with a turn summary (`… · 14.7s · …`)
-  above an empty input box, or the empty input box of Claude Code, Codex, Gemini
-  CLI and Grok at rest (below) —
+  above an empty input box, or the empty input box of Claude Code, Codex and
+  Grok at rest (below) —
   `Sessions::Checks::TurnEnd` types a reminder into the pane: call
   `finish_session` if the work is done, otherwise continue. The agent takes it
   as its next message. `Sessions::PaneInput` sends the text and `Enter` in one
@@ -916,7 +918,7 @@ error ended the turn. Two sweeps cover that state:
     `finish_session` 4 times. The failure is a compare-and-set under the row
     lock: a session that started finishing, was finished or was auth-paused
     since the pass loaded it is left as it is.
-  - Claude Code, Codex, Gemini CLI and Grok print no summary that every turn end
+  - Claude Code, Codex and Grok print no summary that every turn end
     has: Codex's `Worked for 6s • 14:41` and Claude Code's `✻ Baked for 4s` are
     missing after a turn that a provider error ended. Their turn end is their input
     box at rest and empty, as `PromptReadyDetector` reads it on the styled screen
@@ -934,14 +936,12 @@ error ended the turn. Two sweeps cover that state:
       the background ends, so a screen that shows one (`· 1 shell still running` in
       the turn's summary, `· 1 shell · ↓ to manage` on the mode line, cut to
       `bypass permissions on ·` at 30 columns) is no turn end.
-    - Gemini CLI and Grok keep their spinner above the box for the whole turn. A
-      Gemini turn that an unknown model ended shows a `Keep trying / Stop` dialog in
-      place of the box; it is not a turn end, and the silence watchdog ends it.
+    - Grok keeps its spinner above the box for the whole turn.
   - Kiro's prompt is matched on its start (`› ask a question`), because a narrow
     pane wraps the placeholder. The signature is checked against captures at
     30x20, 80x24, 160x45 and 220x50. Cursor's is checked at 80x24 only, on
-    automatic sessions' terminal logs replayed into tmux. Claude Code's, Codex's,
-    Gemini CLI's and Grok's are checked on automatic sessions at 30x20, 40x20,
+    automatic sessions' terminal logs replayed into tmux. Claude Code's, Codex's
+    and Grok's are checked on automatic sessions at 30x20, 40x20,
     80x24 and 160x45.
 - **A CLI that exited.** An automatic session's CLI is the agent pane's own process:
   `AgentSessionStrategy#launch_agent_in_tmux` writes the command and its prompt

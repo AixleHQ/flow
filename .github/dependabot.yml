@@ -78,7 +78,6 @@ updates:
       - "/docker/claude-code"
       - "/docker/codex"
       - "/docker/cursor-cli"
-      - "/docker/gemini-cli"
       - "/docker/grok"
       - "/docker/kiro-cli"
       - "/docker/copilot-cli"

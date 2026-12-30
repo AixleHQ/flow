@@ -53,11 +53,11 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
 
   test "standalone session returns agent_type as agent_runtime" do
     session = create(:terminal_session, :agent_session, user: @user, project: @project,
-      agent_type: "gemini_cli")
+      agent_type: "grok")
 
     result = SessionConfigResolver.resolve(session)
 
-    assert_equal "gemini_cli", result[:agent_runtime]
+    assert_equal "grok", result[:agent_runtime]
   end
 
   test "standalone session returns configured_agent_id" do
@@ -735,7 +735,7 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
   # === Story 29.5: Step required_agent_runtime ===
 
   test "step required_agent_runtime overrides everything" do
-    create(:agent_credential, user: @user, agent_type: "gemini_cli")
+    create(:agent_credential, user: @user, agent_type: "grok")
     session = build_workflow_session(
       agent_runtime: "codex",
       step_required_agent_runtime: "claude_code"
@@ -748,24 +748,24 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
 
   test "workflow_run agent_runtime used when step has no requirement" do
     session = build_workflow_session(
-      agent_runtime: "gemini_cli",
+      agent_runtime: "grok",
       step_required_agent_runtime: nil
     )
 
     result = SessionConfigResolver.resolve(session)
 
-    assert_equal "gemini_cli", result[:agent_runtime]
+    assert_equal "grok", result[:agent_runtime]
   end
 
   test "step required_agent_runtime resolves a supported runtime" do
     session = build_workflow_session(
       agent_runtime: "codex",
-      step_required_agent_runtime: "gemini_cli"
+      step_required_agent_runtime: "grok"
     )
 
     result = SessionConfigResolver.resolve(session)
 
-    assert_equal "gemini_cli", result[:agent_runtime]
+    assert_equal "grok", result[:agent_runtime]
   end
 
   test "user latest credential used when no step or run runtime" do
@@ -849,7 +849,7 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
   test "resolve_with_breakdown returns agent_runtime_source step_required" do
     session = build_workflow_session(
       step_required_agent_runtime: "claude_code",
-      agent_runtime: "gemini_cli"
+      agent_runtime: "grok"
     )
 
     result = SessionConfigResolver.resolve_with_breakdown(session)

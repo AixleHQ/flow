@@ -41,15 +41,6 @@ module Agents
       assert_equal [ "gpt-5" ], stat.models
     end
 
-    test "Gemini CLI's api_response events, counted once beside its cumulative metric" do
-      stat = ingest(GeminiCliAdapter.new, "gemini_cli")
-
-      assert_equal INPUT, stat.input_tokens
-      assert_equal OUTPUT + 2, stat.output_tokens, "thought tokens count as output"
-      assert_equal CACHE_READ, stat.cache_read_tokens
-      assert_equal [ "gemini-2.5-pro" ], stat.models
-    end
-
     # Captured offline against the mock (a custom provider), so the span carries the token
     # counts but not the AI credits GitHub's routing adds; CopilotCliAdapterTest prices those.
     test "Copilot CLI's chat span, with the cached tokens counted apart" do

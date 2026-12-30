@@ -250,12 +250,28 @@ runs. An administrator edits the projects' numbers in the table and saves them
 together with **Save changes**; if one of them is refused, none is saved.
 A project hidden from them is in the table as **Private project · <owner>**, so
 its numbers can still be set. A
-session a person opened is marked **A person is waiting**, with their name. A
-session of a project you cannot open shows as "Another project", with nothing
-about its work. Someone who can edit a project can move one of its waiting
+session a person opened is marked **A person is waiting**. Every session names
+the person it belongs to. One of a project you cannot open shows as "Another
+project" and that name, so you know whom to ask, with nothing about its work.
+Someone who can edit a project can move one of its waiting
 sessions to the top of the project's queue. Changes apply to sessions that
 start after them: a running session keeps its worker. While sessions wait, the **Projects** page
 says how many and for how long, and marks the projects they wait in.
+
+An interactive session keeps its worker while it waits for its person. **Suspend**
+beside it on the Workers page gives the worker back without losing the work: you
+can suspend your own sessions, and an admin or owner of the company can suspend
+anyone's, a hidden project's included. Its person gets a message and
+restores it when they are back.
+
+For a session you may suspend, the page says when its person was last active in its
+terminal, or that they closed it. Work in the session's IDE does not show there, so
+ask before you suspend a session that looks quiet.
+
+When sessions have waited 15 minutes and an interactive session has held a worker at
+least as long, the company's admins and owners get an [Inbox](notifications.md) item that says how
+many wait and whose interactive sessions hold the workers. It closes by itself once the
+queue moves on. A queue behind automatic sessions alone sends nothing.
 
 ### On flow.aixle.com: when to add workers
 

@@ -250,6 +250,37 @@ describe('Profile/Show', () => {
     );
   });
 
+  it('offers to sign out everywhere else when only an app is signed in', async () => {
+    const profile = buildProfile();
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} otherSessionsCount={0} signedInAppsCount={1} />, {
+      props: baseProps(profile),
+    });
+
+    expect(screen.getByText('You are signed in on this browser only, and in 1 app.')).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: /Sign out everywhere else/ });
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('personal MCP token');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }));
+
+    await waitFor(() =>
+      expect(router.delete).toHaveBeenCalledWith(
+        '/profile/sign_out_other_sessions',
+        expect.objectContaining({ preserveScroll: true }),
+      ),
+    );
+  });
+
+  it('counts other browsers and apps together', () => {
+    const profile = buildProfile();
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} otherSessionsCount={1} signedInAppsCount={2} />, {
+      props: baseProps(profile),
+    });
+
+    expect(screen.getByText('You are also signed in on 1 other browser and in 2 apps.')).toBeInTheDocument();
+  });
+
   it('shows the runtime details on a mouse hover and hides them when the pointer leaves', async () => {
     const credential = buildCredential({ agentType: 'claude_code' });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
@@ -490,14 +521,14 @@ describe('Profile/Show', () => {
     expect(screen.getByText('No company memberships')).toBeInTheDocument();
   });
 
-  it('lists all five available agent runtimes with their names and descriptions', () => {
+  it('lists the available agent runtimes with their names and descriptions', () => {
     const profile = buildProfile();
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
     expect(screen.getByText('Claude Code')).toBeInTheDocument();
     expect(screen.getByText('Cursor CLI')).toBeInTheDocument();
     expect(screen.getByText('OpenAI Codex')).toBeInTheDocument();
-    expect(screen.getByText('Gemini CLI')).toBeInTheDocument();
+    expect(screen.queryByText('Gemini CLI')).not.toBeInTheDocument();
     expect(screen.getByText('Grok')).toBeInTheDocument();
     expect(screen.getByText("Anthropic's AI coding assistant with deep reasoning capabilities")).toBeInTheDocument();
   });
@@ -565,8 +596,8 @@ describe('Profile/Show', () => {
   });
 
   it('keeps a working login connected though the server cannot renew it by itself', () => {
-    const gemini = buildCredential({ id: 500, agentType: 'gemini_cli', reauthRequired: true });
-    const profile = buildProfile({ configuredAgents: ['gemini_cli'], agentCredentials: [gemini] });
+    const copilot = buildCredential({ id: 500, agentType: 'copilot_cli', reauthRequired: true });
+    const profile = buildProfile({ configuredAgents: ['copilot_cli'], agentCredentials: [copilot] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
     expect(screen.getByText('Connected')).toBeInTheDocument();
@@ -653,7 +684,7 @@ describe('Profile/Show', () => {
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
     expect(screen.queryByRole('button', { name: 'Sign in again' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^Connect / })).toHaveLength(8);
+    expect(screen.getAllByRole('button', { name: /^Connect / })).toHaveLength(7);
   });
 
   it('shows the session visibility switches in the state the profile reports', () => {

@@ -974,11 +974,11 @@ module Agents
     # the user a default that only fails at session start. Accounts that do have
     # them still see them: they come back from the live fetch.
     FALLBACK_CLAUDE_MODELS = [
-      { model_id: "claude-opus-5", display_name: "Claude Opus 5", description: "Most capable model for agentic coding" },
-      { model_id: "claude-sonnet-5", display_name: "Claude Sonnet 5", description: "Best balance of speed and intelligence" },
-      { model_id: "claude-opus-4-8", display_name: "Claude Opus 4.8", description: "Previous-generation Opus" },
-      { model_id: "claude-sonnet-4-6", display_name: "Claude Sonnet 4.6", description: "Previous-generation Sonnet" },
-      { model_id: "claude-haiku-4-5", display_name: "Claude Haiku 4.5", description: "Fastest model" }
+      { model_id: "claude-opus-5-6", display_name: "Claude Opus 5.6", description: "Most capable model for agentic coding" },
+      { model_id: "claude-sonnet-5-6", display_name: "Claude Sonnet 5.6", description: "Best balance of speed and intelligence" },
+      { model_id: "claude-haiku-5-5", display_name: "Claude Haiku 5.5", description: "Fastest model" },
+      { model_id: "claude-opus-5", display_name: "Claude Opus 5", description: "Previous-generation Opus" },
+      { model_id: "claude-sonnet-5", display_name: "Claude Sonnet 5", description: "Previous-generation Sonnet" }
     ].freeze
 
     # Retired Anthropic model ids (the API answers 404) mapped to their documented
@@ -1087,7 +1087,10 @@ module Agents
         # scrollback, the live log tail and the stored log replay held a single frame with
         # nothing to scroll back to. This forces the classic renderer, which prints the
         # conversation into the scrollback.
-        "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN" => "1"
+        "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN" => "1",
+        # 2.1.358 can open a dialog about the signed-in account at startup, which nobody
+        # answers in an automatic run.
+        "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG" => "1"
       }.merge(cloud_credential_env(session, callbacks)).compact
     end
 

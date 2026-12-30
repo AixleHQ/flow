@@ -80,6 +80,7 @@ const buildTerminalSession = (overrides: Partial<TerminalSession> = {}): Termina
   restoredFromSessionId: null,
   interface: 'terminal',
   suspendable: false,
+  suspendedBy: null,
   suspendsAt: null,
   suspending: false,
   restorable: false,
@@ -162,13 +163,13 @@ describe('Onboarding/OnboardingPage', () => {
     expect(screen.queryByText('Complete')).not.toBeInTheDocument();
   });
 
-  it('renders all five agent cards with their descriptions on the agent connection step', () => {
+  it('renders the agent cards with their descriptions on the agent connection step', () => {
     renderAuthedPage(<OnboardingPage />, {
       props: { currentUser: userAt({ onboardingState: 'step2' }), authSessions: [] },
     });
 
     expect(screen.getByText('OpenAI Codex')).toBeInTheDocument();
-    expect(screen.getByText('Gemini CLI')).toBeInTheDocument();
+    expect(screen.queryByText('Gemini CLI')).not.toBeInTheDocument();
     expect(screen.getByText('Grok')).toBeInTheDocument();
     expect(screen.getByText("Anthropic's AI coding assistant with deep reasoning capabilities")).toBeInTheDocument();
     expect(
@@ -237,7 +238,7 @@ describe('Onboarding/OnboardingPage', () => {
     });
 
     expect(screen.getByText('Connect your agents')).toBeInTheDocument();
-    expect(screen.getAllByText('NOT CONNECTED')).toHaveLength(9);
+    expect(screen.getAllByText('NOT CONNECTED')).toHaveLength(8);
   });
 
   it('shows the Connected badge and an enabled Get started when an agent is configured', () => {
@@ -253,7 +254,7 @@ describe('Onboarding/OnboardingPage', () => {
     });
 
     expect(screen.getByText('Connected')).toBeInTheDocument();
-    expect(screen.getByText('1 of 9 connected')).toBeInTheDocument();
+    expect(screen.getByText('1 of 8 connected')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Get started/ })).toBeEnabled();
   });
 
@@ -353,14 +354,14 @@ describe('Onboarding/OnboardingPage', () => {
           buildTerminalSession({ id: 1, agentType: 'claude_code', state: 'ready' }),
           buildTerminalSession({ id: 2, agentType: 'cursor_cli', state: 'running' }),
           buildTerminalSession({ id: 3, agentType: 'codex', state: 'queued' }),
-          buildTerminalSession({ id: 4, agentType: 'gemini_cli', state: 'queued' }),
+          buildTerminalSession({ id: 4, agentType: 'antigravity_cli', state: 'queued' }),
         ],
       },
     });
 
     expect(screen.getAllByText('Connecting')).toHaveLength(2);
     expect(screen.getAllByText('Queued')).toHaveLength(2);
-    expect(screen.getAllByText('NOT CONNECTED')).toHaveLength(5);
+    expect(screen.getAllByText('NOT CONNECTED')).toHaveLength(4);
   });
 
   it('clicking Connect for an agent expands the terminal inline', async () => {
@@ -391,7 +392,7 @@ describe('Onboarding/OnboardingPage', () => {
       props: { currentUser: userAt({ onboardingState: 'step2' }), authSessions: [] },
     });
 
-    await userEvent.click(screen.getAllByRole('button', { name: 'Connect' })[4]);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Connect' })[3]);
 
     await waitFor(() =>
       expect(fetchSpy).toHaveBeenCalledWith(
@@ -542,7 +543,7 @@ describe('Onboarding/OnboardingPage', () => {
     const { unmount } = renderAuthedPage(<OnboardingPage />, {
       props: {
         currentUser: userAt({ onboardingState: 'step2' }),
-        authSessions: [buildTerminalSession({ id: 9, agentType: 'gemini_cli', state: 'ready' })],
+        authSessions: [buildTerminalSession({ id: 9, agentType: 'antigravity_cli', state: 'ready' })],
       },
     });
 
@@ -562,7 +563,7 @@ describe('Onboarding/OnboardingPage', () => {
         currentUser: userAt({ onboardingState: 'step2' }),
         authSessions: [
           buildTerminalSession({ id: 7, agentType: 'claude_code', state: 'ready' }),
-          buildTerminalSession({ id: 9, agentType: 'gemini_cli', state: 'ready' }),
+          buildTerminalSession({ id: 9, agentType: 'antigravity_cli', state: 'ready' }),
         ],
       },
     });

@@ -300,7 +300,7 @@ module Agents
 
     # How to handle existing file at MCP config path.
     # :fresh       — write new file (Claude, Cursor)
-    # :merge_json  — read existing JSON, merge mcpServers key, write back (Gemini)
+    # :merge_json  — read existing JSON, merge mcpServers key, write back (Antigravity, Kiro, OpenCode)
     # :append_toml — read existing TOML, append MCP section (Codex)
     # @return [Symbol]
     def mcp_merge_strategy

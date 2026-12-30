@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import registry from '../../../../config/agent_runtimes.json';
 
-import { AGENT_RUNTIMES, AGENT_TYPES, agentLabel, reasoningEffortLabel } from './agentRuntimes';
+import {
+  AGENT_FILTER_OPTIONS,
+  AGENT_RUNTIMES,
+  AGENT_SELECT_OPTIONS,
+  AGENT_TYPES,
+  agentIdentity,
+  agentLabel,
+  reasoningEffortLabel,
+  RETIRED_AGENT_TYPES,
+} from './agentRuntimes';
 
 describe('AGENT_RUNTIMES', () => {
   it('lists the registry runtimes in the registry order', () => {
@@ -17,7 +26,18 @@ describe('AGENT_RUNTIMES', () => {
 
   it('labels a runtime from the registry and falls back to the raw id', () => {
     expect(agentLabel('codex')).toBe('Codex');
-    expect(agentLabel('retired_cli')).toBe('retired_cli');
+    expect(agentLabel('unknown_cli')).toBe('unknown_cli');
+    expect(agentIdentity('unknown_cli')).toBeUndefined();
+  });
+
+  it('keeps a retired runtime recognizable in past sessions, and offers it only in their filter', () => {
+    expect(RETIRED_AGENT_TYPES).toEqual(registry.retired.map((runtime) => runtime.id));
+    expect(agentLabel('gemini_cli')).toBe('Gemini CLI');
+    expect(agentIdentity('gemini_cli')?.mantineColor).toBe('blue');
+
+    const gemini = { value: 'gemini_cli', label: 'Gemini CLI' };
+    expect(AGENT_SELECT_OPTIONS).not.toContainEqual(gemini);
+    expect(AGENT_FILTER_OPTIONS).toContainEqual(gemini);
   });
 });
 

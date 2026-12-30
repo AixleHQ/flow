@@ -4,7 +4,7 @@
 
 ## Executive Summary
 
-**Aixle Flow** — a platform for running AI coding agents (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, GitHub Copilot CLI, OpenCode) in isolated containers, driven from a team board, with full lifecycle orchestration via Temporal.
+**Aixle Flow** — a platform for running AI coding agents (Claude Code, Cursor CLI, Codex, Antigravity CLI, Grok, Kiro CLI, GitHub Copilot CLI, OpenCode) in isolated containers, driven from a team board, with full lifecycle orchestration via Temporal.
 
 ### Key capabilities
 
@@ -72,7 +72,7 @@ Each phase has `before_*` and `after_*` hooks (for example, `before_create_conta
 
 ### Agent Adapters
 
-One adapter per runtime in `app/services/agents/` (`claude_code`, `cursor_cli`, `codex`, `gemini_cli`, `antigravity_cli`, `grok`, `kiro_cli`, `copilot_cli`, `opencode`), on the interface in `app/services/agents/base_adapter.rb`: auth file paths, config generation, credential extraction, session command, MCP config, and usage collection. The per-adapter table (and where each one's usage comes from) is in [architecture/index.md](../architecture/index.md#agent-adapters).
+One adapter per runtime in `app/services/agents/` (`claude_code`, `cursor_cli`, `codex`, `antigravity_cli`, `grok`, `kiro_cli`, `copilot_cli`, `opencode`), on the interface in `app/services/agents/base_adapter.rb`: auth file paths, config generation, credential extraction, session command, MCP config, and usage collection. The per-adapter table (and where each one's usage comes from) is in [architecture/index.md](../architecture/index.md#agent-adapters).
 
 ### Temporal Workflows
 
@@ -90,7 +90,7 @@ Agent, Tool, Workflow, MCPServer, Skill, Asset, ConfigItem and Repository carry 
 
 ### Core
 - **Company** — tenant (memberships, projects, scoped resources)
-- **CompanyMembership** — a user's place in one company: role (`admin` / `employee` / `viewer`), state (invited → active, suspended, revoked), and that company's onboarding
+- **CompanyMembership** — a user's place in one company: role (`owner` / `admin` / `employee` / `viewer`), state (invited → active, suspended, revoked), and that company's onboarding
 - **User** — account (state machine active/pending/suspended/archived), password and/or other sign-in methods (Google, Microsoft, company OIDC, passkeys, magic links), optional TOTP, personal MCP token; `super_admin` flag for the platform admin
 - **Project** — company → project hierarchy, owner + collaborators
 

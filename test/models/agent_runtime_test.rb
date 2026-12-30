@@ -16,7 +16,7 @@ class AgentRuntimeTest < ActiveSupport::TestCase
 
   test "a model no rule names takes the runtime's own levels" do
     assert_equal %w[low medium high xhigh max], AgentRuntime.fetch(:kiro_cli).reasoning_effort_levels("claude-opus-5.5")
-    assert_equal %w[low high], AgentRuntime.fetch(:gemini_cli).reasoning_effort_levels("gemini-3-pro")
+    assert_equal %w[low medium high xhigh], AgentRuntime.fetch(:grok).reasoning_effort_levels("grok-build")
   end
 
   test "a model rule replaces the runtime's levels, first match wins" do
@@ -51,11 +51,22 @@ class AgentRuntimeTest < ActiveSupport::TestCase
 
   test "a runtime's grammar is every level its CLI takes for some model" do
     assert_equal %w[low medium high xhigh max ultra], AgentRuntime.fetch(:codex).reasoning_effort_grammar
-    assert_equal %w[low high], AgentRuntime.fetch(:gemini_cli).reasoning_effort_grammar
+    assert_equal %w[low medium high xhigh], AgentRuntime.fetch(:grok).reasoning_effort_grammar
     assert_equal [], AgentRuntime.fetch(:cursor_cli).reasoning_effort_grammar
     assert AgentRuntime.fetch(:kiro_cli).reasoning_effort?("xhigh")
-    assert_not AgentRuntime.fetch(:gemini_cli).reasoning_effort?("medium")
+    assert_not AgentRuntime.fetch(:grok).reasoning_effort?("max")
     assert_not AgentRuntime.fetch(:antigravity_cli).reasoning_effort?("low")
+  end
+
+  test "a retired runtime keeps its name for past sessions and is offered nowhere" do
+    assert AgentRuntime.retired?("gemini_cli")
+    assert_not_includes AgentRuntime.ids, "gemini_cli"
+    assert_raises(KeyError) { AgentRuntime.fetch("gemini_cli") }
+    assert_equal "Gemini CLI", AgentRuntime.label_for("gemini_cli")
+    assert_equal "Gemini CLI", AgentRuntime.product_name_for(:gemini_cli)
+
+    assert_not AgentRuntime.retired?("claude_code")
+    assert_not AgentRuntime.retired?(nil)
   end
 
   # Task #324: the effort is part of a Cursor model id, and a level on top of it makes the

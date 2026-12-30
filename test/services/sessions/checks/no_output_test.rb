@@ -194,7 +194,7 @@ module Sessions
       test "only Kiro and Codex are judged by their screen for now" do
         assert NoOutput.screen_rule?("kiro_cli")
         assert NoOutput.screen_rule?("codex")
-        %w[claude_code cursor_cli gemini_cli antigravity_cli grok].each do |agent_type|
+        %w[claude_code cursor_cli antigravity_cli grok].each do |agent_type|
           refute NoOutput.screen_rule?(agent_type), agent_type
         end
       end
