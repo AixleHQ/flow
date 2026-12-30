@@ -79,12 +79,6 @@ module ContainerStrategies
       assert_equal "aixle/codex:latest", strategy.resolve_image
     end
 
-    test "resolves gemini_cli image" do
-      @session.update!(agent_type: "gemini_cli")
-      strategy = build_strategy(agent_type: "gemini_cli")
-      assert_equal "aixle/gemini-cli:latest", strategy.resolve_image
-    end
-
     test "resolves grok image" do
       @session.update!(agent_type: "grok")
       strategy = build_strategy(agent_type: "grok")
@@ -371,20 +365,6 @@ module ContainerStrategies
     end
 
     # == Env Vars with Session Metadata Tests ==
-
-    test "builds env vars with metadata" do
-      @session.update!(metadata: { "project_id" => "my-project" })
-
-      # Create adapter that returns env vars from metadata
-      strategy = build_strategy(agent_type: "gemini_cli")
-      @session.update!(agent_type: "gemini_cli")
-
-      env_vars = strategy.build_env_vars
-
-      # Gemini adapter returns GOOGLE_CLOUD_PROJECT from metadata
-      # This may or may not be present depending on adapter implementation
-      assert_kind_of Array, env_vars
-    end
 
     # == Login TTL ==
 

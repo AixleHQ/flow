@@ -45,11 +45,11 @@ class MembershipRuntimeOrderTest < ActiveSupport::TestCase
 
   test "a runtime missing from the order comes after the listed ones, newest first" do
     travel_to(2.days.ago) { create(:agent_credential, user: @user, company: @company, agent_type: "codex") }
-    travel_to(1.day.ago) { create(:agent_credential, user: @user, company: @company, agent_type: "gemini_cli") }
+    travel_to(1.day.ago) { create(:agent_credential, user: @user, company: @company, agent_type: "grok") }
     create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
     @membership.reload.update!(runtime_order: %w[claude_code])
 
-    assert_equal %w[claude_code gemini_cli codex], @membership.reload.configured_agents
+    assert_equal %w[claude_code grok codex], @membership.reload.configured_agents
   end
 
   test "the order may name only known runtimes, each once" do
@@ -64,9 +64,9 @@ class MembershipRuntimeOrderTest < ActiveSupport::TestCase
     other_company = create(:company)
     other_membership = create(:company_membership, user: @user, company: other_company)
     create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
-    create(:agent_credential, user: @user, company: other_company, agent_type: "gemini_cli")
+    create(:agent_credential, user: @user, company: other_company, agent_type: "grok")
 
     assert_equal %w[claude_code], @membership.reload.runtime_order
-    assert_equal %w[gemini_cli], other_membership.reload.runtime_order
+    assert_equal %w[grok], other_membership.reload.runtime_order
   end
 end

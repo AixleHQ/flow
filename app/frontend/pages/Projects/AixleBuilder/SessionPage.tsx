@@ -26,7 +26,7 @@ import {
   companyProjectAixleBuilderSessionPath,
   suspendApiV1TerminalSessionPath,
 } from 'shared/routes';
-import { agentLabel, isAgentType } from 'shared/ui/agentRuntimes';
+import { agentIdentity, agentLabel } from 'shared/ui/agentRuntimes';
 import { LiveTerminal } from 'shared/ui/sessions';
 import { StatusBadge } from 'shared/ui/StatusBadge';
 
@@ -410,7 +410,7 @@ const SessionPage = () => {
             )}
           </div>
           <div className={classes.headerRight}>
-            <Badge color={isAgentType(s.agentType) ? undefined : 'gray'} size="sm" variant="light">
+            <Badge color={agentIdentity(s.agentType) ? undefined : 'gray'} size="sm" variant="light">
               {runtimeLabel}
             </Badge>
             {s.suspendable && !isFinishing && (

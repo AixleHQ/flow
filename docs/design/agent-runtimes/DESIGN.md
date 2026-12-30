@@ -1826,7 +1826,7 @@ are unchanged. With `network: host` the host runner listens itself.
   `container_env`), the MCP config (`SessionContextService#build_internal_mcp`), the asset URLs
   of the context, the step's assets and the tracker files (`ContainerAssetUrl`, which now puts a
   URL's path below a host that has one), `read_tool_result`'s output, and the OTLP endpoint of
-  the Codex and Gemini config files (`credential_workflow_config`).
+  the Codex config file (`credential_workflow_config`).
 - **The allow-list** (decision 7) is `Runners::Proxy::ROUTES`: `mcp`, `agent-credentials`,
   `agent-credentials-refresh`, `git-credentials` (GitHub, GitLab, Bitbucket),
   `azure-git-credentials`, `cloud-credentials` and `assets` (`GET` and `HEAD` under `store/`,
@@ -1850,7 +1850,7 @@ are unchanged. With `network: host` the host runner listens itself.
   `terminal_session_key` matches that token (`UsageStatistics::SessionKey`), as for a hosted
   session. The
   gateway needs only a session on the environment. So the OTLP sources of usage (Claude Code,
-  Gemini CLI, Codex, Kiro CLI, Copilot CLI, Grok) record on a runner as on hosted.
+  Codex, Kiro CLI, Copilot CLI, Grok) record on a runner as on hosted.
 
 ### 6.7 Heartbeat, reconnect and resume
 

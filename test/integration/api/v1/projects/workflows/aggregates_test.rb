@@ -128,12 +128,12 @@ class Api::V1::Projects::Workflows::AggregatesTest < ActionDispatch::Integration
     # The refusal comes from the first step's save, before the sub-steps the sync
     # preloads are read, which Bullet would report as an unused eager load.
     Bullet.enable = false
-    save([ { id: @build.id, name: "Build", required_agent_runtime: "gemini_cli", preferred_model: "gemini-3-pro",
-             reasoning_effort: "medium" },
+    save([ { id: @build.id, name: "Build", required_agent_runtime: "grok", preferred_model: "grok-build",
+             reasoning_effort: "max" },
            { id: @test.id, name: "Test", depends_on_step_ids: [ @build.id ] } ])
 
     assert_response :unprocessable_entity
-    assert_match(/Reasoning effort medium is not available for gemini_cli/, response.parsed_body["message"])
+    assert_match(/Reasoning effort max is not available for grok/, response.parsed_body["message"])
     assert_nil @build.reload.required_agent_runtime
   ensure
     Bullet.enable = true

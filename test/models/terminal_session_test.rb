@@ -547,16 +547,27 @@ class TerminalSessionTest < ActiveSupport::TestCase
                                         requested_model: "opencode-go/$(id)").valid?
   end
 
+  test "a session on a retired runtime can still change, and no new one can start on it" do
+    session = create(:terminal_session, :agent_session, user: @user, project: @project)
+    session.update_columns(agent_type: "gemini_cli")
+
+    assert session.reload.update(error_message: "Stopped"), session.errors.full_messages.to_sentence
+
+    started = build(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "gemini_cli")
+    assert_not started.valid?
+    assert_includes started.errors[:agent_type], "gemini_cli is not a valid agent type"
+  end
+
   # --- reasoning_effort ---
 
   test "a standalone session's reasoning effort must be one its runtime takes" do
     assert build(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "codex",
                                     requested_model: "gpt-6-sol", reasoning_effort: "ultra").valid?
 
-    session = build(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "gemini_cli",
-                                       requested_model: "gemini-3-pro", reasoning_effort: "ultra")
+    session = build(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "grok",
+                                       requested_model: "grok-build", reasoning_effort: "ultra")
     assert_not session.valid?
-    assert_includes session.errors[:reasoning_effort].first, "ultra is not available for gemini_cli with model gemini-3-pro"
+    assert_includes session.errors[:reasoning_effort].first, "ultra is not available for grok with model grok-build"
   end
 
   test "a word that is no reasoning-effort level is rejected with one message" do
@@ -576,12 +587,12 @@ class TerminalSessionTest < ActiveSupport::TestCase
     assert_includes session.errors[:reasoning_effort], "is not available for antigravity_cli with model gemini-3.8-flash-high"
 
     session = build(:terminal_session, user: @user, project: @project, session_type: "workflow_step",
-                                       agent_type: "gemini_cli", reasoning_effort: "low")
+                                       agent_type: "grok", reasoning_effort: "low")
     assert_not session.valid?
     assert_includes session.errors[:reasoning_effort], "needs an explicitly chosen model"
 
     session = build(:terminal_session, user: @user, project: @project, session_type: "workflow_step",
-                                       agent_type: "gemini_cli", requested_model: "gemini-3-pro", reasoning_effort: "low")
+                                       agent_type: "grok", requested_model: "grok-build", reasoning_effort: "low")
     assert session.valid?, session.errors.full_messages.to_sentence
   end
 

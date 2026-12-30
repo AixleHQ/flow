@@ -644,7 +644,6 @@ agents:
     claude_code: <%= ENV['AGENT_IMAGE_CLAUDE_CODE'] %>
     cursor_cli: <%= ENV['AGENT_IMAGE_CURSOR_CLI'] %>
     codex: <%= ENV['AGENT_IMAGE_CODEX'] %>
-    gemini_cli: <%= ENV['AGENT_IMAGE_GEMINI_CLI'] %>
     antigravity_cli: <%= ENV['AGENT_IMAGE_ANTIGRAVITY_CLI'] %>
     grok: <%= ENV['AGENT_IMAGE_GROK'] %>
     kiro_cli: <%= ENV['AGENT_IMAGE_KIRO_CLI'] %>
@@ -652,13 +651,16 @@ agents:
     opencode: <%= ENV['AGENT_IMAGE_OPENCODE'] %>
   mcp:
     startup_timeout_ms: <%= ENV['AGENT_MCP_STARTUP_TIMEOUT_MS'] || 90000 %>
-  # The Google OAuth client `agy` logs a consumer ("Google OAuth") account in with,
-  # read out of the binary. Kept out of the repo: GitHub secret scanning reports a
-  # committed GOCSPX- secret to Google, which revokes it — for every agy user, not
-  # just us. Unset, Antigravity tokens are renewed only by the CLI in the container.
+  # The Google OAuth clients `agy` signs in with, read out of the binary: `unified_*` is
+  # the one every sign-in uses since agy 1.6, the other belongs to logins made before it.
+  # Kept out of the repo: GitHub secret scanning reports a committed GOCSPX- secret to
+  # Google, which revokes it — for every agy user, not just us. With a pair unset, the
+  # tokens of that login are renewed only by the CLI in the container.
   antigravity:
     oauth_client_id: <%= ENV['ANTIGRAVITY_OAUTH_CLIENT_ID'] %>
     oauth_client_secret: <%= ENV['ANTIGRAVITY_OAUTH_CLIENT_SECRET'] %>
+    unified_oauth_client_id: <%= ENV['ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_ID'] %>
+    unified_oauth_client_secret: <%= ENV['ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_SECRET'] %>
   # What one Kiro credit is reported as, in USD. Every other runtime reports what its
   # tokens would cost at the model's public API price; Kiro bills credits instead, and
   # its per-model credit multipliers track those prices closely enough (Haiku, Sonnet,
@@ -792,7 +794,6 @@ runners:
     claude_code: <%= ENV['RUNNER_AGENT_IMAGE_CLAUDE_CODE'] %>
     cursor_cli: <%= ENV['RUNNER_AGENT_IMAGE_CURSOR_CLI'] %>
     codex: <%= ENV['RUNNER_AGENT_IMAGE_CODEX'] %>
-    gemini_cli: <%= ENV['RUNNER_AGENT_IMAGE_GEMINI_CLI'] %>
     antigravity_cli: <%= ENV['RUNNER_AGENT_IMAGE_ANTIGRAVITY_CLI'] %>
     grok: <%= ENV['RUNNER_AGENT_IMAGE_GROK'] %>
     kiro_cli: <%= ENV['RUNNER_AGENT_IMAGE_KIRO_CLI'] %>

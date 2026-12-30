@@ -3,7 +3,7 @@
 A **runtime** is the actual LLM CLI that runs inside an agent's
 container. The persona decides *who* the agent is; the runtime decides
 *what model and tool it drives*. The same persona can run on any of the
-nine supported runtimes — pick the one whose model and credentials you
+eight supported runtimes — pick the one whose model and credentials you
 have.
 
 ## Supported runtimes
@@ -13,8 +13,7 @@ have.
 | `claude_code`     | Anthropic    | `aixle/claude-code`     | Default; also runs on your own Amazon Bedrock account.                  |
 | `cursor_cli`      | Cursor AI    | `aixle/cursor-cli`      | Editor-style autocomplete and edits.                                    |
 | `codex`           | OpenAI                                                                                     |
-| `gemini_cli`      | Google       | `aixle/gemini-cli`      | Google Gemini CLI.                                                      |
-| `antigravity_cli` | Google       | `aixle/antigravity-cli` | Google Antigravity CLI; separate runtime, not a Gemini CLI replacement. |
+| `antigravity_cli` | Google       | `aixle/antigravity-cli` | Google Antigravity CLI.                                                 |
 | `grok`            | xAI                                                                                        |
 | `kiro_cli`        | AWS          | `aixle/kiro-cli`        | AWS Kiro CLI, run on its V3 engine. Metered in credits, not tokens.     |
 | `copilot_cli`     | GitHub       | `aixle/copilot-cli`     | GitHub Copilot CLI; one Copilot plan, models from several vendors.     |
@@ -43,7 +42,6 @@ injected only at container start — it never lives in the image.
 | `claude_code`     | An Anthropic API key, a Claude subscription login, or an Amazon Bedrock connection.    |
 | `cursor_cli`      | A Cursor account (`agent login`).                                                      |
 | `codex`           | A ChatGPT account, signed in with the device-code flow.                                    |
-| `gemini_cli`      | A Gemini API key.                                                                      |
 | `antigravity_cli` | A Google account, signed in through `agy`'s own interactive OAuth login.               |
 | `grok`            | An xAI account, signed in with the device-code flow (or an xAI API key).                   |
 | `kiro_cli`        | A Kiro account, signed in with the device-code flow.                                   |
@@ -79,7 +77,6 @@ the numbers come from depends on the runtime:
 | `claude_code`     | OpenTelemetry, streamed during the session.                                                |
 | `cursor_cli`      | What Cursor bills, Cursor's token rate on Teams plans included: its usage API, read at cleanup for the session's own chats, its subagents' included. |
 | `codex`           | OpenTelemetry, streamed; the proxy log at cleanup as a fallback.                           |
-| `gemini_cli`      | OpenTelemetry, streamed.                                                                   |
 | `antigravity_cli` | Per-model token totals from `agy`'s conversation transcripts, read at cleanup, priced from each model's configured pricing. |
 | `grok`            | The session's proxy log, priced from the xAI model catalogue.                              |
 | `kiro_cli`        | Credits: the CLI's own credit telemetry, else the running total in its session transcript, else the credits on its model responses in the proxy log, else the change in the account's credit counter. |
@@ -129,14 +126,20 @@ The source depends on the runtime:
 | `grok`            | The CLI's billing endpoint — weekly credit and monthly spend (signed-in sessions only).    |
 | `kiro_cli`        | Kiro's credit allowance for the billing period, from its control-plane API.            |
 | `antigravity_cli` | A snapshot of `agy`'s own `/usage` view, captured at the end of each session.          |
-| `gemini_cli`      | — (API-key only; no subscription quota to read).                                       |
 | `copilot_cli`     | — (one Copilot plan, no per-window quota reading).                                     |
 | `opencode`        | — (no quota reading for the signed-in provider).                                       |
+
+## Gemini CLI
+
+Flow no longer runs Gemini CLI. Sessions that ran on it stay in the history with
+their name, logs and cost. A step that was set to it now runs on the runtime order
+of the person the run belongs to, and a suspended Gemini session, when restored,
+goes on with another agent. For Google's models, connect Antigravity CLI.
 
 ## MCP support
 
 Every runtime's adapter writes the CLI's own MCP configuration, so all
-nine reach the same MCP servers. The internal `aixle-tools` server
+eight reach the same MCP servers. The internal `aixle-tools` server
 (board tools, progress, session lifecycle) is always connected
 regardless of runtime — see [MCP servers](mcp.md).
 

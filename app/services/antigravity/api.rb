@@ -21,6 +21,10 @@ module Antigravity
     # client name but agy's own (`antigravity…`, measured 2026-11-21), and the model
     # pickers then fell back to a fixed list the CLI partly no longer knows (task #324).
     USER_AGENT = "antigravity/cli/#{AgentRuntime.fetch(:antigravity_cli).cli_version}".freeze
+    # Without it Google answers a unified-login token with another product's catalogue:
+    # models the account cannot run, and none of those it can. An older token gets the same
+    # list either way.
+    ACCOUNT_TRACK = "consumer"
 
     class << self
       # The raw `fetchAvailableModels` response body.
@@ -35,6 +39,7 @@ module Antigravity
         request["Content-Type"] = "application/json"
         request["Accept-Encoding"] = "gzip"
         request["User-Agent"] = USER_AGENT
+        request["X-Aicode-Account-Track"] = ACCOUNT_TRACK
         request.body = { project: CONSUMER_PROJECT }.to_json
 
         response = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 10) do |http|

@@ -53,10 +53,6 @@ FactoryBot.define do
       agent_type { "codex" }
     end
 
-    trait :gemini_cli do
-      agent_type { "gemini_cli" }
-    end
-
     trait :grok do
       agent_type { "grok" }
     end

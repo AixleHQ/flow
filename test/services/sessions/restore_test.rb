@@ -101,6 +101,18 @@ module Sessions
       assert_match(/changed from 0\.0\.1/, @session.metadata.dig("restore", "notes").join)
     end
 
+    test "after a retired runtime the notice names that runtime's conversation files, not the new agent's" do
+      @origin.update_columns(agent_type: "gemini_cli")
+      @origin.session_checkpoint.update!(manifest: @origin.session_checkpoint.manifest.merge("cli_version" => "0.60.0"))
+
+      restore
+
+      notes = @session.reload.metadata.dig("restore", "notes").join
+      assert_equal "claude", launch_command
+      assert_includes notes, "Its files are in /home/claude as the CLI keeps them (.gemini/tmp/workspace)."
+      refute_match(/the agent CLI changed/, notes)
+    end
+
     test "work that could not be put back is left where the notice says" do
       restore(stdout: "WORKSPACE_OK\nCONVERSATION_OK\nREPO\t7\tbundle_failed\n")
 

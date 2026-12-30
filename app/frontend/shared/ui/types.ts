@@ -1,15 +1,9 @@
 import type { CurrentUser, Features, Project } from '@/types/generated';
 
 export type AgentType =
-  | 'codex'
-  | 'cursor_cli'
-  | 'gemini_cli'
-  | 'antigravity_cli'
-  | 'claude_code'
-  | 'grok'
-  | 'kiro_cli'
-  | 'copilot_cli'
-  | 'opencode';
+  'codex' | 'cursor_cli' | 'antigravity_cli' | 'claude_code' | 'grok' | 'kiro_cli' | 'copilot_cli' | 'opencode';
+/** Runtimes Flow no longer offers: only past sessions, runs and usage still carry them. */
+export type RetiredAgentType = 'gemini_cli';
 export type UserRole = 'employee' | 'admin' | 'super_admin' | 'viewer' | 'owner';
 
 // Both lists are kept here by hand (agentRuntimes.ts and the role labels are keyed by them), while

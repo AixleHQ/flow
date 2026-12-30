@@ -32,7 +32,7 @@ differs per person, so Flow renews tokens for five OAuth providers and reads eac
 ## 1. Product facts (OpenCode 2.4.6)
 
 Measured in containers; the per-provider results are in [auth-variants.md](./auth-variants.md).
-The pin is now 2.5.1. Re-checked on it: the image build's probe (credential export and import,
+The pin is now 2.6.7. Re-checked on it: the image build's probe (credential export and import,
 the sidecar's copy, a conversation's import and its totals), the OTLP capture (the same
 attributes, `SessionStep.attempt` unchanged), the screens behind `TurnEndDetector` and
 `PromptReadyDetector`, and a source diff of the CLI flags, the database tables Flow reads, the
@@ -102,7 +102,7 @@ finish in a container.
   "vendor": "Anomaly",
   "image": "opencode",
   "dockerfile": "docker/opencode/Dockerfile",
-  "cli_version": "2.5.1",
+  "cli_version": "2.6.7",
   "cli_latest": null,
   "cli_releases": { "github": "anomalyco/opencode", "tag_prefix": "v" },
   "reasoning_effort": { "levels": [], "models": [], "note": "opencode runs each model at its default reasoning variant." }
@@ -114,9 +114,8 @@ finish in a container.
 - a user `opencode`, home `/home/opencode`;
 - the release tarball for the platform, checked against a checksum pair kept in the Dockerfile
   per release (the registry test already demands a pair for the pin);
-- `/etc/aixle-cli-version` from `opencode --version` (which prints `opencode v2.5.1`);
-- `OPENCODE_DISABLE_AUTOUPDATE=1`, `OPENCODE_DISABLE_FREE_MODELS=1` and `OPENCODE_FLAGS=litellm`
-  (§4.2) in the image environment;
+- `/etc/aixle-cli-version` from `opencode --version` (which prints `opencode v2.6.7`);
+- `OPENCODE_DISABLE_AUTOUPDATE=1` and `OPENCODE_DISABLE_FREE_MODELS=1` in the image environment;
 - scripts in `/opt/aixle/`: `opencode-login` (§4.2), `opencode-session` (§4.5),
   `opencode-import`, which hands OpenCode the credential file (§4.4), `opencode-sync`, the
   sidecar that copies the credential and the usage totals out of SQLite (§4.4, §4.9),
@@ -125,10 +124,11 @@ finish in a container.
 - an integration-boundary check at build time: import a fake key and a fake OAuth credential,
   compare what the sidecar reads from SQLite with `opencode auth export`, and require the
   `session_v2` columns the usage copy reads. A release that renames either table or its columns
-  fails the build instead of every session's write-back or usage. The same check imports a fake
-  conversation and requires its id, its exported totals and its `session_v2` totals to come back
-  as §4.12 reads them, and the sidecar's usage query, which also reads `session_message`, to
-  return them.
+  fails the build instead of every session's write-back or usage. The same check hands over a
+  renewed token and a second sign-in as §4.4 does, and requires each to replace the credential
+  its provider had. It also imports a fake conversation and requires its id, its exported totals
+  and its `session_v2` totals to come back as §4.12 reads them, and the sidecar's usage query,
+  which also reads `session_message`, to return them.
 
 ### 4.2 Sign-in
 
@@ -146,8 +146,7 @@ instead of ending in an empty capture.
   browser was sent to; the person pastes it into the same terminal. Measured for ChatGPT, GitLab,
   Snowflake and Poe's shape (auth-variants O1, O8, O10, O11).
 - The watcher reports done when the export file contains `"integrationID"`.
-- A company's own LiteLLM proxy signs in with OpenCode's LiteLLM integration, which 2.5 ships
-  behind the experimental flag `litellm`; the image and every session set `OPENCODE_FLAGS=litellm`.
+- A company's own LiteLLM proxy signs in with OpenCode's LiteLLM integration.
   Its "LiteLLM API key" method asks for the proxy address in OpenCode's form and keeps it in the
   entry's `metadata.baseURL`, so the export restores it, and the models are discovered from the
   proxy. `baseURL` is part of the credential's identity, like a GitLab `instanceUrl`. "Sign in
@@ -181,19 +180,25 @@ and the model list (`opencode_models`, §4.8).
 
 **Delivery.** `credential_files` writes the entry, as a one-element export array, to
 `~/.aixle/opencode-import.json` (0600). `/opt/aixle/opencode-import`
-(`docker/opencode/aixle-opencode-import.sh`) runs `opencode auth import` on it and deletes it:
-the launch script (§4.5) calls it before OpenCode starts, and a token Flow renews while a session
-runs reaches the session the same way (`deliver_credential` writes the file and execs the
-script). OpenCode reads the credential from its database on every model request, so the next
-request uses it.
+(`docker/opencode/aixle-opencode-import.sh`) hands it to OpenCode and deletes it: the launch
+script (§4.5) calls it before OpenCode starts, and a token Flow renews while a session runs, or a
+new sign-in, reaches the session the same way (`deliver_credential` writes the file and execs the
+script).
 
-The import starts OpenCode, and OpenCode renews every due credential when it starts. A command
-exec'd into the container does not inherit the proxy variables the entrypoint exports, so the
-script sets them itself when the proxy's CA is in the home (`/opt/aixle/opencode-env`, which the
-conversation save in §4.12 sources too): without them, the import exec'd to
-replace a due token would renew that token at the vendor with a refresh token Flow has already
-rotated, past the broker, and for the single-use OpenCode Console and Snowflake tokens that
-revokes the sign-in. The import's own output is dropped, because a schema error quotes the file.
+In a fresh home the script runs `opencode auth import`. That command only adds: it skips an id
+the database already holds, imports a second sign-in to the same provider as inactive, and exits 0
+for both. So when the database has a credential for the provider, the script replaces the value of
+the active row itself, in SQLite, and keeps the row's id, which the running session refers to it
+by. OpenCode reads the row on every model request, so the next request uses the new token
+(measured on 2.6.7 with a running `opencode mini`).
+
+`opencode auth import` starts OpenCode, and OpenCode renews every due credential when it starts. A
+command exec'd into the container does not inherit the proxy variables the entrypoint exports, so
+the script sets them itself before the import when the proxy's CA is in the home
+(`/opt/aixle/opencode-env`, which the conversation save in §4.12 sources too): without them,
+OpenCode would renew a due token at the vendor, past the broker, and for the single-use OpenCode
+Console and Snowflake tokens that revokes the sign-in. The import's own output is dropped, because
+a schema error quotes the file.
 
 **Lifecycle, per integration.** `credential_lifecycle` declares `expiry: :token`,
 `refresh: :server`, `rotation: :rotating`; `rotation_for(config)` answers `:rotating` for the
@@ -264,7 +269,7 @@ Files written per session:
 - the credential file (§4.4).
 
 Environment: `OPENCODE_DISABLE_FREE_MODELS=1`, `OPENCODE_DISABLE_AUTOUPDATE=1`,
-`OPENCODE_FLAGS=litellm`, the proxy variables the entrypoint already sets.
+the proxy variables the entrypoint already sets.
 
 Command: `[OPENCODE_CONFIG_CONTENT='{"model":"<provider/model>"}'] /opt/aixle/opencode-session
 mini --standalone [--prompt "$(cat <prompt file>)"]` in the `agent` pane. The launch script

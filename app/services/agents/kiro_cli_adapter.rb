@@ -103,7 +103,11 @@ module Agents
       # Code-to-Spec analysis (`c2s_*` tools plus local code indexing) was opt-in in 3.0.0;
       # from 3.5.0 it is on unless set to false wherever Kiro's server-side rollout reaches
       # the account, which would change automatic runs without a changelog entry.
-      "chat.enableC2s" => false
+      "chat.enableC2s" => false,
+      # On in 3.14.0: a command that runs longer than 60 seconds moves to the background and
+      # the turn may end while it runs. In an automatic session that reads as an agent that
+      # stopped without finish_session (Sessions::Checks::TurnEnd).
+      "chat.enableAutoBackground" => false
     }.freeze
 
     # Kiro's current engine, the default since CLI 3.0. The flag still outranks a saved

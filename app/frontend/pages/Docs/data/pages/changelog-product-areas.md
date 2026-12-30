@@ -23,7 +23,7 @@ workflow is a sequence of steps; each step is one agent doing one job. Steps
 can run in parallel, wait for each other, retry, or pause for a human. Every
 run leaves a trail: status, log, artifacts, tokens, and cost.
 
-Supported agent runtimes: Claude Code, Cursor CLI, Codex, Gemini CLI,
+Supported agent runtimes: Claude Code, Cursor CLI, Codex,
 Antigravity CLI, Grok, Kiro CLI, GitHub Copilot CLI and OpenCode.
 
 ## Product areas (changelog taxonomy)

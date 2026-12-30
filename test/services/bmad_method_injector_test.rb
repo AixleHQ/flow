@@ -20,7 +20,6 @@ class BmadMethodInjectorTest < ActiveSupport::TestCase
       "claude_code" => [ "claude-code", ".claude/skills" ],
       "cursor_cli" => [ "cursor", ".agents/skills" ],
       "codex" => [ "codex", ".agents/skills" ],
-      "gemini_cli" => [ "gemini-cli", ".agents/skills" ],
       "antigravity_cli" => [ "antigravity-cli", ".agents/skills" ],
       "grok" => [ "claude-code", ".claude/skills" ],
       "kiro_cli" => [ "kiro-cli", ".kiro/skills" ],

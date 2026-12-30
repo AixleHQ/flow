@@ -393,7 +393,6 @@ module Activities
       OWN_QUOTA_STOPS = {
         "claude_code" => phrase("Credit bal", "ance too low · Add funds: https://platform.cl", "aude.com/settings/billing"),
         "codex" => phrase("ERROR: You exc", "eeded your current quo", "ta, please check your plan and billing details."),
-        "gemini_cli" => phrase("Usage lim", "it reached for all Pro models."),
         "antigravity_cli" => phrase("AI credits bal", "ance is too low. Top up to continue."),
         "cursor_cli" => phrase("Error: You've reached your normal usa", "ge limit."),
         "grok" => phrase("You're out of cre", "dits."),
@@ -419,7 +418,7 @@ module Activities
 
       # A chat session's pane is the bridge's: the CLI's error is the one its turn ended on.
       test "fails a chat session whose last turn ended on its CLI's quota error" do
-        session = create_step_session(agent_type: "gemini_cli", container_id: "container-chat-quota")
+        session = create_step_session(agent_type: "antigravity_cli", container_id: "container-chat-quota")
         session.update!(interface: "chat")
         stub_pane("container-chat-quota", [ "› Fix the failing tests\n", "! You have exhausted your daily quota on this model.\n", "› \n" ],
                   last_output_at: 10.seconds.ago)
@@ -441,6 +440,17 @@ module Activities
 
         assert_equal 0, result[:cleaned]
         assert_equal "ready", session.reload.state
+      end
+
+      # One that was running when the release that retired its runtime went out.
+      test "still fails a session on a retired runtime that stopped on a quota message" do
+        message = self.class.phrase("Usage lim", "it reached for all Pro models.")
+        session = create_step_session(agent_type: "codex", container_id: "container-retired")
+        session.update_columns(agent_type: "gemini_cli")
+        stub_pane("container-retired", [ "● Working on the task\n", "#{message}\n" ])
+
+        assert_equal 1, run_activity(MonitorSessionsActivity)[:cleaned]
+        assert_equal [ "failed", message ], session.reload.values_at(:state, :error_message)
       end
 
       test "covers every agent type with an own quota stop" do

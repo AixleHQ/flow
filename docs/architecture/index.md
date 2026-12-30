@@ -43,14 +43,13 @@ The layers a session start goes through (activity, `ContainerService`, strategy,
 
 ### Agent Adapters
 
-One adapter per runtime in `app/services/agents/`, registered in `AgentCredentialsService::ADAPTERS`. Each declares its home directory and auth files (`home_dir`, `config_path`, `auth_watch_path`), renders the CLI's config, and records usage:
+One adapter per runtime in `app/services/agents/`, registered in `AgentCredentialsService::ADAPTERS` (a retired runtime's last sessions use `RETIRED_ADAPTERS`, [Retiring a runtime](./agent-runtime-registry.md#retiring-a-runtime)). Each declares its home directory and auth files (`home_dir`, `config_path`, `auth_watch_path`), renders the CLI's config, and records usage:
 
 | Adapter | Runtime | Usage comes from |
 |---------|---------|------------------|
 | `ClaudeCodeAdapter` | `claude_code` | OTLP telemetry, streamed during the session |
 | `CursorCliAdapter` | `cursor_cli` | Cursor's usage API at cleanup: the events of the chats the session's container held (`conversation_ids`), subagents' included, from the account's team when it has one |
 | `CodexAdapter` | `codex` | OTLP logs, streamed; the MITM log at cleanup as a fallback |
-| `GeminiCliAdapter` | `gemini_cli` | OTLP telemetry, streamed |
 | `AntigravityCliAdapter` | `antigravity_cli` | The CLI's conversation transcripts (`brain/*/…/transcript.jsonl`), at cleanup |
 | `GrokAdapter` | `grok` | The MITM log, at cleanup |
 | `KiroCliAdapter` | `kiro_cli` | OTLP credit telemetry, streamed; MITM-captured usage summaries, then the account's credit counter, as fallbacks |

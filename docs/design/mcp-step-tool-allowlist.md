@@ -40,7 +40,7 @@ Each row was checked in the code:
 
 | Fact | Where |
 |---|---|
-| Every runtime gets the whole server. Claude Code's permission list grants `mcp__<server>` for each attached server, and the session runs under `bypassPermissions`. Copilot gets `"tools": ["*"]` and Gemini gets `"trust": true`. | `Agents::ClaudeCodeAdapter#allowed_tools`, `PERMISSION_DEFAULT_MODE`; `Agents::CopilotCliAdapter#mcp_config`; `Agents::GeminiCliAdapter#mcp_config` |
+| Every runtime gets the whole server. Claude Code's permission list grants `mcp__<server>` for each attached server, and the session runs under `bypassPermissions`. Copilot gets `"tools": ["*"]`. | `Agents::ClaudeCodeAdapter#allowed_tools`, `PERMISSION_DEFAULT_MODE`; `Agents::CopilotCliAdapter#mcp_config` |
 | The credential is written into the container. Header and env values are resolved, including `config_item:NAME` references. An OAuth server gets `Authorization: Bearer <token>`. The result goes into the CLI's MCP config file. Only the copy in `/var/log/context.log` is redacted. | `SessionContextService#resolve_server_secrets`, `#inject_oauth_token!`, `#inject_mcp_config` |
 | The OAuth token is resolved once, when the session starts. A `shared` server acts as the project's connection and a `per_user` server acts as the session's user. | `Oauth::TokenService.access_token_for`, `MCPServer#credential_scope` |
 | A server reaches a step in one of three ways: the step's own link, the workflow's base list, or every project server when the workflow has `inherit_all_project_resources`. The session stores the result in `session_mcp_servers`. | `SessionConfigResolver#resolve_mcp_server_ids` |

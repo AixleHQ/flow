@@ -20,11 +20,6 @@ class Agents::BillingProfileTest < ActiveSupport::TestCase
                  profile("codex", "OPENAI_API_KEY" => "sk-proj-secret"))
   end
 
-  test "a Gemini API key is API usage billed by Google" do
-    assert_equal({ "billing_mode" => "api_usage", "inference_provider" => "google" }, profile("gemini_cli", "api_key" => "AIza-secret"))
-    assert_nil profile("gemini_cli", {})
-  end
-
   test "a Grok API key is API usage, a signed-in Grok account a subscription" do
     api_key = { "auth" => { Agents::GrokAdapter::API_KEY_SCOPE => { "key" => "xai-secret" } }, "api_key" => "xai-secret" }
     oauth = { "auth" => { Agents::GrokAdapter::OAUTH_SCOPE => { "key" => "session-token" } } }

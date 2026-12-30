@@ -30,6 +30,12 @@ class AuthErrorDetectorTest < ActiveSupport::TestCase
   test "detects a CLI instructing a fresh login" do
     assert AuthErrorDetector.detect("Not authenticated. Please run `codex login` to continue.").auth_error?
     assert AuthErrorDetector.detect("run cursor-agent login").auth_error?
+    assert AuthErrorDetector.detect("Error: Authentication required. Please run 'agent login' first").auth_error?
+    assert_not AuthErrorDetector.detect("Next I will run agent login checks for the new form.").auth_error?
+  end
+
+  test "detects Grok telling the user to sign in again" do
+    assert AuthErrorDetector.detect("rejected. Run /login to re-authenticate, then resend your message.").auth_error?
   end
 
   test "detects an OAuth-level rejection" do
@@ -45,6 +51,7 @@ class AuthErrorDetectorTest < ActiveSupport::TestCase
 
   test "detects the Antigravity CLI telling the user to sign in again" do
     assert AuthErrorDetector.detect("Please log out (/logout) and log back in (/login).").auth_error?
+    assert AuthErrorDetector.detect("Please log out (/logout) and log back in.").auth_error?
   end
 
   test "detects the Antigravity CLI refused at startup, but not its outage message" do

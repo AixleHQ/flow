@@ -1,0 +1,24 @@
+       ⣾⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿
+      ⢰⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿        kiro-cli --v2   Launch the previous experience
+      ⢿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⠃                        instead
+        ⠸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠁
+         ⠙⠛⠛⠛⠋⠁⠙⠛⠛⠉
+
+
+▸ What's new
+  KMUX, themes, approve for me, cloud sessions, memory updates, local sandbox
+  and specs.
+────────────────────────────────────────────────────────────────────────────────
+  › Create the file /workspace/MARKER.txt containing ZEBRA42. Then call
+    finish_session.
+
+◦ ran 1 command                                                            58.3s
+  └ running Run a fake command                              ctrl+b to background
+
+────────────────────────────────────────────────────────────────────────────────
+ Trust All Tools active, confirmations are off · /quit to exit
+────────────────────────────────────────────────────────────────────────────────
+Default · auto · ◔ 3%                                      /workspace · (master)
+
+›  Kiro is working · 58s · Type to steer · Ctrl+S to queue
+

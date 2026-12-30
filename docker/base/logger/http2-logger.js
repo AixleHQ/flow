@@ -99,7 +99,7 @@ http2.connect = function patchedConnect(authority, options) {
 };
 
 // ---------------------------------------------------------------------------
-// HTTP/HTTPS patch (Claude Code, Codex, Gemini, etc.)
+// HTTP/HTTPS patch (Claude Code, Codex, etc.)
 // ---------------------------------------------------------------------------
 function patchHttpModule(mod, protocol) {
   const originalRequest = mod.request;

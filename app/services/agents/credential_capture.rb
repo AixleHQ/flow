@@ -12,26 +12,13 @@ module Agents
   class CredentialCapture
     # @param files [Hash] path => file content, as read from the container
     # @param adapter [Agents::BaseAdapter]
-    # @param hostname_resolver [Proc, nil] called only when a file needs the container's
-    #   hostname to be read (Gemini derives its decryption key from it). Nil means the
-    #   caller cannot supply one, and such a file is skipped rather than guessed at.
     # @param log_prefix [String] what a per-file failure is logged under
     # @return [Hash] the credential data to persist (empty when nothing readable was found)
-    def self.from_files(files, adapter:, hostname_resolver: nil, log_prefix: "CredentialCapture")
+    def self.from_files(files, adapter:, log_prefix: "CredentialCapture")
       config_data = {}
 
       files.each do |path, content|
         basename = File.basename(path.to_s)
-
-        # Gemini: the API key lives in an encrypted file whose key is derived from the
-        # container's hostname — decrypt instead of slicing.
-        if basename == "gemini-credentials.json" && adapter.respond_to?(:decrypt_credentials_file)
-          next if hostname_resolver.nil?
-
-          api_key = adapter.decrypt_credentials_file(content, hostname_resolver.call)
-          config_data["api_key"] = api_key if api_key
-          next
-        end
 
         # settings.json carries no secrets we persist (auth method marker only). An adapter
         # may still want the non-secret choices recorded there — Claude Code's Bedrock

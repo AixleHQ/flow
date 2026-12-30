@@ -13,11 +13,18 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
   #   turn_ended_220x50         — a wide pane
   #   turn_ended_30x20          — a narrow pane: the placeholder, the hint and the Credits line wrap
   #   turn_ended_2_34_0_80x24   — kiro-cli 2.34.0 with `--v3`, at 80x24
+  # And kiro-cli 3.14.0, which words the summary differently:
+  #   turn_ended_3_14_0_*       — the turn end at three pane sizes
+  #   working_3_14_0_80x24      — mid-turn, while a shell tool runs
+  #   background_tool_3_14_0_80x24 — the reply is in, and a command it moved to the background still runs
+  #   turn_ended_after_background_tool_3_14_0_80x24 — the turn Kiro started when that command ended
   def pane(name) = file_fixture("terminal_panes/kiro_cli/#{name}.txt").read
 
   def styled_fixture(runtime, name) = file_fixture("terminal_panes/#{runtime}/#{name}.ansi").read
 
-  %w[turn_ended_80x24 turn_ended_220x50 turn_ended_30x20 turn_ended_2_34_0_80x24].each do |capture|
+  %w[turn_ended_80x24 turn_ended_220x50 turn_ended_30x20 turn_ended_2_34_0_80x24
+     turn_ended_3_14_0_80x24 turn_ended_3_14_0_220x50 turn_ended_3_14_0_30x20
+     turn_ended_after_background_tool_3_14_0_80x24].each do |capture|
     test "a Kiro turn end captured as #{capture} is a turn end" do
       assert TurnEndDetector.idle?(pane(capture), agent_type: "kiro_cli")
     end
@@ -42,8 +49,14 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     assert TurnEndDetector.idle?(pane("turn_ended_after_nudge"), agent_type: "kiro_cli")
   end
 
-  test "a working Kiro is not at a turn end" do
-    refute TurnEndDetector.idle?(pane("working"), agent_type: "kiro_cli")
+  %w[working working_3_14_0_80x24].each do |capture|
+    test "a working Kiro captured as #{capture} is not at a turn end" do
+      refute TurnEndDetector.idle?(pane(capture), agent_type: "kiro_cli")
+    end
+  end
+
+  test "a Kiro with a command still running in the background is not at a turn end" do
+    refute TurnEndDetector.idle?(pane("background_tool_3_14_0_80x24"), agent_type: "kiro_cli")
   end
 
   test "a draft in the prompt box is a person typing, not a turn end" do
@@ -188,7 +201,7 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
   end
 
   # `tmux capture-pane -p -e` of automatic workflow-step sessions on Claude Code 2.1.334,
-  # Codex 0.173.0, Gemini CLI 0.60.0 and Grok Build 1.0.98, whose step told the agent to run
+  # Codex 0.173.0 and Grok Build 1.0.98, whose step told the agent to run
   # one command and end its turn without calling an Aixle tool:
   #   automatic_turn_ended_<size>   — that turn end, at 80x24 and resized to 30x20, 40x20 and 160x45
   #   automatic_drafted_80x24       — the same, with "half typed note" typed into the box
@@ -200,7 +213,7 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     TurnEndDetector.idle?(nil, agent_type: runtime, styled: capture)
   end
 
-  AT_REST = %w[claude_code codex gemini_cli grok].freeze
+  AT_REST = %w[claude_code codex grok].freeze
 
   AT_REST.product(%w[80x24 30x20 40x20 160x45]).each do |runtime, size|
     test "#{runtime} at its empty box after a turn (#{size}) is a turn end" do
@@ -219,7 +232,7 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     end
   end
 
-  %w[claude_code gemini_cli grok].each do |runtime|
+  %w[claude_code grok].each do |runtime|
     test "#{runtime} in the middle of a turn is not at a turn end" do
       refute at_turn_end?(runtime, styled_fixture(runtime, "working_80x24"))
     end
@@ -232,12 +245,6 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
   test "a turn that an unknown model ended is a turn end too" do
     assert at_turn_end?("codex", automatic("codex", "error_turn_ended_80x24"))
     assert at_turn_end?("claude_code", automatic("claude_code", "error_turn_ended_80x24"))
-  end
-
-  # Gemini asks "Keep trying / Stop" in place of its input box; a reminder typed there would
-  # answer the dialog.
-  test "Gemini's dialog after an unknown model is not a turn end" do
-    refute at_turn_end?("gemini_cli", automatic("gemini_cli", "model_error_dialog_80x24"))
   end
 
   test "Codex running a command, or streaming its answer with nothing that says so, is not at a turn end" do

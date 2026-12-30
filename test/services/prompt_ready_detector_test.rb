@@ -4,7 +4,7 @@ require "test_helper"
 
 class PromptReadyDetectorTest < ActiveSupport::TestCase
   # `tmux capture-pane -p -e` of interactive sessions on the pinned CLIs: Claude Code
-  # 2.1.334, Codex 0.173.0, Gemini CLI 0.60.0 and Grok Build 1.0.98.
+  # 2.1.334, Codex 0.173.0 and Grok Build 1.0.98.
   #   fresh_80x24          — the CLI as it starts, before any turn
   #   fresh_drafted_80x24  — the same, with "half typed note" typed into the box
   #   turn_ended_80x24     — after a turn ("Reply exactly PONG.")
@@ -16,7 +16,7 @@ class PromptReadyDetectorTest < ActiveSupport::TestCase
 
   def plain(runtime, name) = file_fixture("terminal_panes/#{runtime}/#{name}.txt").read
 
-  STYLED = %w[claude_code codex gemini_cli grok].freeze
+  STYLED = %w[claude_code codex grok].freeze
 
   STYLED.product(%w[fresh_80x24 turn_ended_80x24 turn_ended_30x20]).each do |runtime, capture|
     test "#{runtime} at rest with an empty box (#{capture}) takes a prompt" do
@@ -30,9 +30,15 @@ class PromptReadyDetectorTest < ActiveSupport::TestCase
     end
   end
 
-  %w[claude_code gemini_cli grok].each do |runtime|
+  %w[claude_code grok].each do |runtime|
     test "#{runtime} in the middle of a turn does not take a prompt" do
       refute PromptReadyDetector.ready?(styled(runtime, "working_80x24"), agent_type: runtime)
+    end
+  end
+
+  %w[turn_ended_0_180_0_80x24 turn_ended_0_180_0_30x20].each do |capture|
+    test "Codex 0.180.0's box between two rules (#{capture}) takes a prompt" do
+      assert PromptReadyDetector.ready?(styled("codex", capture), agent_type: "codex")
     end
   end
 
@@ -102,10 +108,6 @@ class PromptReadyDetectorTest < ActiveSupport::TestCase
 
   test "a narrow Cursor pane wraps its status line under the box" do
     assert PromptReadyDetector.ready?(styled("cursor_cli", "turn_ended_30x20"), agent_type: "cursor_cli")
-  end
-
-  test "rows a narrow Gemini footer left behind after the pane grew do not hide its empty box" do
-    assert PromptReadyDetector.ready?(styled("gemini_cli", "turn_ended_after_resize_80x24"), agent_type: "gemini_cli")
   end
 
   test "a Kiro session before its first turn takes a prompt, unlike TurnEndDetector's turn end" do

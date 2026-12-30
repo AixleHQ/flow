@@ -544,10 +544,11 @@ module Agents
       assert_empty env.keys.grep(/\AOTEL_(LOGS|TRACES)_|\AOTEL_LOG_|ENHANCED_TELEMETRY/)
     end
 
-    test "default_env_vars keeps the CLI off the alternate screen so the session log scrolls" do
+    test "default_env_vars keeps the CLI off the alternate screen and its account dialog closed" do
       env = @adapter.default_env_vars(@session, callbacks: hosted_callbacks)
 
       assert_equal "1", env["CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN"]
+      assert_equal "1", env["CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG"]
     end
 
     # == Ingest Usage ==
@@ -609,8 +610,8 @@ module Agents
     test "the fallback list offers only current model ids" do
       offered = ClaudeCodeAdapter::FALLBACK_CLAUDE_MODELS.map { |m| m[:model_id] }
 
-      assert_includes offered, "claude-opus-5"
-      assert_includes offered, "claude-sonnet-5"
+      assert_includes offered, "claude-opus-5-6"
+      assert_includes offered, "claude-sonnet-5-6"
       retired = offered & ClaudeCodeAdapter::RETIRED_MODEL_REPLACEMENTS.keys
       assert_empty retired, "the picker must not offer retired models: #{retired.join(', ')}"
       ClaudeCodeAdapter::FALLBACK_CLAUDE_MODELS.each do |model|

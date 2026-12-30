@@ -34,7 +34,7 @@ It is the only open platform we know of that combines:
 
 - A **board** with column → workflow bindings (drop a card, trigger a run)
 - A **DAG workflow engine** with retries, approval gates, and parallel steps
-- **Container-isolated** agent execution (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok CLI, Kiro CLI, Copilot CLI, OpenCode)
+- **Container-isolated** agent execution (Claude Code, Cursor CLI, Codex, Antigravity CLI, Grok CLI, Kiro CLI, Copilot CLI, OpenCode)
 - **MCP-native** tool integration
 - **Per-session cost tracking** in tokens and cents
 - **Temporal** under the hood for durable, long-running runs
@@ -100,7 +100,7 @@ coding agent with this repository open will get a setup together quickly; ask in
 
 - **Backend** — Ruby on Rails 8, PostgreSQL, Redis, Temporal
 - **Frontend** — React 19, Inertia.js, Mantine 9, Vite, TypeScript
-- **Agents** — Claude Code, Cursor CLI, OpenAI Codex CLI, Gemini CLI, Antigravity CLI,
+- **Agents** — Claude Code, Cursor CLI, OpenAI Codex CLI, Antigravity CLI,
   xAI Grok CLI, Kiro CLI, GitHub Copilot CLI, OpenCode (each runs in its own container — Docker locally, Kubernetes in
   production)
 - **Protocols** — MCP for tools, ActionCable for live updates

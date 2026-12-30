@@ -591,6 +591,19 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     assert_equal "failed", step_run.reload.state
   end
 
+  test "retry_step of a run on a retired runtime starts it on the owner's order, without the model picked for it" do
+    run = create(:workflow_run, :failed, workflow: @workflow, project: @project, user: @user, agent_runtime: "gemini_cli",
+                                         shared_context: { "requested_model" => "gemini-3-pro", "note" => "kept" })
+    step_run = create(:step_run, workflow_run: run, step: @step1, state: "failed")
+    TemporalWorkflowRegistry.stubs(:start_workflow_execution).returns(ok: true)
+
+    new_run = WorkflowService.retry_step(step_run: step_run)[:run]
+
+    assert_nil new_run.agent_runtime
+    assert_equal({ "note" => "kept" }, new_run.shared_context.slice("requested_model", "note"))
+    assert_equal "gemini_cli", run.reload.agent_runtime
+  end
+
   test "retry_step reuses the original run's board_task on the new run" do
     board = create(:board, project: @project)
     column = create(:board_column, board: board)

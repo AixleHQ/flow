@@ -1,6 +1,6 @@
 // An ACP agent for Sessions::Chat::Bridge's tests: it answers the calls the bridge makes,
 // asks for one permission in every turn, and writes every message it gets to FAKE_ACP_LOG.
-// A loaded session's history is replayed after the answer to session/load, as Gemini CLI does.
+// A loaded session's history is replayed after the answer to session/load, as some agents do.
 // FAKE_ACP_REFUSE_FIRST refuses the first session/new; the prompt "Quota" ends on a quota
 // error, "Quit" exits, and "Hang" starts a call that never ends until session/cancel, after
 // which no update closes it (Grok's way).

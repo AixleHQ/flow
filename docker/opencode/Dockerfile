@@ -14,12 +14,9 @@ RUN useradd -m -d /home/opencode -s /bin/bash -G ${AGENT_BROWSERS_GROUP} opencod
 # The image pins the release in config/agent_runtimes.json, so updates stay off for every
 # process, the login terminal and execs included. With no credential the `opencode` provider
 # runs its free models; a session whose credential broke must fail, not send the project's
-# code to a model the person never chose (docs/design/opencode-runtime/design.md). LiteLLM's
-# sign-in, which keeps a company's own proxy address with the key, is an experimental
-# integration that releases ship switched off.
+# code to a model the person never chose (docs/design/opencode-runtime/design.md).
 ENV OPENCODE_DISABLE_AUTOUPDATE=1 \
-    OPENCODE_DISABLE_FREE_MODELS=1 \
-    OPENCODE_FLAGS=litellm
+    OPENCODE_DISABLE_FREE_MODELS=1
 
 # One binary per platform from the GitHub release. The checksums are per release, from the
 # release's SHA256SUMS: raising the pin in config/agent_runtimes.json without adding its pair
@@ -30,8 +27,8 @@ RUN set -eux; \
     : "${CLI_VERSION:?pinned in config/agent_runtimes.json; build with make build-agents}"; \
     arch="${TARGETARCH:-amd64}"; [ "$arch" = "amd64" ] && arch=x64; \
     case "${CLI_VERSION}/$arch" in \
-      2.5.1/x64) sha256="44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def" ;; \
-      2.5.1/arm64) sha256="6afc1b953127381518082622e338aec53d4f11f4840d99c3123e3b8845f23372" ;; \
+      2.6.7/x64) sha256="528ca8f31e1260ac12e3a1898227637fec5254fd0286f0b56dbe740b8ba87217" ;; \
+      2.6.7/arm64) sha256="0dfa90d9c80b232d017b6d14432306e47ed491eb9e99efdf2a8c2b4e261ee184" ;; \
       *) echo "No checksum for OpenCode ${CLI_VERSION} on $arch: add it to docker/opencode/Dockerfile" >&2; exit 1 ;; \
     esac; \
     archive="opencode-linux-${arch}.tar.gz"; \
@@ -63,10 +60,12 @@ RUN chmod 0755 /opt/aixle/opencode-sync /opt/aixle/opencode-login /opt/aixle/ope
 # `session_v2` tables, and Flow stores what `opencode auth export` prints. Import a fake key
 # and a fake OAuth credential, require the script to read back exactly what the export
 # prints, and require the usage columns it reads, so a release that changes either table
-# fails the BUILD rather than every session's write-back or usage. Then import a fake
-# conversation as /opt/aixle/opencode-conversation does on restore: it must keep its id, its
-# export must carry the totals the usage baseline reads, session_v2 must hold them, and the
-# sync script's usage query (which also reads `session_message`) must return them.
+# fails the BUILD rather than every session's write-back or usage. Then hand it a renewed token
+# and a second sign-in as a running session gets them: each must replace the credential its
+# provider had. Then import a fake conversation as /opt/aixle/opencode-conversation does on
+# restore: it must keep its id, its export must carry the totals the usage baseline reads,
+# session_v2 must hold them, and the sync script's usage query (which also reads
+# `session_message`) must return them.
 # Runs offline: import and export touch only the local database.
 RUN set -eux; \
     su opencode -c 'set -eux; \
@@ -76,6 +75,12 @@ RUN set -eux; \
         opencode auth export --standalone </dev/null > exported.json; \
         /opt/aixle/opencode-sync --once > synced.json; \
         python3 -c "import json,sys; key=lambda e: e[\"id\"]; a=sorted(json.load(open(\"exported.json\")), key=key); b=sorted(json.load(open(\"synced.json\")), key=key); assert len(a) == 2 and a == b, (a, b)"; \
+        mkdir -p "$HOME/.aixle"; \
+        printf "%s" "[{\"id\":\"cred_probe_oauth\",\"integrationID\":\"xai\",\"label\":\"probe\",\"active\":true,\"value\":{\"type\":\"oauth\",\"methodID\":\"device\",\"access\":\"a2\",\"refresh\":\"r2\",\"expires\":4102444800000}}]" > "$HOME/.aixle/opencode-import.json"; \
+        /opt/aixle/opencode-import; \
+        printf "%s" "[{\"id\":\"cred_probe_again\",\"integrationID\":\"anthropic\",\"label\":\"probe\",\"active\":true,\"value\":{\"type\":\"key\",\"key\":\"sk-probe-2\"}}]" > "$HOME/.aixle/opencode-import.json"; \
+        /opt/aixle/opencode-import; \
+        opencode auth export --standalone </dev/null | python3 -c "import json,sys; got = sorted((e[\"id\"], e[\"active\"], e[\"value\"].get(\"access\") or e[\"value\"].get(\"key\")) for e in json.load(sys.stdin)); assert got == [(\"cred_probe_key\", True, \"sk-probe-2\"), (\"cred_probe_oauth\", True, \"a2\")], got"; \
         python3 -c "import sqlite3; db = sqlite3.connect(\"/home/opencode/.local/share/opencode/opencode.db\"); cols = {r[1] for r in db.execute(\"pragma table_info(session_v2)\")}; need = {\"id\", \"parent_id\", \"model\", \"cost\", \"tokens_input\", \"tokens_output\", \"tokens_reasoning\", \"tokens_cache_read\", \"tokens_cache_write\", \"time_created\", \"time_updated\"}; assert need <= cols, need - cols"; \
         printf "%s" "{\"info\":{\"id\":\"ses_probe\",\"projectID\":\"probe\",\"model\":{\"id\":\"m\",\"providerID\":\"anthropic\",\"variant\":\"default\"},\"cost\":0.5,\"tokens\":{\"input\":7,\"output\":3,\"reasoning\":1,\"cache\":{\"read\":2,\"write\":1}},\"outcome\":\"succeeded\",\"time\":{\"created\":1,\"updated\":2},\"title\":\"probe\",\"location\":{\"directory\":\"/tmp/probe\"}},\"messages\":[]}" > session.json; \
         opencode session import --standalone --directory /tmp/probe session.json </dev/null >/dev/null; \

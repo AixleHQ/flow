@@ -62,7 +62,6 @@ use, each in an isolated container:
 - Claude Code
 - Cursor CLI
 - Codex
-- Gemini CLI
 - Antigravity CLI
 - Grok
 - Kiro CLI

@@ -338,7 +338,7 @@ class AgentCredential < ApplicationRecord
   end
 
   ANALYTICS_PROVIDERS = {
-    "claude_code" => "anthropic", "codex" => "openai", "cursor_cli" => "cursor", "gemini_cli" => "google",
+    "claude_code" => "anthropic", "codex" => "openai", "cursor_cli" => "cursor",
     "antigravity_cli" => "google", "grok" => "xai", "kiro_cli" => "aws"
   }.freeze
 

@@ -488,7 +488,7 @@ config = SessionConfigResolver.resolve(session)
 ```
 Input: session (session.step_run → workflow_run → workflow)
 
-Membership: default_agent_runtime = "gemini_cli"
+Membership: default_agent_runtime = "codex"
 User selects at start: repos=[1,3], assets=[10], does not change runtime
 
 Workflow:
@@ -503,7 +503,7 @@ Step 1 (Create Architecture):
 
 SessionConfigResolver.resolve(session):
   session_type      = :workflow
-  agent_runtime     = gemini_cli       (membership default credential)
+  agent_runtime     = codex            (membership default credential)
   configured_agent  = Architect        (step)
   tools             = [context7, cloc, security_scan]  (workflow + step)
   skills            = [arch_skill]     (step)
@@ -516,7 +516,7 @@ SessionConfigResolver.resolve(session):
 ```
 Input: session (session.step_run → workflow_run → workflow)
 
-Membership: default_agent_runtime = "gemini_cli"
+Membership: default_agent_runtime = "codex"
 
 Workflow: (the same as in example 1)
 
@@ -572,7 +572,7 @@ The user selects tools, repos, assets. Runtime is already prefilled.
 
 SessionConfigResolver.resolve(session):
   session_type      = :standalone
-  agent_runtime     = gemini_cli            (session.agent_type — prefilled default, user did not change)
+  agent_runtime     = codex                 (session.agent_type — prefilled default, user did not change)
   configured_agent  = Analyst               (session.configured_agent_id — picked by user, nil if none)
   tools             = [tool1, tool2]         (session.tool_ids — selected by user)
   skills            = [skill1]               (session.skill_ids — selected by user)
@@ -763,7 +763,7 @@ The context file is per runtime:
 |---------|--------------|
 | `claude_code` | `~/.claude/CLAUDE.md` |
 | `codex`, `cursor_cli` | `/workspace/AGENTS.md` |
-| `gemini_cli`, `antigravity_cli` | `~/.gemini/GEMINI.md` |
+| `antigravity_cli` | `~/.gemini/GEMINI.md` |
 | `copilot_cli` | `~/.copilot/copilot-instructions.md` |
 | `grok` | `~/.grok/rules/aixle-session-context.md` |
 | `kiro_cli` | `~/.kiro/steering/aixle-session-context.md` |

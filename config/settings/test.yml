@@ -35,6 +35,8 @@ agents:
   antigravity:
     oauth_client_id: test-antigravity-client.apps.googleusercontent.com
     oauth_client_secret: test-antigravity-secret
+    unified_oauth_client_id: test-antigravity-unified-client.apps.googleusercontent.com
+    unified_oauth_client_secret: test-antigravity-unified-secret
 
 # No FEATURE_* lock from the shell, CI or .env reaches the suite: `nil` replaces
 # the `env` object config/settings.yml builds from ENV. A test that needs a lock

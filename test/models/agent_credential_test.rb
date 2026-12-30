@@ -290,13 +290,13 @@ class AgentCredentialTest < ActiveSupport::TestCase
     claude = create(:agent_credential, user: @user, agent_type: "claude_code")
     codex = create(:agent_credential, user: @user, agent_type: "codex")
     cursor = create(:agent_credential, user: @user, agent_type: "cursor_cli")
-    gemini = create(:agent_credential, user: @user, agent_type: "gemini_cli")
+    copilot = create(:agent_credential, user: @user, agent_type: "copilot_cli")
 
     refreshable = AgentCredential.refreshable
     assert_includes refreshable, claude
     assert_includes refreshable, codex
     assert_includes refreshable, cursor
-    refute_includes refreshable, gemini
+    refute_includes refreshable, copilot
   end
 
   test "refresh_due returns creds expiring within the window and excludes far-future ones" do
@@ -322,13 +322,13 @@ class AgentCredentialTest < ActiveSupport::TestCase
     assert_includes AgentCredential.refresh_due, undetermined
   end
 
-  # The other reading of NULL, and the one that must stay out: an API key does not expire,
+  # The other reading of NULL, and the one that must stay out: a Copilot token does not expire,
   # so there is nothing to refresh and nothing to derive.
   test "refresh_due leaves a runtime whose credential genuinely has no expiry alone" do
-    api_key_cred = create(:agent_credential, user: @user, agent_type: "gemini_cli")
-    assert_nil api_key_cred.expires_at
+    lasting = create(:agent_credential, user: @user, agent_type: "copilot_cli")
+    assert_nil lasting.expires_at
 
-    refute_includes AgentCredential.refresh_due, api_key_cred
+    refute_includes AgentCredential.refresh_due, lasting
   end
 
   test "refresh_due honors a custom window argument" do

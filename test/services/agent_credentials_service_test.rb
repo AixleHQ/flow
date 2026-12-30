@@ -28,13 +28,6 @@ class AgentCredentialsServiceTest < ActiveSupport::TestCase
     assert_instance_of Agents::CursorCliAdapter, service.adapter
   end
 
-  test "initializes with gemini_cli adapter" do
-    service = AgentCredentialsService.new("gemini_cli")
-
-    assert_equal "gemini_cli", service.agent_type
-    assert_instance_of Agents::GeminiCliAdapter, service.adapter
-  end
-
   test "initializes with antigravity_cli adapter" do
     service = AgentCredentialsService.new("antigravity_cli")
 
@@ -75,11 +68,19 @@ class AgentCredentialsServiceTest < ActiveSupport::TestCase
 
     assert_includes agents, "claude_code"
     assert_includes agents, "cursor_cli"
-    assert_includes agents, "gemini_cli"
     assert_includes agents, "antigravity_cli"
     assert_includes agents, "codex"
     assert_includes agents, "grok"
     assert_includes agents, "kiro_cli"
+  end
+
+  test "every retired runtime has an adapter for its last sessions, and is not supported" do
+    assert_equal AgentRuntime.retired.map(&:id).sort, AgentCredentialsService::RETIRED_ADAPTERS.keys.sort
+
+    AgentCredentialsService::RETIRED_ADAPTERS.each do |agent_type, adapter_class|
+      assert_instance_of adapter_class, AgentCredentialsService.for(agent_type).adapter
+      refute AgentCredentialsService.supported?(agent_type)
+    end
   end
 
   test "supported? returns true for known agent" do

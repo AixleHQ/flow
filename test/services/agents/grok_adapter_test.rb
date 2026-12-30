@@ -109,7 +109,7 @@ module Agents
                    JSON.parse(files["/home/grok/.grok/auth.json"]))
 
       toml = files["/home/grok/.grok/config.toml"]
-      assert_match(/permission_mode = "always-approve"/, toml)
+      assert_match(/permission_mode = "always-approve"\nprompt_suggestions = false/, toml)
       assert_match(/\[folder_trust\]\nenabled = false/, toml)
       assert_match(/auto_update = false/, toml)
       assert_match(/telemetry = false/, toml)

@@ -360,7 +360,7 @@ class Templates::ValidatorTest < ActiveSupport::TestCase
     assert_equal [ "#{label}: turbo is not available for kiro_cli with model claude-sonnet-4.6 " \
                    "(choose one of: low, medium, high, xhigh, max)" ],
                  errors.call("kiro_cli", "claude-sonnet-4.6", "turbo")
-    assert_empty errors.call("gemini_cli", "gemini-3-pro", "low")
+    assert_empty errors.call("grok", "grok-build", "low")
   end
 
   # Step refuses a level on a blank model at install, so the package is refused here first.
