@@ -224,7 +224,9 @@ started for (`task_number`, `task_title`, as `get_workflow_run` also returns);
 `list_sessions` adds
 `totals` over every matching session. To find which sessions spent the most
 tokens last week, pass `state: "all"`, `created_from` / `created_until` and
-`sort: "total_tokens"`.
+`sort: "total_tokens"`. A session its owner keeps private is listed and counted
+as in Sessions & Runs, with `viewable` false and without its error; its log stays
+closed, and a search of prompt text never matches it.
 
 `get_session_log_full` returns a finished session's whole stored log, without
 ANSI sequences, as a `download_url` valid for 15 minutes (fetch it with

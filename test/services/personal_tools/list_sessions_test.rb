@@ -83,15 +83,50 @@ module PersonalTools
       assert_match(/YYYY-MM-DD/, execute(created_from: "last week")[:stderr])
     end
 
-    test "another member's active session is hidden unless they share active sessions" do
-      other = create(:user)
+    test "a session its owner keeps private is listed and counted, without its error" do
+      other = create(:user, share_completed_sessions: false)
       create(:company_membership, user: other, company: @company, role: :employee)
-      theirs = create(:terminal_session, :agent_session, :running, user: other, project: @project)
+      theirs = create(:terminal_session, :agent_session, :failed, user: other, project: @project, cost_cents: 40,
+                                         initial_prompt: "secret plan", error_message: "secret plan failed")
 
-      assert_not_includes payload(execute)["sessions"].map { |s| s["id"] }, theirs.id
+      listed = payload(execute(state: "failed"))
+      row = listed["sessions"].sole
 
-      other.update!(share_active_sessions: true)
-      assert_includes payload(execute)["sessions"].map { |s| s["id"] }, theirs.id
+      assert_equal [ 1, 40 ], [ listed["total"], listed["totals"]["cost_cents"] ]
+      assert_equal [ theirs.id, false, false, 40 ], row.values_at("id", "mine", "viewable", "cost_cents")
+      assert_not_includes row.to_s, "secret plan"
+
+      other.update!(share_completed_sessions: true)
+      shared = payload(execute(state: "failed"))["sessions"].sole
+
+      assert_equal [ true, "secret plan failed" ], shared.values_at("viewable", "error_message")
+    end
+
+    test "a search never matches the prompt of a session its owner keeps private" do
+      other = create(:user, share_completed_sessions: false)
+      create(:company_membership, user: other, company: @company, role: :employee)
+      create(:terminal_session, :agent_session, :collected, user: other, project: @project, initial_prompt: "secret plan")
+      mine = create(:terminal_session, :agent_session, :collected, user: @user, project: @project,
+                                       initial_prompt: "my secret plan")
+
+      listed = payload(execute(state: "all", search: "secret plan"))
+
+      assert_equal [ mine.id ], listed["sessions"].map { |s| s["id"] }
+      assert_equal 1, listed["total"]
+    end
+
+    test "a colleague's session in a project the caller cannot reach is never listed" do
+      other = create(:user, share_active_sessions: true)
+      create(:company_membership, user: other, company: @company, role: :employee)
+      theirs = create(:terminal_session, :agent_session, :running, user: other,
+                                         project: create(:project, owner: other, company: @company))
+      caller = create(:user)
+      create(:company_membership, user: caller, company: @company, role: :employee)
+
+      listed = payload(ListSessions.new(params: { state: "all" }, user: caller).execute)
+
+      assert_not_includes listed["sessions"].map { |s| s["id"] }, theirs.id
+      assert_equal 0, listed["total"]
     end
 
     test "a session in another company is never listed" do
@@ -143,19 +178,6 @@ module PersonalTools
       assert_equal sessions.map(&:id).sort, pages.flat_map { |p| p["sessions"].map { |s| s["id"] } }.sort
       assert_equal [ 5, 5, 5 ], pages.map { |p| p["total"] }
       assert_equal [ true, true, false ], pages.map { |p| p["has_more"] }
-    end
-
-    test "a session the caller may not see takes no place on a page or in the total" do
-      other = create(:user, share_completed_sessions: false)
-      create(:company_membership, user: other, company: @company, role: :employee)
-      create_list(:terminal_session, 3, :agent_session, :collected, user: other, project: @project)
-      mine = create(:terminal_session, :agent_session, :collected, user: @user, project: @project,
-                                       created_at: 1.day.ago)
-
-      listed = payload(execute(state: "all", limit: 1))
-
-      assert_equal 1, listed["total"]
-      assert_equal [ mine.id ], listed["sessions"].map { |s| s["id"] }
     end
 
     test "created_from and created_until take whole days" do

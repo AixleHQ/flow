@@ -67,15 +67,30 @@ class InternalTools::SessionToolsTest < ActiveSupport::TestCase
     assert_not_includes ids(list(state: "all")), theirs.id
   end
 
-  test "another member's session stays hidden unless they share active sessions" do
-    other = create(:user)
+  test "a session its owner keeps private is listed and counted, without its error" do
+    other = create(:user, share_completed_sessions: false)
     create(:company_membership, user: other, company: @company, role: :employee)
-    theirs = create(:terminal_session, :running, :agent_session, user: other, project: @project)
+    theirs = create(:terminal_session, :failed, :agent_session, user: other, project: @project,
+                                       cost_cents: 40, initial_prompt: "secret plan", error_message: "secret plan failed")
 
-    assert_not_includes ids(list), theirs.id
+    listed = payload(list(state: "failed"))
+    row = listed["sessions"].sole
 
-    other.update!(share_active_sessions: true)
-    assert_includes ids(list), theirs.id
+    assert_equal 1, listed["total"]
+    assert_equal [ theirs.id, false, 40, other.email ], row.values_at("id", "viewable", "cost_cents", "owner")
+    assert_not_includes row.to_s, "secret plan"
+
+    other.update!(share_completed_sessions: true)
+    shared = payload(list(state: "failed"))["sessions"].sole
+
+    assert_equal [ true, "secret plan failed" ], shared.values_at("viewable", "error_message")
+  end
+
+  test "logins and tool setups are left out, as on the Sessions & Runs list" do
+    create(:terminal_session, :running, session_type: "tool_setup", user: @user, project: @project)
+    create(:terminal_session, :auth_setup, :running, user: @user, project: @project)
+
+    assert_equal [ @session.id ], ids(list(state: "all"))
   end
 
   test "rows carry the workflow linkage but not the metadata blob" do
@@ -102,7 +117,44 @@ class InternalTools::SessionToolsTest < ActiveSupport::TestCase
     create_list(:terminal_session, 3, :running, :agent_session, user: @user, project: @project)
 
     assert_equal 1, ids(list(limit: 1)).size
-    assert_operator ids(list(limit: 5_000)).size, :<=, InternalTools::SessionList::MAX_LIMIT
+    assert_equal 4, ids(list(limit: 5_000)).size
+    assert_equal 100, payload(list(limit: 5_000))["limit"]
+  end
+
+  test "offset pages through every session of the project, past what one page holds" do
+    finished = create_list(:terminal_session, 5, :collected, :agent_session, user: @user, project: @project)
+
+    pages = [ 0, 2, 4 ].map { |offset| payload(list(state: "finished", limit: 2, offset: offset)) }
+
+    assert_equal finished.map(&:id).sort, pages.flat_map { |page| page["sessions"].map { |row| row["id"] } }.sort
+    assert_equal [ 5, 5, 5 ], pages.map { |page| page["total"] }
+    assert_equal [ true, true, false ], pages.map { |page| page["has_more"] }
+  end
+
+  test "created_from and created_until take whole days" do
+    _before, first, last, _after = [
+      Time.utc(2026, 11, 15, 23, 59), Time.utc(2026, 11, 16, 0, 0),
+      Time.utc(2026, 11, 22, 23, 59), Time.utc(2026, 11, 23, 0, 0)
+    ].map { |at| create(:terminal_session, :collected, :agent_session, user: @user, project: @project, created_at: at) }
+
+    listed = payload(list(state: "all", created_from: "2026-11-16", created_until: "2026-11-22"))
+
+    assert_equal [ last.id, first.id ], listed["sessions"].map { |row| row["id"] }
+    assert_equal 2, listed["total"]
+  end
+
+  test "sort orders the rows by cost" do
+    cheap, dear = [ 5, 90 ].map do |cents|
+      create(:terminal_session, :collected, :agent_session, user: @user, project: @project, cost_cents: cents)
+    end
+
+    assert_equal [ dear.id, cheap.id ], ids(list(state: "finished", sort: "cost_cents"))
+    assert_equal [ cheap.id, dear.id ], ids(list(state: "finished", sort: "cost_cents", direction: "asc"))
+  end
+
+  test "an unreadable day and an unknown sort column are refused" do
+    assert_match(/created_from must be a day as YYYY-MM-DD/, list(created_from: "last week")[:stderr])
+    assert_match(/created_at, cost_cents, total_tokens, duration_seconds/, list(sort: "name")[:stderr])
   end
 
   test "listing more sessions costs no more queries and still reports each wait reason" do

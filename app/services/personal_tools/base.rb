@@ -150,11 +150,11 @@ module PersonalTools
       scope
     end
 
-    # A session the user may look at: reachable (their own, or in a project they
+    # A session the user may open: reachable (their own, or in a project they
     # can reach) AND shared by its owner for this phase of its life
-    # (TerminalSession#visible_to?). Not-found rather than not-allowed, so a
-    # session someone keeps private is indistinguishable from one that does not
-    # exist — the same rule Api::V1::TerminalSessionsController applies.
+    # (TerminalSession#visible_to?). Not-found rather than not-allowed, the same
+    # rule Api::V1::TerminalSessionsController applies. list_sessions does name a
+    # private session of a reachable project, as the Sessions & Runs list does.
     def find_session!(id = params[:session_id])
       scope = readable_sessions
       scope = scope.where(project_id: pinned_project.id) if pinned_project
