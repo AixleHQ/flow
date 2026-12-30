@@ -40,7 +40,7 @@ supplies the facts they are computed from (§7).
 | --- | --- | --- |
 | Usage per workspace | `company_capacity_usages` (the billing ledger) and `company_usage_hours` (worker hours, busy hours, peak, waits, outcomes per company per hour), shown on the `/admin` dashboard through `Usage::TenantReport`. | Nothing; the agency's dashboard is a cut of it. |
 | Who pays | `companies.billing_provider` (`none`, `stripe`, `aws_marketplace`), `managed_by_aixle`, `billing_state`. | Nothing about who brought the workspace. |
-| People | `CompanyMembership`: one row per user per company, role `admin` / `employee` / `viewer`. Users are global; one person can be in many workspaces (switcher, one Inbox, personal MCP across them). | No group of people that acts across workspaces except operators. |
+| People | `CompanyMembership`: one row per user per company, role `owner` / `admin` / `employee` / `viewer`. Users are global; one person can be in many workspaces (switcher, one Inbox, personal MCP across them). | No group of people that acts across workspaces except operators. |
 | Operators | `users.super_admin`, `/admin` only (Administrate), TOTP codes, `operator_actions` trail. | Operators are us. Nothing below them and above a workspace admin. |
 | Making a workspace | Self-serve `/workspace/new` (the creator's own free domain, Terms accepted by the creator), AWS registration, `/admin` with `initial_admin_email`. | Nobody but the client or an operator can start one. |
 | Agent credentials | Per user per company (`agent_credentials` unique on `user_id, company_id, agent_type`). | A consultant would connect one in every client. |

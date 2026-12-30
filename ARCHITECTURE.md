@@ -54,7 +54,7 @@ Browser ──Inertia──▶ Rails (web)          Agent containers ──▶ R
 - **Authorization:** [Pundit](https://github.com/varvet/pundit) policies in
   `app/policies/`, matched to controllers by
   `AuthorizationConcern#dynamic_authorize!`. The policy namespace mirrors the
-  controller namespace. Roles are per company (`admin`, `employee`, `viewer`);
+  controller namespace. Roles are per company (`owner`, `admin`, `employee`, `viewer`);
   the platform super admin is a flag on `User` and works in `/admin`.
 - **Encryption:** `ActiveSupport::MessageEncryptor` (the `Encryptable`
   concern) for agent credentials, integration and OAuth credentials,

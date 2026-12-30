@@ -14,7 +14,7 @@ For conceptual explanations of *why* a thing exists, see the
 
 ```
 Company
-├── Memberships → Users (roles: admin, employee, viewer; a user can belong to several companies)
+├── Memberships → Users (roles: owner, admin, employee, viewer; a user can belong to several companies)
 ├── Assets, Folders  (company-wide: every project of the company sees them)
 └── Projects
     ├── Board (1:1)

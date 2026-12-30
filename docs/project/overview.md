@@ -90,7 +90,7 @@ Agent, Tool, Workflow, MCPServer, Skill, Asset, ConfigItem and Repository carry 
 
 ### Core
 - **Company** — tenant (memberships, projects, scoped resources)
-- **CompanyMembership** — a user's place in one company: role (`admin` / `employee` / `viewer`), state (invited → active, suspended, revoked), and that company's onboarding
+- **CompanyMembership** — a user's place in one company: role (`owner` / `admin` / `employee` / `viewer`), state (invited → active, suspended, revoked), and that company's onboarding
 - **User** — account (state machine active/pending/suspended/archived), password and/or other sign-in methods (Google, Microsoft, company OIDC, passkeys, magic links), optional TOTP, personal MCP token; `super_admin` flag for the platform admin
 - **Project** — company → project hierarchy, owner + collaborators
 
