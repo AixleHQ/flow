@@ -23,7 +23,7 @@
       "response": {
         "status": 401,
         "body": {
-          "error": "invalid_token",
+          "code": "invalid_token",
           "message": {
             "$type": "string"
           }
@@ -44,7 +44,7 @@
       "response": {
         "status": 401,
         "body": {
-          "error": "invalid_token",
+          "code": "invalid_token",
           "message": {
             "$type": "string"
           }
@@ -92,7 +92,7 @@
       "response": {
         "status": 403,
         "body": {
-          "error": "runners_disabled",
+          "code": "runners_disabled",
           "message": {
             "$type": "string"
           }
@@ -160,7 +160,7 @@
       "response": {
         "status": 401,
         "body": {
-          "error": "invalid_token",
+          "code": "invalid_token",
           "message": {
             "$type": "string"
           }

@@ -174,12 +174,13 @@ A failed AWS connection test (`POST /api/v1/cloud/aws_connection/health`) answer
 own code as `code` and its wording as `message`. `details.stage` says where it failed
 (`credentials` or `invoke`), and `details.modelId` names the model it tried.
 
-The app's other JSON endpoints use the same format: the web pages' own requests and
-the credential endpoints a session's container calls. So do the internal endpoints
-(`/api/v1/internal`), though some of them answer with a status alone. Four keep the
-format their clients already parse: `/mcp` (JSON-RPC), the MCP OAuth endpoints (the
-OAuth `error` and `error_description`), and the runner gateway (`/runner/v1`) and
-`/api/client/v1`, which both answer with the code in `error` and the text in `message`.
+The app's other JSON endpoints use the same format: the web pages' own requests,
+`/api/client/v1` and the credential endpoints a session's container calls. So do the internal endpoints
+(`/api/v1/internal`), though some of them answer with a status alone. Two keep the
+format their clients already parse: `/mcp` (JSON-RPC) and the MCP OAuth endpoints (the
+OAuth `error` and `error_description`). The runner gateway (`/runner/v1`) answers `code`
+and `message` to runners of version 0.8.0 or above, and `error` and `message` to older
+ones.
 
 ## REST surface — by resource
 

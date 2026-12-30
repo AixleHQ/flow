@@ -91,10 +91,17 @@ platform's minimum and recommended versions compare that way (§5.1, §5.4).
 A refusal is a JSON object of two strings:
 
 ```json
-{ "error": "invalid_token", "message": "The token is unknown, used, revoked or expired." }
+{ "code": "invalid_token", "message": "The token is unknown, used, revoked or expired." }
 ```
 
-`error` is the machine-readable code and the contract. `message` is for people and may change.
+`code` is the machine-readable code and the contract. `message` is for people and may change.
+
+The code's key follows the request's `X-Aixle-Runner-Version`: `code` for 0.8.0 or above, and
+`error` for a version below it (a pre-release of 0.8.0 included) and for a missing or invalid
+one, as on the release endpoints. A refusal never carries both: runners up to 0.7.2 read a code
+only from an object of exactly `error` and `message`. A runner reads `code`, then `error`, and
+ignores the fields it does not know. `error` goes away once `min_version` is 0.8.0 or above.
+
 These are the only refusals without this shape (an answer the callback proxy forwards, §5.8, is
 the platform endpoint's own, not a refusal):
 
@@ -107,7 +114,7 @@ the platform endpoint's own, not a refusal):
   order, so a malformed body with a bad header, token, runner or flag gets that refusal
   instead.
 
-| `error` | Status | Endpoints | Meaning |
+| `code` | Status | Endpoints | Meaning |
 | --- | --- | --- | --- |
 | `unsupported_protocol` | 400 | all | `X-Aixle-Runner-Protocol` is missing or not `1`. The message names the version the gateway speaks. |
 | `invalid_runner_version` | 400 | all | `X-Aixle-Runner-Version` is missing or not a semantic version. |
@@ -571,8 +578,8 @@ hold a gateway thread for good, even after the runner has gone. A tool that runs
 asynchronous (`read_tool_result`). When the
 gateway answers `401 invalid_token`, the host runner refreshes once and sends the request again,
 as for every endpoint (§3). When it cannot reach the gateway at all, it answers
-`502 relay_failed`. Refusals of the host runner have the JSON refusal shape and carry
-`X-Aixle-Runner-Refusal`.
+`502 relay_failed`. Refusals of the host runner have the JSON refusal shape, always with `code`,
+and carry `X-Aixle-Runner-Refusal`.
 
 **The gateway's checks**, in this order, after the common ones of §3:
 
@@ -609,7 +616,7 @@ and the ones the endpoint's `Connection` header names, as it does for the reques
 that does not answer is `502 upstream_unavailable`.
 
 **Telling the two apart.** Every refusal of the gateway on this route, the common ones of §3
-included, carries `X-Aixle-Runner-Refusal: <error>`. An answer without it is the endpoint's, and
+included, carries `X-Aixle-Runner-Refusal: <code>`. An answer without it is the endpoint's, and
 the runner passes it on as it is: a `401` of the MCP server is the MCP server's. A redirect is
 an answer like any other: the runner passes the `3xx` on and never follows it, so neither its
 access token nor the agent's session-key headers go anywhere but this route.
@@ -1680,7 +1687,7 @@ then that the ticket was not used before. A ticket's id is recorded for 90 secon
 of it is `403 ticket_replayed`, even where the first connection has ended. The relay answers `503 unavailable` (with
 `Retry-After`) while it cannot record the id or is draining, and accepts no connection then.
 
-| Status | `error` | Meaning |
+| Status | `code` | Meaning |
 | --- | --- | --- |
 | 400 | `unsupported_protocol` | The protocol header is not `1`, or the subprotocol is not offered. |
 | 400 | `invalid_runner_version` | `X-Aixle-Runner-Version` is missing or not a semantic version. |

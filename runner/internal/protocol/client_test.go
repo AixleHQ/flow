@@ -115,14 +115,24 @@ func TestClassify(t *testing.T) {
 }
 
 func TestRefusalParsesTheJSONShape(t *testing.T) {
-	r := newRefusal(EndpointOps, 401, []byte(`{"error":"invalid_token","message":"The token is unknown."}`))
-	if r.Code != "invalid_token" || r.Message != "The token is unknown." {
-		t.Fatalf("got %#v", r)
+	cases := []struct{ name, body, code, message string }{
+		{"error alone", `{"error":"invalid_token","message":"m"}`, "invalid_token", "m"},
+		{"code alone", `{"code":"invalid_token","message":"m"}`, "invalid_token", "m"},
+		{"both", `{"code":"invalid_token","error":"invalid_token","message":"m"}`, "invalid_token", "m"},
+		{"code wins over error", `{"code":"new","error":"old","message":"m"}`, "new", "m"},
+		{"a code that is not a string", `{"code":7,"error":"invalid_token","message":"m"}`, "invalid_token", "m"},
+		{"fields it does not know", `{"code":"invalid_token","message":"m","details":{"a":1}}`, "invalid_token", "m"},
+		{"the framework's 400", `{"status":400,"error":"Bad Request"}`, "", ""},
+		{"an empty message", `{"error":"invalid_token","message":""}`, "invalid_token", ""},
+		{"no message", `{"code":"invalid_token"}`, "", ""},
+		{"no code", `{"message":"m"}`, "", ""},
+		{"not an object", `["invalid_token","m"]`, "", ""},
 	}
-	// Only exactly the two strings are the refusal shape (§3).
-	r = newRefusal(EndpointResult, 400, []byte(`{"status":400,"error":"Bad Request"}`))
-	if r.Code != "" {
-		t.Fatalf("got %#v", r)
+	for _, tc := range cases {
+		r := newRefusal(EndpointOps, 401, []byte(tc.body))
+		if r.Status != 401 || r.Code != tc.code || r.Message != tc.message {
+			t.Errorf("%s: got %#v", tc.name, r)
+		}
 	}
 }
 

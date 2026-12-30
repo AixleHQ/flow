@@ -45,8 +45,8 @@ class RunnerGatewayTunnelTicketTest < ActionDispatch::IntegrationTest
     post "/runner/v1/tunnel-ticket", headers: headers_for(@pair["access_token"])
 
     assert_response :conflict
-    assert_equal "no_session", response.parsed_body["error"]
-    assert_equal %w[error message], response.parsed_body.keys.sort
+    assert_equal "no_session", response.parsed_body["code"]
+    assert_equal %w[code message], response.parsed_body.keys.sort
   end
 
   test "a platform without a ticket key answers 404 not_found" do
@@ -56,24 +56,24 @@ class RunnerGatewayTunnelTicketTest < ActionDispatch::IntegrationTest
     post "/runner/v1/tunnel-ticket", headers: headers_for(@pair["access_token"])
 
     assert_response :not_found
-    assert_equal "not_found", response.parsed_body["error"]
+    assert_equal "not_found", response.parsed_body["code"]
   end
 
   test "the standard check order: headers, then the token, then the machine's session" do
     post "/runner/v1/tunnel-ticket", headers: headers_for("aracc_not-a-token", "X-Aixle-Runner-Protocol" => "2")
     assert_response :bad_request
-    assert_equal "unsupported_protocol", response.parsed_body["error"]
+    assert_equal "unsupported_protocol", response.parsed_body["code"]
 
     post "/runner/v1/tunnel-ticket", headers: headers_for(@pair["access_token"], "X-Aixle-Runner-Version" => "latest")
     assert_equal "invalid_runner_version", response.parsed_body["error"]
 
     post "/runner/v1/tunnel-ticket", headers: headers_for("aracc_not-a-token")
     assert_response :unauthorized
-    assert_equal "invalid_token", response.parsed_body["error"]
+    assert_equal "invalid_token", response.parsed_body["code"]
 
     post "/runner/v1/tunnel-ticket", headers: headers_for(@pair["refresh_token"])
     assert_response :unauthorized
-    assert_equal "invalid_token", response.parsed_body["error"]
+    assert_equal "invalid_token", response.parsed_body["code"]
   end
 
   test "a revoked runner and a flag turned off are the gateway's own refusals" do
@@ -82,13 +82,13 @@ class RunnerGatewayTunnelTicketTest < ActionDispatch::IntegrationTest
 
     post "/runner/v1/tunnel-ticket", headers: headers_for(@pair["access_token"])
     assert_response :forbidden
-    assert_equal "runners_disabled", response.parsed_body["error"]
+    assert_equal "runners_disabled", response.parsed_body["code"]
 
     FeatureFlag.find_by!(key: "external_runners").overrides.sole.update!(enabled: true)
     Runners::Core::Registration.revoke_runner!(@runner)
     post "/runner/v1/tunnel-ticket", headers: headers_for(@pair["access_token"])
     assert_response :unauthorized
-    assert_equal "invalid_token", response.parsed_body["error"]
+    assert_equal "invalid_token", response.parsed_body["code"]
   end
 
   test "a ticket request is a sign of life, like any request of a machine" do

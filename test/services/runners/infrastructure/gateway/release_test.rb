@@ -68,6 +68,15 @@ class Runners::Infrastructure::Gateway::ReleaseTest < ActiveSupport::TestCase
                  Runners::Infrastructure::Gateway::Release.binary("0.1.0", "linux-amd64").url
   end
 
+  test "a refusal's code goes in `code` from runner 0.8.0 on" do
+    %w[0.8.0 0.8.0+build.1 0.8.1-rc.1 0.10.0 1.0.0].each do |version|
+      assert Runners::Infrastructure::Gateway::Release.reads_refusal_code?(version), version
+    end
+    [ "0.7.2", "0.8.0-rc.1", "0.0.0-dev", "latest", "", nil ].each do |version|
+      assert_not Runners::Infrastructure::Gateway::Release.reads_refusal_code?(version), version.inspect
+    end
+  end
+
   # config/initializers/runner_release.rb calls Runners::Infrastructure::Gateway::Release.pins once the
   # app is loaded, so an invalid block stops the boot with this error.
   test "an invalid runners.release block makes the pins raise InvalidPins" do

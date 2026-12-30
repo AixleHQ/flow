@@ -40,22 +40,22 @@ module Api
         # @parameter id(path) [!Integer] The item's id
         # @request_body The change [Hash{ read: Boolean, archived: Boolean }]
         # @response The item as it is now(200) [Hash{ data: Hash{ id: Integer, unread: Boolean, archived: Boolean } }]
-        # @response The notice of an app's sign-in, which only Aixle itself changes(403) [Hash{ error: String, message: String }]
-        # @response A newer item about the same thing is unread already(409) [Hash{ error: String, message: String }]
-        # @response Nothing to change(422) [Hash{ error: String, message: String }]
+        # @response The notice of an app's sign-in, which only Aixle itself changes(403) [Hash{ code: String, message: String }]
+        # @response A newer item about the same thing is unread already(409) [Hash{ code: String, message: String }]
+        # @response Nothing to change(422) [Hash{ code: String, message: String }]
         def update
           notification = Notifications::Inbox.visible(current_user, company_ids: reach_company_ids).find(params[:id])
           unless notification.kind_definition.app_may_change?
-            return render_error(:forbidden, "not_allowed", "This item is marked read or archived in Aixle, not by an app")
+            return render_api_error(:forbidden, "not_allowed", "This item is marked read or archived in Aixle, not by an app")
           end
 
           read = flag(:read)
           archived = flag(:archived)
           if read.nil? && archived.nil?
-            return render_error(:unprocessable_content, "nothing_to_change", "Send `read`, `archived` or both")
+            return render_api_error(:unprocessable_content, "nothing_to_change", "Send `read`, `archived` or both")
           end
           if archived == false
-            return render_error(:unprocessable_content, "cannot_unarchive", "An archived item cannot be brought back")
+            return render_api_error(:unprocessable_content, "cannot_unarchive", "An archived item cannot be brought back")
           end
 
           notification.update!(changes_for(notification, read: read, archived: archived))
@@ -63,7 +63,7 @@ module Api
           render json: NotificationResource.new(Notifications::Inbox.preload_quotes([ notification ]).first).serialize
         rescue ActiveRecord::RecordNotUnique
           # Repeats collapse into the one unread item of their group, and a newer one is unread already.
-          render_error(:conflict, "newer_unread", "A newer notification about this is already unread")
+          render_api_error(:conflict, "newer_unread", "A newer notification about this is already unread")
         end
 
         private

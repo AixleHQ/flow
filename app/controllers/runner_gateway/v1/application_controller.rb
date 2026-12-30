@@ -132,8 +132,9 @@ module RunnerGateway
                "Update aixle-runner.")
       end
 
-      def refuse(status, error, message)
-        render json: { error: error, message: message }, status: status
+      def refuse(status, code, message)
+        key = Runners::Interface.reads_refusal_code?(runner_version) ? :code : :error
+        render json: { key => code, message: message }, status: status
       end
 
       def render_pair(pair, status: :ok, **extra)

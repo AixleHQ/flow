@@ -14,7 +14,7 @@ module RunnerGateway
     #    environment now, else `403 session_not_on_environment`.
     #
     # Every refusal of the proxy, the common ones included, carries
-    # `X-Aixle-Runner-Refusal: <error>`, so the runner tells the gateway's own
+    # `X-Aixle-Runner-Refusal: <code>`, so the runner tells the gateway's own
     # refusal from the answer of the internal endpoint, which it passes on as it
     # is.
     module ProxyAuthorizable
@@ -50,8 +50,8 @@ module RunnerGateway
                                         key: header && request.headers[header])
       end
 
-      def refuse(status, error, message)
-        response.set_header(REFUSAL_HEADER, error)
+      def refuse(status, code, message)
+        response.set_header(REFUSAL_HEADER, code)
         super
       end
     end

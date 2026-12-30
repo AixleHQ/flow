@@ -28,6 +28,9 @@ module Runners
         # The `<os>-<arch>` of the binaries `runner-release.yml` builds.
         PLATFORMS = %w[linux-amd64 linux-arm64].freeze
         SHA256 = /\A\h{64}\z/
+        # Runners below it read a refusal's code only from a body of exactly `error` and
+        # `message` (PROTOCOL.md §3).
+        REFUSAL_CODE_VERSION = Version.parse("0.8.0")
 
         class InvalidPins < StandardError; end
 
@@ -64,6 +67,11 @@ module Runners
           minimum = pins.min_version
           version = Version.parse(runner_version)
           minimum.present? && version.present? && version < minimum
+        end
+
+        def reads_refusal_code?(runner_version)
+          version = Version.parse(runner_version)
+          version.present? && version >= REFUSAL_CODE_VERSION
         end
 
         def min_version

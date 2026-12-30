@@ -12,7 +12,7 @@
         "token": "{{other.access_token}}",
         "body": {"status": "ok"}
       },
-      "response": {"status": 404, "body": {"error": "not_found", "message": {"$type": "string"}}}
+      "response": {"status": 404, "body": {"code": "not_found", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -21,7 +21,7 @@
         "token": "{{m.access_token}}",
         "body": {"status": "ok"}
       },
-      "response": {"status": 404, "body": {"error": "not_found", "message": {"$type": "string"}}}
+      "response": {"status": 404, "body": {"code": "not_found", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "GET", "path": "/runner/v1/ops?after=0&wait=0", "token": "{{m.access_token}}"},

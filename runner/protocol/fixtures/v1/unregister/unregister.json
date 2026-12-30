@@ -8,15 +8,15 @@
     },
     {
       "request": {"method": "GET", "path": "/runner/v1/ops?after=0&wait=0", "token": "{{m.access_token}}"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "DELETE", "path": "/runner/v1/registration", "token": "{{m.access_token}}"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "POST", "path": "/runner/v1/token", "token": "{{m.refresh_token}}"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     }
   ]
 }

@@ -12,6 +12,8 @@
 module Api
   module Client
     class ApplicationController < ActionController::API
+      include ApiErrorRendering
+
       class BadRequest < StandardError
         attr_reader :code
 
@@ -26,7 +28,7 @@ module Api
 
       rescue_from ActiveRecord::RecordNotFound, with: :not_found
       rescue_from BadRequest do |error|
-        render_error(:bad_request, error.code, error.message)
+        render_api_error(:bad_request, error.code, error.message)
       end
 
       private
@@ -39,13 +41,13 @@ module Api
         grant = MCPAuthToken.authenticate(bearer_token)
         if grant.nil?
           response.set_header("WWW-Authenticate", 'Bearer realm="Aixle", error="invalid_token"')
-          return render_error(:unauthorized, "invalid_token",
-                              "Sign in again: the access token is missing, expired or revoked")
+          return render_api_error(:unauthorized, "invalid_token",
+                                  "Sign in again: the access token is missing, expired or revoked")
         end
         unless grant.cli?
           response.set_header("WWW-Authenticate",
                               "Bearer realm=\"Aixle\", error=\"insufficient_scope\", scope=\"#{MCPAuth::Endpoints::CLI_SCOPE}\"")
-          return render_error(:forbidden, "insufficient_scope", "This sign-in was not made by an Aixle app")
+          return render_api_error(:forbidden, "insufficient_scope", "This sign-in was not made by an Aixle app")
         end
 
         grant.note_use!
@@ -72,10 +74,10 @@ module Api
         left_out = unreachable_companies.to_a
         return if left_out.empty?
 
-        render json: { error: "no_company_reach",
-                       message: "This sign-in reaches none of your companies: sign the app in again, and sign in " \
-                                "to Aixle the way they require when it asks",
-                       unreachable: UnreachableCompanyResource.new(left_out).to_h }, status: :forbidden
+        render_api_error(:forbidden, "no_company_reach",
+                         "This sign-in reaches none of your companies: sign the app in again, and sign in " \
+                         "to Aixle the way they require when it asks",
+                         details: { unreachable: UnreachableCompanyResource.new(left_out).to_h })
       end
 
       def unreachable_companies
@@ -83,11 +85,7 @@ module Api
                .where.not(id: reach_company_ids).order(:name)
       end
 
-      def not_found = render_error(:not_found, "not_found", "Not found")
-
-      def render_error(status, code, message)
-        render json: { error: code, message: message }, status: status
-      end
+      def not_found = render_api_error(:not_found, "not_found", "Not found")
     end
   end
 end

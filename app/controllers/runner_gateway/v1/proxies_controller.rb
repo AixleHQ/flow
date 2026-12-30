@@ -22,7 +22,7 @@ module RunnerGateway
     #
     # The body is the agent's, not the gateway's, so it has no JSON Schema
     # (task 8b, decision 9). Every refusal of this route, the common ones of
-    # §3 included, carries `X-Aixle-Runner-Refusal: <error>`, so the runner
+    # §3 included, carries `X-Aixle-Runner-Refusal: <code>`, so the runner
     # tells the gateway's own refusal from the internal endpoint's answer,
     # which it passes on as it is.
     class ProxiesController < ApplicationController

@@ -785,7 +785,9 @@ func exchange(t *testing.T, w *world, gateway *fakeGateway, baseURL, file string
 	}
 	wantCode := ""
 	if m, ok := answer.(map[string]any); ok {
-		wantCode, _ = m["error"].(string)
+		if wantCode, ok = m["code"].(string); !ok {
+			wantCode, _ = m["error"].(string)
+		}
 	}
 	if refusal.Status != x.Response.Status || refusal.Code != wantCode {
 		t.Errorf("step %d: refusal read as %d %q, the gateway sent %d %q", index, refusal.Status, refusal.Code, x.Response.Status, wantCode)

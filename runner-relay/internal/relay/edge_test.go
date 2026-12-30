@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -316,6 +317,56 @@ func TestTheEdgeRefusesWhatIsNotARoute(t *testing.T) {
 	}
 	if e.rails.hits() != 0 {
 		t.Errorf("a malformed path reached the platform %d times", e.rails.hits())
+	}
+}
+
+func TestTheEdgesRefusalsHaveACodeAndAMessage(t *testing.T) {
+	get := func(path, sessionHeader string) func(*edgeHarness) (int, string) {
+		return func(e *edgeHarness) (int, string) {
+			resp, body := e.get(path, sessionHeader)
+			return resp.StatusCode, body
+		}
+	}
+	for _, tc := range []struct {
+		code, message string
+		status        int
+		setup         func(*edgeHarness)
+		request       func(*edgeHarness) (int, string)
+	}{
+		{"not_found", "There is no session at this address.", 404,
+			func(*edgeHarness) {}, get("/t/short/tty/x", "123")},
+		{"forbidden", "This address belongs to another session.", 403,
+			func(e *edgeHarness) { e.route(42, 123, tokenA) }, get("/t/"+tokenA+"/tty/x", "124")},
+		// net/http refuses a malformed escape before the edge sees it, so no request can
+		// reach this refusal.
+		{"bad_request", "The address is malformed.", 400,
+			func(*edgeHarness) {}, func(e *edgeHarness) (int, string) {
+				w := httptest.NewRecorder()
+				r := httptest.NewRequest(http.MethodGet, "/t/"+tokenA+"/tty/x", nil)
+				e.server.edgeRefuse(w, r, http.StatusBadRequest, "bad_request", "bad_path", "", refusal{reason: "bad_path"})
+				return w.Code, w.Body.String()
+			}},
+		{"unavailable", "The session cannot be reached now. Try again.", 503,
+			func(e *edgeHarness) { e.route(42, 123, tokenA) }, get("/t/"+tokenA+"/tty/x", "123")},
+		{"bad_gateway", "The session's machine did not answer.", 502,
+			func(e *edgeHarness) { e.machine(42, 123); e.route(42, 999, tokenA) }, get("/t/"+tokenA+"/tty/x", "999")},
+	} {
+		t.Run(tc.code, func(t *testing.T) {
+			e := newEdgeHarness(t)
+			tc.setup(e)
+			status, body := tc.request(e)
+			if status != tc.status {
+				t.Errorf("status = %d, want %d", status, tc.status)
+			}
+			var got map[string]any
+			if err := json.Unmarshal([]byte(body), &got); err != nil {
+				t.Fatalf("body %q: %v", body, err)
+			}
+			want := map[string]any{"code": tc.code, "message": tc.message}
+			if !maps.Equal(got, want) {
+				t.Errorf("body = %v, want %v", got, want)
+			}
+		})
 	}
 }
 

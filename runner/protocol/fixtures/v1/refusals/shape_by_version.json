@@ -1,0 +1,50 @@
+{
+  "description": "The code is in `code` for a runner of 0.8.0 or above, and in `error` for one below it, a pre-release of 0.8.0 included (PROTOCOL.md §3).",
+  "steps": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/runner/v1/ops?after=0&wait=0",
+        "token": "aracc_not-a-token",
+        "headers": {"X-Aixle-Runner-Version": "0.7.2"}
+      },
+      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/runner/v1/ops?after=0&wait=0",
+        "token": "aracc_not-a-token",
+        "headers": {"X-Aixle-Runner-Version": "0.8.0-rc.1"}
+      },
+      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/runner/v1/ops?after=0&wait=0",
+        "token": "aracc_not-a-token",
+        "headers": {"X-Aixle-Runner-Version": "0.8.0"}
+      },
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/runner/v1/ops?after=0&wait=0",
+        "token": "aracc_not-a-token",
+        "headers": {"X-Aixle-Runner-Version": "0.8.0+build.1"}
+      },
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/runner/v1/ops?after=0&wait=0",
+        "token": "aracc_not-a-token",
+        "headers": {"X-Aixle-Runner-Version": "0.10.0"}
+      },
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
+    }
+  ]
+}

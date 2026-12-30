@@ -38,7 +38,7 @@
       "response": {
         "status": 422,
         "body": {
-          "error": "invalid_registration",
+          "code": "invalid_registration",
           "message": {
             "$type": "string"
           }

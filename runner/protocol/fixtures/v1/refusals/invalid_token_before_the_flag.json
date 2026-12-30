@@ -4,7 +4,7 @@
     {"given": "flag_off"},
     {
       "request": {"method": "GET", "path": "/runner/v1/ops?after=0&wait=0", "token": "aracc_not-a-token"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     }
   ]
 }

@@ -290,29 +290,29 @@ func (s *Server) upgrade(w http.ResponseWriter, r *http.Request) {
 	// The same order as the gateway's (PROTOCOL.md §3): the version headers, then the
 	// credential. The subprotocol is part of the version.
 	if r.Header.Get(protocolHeader) != "1" || !offers(r, Subprotocol) {
-		s.refuse(w, ResultVersion, http.StatusBadRequest, "unsupported_protocol",
+		s.refuse(w, r, ResultVersion, http.StatusBadRequest, "unsupported_protocol",
 			"This relay speaks runner protocol 1 and the WebSocket subprotocol "+Subprotocol+". Update aixle-runner.")
 		return
 	}
 	runnerVersion := r.Header.Get(versionHeader)
 	if len(runnerVersion) > 255 || !semver.MatchString(runnerVersion) {
-		s.refuse(w, ResultVersion, http.StatusBadRequest, "invalid_runner_version",
+		s.refuse(w, r, ResultVersion, http.StatusBadRequest, "invalid_runner_version",
 			"X-Aixle-Runner-Version must be a semantic version (SemVer 2.0).")
 		return
 	}
 	token, ok := bearer(r)
 	if !ok {
-		s.refuse(w, ResultBadTicket, http.StatusUnauthorized, "invalid_ticket", "The ticket is missing, malformed, forged or expired.")
+		s.refuse(w, r, ResultBadTicket, http.StatusUnauthorized, "invalid_ticket", "The ticket is missing, malformed, forged or expired.")
 		return
 	}
 	claims, err := s.opts.Verifier.Verify(token)
 	if err != nil {
-		s.refuse(w, ResultBadTicket, http.StatusUnauthorized, "invalid_ticket", "The ticket is missing, malformed, forged or expired.")
+		s.refuse(w, r, ResultBadTicket, http.StatusUnauthorized, "invalid_ticket", "The ticket is missing, malformed, forged or expired.")
 		return
 	}
 	if s.Draining() {
 		w.Header().Set("Retry-After", "2")
-		s.refuse(w, ResultUnavailable, http.StatusServiceUnavailable, "unavailable", "The relay is restarting. Try again.")
+		s.refuse(w, r, ResultUnavailable, http.StatusServiceUnavailable, "unavailable", "The relay is restarting. Try again.")
 		return
 	}
 	// Single use. Redis down is no refusal of the ticket: no connection is accepted
@@ -323,11 +323,11 @@ func (s *Server) upgrade(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log.Error("recording a ticket id failed", "environment_id", claims.EnvironmentID, "error", err.Error())
 		w.Header().Set("Retry-After", "2")
-		s.refuse(w, ResultUnavailable, http.StatusServiceUnavailable, "unavailable", "The relay cannot take connections now. Try again.")
+		s.refuse(w, r, ResultUnavailable, http.StatusServiceUnavailable, "unavailable", "The relay cannot take connections now. Try again.")
 		return
 	}
 	if !fresh {
-		s.refuse(w, ResultReplayed, http.StatusForbidden, "ticket_replayed", "The ticket was used already.")
+		s.refuse(w, r, ResultReplayed, http.StatusForbidden, "ticket_replayed", "The ticket was used already.")
 		return
 	}
 
@@ -414,12 +414,12 @@ func errString(err error) string {
 }
 
 // refuse answers with the gateway's JSON refusal shape (PROTOCOL.md §3).
-func (s *Server) refuse(w http.ResponseWriter, result string, status int, code, message string) {
+func (s *Server) refuse(w http.ResponseWriter, r *http.Request, result string, status int, code, message string) {
 	s.metrics.TunnelConnects.WithLabelValues(result).Inc()
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]string{"error": code, "message": message})
+	json.NewEncoder(w).Encode(refusalBody(r, code, message))
 }
 
 // bearer is the credential of `Authorization: Bearer <token>`.

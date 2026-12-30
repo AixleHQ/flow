@@ -112,9 +112,9 @@ class RunnerGatewayProxyAuthorizationsTest < ActionDispatch::IntegrationTest
     post "/runner/v1/proxy-authorizations?#{query}", headers: gateway_headers.merge(headers)
   end
 
-  def assert_refused(status, error, message = nil)
+  def assert_refused(status, error, message = nil, key: "code")
     assert_response status, message
-    assert_equal error, response.parsed_body["error"], message
+    assert_equal error, response.parsed_body[key], message
     assert_equal error, response.headers["X-Aixle-Runner-Refusal"], message
   end
 

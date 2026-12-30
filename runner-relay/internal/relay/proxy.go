@@ -154,7 +154,7 @@ func (s *Server) serveProxy(w http.ResponseWriter, r *http.Request, route, below
 		if r.Context().Err() == nil {
 			s.log.Warn("the gateway did not authorize a callback request", "error", err.Error())
 		}
-		return proxyUnavailable(w, "The platform's gateway did not answer the authorization.")
+		return proxyUnavailable(w, r, "The platform's gateway did not answer the authorization.")
 	}
 
 	// The forward may stream for as long as the upstream keeps sending: it is cut when
@@ -168,7 +168,7 @@ func (s *Server) serveProxy(w http.ResponseWriter, r *http.Request, route, below
 
 	upstream, err := url.Parse(auth.Upstream)
 	if err != nil { // rails.Gateway has checked it; a stub in a test may not have
-		return proxyUnavailable(w, "The platform's endpoint for this route did not answer.")
+		return proxyUnavailable(w, r, "The platform's endpoint for this route did not answer.")
 	}
 	upstream.RawQuery = r.URL.RawQuery
 
@@ -179,7 +179,7 @@ func (s *Server) serveProxy(w http.ResponseWriter, r *http.Request, route, below
 	}
 	outbound, err := http.NewRequestWithContext(ctx, r.Method, upstream.String(), body)
 	if err != nil {
-		return proxyUnavailable(w, "The platform's endpoint for this route did not answer.")
+		return proxyUnavailable(w, r, "The platform's endpoint for this route did not answer.")
 	}
 	if r.ContentLength != 0 {
 		outbound.ContentLength = r.ContentLength
@@ -210,7 +210,7 @@ func (s *Server) serveProxy(w http.ResponseWriter, r *http.Request, route, below
 		}
 		// The error names the upstream's address, which is the platform's own.
 		s.log.Warn("the platform's endpoint did not answer a callback request", "error", err.Error())
-		return proxyUnavailable(w, "The platform's endpoint for this route did not answer.")
+		return proxyUnavailable(w, r, "The platform's endpoint for this route did not answer.")
 	}
 	defer resp.Body.Close()
 
@@ -330,8 +330,8 @@ func proxyTooLarge(w http.ResponseWriter) proxyOutcome {
 
 // proxyUnavailable is `502 upstream_unavailable`, the gateway's own answer for an endpoint
 // that does not answer, with the refusal header that tells it from the endpoint's.
-func proxyUnavailable(w http.ResponseWriter, message string) proxyOutcome {
-	body, _ := json.Marshal(map[string]string{"error": proxyUpstreamCode, "message": message})
+func proxyUnavailable(w http.ResponseWriter, r *http.Request, message string) proxyOutcome {
+	body, _ := json.Marshal(refusalBody(r, proxyUpstreamCode, message))
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set(refusalHeader, proxyUpstreamCode)
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))

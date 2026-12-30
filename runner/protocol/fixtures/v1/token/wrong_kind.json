@@ -5,23 +5,23 @@
     {"given": "registration_token", "as": "reg"},
     {
       "request": {"method": "POST", "path": "/runner/v1/token", "token": "{{m.access_token}}"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "POST", "path": "/runner/v1/token", "token": "{{reg}}"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "GET", "path": "/runner/v1/ops?after=0&wait=0", "token": "{{m.refresh_token}}"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "GET", "path": "/runner/v1/ops?after=0&wait=0", "token": "{{reg}}"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "DELETE", "path": "/runner/v1/registration", "token": "{{m.refresh_token}}"},
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -35,7 +35,7 @@
           "facts": {"docker": "27.1.0"}
         }
       },
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -49,7 +49,7 @@
           "facts": {"docker": "27.1.0"}
         }
       },
-      "response": {"status": 401, "body": {"error": "invalid_token", "message": {"$type": "string"}}}
+      "response": {"status": 401, "body": {"code": "invalid_token", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "POST", "path": "/runner/v1/token", "token": "{{m.refresh_token}}"},

@@ -31,7 +31,7 @@
           "X-Aixle-Runner-Refusal": "route_not_allowed"
         },
         "body": {
-          "error": "route_not_allowed",
+          "code": "route_not_allowed",
           "message": {
             "$type": "string"
           }
@@ -51,7 +51,7 @@
           "X-Aixle-Runner-Refusal": "route_not_allowed"
         },
         "body": {
-          "error": "route_not_allowed",
+          "code": "route_not_allowed",
           "message": {
             "$type": "string"
           }
@@ -70,7 +70,7 @@
           "X-Aixle-Runner-Refusal": "route_not_allowed"
         },
         "body": {
-          "error": "route_not_allowed",
+          "code": "route_not_allowed",
           "message": {
             "$type": "string"
           }
@@ -93,7 +93,7 @@
           "X-Aixle-Runner-Refusal": "route_not_allowed"
         },
         "body": {
-          "error": "route_not_allowed",
+          "code": "route_not_allowed",
           "message": {
             "$type": "string"
           }
@@ -112,7 +112,7 @@
           "X-Aixle-Runner-Refusal": "route_not_allowed"
         },
         "body": {
-          "error": "route_not_allowed",
+          "code": "route_not_allowed",
           "message": {
             "$type": "string"
           }
@@ -131,7 +131,7 @@
           "X-Aixle-Runner-Refusal": "route_not_allowed"
         },
         "body": {
-          "error": "route_not_allowed",
+          "code": "route_not_allowed",
           "message": {
             "$type": "string"
           }

@@ -40,7 +40,7 @@
       "response": {
         "status": 400,
         "body": {
-          "error": "runner_version_unsupported",
+          "code": "runner_version_unsupported",
           "message": {
             "$type": "string"
           }
@@ -67,7 +67,7 @@
       "response": {
         "status": 400,
         "body": {
-          "error": "runner_version_unsupported",
+          "code": "runner_version_unsupported",
           "message": {
             "$type": "string"
           }

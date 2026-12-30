@@ -11,7 +11,7 @@
         "token": "{{m.access_token}}",
         "body": {}
       },
-      "response": {"status": 422, "body": {"error": "invalid_result", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_result", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -20,7 +20,7 @@
         "token": "{{m.access_token}}",
         "body": {"status": "done"}
       },
-      "response": {"status": 422, "body": {"error": "invalid_result", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_result", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -29,7 +29,7 @@
         "token": "{{m.access_token}}",
         "body": {"status": "ok", "exit_code": "0"}
       },
-      "response": {"status": 422, "body": {"error": "invalid_result", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_result", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -38,7 +38,7 @@
         "token": "{{m.access_token}}",
         "body": {"status": "ok", "stdout": ["x"]}
       },
-      "response": {"status": 422, "body": {"error": "invalid_result", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_result", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -47,7 +47,7 @@
         "token": "{{m.access_token}}",
         "body": {"status": "ok", "data": "x"}
       },
-      "response": {"status": 422, "body": {"error": "invalid_result", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_result", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -56,7 +56,7 @@
         "token": "{{m.access_token}}",
         "body": {"status": "error", "error": {"class": "Timeout"}}
       },
-      "response": {"status": 422, "body": {"error": "invalid_result", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_result", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -65,7 +65,7 @@
         "token": "{{m.access_token}}",
         "body": {"status": "error", "error": {"class": "Timeout", "message": 1}}
       },
-      "response": {"status": 422, "body": {"error": "invalid_result", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_result", "message": {"$type": "string"}}}
     },
     {
       "request": {
@@ -74,7 +74,7 @@
         "token": "{{m.access_token}}",
         "body": {"status": "error", "error": {"class": "Timeout", "message": "late", "detail": "x"}}
       },
-      "response": {"status": 422, "body": {"error": "invalid_result", "message": {"$type": "string"}}}
+      "response": {"status": 422, "body": {"code": "invalid_result", "message": {"$type": "string"}}}
     },
     {
       "request": {"method": "GET", "path": "/runner/v1/ops?after=0&wait=0", "token": "{{m.access_token}}"},

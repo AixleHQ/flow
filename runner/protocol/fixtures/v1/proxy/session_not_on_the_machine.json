@@ -26,7 +26,7 @@
           "X-Aixle-Runner-Refusal": "session_not_on_environment"
         },
         "body": {
-          "error": "session_not_on_environment",
+          "code": "session_not_on_environment",
           "message": {
             "$type": "string"
           }
@@ -45,7 +45,7 @@
           "X-Aixle-Runner-Refusal": "session_not_on_environment"
         },
         "body": {
-          "error": "session_not_on_environment",
+          "code": "session_not_on_environment",
           "message": {
             "$type": "string"
           }

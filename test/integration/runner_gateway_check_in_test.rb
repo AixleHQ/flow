@@ -248,8 +248,8 @@ class RunnerGatewayCheckInTest < ActionDispatch::IntegrationTest
     Runners::Infrastructure::Gateway::Release.stubs(:pins).returns(Runners::Infrastructure::Gateway::Release.parse(pins.merge(overrides)))
   end
 
-  def assert_refused(status, error)
+  def assert_refused(status, error, key: "code")
     assert_response status
-    assert_equal error, response.parsed_body["error"]
+    assert_equal error, response.parsed_body[key]
   end
 end
