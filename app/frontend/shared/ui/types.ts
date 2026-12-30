@@ -64,6 +64,8 @@ export interface SharedPermissions {
   canManageBilling?: boolean;
   /** Whether the Billing tab is offered at all. Wider than managing it: a workspace AWS bills reads that page but changes nothing there. */
   canViewBilling?: boolean;
+  /** Whether the person may add a card or pay an invoice: not a viewer, not an agency's person. Optional: a page served by an older pod does not send it. */
+  canPayBilling?: boolean;
 }
 
 /**

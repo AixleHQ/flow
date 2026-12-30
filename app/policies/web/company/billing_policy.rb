@@ -2,10 +2,10 @@
 
 module Web
   module Company
-    # What the workspace pays is the administrators' business, like the limit
-    # that decides it.
+    # What the workspace pays is its own administrators' business, never a partner
+    # agency's (docs/design/agency-partners.md §6.4).
     class BillingPolicy < ApplicationPolicy
-      def show? = admin?
+      def show? = client_admin?
     end
   end
 end

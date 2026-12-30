@@ -136,7 +136,8 @@ class Web::ApplicationController < ApplicationController
       # manage here, but hiding the tab made its billing look missing rather
       # than elsewhere -- so the tab stays and says where it is.
       can_view_billing: ::Billing::Payer.for(current_company).bills? &&
-        (current_membership&.admin? || false),
+        ((current_membership&.admin? && !current_membership.delegated?) || false),
+      can_pay_billing: current_membership.present? && !current_membership.viewer? && !current_membership.delegated?,
       can_write: current_membership.present? && !current_membership.viewer?
     }
   end
