@@ -45,6 +45,10 @@ require "inertia_rails/minitest"
 Dir[File.expand_path("../helpers/**/*.rb", __FILE__)].each { |file| require file }
 Dir[File.expand_path("../support/**/*.rb", __FILE__)].each { |file| require file }
 
+# LogSubscriber keeps the first logger it is asked for. Left to a worker's first request, that can
+# be the one a test has put in place of Rails.logger, and lograge then writes there for good.
+ActiveSupport::LogSubscriber.logger = Rails.logger
+
 # Disable external web requests in tests
 WebMock.disable_net_connect!(allow_localhost: true, allow: "localhost")
 
