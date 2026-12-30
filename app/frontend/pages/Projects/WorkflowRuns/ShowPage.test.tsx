@@ -746,6 +746,35 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
     expect(screen.getAllByRole('button', { name: 'Finish session' })).toHaveLength(2);
   });
 
+  it('lets a company admin suspend a colleague’s step once they confirm', async () => {
+    const fetchSpy = answerFetch({ 'POST /api/v1/terminal_sessions/:id/suspend': {} });
+    const step = buildStepRun({
+      id: 703,
+      stepName: 'Review draft',
+      stepPosition: 1,
+      state: 'running',
+      terminalSessionId: 903,
+      suspendable: true,
+      sessionOwnedByViewer: false,
+    });
+    renderAuthedPage(<ShowPage />, {
+      props: seed({ run: makeRun({ mode: 'interactive', state: 'running', userName: 'Dana K.', stepRuns: [step] }) }),
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Suspend' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Suspend Dana K.’s session?' });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Suspend' }));
+
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/v1/terminal_sessions/903/suspend',
+        expect.objectContaining({ method: 'POST' }),
+      ),
+    );
+    fetchSpy.mockRestore();
+  });
+
   it('hides the console on the Assets tab', async () => {
     const running = buildStepRun({
       id: 702,

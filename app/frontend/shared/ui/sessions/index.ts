@@ -9,4 +9,5 @@ export { RestoreSessionButton } from './RestoreSessionButton';
 export { FormSection, ModeCards, RuntimeTiles } from './SelectableTiles';
 export { SessionCard, type SessionCardData } from './SessionCard';
 export { StatusTag } from './StatusTag';
+export { SuspendSessionModal } from './SuspendSessionModal';
 export { TabBar } from './TabBar';

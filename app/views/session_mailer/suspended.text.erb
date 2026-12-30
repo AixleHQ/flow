@@ -1,6 +1,6 @@
 Session #<%= @session.id %> was suspended
 
-<% if @reason == "user" %>You suspended this session.<% else %>This session reached the 23-hour limit for an interactive session.<% end %> Its files, its repositories' branches and changes, and the agent's conversation are saved. Restore it before <%= @expires_on %> to continue where it stopped:
+<% if @suspended_by %><%= @suspended_by %> suspended this session.<% elsif @reason == "user" %>You suspended this session.<% else %>This session reached the 23-hour limit for an interactive session.<% end %> Its files, its repositories' branches and changes, and the agent's conversation are saved. Restore it before <%= @expires_on %> to continue where it stopped:
 
 <%= @session_url %>
 

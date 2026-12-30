@@ -2358,6 +2358,11 @@ export function companyWorkersMoveToTopPath(id: ScalarType, options?: object): s
   return "/" + "company" + $companySegment(options) + "/" + "workers" + "/" + "waiting" + "/" + id + "/" + "move_to_top" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","id","format"]);
 }
 
+/** /company/:company_slug/workers/running/:id/suspend(.:format) */
+export function companyWorkersSuspendPath(id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "workers" + "/" + "running" + "/" + id + "/" + "suspend" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","id","format"]);
+}
+
 /** /company/:company_slug/settings/access(.:format) */
 export function companySettingsAccessPath(options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "access" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);

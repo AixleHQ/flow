@@ -25,6 +25,7 @@ class SessionMailer < ApplicationMailer
     return if @session&.user.nil?
 
     @reason = @session.session_checkpoint&.manifest.to_h["reason"]
+    @suspended_by = Sessions::Suspension.requested_by(@session)&.name
     @expires_on = @session.restore_expires_at&.utc&.strftime("%B %-d, %Y")
     @session_url = session_url_for(@session)
   end

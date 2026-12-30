@@ -394,11 +394,19 @@ notice when §4.2 applies.
 - An ordered list of what runs next: position, project, workflow and step, task number, waiting
   since, cause. The order is a dry run of the drain (§6.3) on a read-only snapshot, outside the lock.
 - Move to top on a row, for people who can write to that project.
-- A project the viewer cannot access shows as "Another project", with no workflow or task.
+- A project the viewer cannot access shows as "Another project" and the name of the person the
+  session belongs to, with no workflow or task. The name was added after the first build: without it
+  nobody outside the project knew whom to ask about a worker held for hours. It is in both lists, and
+  for a hidden project too.
 - The upsell prompt, when the cause is `company_full` (§8).
 
-**Running now**, always shown (decided 2026-12-04): what each busy worker is doing (project, workflow
-and step, task, since). This is a list, not a gauge: no "2 of 4", no idle slots, no history.
+**Running now**, always shown (decided 2026-12-04): what each busy worker is doing (project, person,
+workflow and step, task, since). This is a list, not a gauge: no "2 of 4", no idle slots, no history.
+
+**Suspend** on a running interactive session: for its own person, and for company admins on anyone's,
+a hidden project's included ([session-suspend-restore.md](session-suspend-restore.md) §3.3). It is a
+person's decision each time. Nothing suspends a session because others wait: a quiet interactive
+session may be open on purpose.
 
 The worker count itself ("Workers: 4") is the number the company bought. It is already on
 Settings → General, so showing it here adds nothing new.
@@ -581,7 +589,7 @@ validations), **C** a controller/request test, **V** a Vitest page test, **Sys**
 | UC-2.5 | the project is at its Max | same | "This project runs at most 2 at once" | S, V |
 | UC-2.6 | idle workers, all guaranteed to other projects | same | "The free workers are guaranteed to other projects" | S, V |
 | UC-2.7 | a queued session from a board task | a member looks at the card and the run | both show the cause and "3rd in line" | V |
-| UC-2.8 | a member without access to Marketing | they open Workers | Marketing's rows read "Another project", with no workflow or task | C |
+| UC-2.8 | a member without access to Marketing | they open Workers | Marketing's rows read "Another project" and whose session it is, with no workflow or task | C |
 | UC-2.9 | an employee and an admin | each opens Workers | both see it; only the admin can edit Guaranteed and Max | C, V |
 | UC-2.10 | nothing waits, 3 sessions run | a member opens Workers | "Nothing is waiting for a worker", Running now lists the 3; no "3 of 4", no idle slots | V |
 | UC-2.11 | a self-hosted installation | a member opens Projects and a queued session | no Workers page, no line, the old message | C, V |

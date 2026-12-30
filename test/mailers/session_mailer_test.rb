@@ -19,6 +19,18 @@ class SessionMailerTest < ActionMailer::TestCase
     assert_includes mail.html_part.body.to_s, "/company/#{@project.company.slug}/projects/#{@project.id}/sessions/#{@session.id}"
   end
 
+  test "suspended names the admin who suspended someone else's session" do
+    admin = create(:user, :admin, name: "Robin Vale", company: @project.company)
+    @session.update!(metadata: { Sessions::Suspension::REQUESTED_BY_KEY => admin.id })
+
+    mail = SessionMailer.suspended(@session.id)
+
+    [ mail.text_part, mail.html_part ].each do |part|
+      assert_includes part.body.to_s, "Robin Vale suspended this session."
+      assert_not_includes part.body.to_s, "You suspended"
+    end
+  end
+
   test "the reminder is not sent for a session that was restored meanwhile" do
     put_session_in_state!(@session, "restored")
 

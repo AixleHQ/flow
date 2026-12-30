@@ -132,6 +132,22 @@ module Sessions
       restore_checkpoint_storage
     end
 
+    test "suspend records who asked only when it was not the owner" do
+      use_checkpoint_storage
+      TemporalService.stubs(:send_signal)
+      admin = create(:user, :admin, company: @company)
+      mine = interactive_session
+      theirs = interactive_session
+
+      Sessions::Lifecycle.suspend(mine, by: @user)
+      Sessions::Lifecycle.suspend(theirs, by: admin)
+
+      assert_nil Sessions::Suspension.requested_by(mine.reload)
+      assert_equal admin, Sessions::Suspension.requested_by(theirs.reload)
+    ensure
+      restore_checkpoint_storage
+    end
+
     test "suspend refuses a session that cannot be suspended" do
       use_checkpoint_storage
       step = create(:terminal_session, :running, user: @user, project: @project, session_type: "workflow_step",

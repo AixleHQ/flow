@@ -63,7 +63,7 @@ module Notifications
         def params(event)
           session = event.subject
           { session_id: session.id, stage: event.data[:stage], project_name: session.project&.name,
-            restore_until: session.restore_expires_at&.to_date&.to_fs(:long) }
+            restore_until: session.restore_expires_at&.to_date&.to_fs(:long), suspended_by: event.actor&.name }
         end
 
         def title(notification)
@@ -73,7 +73,12 @@ module Notifications
             return text("Session ", session, " can be restored until #{until_date}")
           end
 
-          text("Your session ", session, " was suspended", *(" — restore it by #{until_date}" if until_date))
+          restore = " — restore it by #{until_date}" if until_date
+          if (name = param(notification, :suspended_by))
+            return text(strong(name), " suspended your session ", session, *restore)
+          end
+
+          text("Your session ", session, " was suspended", *restore)
         end
 
         def meta(notification) = [ project_name(notification) || notification.company.name ]

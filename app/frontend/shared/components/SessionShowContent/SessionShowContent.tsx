@@ -66,6 +66,7 @@ import {
   DetailHeader,
   LiveTerminal,
   StatusTag,
+  SuspendSessionModal,
   type Crumb,
   type HeaderStat,
 } from 'shared/ui/sessions';
@@ -157,6 +158,7 @@ export function SessionShowContent({
   const [ideLoaded, setIdeLoaded] = useState(false);
   const [finishRequested, setFinishRequested] = useState(false);
   const [suspendRequested, setSuspendRequested] = useState(false);
+  const [suspendAsked, setSuspendAsked] = useState(false);
   const [restoreRequested, setRestoreRequested] = useState(false);
   const [maximized, setMaximized] = useState(false);
   // A chat session is shown as its chat, any other as its terminal. The chat opens without
@@ -174,8 +176,9 @@ export function SessionShowContent({
   // Someone else's session, shared with this viewer. They get to watch: the
   // terminal takes no keystrokes (the server hands them ttyd's read-only `view`
   // surface anyway), the editor is not offered at all — an overlay on VS Code
-  // is just a broken editor — and Finish is hidden, because the API scopes that
-  // action to the owner anyway.
+  // is just a broken editor — and Finish is hidden: a run's step is finished
+  // from the run's page by those who control the run. A company admin may
+  // suspend it, once they have confirmed.
   const isOwner = s.ownedByViewer;
   const colorScheme = useComputedColorScheme('dark', { getInitialValueInEffect: false });
   // The IDE opens in the theme of the moment. A later change is applied in place by
@@ -233,6 +236,7 @@ export function SessionShowContent({
 
   const handleSuspend = useCallback(async () => {
     exitMaximized();
+    setSuspendAsked(false);
     setSuspendRequested(true);
     if (
       await apiMutate(suspendApiV1TerminalSessionPath(s.id), { method: 'POST' }, 'The session could not be suspended')
@@ -242,6 +246,11 @@ export function SessionShowContent({
       setSuspendRequested(false);
     }
   }, [s.id, exitMaximized]);
+
+  const askSuspend = useCallback(() => {
+    exitMaximized();
+    setSuspendAsked(true);
+  }, [exitMaximized]);
 
   const handleRestore = useCallback(async () => {
     setRestoreRequested(true);
@@ -330,6 +339,10 @@ export function SessionShowContent({
   const canFinish = canExecute && isOwner && !isTerminal && !isFinishing;
   const canSuspend = canExecute && s.suspendable && !isFinishing && !finishRequested;
   const isSuspending = suspendRequested || s.suspending;
+  const suspendedWhy =
+    s.checkpoint?.reason !== 'user'
+      ? 'This session reached its 23-hour limit.'
+      : `${s.suspendedBy ?? (isOwner ? 'You' : (s.userName ?? 'Its owner'))} suspended this session.`;
   const suspendsAt = s.suspendsAt ? new Date(s.suspendsAt).getTime() : null;
   const suspendWarning = isReady && suspendsAt !== null && now >= suspendsAt - SUSPEND_WARNING_MS;
   const daysLeft = restoreDaysLeft(s.restoreExpiresAt);
@@ -388,7 +401,7 @@ export function SessionShowContent({
               <Button
                 variant="default"
                 leftSection={<IconPlayerPause size={15} />}
-                onClick={handleSuspend}
+                onClick={isOwner ? handleSuspend : askSuspend}
                 loading={suspendRequested}
               >
                 Suspend
@@ -568,7 +581,7 @@ export function SessionShowContent({
           size="compact-sm"
           variant="default"
           leftSection={<IconPlayerPause size={14} />}
-          onClick={handleSuspend}
+          onClick={isOwner ? handleSuspend : askSuspend}
           loading={suspendRequested}
         >
           Suspend
@@ -655,6 +668,13 @@ export function SessionShowContent({
 
       {header}
 
+      <SuspendSessionModal
+        opened={suspendAsked}
+        onClose={() => setSuspendAsked(false)}
+        onConfirm={handleSuspend}
+        person={s.userName}
+      />
+
       <div className={isTerminal ? classes.body : `${classes.body} ${classes.bodyLive}`}>
         {suspendWarning && (
           <Alert
@@ -684,9 +704,7 @@ export function SessionShowContent({
           >
             <Stack gap={6}>
               <Text size="sm">
-                {s.checkpoint?.reason === 'user'
-                  ? 'You suspended this session.'
-                  : 'This session reached its 23-hour limit.'}{' '}
+                {suspendedWhy}{' '}
                 {s.checkpoint
                   ? `Saved ${formatBytes(s.checkpoint.bytes)}: the conversation${
                       s.checkpoint.repositories > 0

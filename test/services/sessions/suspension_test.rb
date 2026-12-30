@@ -86,6 +86,26 @@ module Sessions
       end
     end
 
+    test "a session an admin suspended names them in its owner's Inbox" do
+      admin = create(:user, :admin, name: "Robin Vale", company: @project.company)
+      @session.update!(metadata: { Suspension::REQUESTED_KEY => Time.current.iso8601, Suspension::REQUESTED_BY_KEY => admin.id })
+
+      perform_enqueued_jobs(only: Notifications::FanOutJob) { Lifecycle.suspended(@session) }
+
+      item = Notification.find_by!(user: @user, kind: "session.suspended")
+      assert_match(/\ARobin Vale suspended your session ##{@session.id} — restore it by /,
+                   item.kind_definition.title(item).pluck(:text).join)
+    end
+
+    test "its owner and the company's admins may suspend a session, and nobody else" do
+      company = @project.company
+      allowed = [ @user, create(:user, :admin, company: company), create(:user, :owner, company: company) ]
+      refused = [ create(:user, :employee, company: company), create(:user, :admin, company: create(:company)), nil ]
+
+      allowed.each { |user| assert Suspension.allowed?(@session, user), user.email }
+      refused.each { |user| assert_not Suspension.allowed?(@session, user), user&.email.to_s }
+    end
+
     test "a page agent, suspended whenever its page goes quiet, tells its owner nothing" do
       page = create(:page, :published, project: @project)
       @session.update!(metadata: { "page_id" => page.id })

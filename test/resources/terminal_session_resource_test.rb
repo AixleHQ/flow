@@ -225,6 +225,24 @@ class TerminalSessionResourceTest < ActiveSupport::TestCase
     restore_checkpoint_storage
   end
 
+  test "a company admin may suspend a colleague's session, which then names them; restoring stays its owner's" do
+    use_checkpoint_storage
+    admin = create(:user, :admin, name: "Robin Vale", company: @project.company)
+    session = create(:terminal_session, :running, :agent_session, user: @user, project: @project, mode: "interactive",
+                                                                  state: "ready", temporal_workflow_id: "wf-1")
+    assert viewed_by(session, admin)["suspendable"]
+
+    TemporalService.stubs(:send_signal)
+    Sessions::Lifecycle.suspend(session, by: admin)
+    Sessions::Lifecycle.suspended(session)
+    create_checkpoint(session, manifest: { "reason" => "user" })
+
+    assert_equal [ "Robin Vale", true ], viewed_by(session, @user).values_at("suspendedBy", "restorable")
+    assert_not viewed_by(session, admin)["restorable"]
+  ensure
+    restore_checkpoint_storage
+  end
+
   test "a suspended session says what was saved and that its owner may restore it" do
     use_checkpoint_storage
     session = create(:terminal_session, :agent_session, user: @user, project: @project, mode: "interactive",

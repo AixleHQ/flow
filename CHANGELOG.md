@@ -13,6 +13,11 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Sessions & Runs**: a company admin or owner can suspend a colleague's interactive session, on its page, its run's page or **Workers**. The worker goes back to the queue, the work is kept, and the session's person gets a message naming who suspended it; only they can restore it.
+- **Companies & projects**: the **Workers** page names the person each running and waiting session belongs to, also for a project you cannot open, so you know whom to ask. Suspend your own interactive sessions there too.
+
 ### Changed
 
 - **Agents**: signing in to Antigravity uses Google's new sign-in, where you also choose the plan or a Google Cloud project. Existing connections keep working. For operators: set `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_ID` and `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_SECRET` to have Flow renew the new logins; the old pair stays for logins made before this release.
@@ -26,6 +31,7 @@ governance, community health — carry none.
 - **Sessions & Runs**: a running OpenCode session takes a renewed or replaced sign-in. Before, it kept the old token and stopped when that one expired.
 - **Sessions & Runs**: Flow recognizes more usage-limit, sign-in and confirmation messages of the agent CLIs, so a session stopped by one says why sooner.
 - **Sessions & Runs**: an Antigravity session on Gemini Helium, Hydrogen, Carbon or Neon shows its cost. Before, it showed $0, also on the free plan's default model.
+- **Sessions & Runs**: **Finish session** on a run's page works for a company admin who did not start the run. It was offered to them and failed.
 - **Sessions & Runs**: a large output file no longer holds up a company's queue. The container now uploads each output to storage itself, up to 1 GB a file; an output that could not be kept is named, with the reason, in the session's `log-collection-report.txt`. A collection cut short three times ends the session as failed instead of repeating.
 - **Triggers & gates**: someone who clicks a Slack button meant for a certain Aixle user, and has not linked their Slack account, is now offered the link. They used to be told that the button isn't connected to a workflow. Someone the trigger's conditions leave out is told that the button is for other people.
 

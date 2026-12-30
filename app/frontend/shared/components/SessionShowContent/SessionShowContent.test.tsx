@@ -77,6 +77,7 @@ function makeSession(overrides: Partial<TerminalSession> = {}): TerminalSession 
     restoredFromSessionId: null,
     interface: 'terminal',
     suspendable: false,
+    suspendedBy: null,
     suspendsAt: null,
     suspending: false,
     restorable: false,
@@ -395,6 +396,49 @@ describe('SessionShowContent', () => {
     );
     await waitFor(() => expect(router.reload).toHaveBeenCalled());
     fetchSpy.mockRestore();
+  });
+
+  it('asks an admin before suspending someone else’s session, saying who may restore it', async () => {
+    const fetchSpy = answerFetch({ 'POST /api/v1/terminal_sessions/:id/suspend': {} });
+    renderPage(
+      <SessionShowContent
+        session={makeSession({ id: 41, suspendable: true, ownedByViewer: false, userName: 'Dana K.' })}
+        cableStream="signed-stream"
+        context={ctx}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Suspend' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Suspend Dana K.’s session?' });
+    expect(dialog).toHaveTextContent('Dana K. gets a message that you suspended it, and only they can restore it.');
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Suspend' }));
+
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/v1/terminal_sessions/41/suspend',
+        expect.objectContaining({ method: 'POST' }),
+      ),
+    );
+    fetchSpy.mockRestore();
+  });
+
+  it.each([
+    [{ ownedByViewer: true, suspendedBy: null }, 'You suspended this session.'],
+    [{ ownedByViewer: true, suspendedBy: 'Robin Vale' }, 'Robin Vale suspended this session.'],
+    [{ ownedByViewer: false, suspendedBy: null, userName: 'Dana K.' }, 'Dana K. suspended this session.'],
+  ])('says who suspended the session: %o', (viewed, sentence) => {
+    const checkpoint = { bytes: 1024, workspaceIncluded: true, repositories: 0, reason: 'user' };
+    renderPage(
+      <SessionShowContent
+        session={makeSession({ state: 'suspended', checkpoint, ...viewed })}
+        cableStream="s"
+        context={ctx}
+      />,
+    );
+
+    expect(screen.getByText(sentence, { exact: false })).toBeInTheDocument();
   });
 
   it('does not offer Suspend where the server says the session cannot be suspended', () => {

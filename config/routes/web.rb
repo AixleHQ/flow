@@ -767,6 +767,7 @@ scope module: :web, defaults: { format: :html } do
     resource :workers, only: :show, controller: "workers"
     patch "workers/projects", to: "workers#update", as: :workers_projects
     post "workers/waiting/:id/move_to_top", to: "workers#move_to_top", as: :workers_move_to_top
+    post "workers/running/:id/suspend", to: "workers#suspend", as: :workers_suspend
     # The second tab of company settings: everything that decides how a person
     # gets into this workspace. It reads as settings, so it lives under them —
     # but its controls apply on the spot, which is why it is a page of its own

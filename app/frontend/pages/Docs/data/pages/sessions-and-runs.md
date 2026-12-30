@@ -54,12 +54,16 @@ working on is kept for 30 days:
 A session is suspended in two ways:
 
 - **Suspend** next to **Finish session**, when you want to come back to it
-  later;
+  later. An admin or owner of the company can suspend a colleague's session too,
+  on the run's or the session's page and on **Workers**, for example to free a
+  slot held for someone who is away;
 - **the 23-hour limit** an interactive session runs for, which used to finish it.
   An hour before the limit the session warns you.
 
-You get an email when a session is suspended, and again three days before its 30
+You get an email when a session of yours is suspended, naming whoever did it if it
+was not you, and again three days before its 30
 days are up. A suspended session holds no slot and costs nothing while it waits.
+Only the person it belongs to can restore it.
 
 **Restore**, on the session page or on its row in the list, starts a new session
 with the same agent, model and resources. It puts the files and the

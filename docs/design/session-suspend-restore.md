@@ -61,7 +61,13 @@ So the workflow code does not change, and no Temporal patch is needed: a workflo
 
 ### 3.3 The Suspend button
 
-**Suspend** on the session page and in the sessions list, for the owner, while the session is `running` or `ready`. API: `POST /api/v1/terminal_sessions/:id/suspend`.
+**Suspend** on the session page and the run's page, while the session is `running` or `ready`, for its owner and for a company admin (`Sessions::Suspension.allowed?`). API: `POST /api/v1/terminal_sessions/:id/suspend`. An admin who cannot open the project suspends from company → Workers ([worker-priorities.md](worker-priorities.md) §7.1), which shows only whose the session is; the API answers 404 for it.
+
+An admin's Suspend was added after the first build, for a worker held by a session whose owner is away. Finishing such a session loses its conversation and moves its run on; suspending does neither. So:
+- an admin is asked to confirm, and told that a checkpoint that fails ends the session as finished;
+- who asked is kept in `metadata.suspend_requested_by_id`, and the email, the Inbox item and the session page name them;
+- Restore stays the owner's (§5.1);
+- a page agent's owner is not told, as when the page goes quiet: the next message on the page wakes it.
 
 It goes the same way as Finish: `SessionService.suspend` records `suspend_requested_at`, moves the session to `finishing` and sends the same `container_finished` signal. The cleanup activity reads the request off the session.
 
@@ -166,7 +172,7 @@ Stored in `session_checkpoints.manifest` (`Sessions::Checkpoint#manifest`), not 
 
 ### 5.1 Who and where
 
-- **Who:** the owner only. The same rule as Finish (`current_user.terminal_sessions`).
+- **Who:** the owner only: the restored session runs with their agent login and repository access.
 - **Where:** a Restore button on suspended sessions in the sessions list and on the session page.
 - **API:** `POST /api/v1/terminal_sessions/:id/restore`. A personal MCP tool can follow later.
 
@@ -219,7 +225,7 @@ A restored session can itself be suspended and restored again.
 
 - **On suspend:**
   - set `suspended_at` and `restore_expires_at = suspended_at + 30 days`;
-  - email the owner: which session, why (time limit or their own Suspend), and the date until which it can be restored, with a link;
+  - email the owner: which session, why (the time limit, their own Suspend, or the admin who suspended it), and the date until which it can be restored, with a link;
   - pattern after `AgentCredentialMailer` / `TeamMailer`.
 - **Reminder:** three days before expiry, unless the session was restored.
 - **Sweep:** an hourly Temporal cron (`suspended_session_expiry_workflow` at :20, `app/temporal/schedules.yml`), alongside `StaleSessionCleanupWorkflow`. It takes each `suspended` session past `restore_expires_at` and:

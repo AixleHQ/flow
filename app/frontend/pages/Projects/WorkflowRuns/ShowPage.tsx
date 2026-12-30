@@ -47,6 +47,7 @@ import {
   DetailHeader,
   LiveTerminal,
   SessionCard,
+  SuspendSessionModal,
   TabBar,
   type SessionCardData,
 } from 'shared/ui/sessions';
@@ -197,6 +198,7 @@ const WorkflowRunShowPage = () => {
   const [tab, setTab] = useState<'sessions' | 'assets'>('sessions');
   const [skipStepId, setSkipStepId] = useState<number | null>(null);
   const [skipReason, setSkipReason] = useState('');
+  const [suspendSessionId, setSuspendSessionId] = useState<number | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [promoteOpen, setPromoteOpen] = useState<{ assetId: number | null; name: string } | null>(null);
   const [promoteFolder, setPromoteFolder] = useState('');
@@ -257,6 +259,7 @@ const WorkflowRunShowPage = () => {
       if (suspended) router.reload({ only: ['run'] });
     } finally {
       setActionLoading(false);
+      setSuspendSessionId(null);
     }
   }, []);
 
@@ -673,7 +676,11 @@ const WorkflowRunShowPage = () => {
                       <Button
                         variant="default"
                         loading={actionLoading}
-                        onClick={() => handleSuspendSession(step.terminalSessionId!)}
+                        onClick={() =>
+                          step.sessionOwnedByViewer
+                            ? handleSuspendSession(step.terminalSessionId!)
+                            : setSuspendSessionId(step.terminalSessionId)
+                        }
                       >
                         Suspend
                       </Button>
@@ -766,6 +773,14 @@ const WorkflowRunShowPage = () => {
           )}
         </div>
       </div>
+
+      <SuspendSessionModal
+        opened={suspendSessionId != null}
+        onClose={() => setSuspendSessionId(null)}
+        onConfirm={() => handleSuspendSession(suspendSessionId!)}
+        loading={actionLoading}
+        person={run.userName}
+      />
 
       <Modal opened={skipStepId != null} onClose={() => setSkipStepId(null)} title="Skip session" centered size="sm">
         <Textarea

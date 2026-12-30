@@ -3,8 +3,8 @@
 # Company → Workers (docs/design/worker-priorities.md §7.1): what waits for a
 # worker and in what order, what each busy worker is doing, and how the
 # projects get workers. Where we host only. Every member sees it; a session of
-# a project the viewer cannot open shows as another project's, with nothing
-# about it.
+# a project the viewer cannot open shows as another project's, with whose it is
+# and nothing about its work.
 #
 # Deliberately no utilisation: no "2 of 4", no idle workers, no history (§7.5).
 class Web::Company::WorkersController < Web::Company::ApplicationController
@@ -23,7 +23,7 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
                                            since: entry.admission.created_at.iso8601,
                                            can_move: !first.include?(entry.admission.id) && can_move?(entry.admission))
       end,
-      running: running.map { |admission| session_row(admission).merge(since: admission.admitted_at.iso8601) },
+      running: running.map { |admission| running_row(admission) },
       workers: forecast.workers,
       default_max: SessionAdmissionPolicy.default_project_cap(current_company.id),
       project_workers: project_rows,
@@ -67,6 +67,18 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
     redirect_to company_workers_path, notice: "Moved to the top of #{admission.terminal_session.project.name}'s queue"
   end
 
+  # Frees a worker held by an interactive session, a hidden project's included: the
+  # session keeps its work for its owner, and the page names nobody's project.
+  def suspend
+    session = SessionAdmission.occupied.of_company(current_company.id).find(params[:id]).terminal_session
+    raise Pundit::NotAuthorizedError unless Sessions::Suspension.allowed?(session, current_user)
+
+    Sessions::Lifecycle.suspend(session, by: current_user)
+    redirect_to company_workers_path, notice: "Suspending the session. Its worker is free once its files are saved."
+  rescue TerminalSession::InvalidStateError => e
+    redirect_to company_workers_path, alert: e.message
+  end
+
   private
 
   def require_saas
@@ -100,21 +112,33 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
   end
 
   # Only what is shown: a session of a project the viewer cannot open shows
-  # nothing but that it exists.
+  # nothing but whose it is.
   def preload_details(admissions)
-    preload(admissions, :terminal_session)
-    visible = admissions.map(&:terminal_session).select { |session| accessible_project_ids.include?(session.project_id) }
+    preload(admissions, terminal_session: :user)
+    visible, hidden = admissions.map(&:terminal_session).partition { |session| accessible_project_ids.include?(session.project_id) }
     preload(visible, [ :project, { step_run: [ :step, { workflow_run: %i[workflow board_task] } ] } ])
-    preload(visible.select(&:agent_session?), :user)
+    Sessions::Suspension.preload_for(hidden, current_user)
   end
 
   def preload(records, associations)
     ActiveRecord::Associations::Preloader.new(records: records, associations: associations).call
   end
 
+  def running_row(admission)
+    session = admission.terminal_session
+    session_row(admission).merge(
+      since: admission.admitted_at.iso8601,
+      mine: session.user_id == current_user.id,
+      can_suspend: Sessions::Suspension.allowed?(session, current_user) && Sessions::Suspension.possible?(session),
+      page_agent: session.page_agent?,
+      suspending: session.finishing? && Sessions::Suspension.requested?(session)
+    )
+  end
+
   def session_row(admission)
     session = admission.terminal_session
-    return { id: admission.id, project: nil } unless accessible_project_ids.include?(session.project_id)
+    person = session.user&.name
+    return { id: admission.id, project: nil, person: person } unless accessible_project_ids.include?(session.project_id)
 
     step_run = session.step_run
     run = step_run&.workflow_run
@@ -124,7 +148,7 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
       project: { id: session.project_id, name: session.project.name },
       session_id: session.id,
       agent_session: session.agent_session?,
-      person: (session.user&.name if session.agent_session?),
+      person: person,
       workflow_name: run&.workflow&.name,
       step_name: step_run&.step&.name,
       task: task && { number: task.number, title: task.title }
