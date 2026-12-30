@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
-module PersonalTools
-  # Paging, sort and date filters shared by list_sessions and list_workflow_runs,
-  # the two halves of the Sessions & Runs list.
+module Tools
+  # Paging, sort and date filters shared by the personal MCP's list_sessions and
+  # list_workflow_runs, the two halves of the Sessions & Runs list, and by
+  # session_list, the first of them as a workflow step sees it.
   module SessionListSupport
     DEFAULT_LIMIT = 25
     MAX_LIMIT = 100
@@ -42,6 +43,12 @@ module PersonalTools
         return "#{name} must be a day as YYYY-MM-DD, got '#{params[name]}'"
       end
       nil
+    end
+
+    # Ids of the rows `viewer` may open. The rest are listed and counted, as on the
+    # Sessions & Runs list, but a row must not carry what they were working on.
+    def viewable_ids(sessions, viewer)
+      TerminalSession.where(id: sessions.map(&:id)).visible_to(viewer).ids.to_set
     end
 
     def requested_sort
