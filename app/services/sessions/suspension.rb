@@ -5,9 +5,10 @@ module Sessions
   # afterwards. Design: docs/design/session-suspend-restore.md.
   #
   # A session is suspended at the end of its exec phase's signal wait (the 23-hour limit)
-  # or when its owner presses Suspend. The cleanup activity decides which, takes the
-  # checkpoint (Sessions::Checkpoint) and writes `suspended`; Restore starts a new session
-  # from it (Sessions::Restore); the expiry sweep finishes it after RESTORE_WINDOW.
+  # or when its owner, or an admin of its company, presses Suspend. The cleanup activity
+  # decides which, takes the checkpoint (Sessions::Checkpoint) and writes `suspended`;
+  # Restore starts a new session from it (Sessions::Restore); the expiry sweep finishes it
+  # after RESTORE_WINDOW.
   module Suspension
     RESTORE_WINDOW = 30.days
     REMINDER_BEFORE = 3.days
@@ -16,6 +17,8 @@ module Sessions
     # limit. Every other way an interactive session ends carries an error or a finish.
     LIMIT_MARGIN = 30.minutes
     REQUESTED_KEY = "suspend_requested_at"
+    # Whoever pressed Suspend on a session that is not theirs.
+    REQUESTED_BY_KEY = "suspend_requested_by_id"
     ERROR_KEY = "suspend_error"
     EXPIRED_KEY = "suspend_expired"
     REMINDED_KEY = "suspend_reminded_at"
@@ -33,8 +36,36 @@ module Sessions
       session.agent_session? || (session.workflow_step? && session.step_run.present?)
     end
 
+    # Suspend is a company admin's too: the session keeps its files and conversation, and a
+    # worker held for someone who is away goes back to the queue. Restore stays its owner's.
+    def allowed?(session, user)
+      return false if user.nil?
+
+      session.user_id == user.id ||
+        user.active_memberships.any? { |membership| membership.company_id == session.company_id && membership.admin? }
+    end
+
+    def possible?(session)
+      session.container_up? && supported?(session)
+    end
+
+    # For a list that says which sessions `viewer` may suspend: `supported?` reads the step
+    # of a live interactive one.
+    def preload_for(sessions, viewer)
+      steps = sessions.select do |session|
+        session.workflow_step? && session.mode == "interactive" && session.container_up? && allowed?(session, viewer)
+      end
+      ActiveRecord::Associations::Preloader.new(records: steps, associations: :step_run).call if steps.any?
+    end
+
     def requested?(session)
       session.metadata.to_h[REQUESTED_KEY].present?
+    end
+
+    # Nil when the owner suspended it, or the limit did.
+    def requested_by(session)
+      id = session.metadata.to_h[REQUESTED_BY_KEY]
+      id && User.find_by(id: id)
     end
 
     def time_limit_reached?(session, now: Time.current)

@@ -204,10 +204,11 @@ class TerminalSessionResource < ApplicationResource
 
   # == Suspend and restore (Sessions::Suspension) ==
 
-  # The owner may suspend a live interactive session instead of finishing it.
+  # A live interactive session can be suspended instead of finished, by its owner or a
+  # company admin.
   typelize :boolean
   attribute :suspendable do |session|
-    session.container_up? && owned_by_viewer?(session) && Sessions::Suspension.supported?(session)
+    Sessions::Suspension.allowed?(session, params[:viewer]) && Sessions::Suspension.possible?(session)
   end
 
   # When the 23-hour limit will suspend it, for the warning shown an hour before.
@@ -216,10 +217,16 @@ class TerminalSessionResource < ApplicationResource
     Sessions::Suspension.suspends_at(session)&.iso8601
   end
 
-  # Finishing because its owner asked to suspend it: the checkpoint is going up.
+  # Finishing because someone asked to suspend it: the checkpoint is going up.
   typelize :boolean
   attribute :suspending do |session|
     session.finishing? && Sessions::Suspension.requested?(session)
+  end
+
+  # The admin who suspended someone else's session.
+  typelize "string | null"
+  attribute :suspended_by do |session|
+    session.suspended? ? Sessions::Suspension.requested_by(session)&.name : nil
   end
 
   # What a restore could not put back, as the restore notice told the agent.

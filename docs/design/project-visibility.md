@@ -126,7 +126,7 @@ What a person sees of a project hidden from them:
 | Projects list, sidebar, attention feed, notifications, personal MCP, API | nothing (all go through `for_user` / `accessible_by?`) |
 | Company **Sessions**, a member's page, session search | nothing: `company_sessions_scope` and `TerminalSession.visible_to` drop the rows, `TerminalSession#visible_to?` refuses one |
 | **Company templates** ([company-templates.md](./company-templates.md)) | a template published from a hidden project is seen by the whole company, as its publisher chose; moving the old Workflow Catalog left hidden projects' workflows out |
-| **Workers** | for whoever sets workers (company admins): a row named for the owner, editable, so a sandbox cannot take every worker; for others nothing, as before |
+| **Workers** | for whoever sets workers (company admins): a row named for the owner, editable, so a sandbox cannot take every worker; for others nothing, as before. A session of it that holds or waits for a worker reads "Another project" with the name of its person, to every member; a company admin may suspend it, seeing nothing else of it |
 | Company **Members**, the Projects & teams column | nothing: `MemberProjects` lists only what `for_user` gives the reader |
 | Company **Analytics**, a member's usage breakdown, company and project **Settings** reservations | the row, named for the owner |
 | Company **Pages** list | a page shared with the company stays listed (sharing it was the owner's choice); its project is named for the owner |

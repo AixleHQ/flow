@@ -40,7 +40,7 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "UC-2.8: a session of a project the member cannot open shows nothing about it" do
+  test "UC-2.8: a session of a project the member cannot open shows whose it is and nothing about it" do
     2.times { enqueue(@marketing) }
     mine = enqueue(@sdlc)
     SessionAdmissionService.drain!
@@ -50,6 +50,8 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
 
     assert_inertia_props do |props|
       assert_equal [ nil, nil ], props[:running].pluck("project")
+      assert_equal [ @admin.name ] * 2, props[:running].pluck("person")
+      assert_empty props[:running].flat_map(&:keys) & %w[sessionId agentSession workflowName stepName task]
       assert_equal [ { "id" => mine.id, "project" => { "id" => @sdlc.id, "name" => "SDLC" }, "position" => 1, "cause" => "company_full" } ],
                    props[:waiting].map { |row| row.slice("id", "project", "position", "cause") }
       assert_equal [ "SDLC" ], props[:projectWorkers].pluck("name"), "a project the member cannot open is not listed"
@@ -306,6 +308,108 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
     get company_workers_path
 
     assert_inertia_props { |props| assert_equal [ 2, 2 ], props.values_at(:workers, :defaultMax) }
+  end
+
+  # == Suspend: a worker held by an interactive session goes back to the queue (§7.1) ==
+
+  def holding_worker(project, user:, **attrs)
+    admission = SessionAdmissionService.enqueue!(
+      create(:terminal_session, user: user, project: project, session_type: "agent_session", mode: "interactive",
+                                temporal_workflow_id: "wf-1", **attrs)
+    )
+    SessionAdmissionService.drain!
+    put_session_in_state!(admission.terminal_session, "ready")
+    admission.reload
+  end
+
+  def running_row(admission)
+    get company_workers_path
+    inertia.props[:running].find { |row| row[:id] == admission.id }
+  end
+
+  test "an admin suspends a session of a project hidden from them, seeing only whose it is" do
+    TemporalService.stubs(:send_signal)
+    sandbox = create(:project, company: @company, owner: @employee, name: "Sandbox", visibility: "private")
+    held = holding_worker(sandbox, user: @employee)
+    sign_in_as(@admin)
+
+    row = running_row(held)
+    assert_equal [ nil, @employee.name, true, false ], row.values_at(:project, :person, :canSuspend, :mine)
+
+    post company_workers_suspend_path(held)
+
+    assert_redirected_to company_workers_path
+    session = held.terminal_session.reload
+    assert_equal [ "finishing", @admin ], [ session.state, Sessions::Suspension.requested_by(session) ]
+    assert_equal [ false, true ], running_row(held).values_at(:canSuspend, :suspending)
+  end
+
+  test "a member suspends their own session here, and nobody else's" do
+    TemporalService.stubs(:send_signal)
+    mine = holding_worker(@sdlc, user: @employee)
+    theirs = holding_worker(@sdlc, user: @admin)
+    sign_in_as(@employee)
+
+    assert_equal [ true, true ], running_row(mine).values_at(:canSuspend, :mine)
+    assert_not running_row(theirs)[:canSuspend]
+
+    post company_workers_suspend_path(theirs)
+    assert_redirected_to root_path
+    assert_equal "ready", theirs.terminal_session.reload.state
+
+    post company_workers_suspend_path(mine)
+    assert_redirected_to company_workers_path
+    assert_equal "finishing", mine.terminal_session.reload.state
+  end
+
+  test "an automatic session is not offered for suspending, and a request for one says so" do
+    automatic = holding_worker(@sdlc, user: @employee, mode: "non_interactive", initial_prompt: "go")
+    sign_in_as(@admin)
+
+    assert_not running_row(automatic)[:canSuspend]
+    post company_workers_suspend_path(automatic)
+
+    assert_redirected_to company_workers_path
+    assert_equal "This session cannot be suspended", flash[:alert]
+    assert_equal "ready", automatic.terminal_session.reload.state
+  end
+
+  test "the terminal's last activity comes after the page, for the sessions the viewer may suspend" do
+    freeze_time
+    stub_container_runtime.set_terminal_clients([ [ false, 40.minutes.ago ] ])
+    mine = holding_worker(@sdlc, user: @employee, container_id: "c-1")
+    holding_worker(@sdlc, user: @admin, container_id: "c-2")
+    sign_in_as(@employee)
+
+    get company_workers_path
+    assert_not inertia.props.key?(:terminalPresence)
+
+    get company_workers_path, headers: { "X-Inertia" => "true", "X-Inertia-Partial-Component" => "Company/Workers/WorkersPage",
+                                         "X-Inertia-Partial-Data" => "terminalPresence" }
+    assert_equal [ { "id" => mine.id, "open" => true, "activeAt" => 40.minutes.ago.iso8601 } ],
+                 JSON.parse(response.body).dig("props", "terminalPresence")
+  end
+
+  test "opening the page reads what the Inbox said about the queue" do
+    notice = create(:notification, user: @admin, company: @company, kind: "workers.held_up", subject: @company)
+    sign_in_as(@admin)
+
+    get company_workers_path
+
+    assert_not notice.reload.unread?
+  end
+
+  test "a session of another company is not found" do
+    elsewhere = create(:company)
+    owner = create(:user, :admin, company: elsewhere)
+    with_company_limit(elsewhere, 1)
+    held = holding_worker(create(:project, company: elsewhere, owner: owner), user: owner)
+    sign_in_as(@admin)
+
+    post company_workers_suspend_path(held)
+
+    assert_response :not_found
+    assert_equal "ready", held.terminal_session.reload.state
   end
 
   # == Move to top (§5.1) ==

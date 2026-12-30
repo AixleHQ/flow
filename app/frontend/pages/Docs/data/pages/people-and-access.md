@@ -115,7 +115,9 @@ owner, and their runs and sessions in it are stopped.
 
 Elsewhere in the company a hidden project never shows its name. On **Workers**,
 in company **Analytics** and on the company's **Pages** list it reads
-**Private project · <owner>**; company **Sessions** leave it out. A template published from it is seen by the
+**Private project · <owner>**; company **Sessions** leave it out. A session of it that
+holds or waits for a worker shows on **Workers** as "Another project" with the name of
+the person it belongs to, and an admin can suspend it there. A template published from it is seen by the
 whole company: publishing is the person's own choice. The owners' **Workers** table still sets its priority and maximum,
 so a sandbox cannot take every worker.
 

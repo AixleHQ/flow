@@ -18,7 +18,9 @@
       <!-- Body -->
       <tr>
         <td style="font-family:<%= email_font %>; font-size:14px; line-height:22px; color:#9f9d9c; padding-bottom:28px;">
-          <% if @reason == "user" %>
+          <% if @suspended_by %>
+            <%= @suspended_by %> suspended this session.
+          <% elsif @reason == "user" %>
             You suspended this session.
           <% else %>
             This session reached the 23-hour limit for an interactive session.
