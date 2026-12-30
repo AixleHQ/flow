@@ -26,6 +26,10 @@ class AddWorkersPrompt
     prompt(waits)
   end
 
+  # For a look back over a period: the longest wait, in seconds, that began with
+  # as many workers busy as the company has now (Usage::WorkerWaits).
+  def for_past_waits(longest) = (suggestion if longest && offered? && long_enough?(longest))
+
   private
 
   attr_reader :company, :membership
@@ -33,11 +37,17 @@ class AddWorkersPrompt
   def full(forecast) = forecast.waiting.select { |entry| entry.cause == "company_full" }
 
   def prompt(waits)
-    return nil unless Deployment.saas? && company && !company.managed_by_aixle?
+    return nil unless offered?
 
-    longest = waits.map { |entry| entry.admission.created_at }.min
-    return nil if longest.nil? || @now - longest < SessionAdmissionPolicy.add_workers_after
+    earliest = waits.map { |entry| entry.admission.created_at }.min
+    suggestion if earliest && long_enough?(@now - earliest)
+  end
 
+  def offered? = Deployment.saas? && company && !company.managed_by_aixle?
+
+  def long_enough?(seconds) = seconds >= SessionAdmissionPolicy.add_workers_after
+
+  def suggestion
     { kind: kind, listing_url: (Billing::MarketplaceListing.listing_url if kind == "aws_marketplace") }
   end
 

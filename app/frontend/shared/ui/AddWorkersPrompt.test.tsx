@@ -57,6 +57,15 @@ describe('AddWorkersPrompt', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
+  it('UC-5.12: does not promise that the next session starts now when the waits are in the past', () => {
+    renderAuthedPage(<AddWorkersPrompt prompt={{ kind: 'card' }} lookingBack />, {
+      props: { currentUser: buildSharedUser({ id: 1 }) },
+    });
+
+    expect(screen.getByText('Need more hands? With more workers, fewer sessions wait.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add a worker' })).toBeInTheDocument();
+  });
+
   it('carries a second line when the page has one', () => {
     renderAuthedPage(<AddWorkersPrompt prompt={{ kind: 'card' }} detail="5 sessions are waiting" />);
 

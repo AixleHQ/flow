@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { renderAuthedPage, screen, userEvent, within } from 'test/renderPage';
 
 import AnalyticsPage from './AnalyticsPage';
+import type { WorkerWaits } from './workerWaits';
 
 const summary = {
   totalSessions: 1234,
@@ -292,5 +293,61 @@ describe('Company/Analytics/AnalyticsPage', () => {
     expect(screen.getByText('Total Tokens')).toBeInTheDocument();
     // formatTokens(0) -> "0"
     expect(screen.getByText('0')).toBeInTheDocument();
+  });
+
+  describe('waiting for workers', () => {
+    const workerWaits: WorkerWaits = {
+      sessions: 214,
+      seconds: 96 * 3600,
+      medianSeconds: 18 * 60,
+      p95Seconds: 65 * 60,
+      bucket: 'day',
+      projects: [
+        { projectId: 11, projectName: 'Quasar Initiative', sessions: 180, seconds: 80 * 3600, p95Seconds: 70 * 60 },
+        { projectId: 12, projectName: 'Helios Pipeline', sessions: 34, seconds: 16 * 3600, p95Seconds: 40 * 60 },
+      ],
+      hours: [
+        { at: new Date(2026, 5, 2, 10).toISOString(), sessions: 200, seconds: 90 * 3600 },
+        { at: new Date(2026, 5, 3, 15).toISOString(), sessions: 14, seconds: 6 * 3600 },
+      ],
+      addWorkers: { kind: 'card' },
+    };
+    const show = (waits: WorkerWaits | null) =>
+      renderAuthedPage(<AnalyticsPage />, {
+        props: {
+          scope: 'company' as const,
+          period: '30d' as const,
+          from: '2026-06-01',
+          to: '2026-06-30',
+          workerWaits: waits,
+        },
+      });
+
+    it('shows how much waited, when most of it starts, in which projects, and how to add workers', () => {
+      show(workerWaits);
+
+      const section = within(screen.getByRole('region', { name: 'Waiting for workers' }));
+      expect(section.getByText('214')).toBeInTheDocument();
+      expect(section.getByText('96h')).toBeInTheDocument();
+      expect(section.getByText('18 min')).toBeInTheDocument();
+      expect(section.getByText('Peaks for sessions that join at 10:00–11:00, your time')).toBeInTheDocument();
+      const quasar = within(section.getByRole('row', { name: /^Quasar Initiative/ }));
+      expect(quasar.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['180', '80h', '1h 10m']);
+      expect(section.getByText('Need more hands? With more workers, fewer sessions wait.')).toBeInTheDocument();
+      expect(section.getByRole('link', { name: 'Add a worker' })).toBeInTheDocument();
+    });
+
+    it('suggests nothing when the server does not', () => {
+      show({ ...workerWaits, addWorkers: null });
+
+      expect(screen.getByRole('region', { name: 'Waiting for workers' })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Add workers' })).not.toBeInTheDocument();
+    });
+
+    it('is absent when nothing waited', () => {
+      show(null);
+
+      expect(screen.queryByText('Waiting for workers')).not.toBeInTheDocument();
+    });
   });
 });
