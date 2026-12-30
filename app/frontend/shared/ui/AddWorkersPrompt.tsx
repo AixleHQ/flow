@@ -28,6 +28,9 @@ const TEXT: Record<AddWorkers['kind'], string> = {
   ask_owner: 'Ask an owner to add workers.',
 };
 
+// For a look back, where the next session may well start at once anyway.
+const TEXT_LOOKING_BACK: typeof TEXT = { ...TEXT, card: 'Need more hands? With more workers, fewer sessions wait.' };
+
 function Action({ prompt }: { prompt: AddWorkers }) {
   switch (prompt.kind) {
     case 'card':
@@ -57,10 +60,12 @@ interface Props {
   prompt: AddWorkers | null | undefined;
   /** A second line under the suggestion, such as what waits and for how long. */
   detail?: ReactNode;
+  /** The waits are in the past: a period's report, not the queue right now. */
+  lookingBack?: boolean;
 }
 
 /** Inline, never a modal. Hidden, it stays hidden from this person in this company for 7 days. */
-export function AddWorkersPrompt({ prompt, detail }: Props) {
+export function AddWorkersPrompt({ prompt, detail, lookingBack = false }: Props) {
   const user = usePage<SharedProps>().props.currentUser;
   const companyId = user?.currentCompany?.id;
   const key = user && companyId != null ? `flow:add-workers-dismissed:${user.id}:${companyId}` : null;
@@ -73,7 +78,7 @@ export function AddWorkersPrompt({ prompt, detail }: Props) {
     <Box component="section" aria-label="Add workers" className={classes.root}>
       <div className={classes.text}>
         <Text size="sm" fw={600} lh={1.4}>
-          {TEXT[prompt.kind]}
+          {(lookingBack ? TEXT_LOOKING_BACK : TEXT)[prompt.kind]}
         </Text>
         {detail && (
           <Text size="xs" c="var(--app-text-secondary)" mt={3}>

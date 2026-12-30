@@ -48,6 +48,7 @@ class Web::Company::AnalyticsControllerTest < ActionDispatch::IntegrationTest
 
     assert_inertia_deferred_props :summary, :agent_activity, :sources, :cost_token, :workflow_costs,
                                   group: "analytics"
+    assert_inertia_deferred_props :worker_waits, group: "workers"
   end
 
   test "deferred props resolve after partial reload" do
@@ -114,5 +115,60 @@ class Web::Company::AnalyticsControllerTest < ActionDispatch::IntegrationTest
         series.first[:totalTokens] == 1200 &&
         series.first[:date].match?(/\A\d{4}-\d{2}-\d{2}\z/)
     end
+  end
+
+  # One closed hour of a company with one worker, busy throughout, and a session
+  # that joined ten minutes in and waited for it.
+  def a_wait_for_the_only_worker(project: @project)
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 1)
+    hour = 1.day.ago.beginning_of_hour
+    CompanyUsageHour.create!(company: @company, period_start: hour, billing_class: "paying", limit_min: 1, limit_max: 1,
+                             offered_seconds: 3_600, computed_at: Time.current)
+    pool = SessionAdmissionPool.create!(key: "project:#{project.id}", limit: 1, policy_revision: 1)
+    [ [ hour, hour ], [ hour + 10.minutes, hour + 60.minutes ] ].each do |created, admitted|
+      session = create(:terminal_session, :agent_session, project: project, user: project.owner)
+      SessionAdmission.create!(terminal_session: session, session_admission_pool: pool, created_at: created,
+                               admitted_at: admitted, released_at: admitted + 1.hour)
+    end
+    hour
+  end
+
+  def worker_waits(**params)
+    get company_analytics_path(**params)
+    inertia_load_deferred_props("workers")
+    inertia.props[:workerWaits]
+  end
+
+  test "where we host, the page has what waited for the company's workers, with whom to ask for more" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    hour = a_wait_for_the_only_worker
+
+    waits = worker_waits
+
+    assert_equal [ 1, 3_000, 3_000, 3_000, "day" ],
+                 waits.values_at(:sessions, :seconds, :medianSeconds, :p95Seconds, :bucket)
+    assert_equal [ [ @project.name, 1, 3_000 ] ],
+                 waits[:projects].map { |project| project.values_at(:projectName, :sessions, :seconds) }
+    assert_equal [ [ hour.iso8601, 1, 3_000 ] ], waits[:hours].map { |row| row.values_at(:at, :sessions, :seconds) }
+    assert_equal "ask_owner", waits[:addWorkers][:kind]
+  end
+
+  test "a project hidden from the reader is named for its owner in what waited" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    owner = create(:user, :employee, company: @company, name: "Robin Vale")
+    a_wait_for_the_only_worker(project: create(:project, company: @company, owner: owner, visibility: "private"))
+
+    assert_equal [ "Private project · Robin Vale" ], worker_waits[:projects].pluck(:projectName)
+  end
+
+  test "what waited is the whole company's, so My activity has none, and neither has an installation we do not host" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    a_wait_for_the_only_worker
+
+    assert_nil worker_waits(scope: "user")
+
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SELF_HOSTED))
+
+    assert_nil worker_waits
   end
 end

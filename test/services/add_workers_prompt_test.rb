@@ -3,7 +3,7 @@
 require "test_helper"
 
 # When Flow suggests adding workers, and what it suggests
-# (docs/design/worker-priorities.md §8, use cases UC-5.1 to UC-5.9).
+# (docs/design/worker-priorities.md §8, use cases UC-5.1 to UC-5.9 and UC-5.12).
 class AddWorkersPromptTest < ActiveSupport::TestCase
   setup do
     Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
@@ -114,5 +114,17 @@ class AddWorkersPromptTest < ActiveSupport::TestCase
 
     assert_equal "card", prompts.for_session(forecast, full.terminal_session)[:kind]
     assert_nil prompts.for_session(forecast, at_max.terminal_session)
+  end
+
+  test "UC-5.12: a period's report suggests it for a wait of 5 minutes or more, and never for a company we carry" do
+    prompts = AddWorkersPrompt.new(company: @company, membership: membership)
+
+    assert_equal "card", prompts.for_past_waits(5.minutes.to_i)[:kind]
+    assert_nil prompts.for_past_waits(4.minutes.to_i)
+    assert_nil prompts.for_past_waits(nil)
+
+    @company.update!(managed_by_aixle: true)
+
+    assert_nil prompts.for_past_waits(1.hour.to_i)
   end
 end

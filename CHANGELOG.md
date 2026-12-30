@@ -19,6 +19,7 @@ governance, community health — carry none.
 - **Companies & projects**: the **Workers** page names the person each running and waiting session belongs to, also for a project you cannot open, so you know whom to ask. Suspend your own interactive sessions there too.
 - **Inbox**: company admins and owners are told when sessions have waited 15 minutes for a worker while an interactive session holds one. The item says how many wait and whose sessions hold the workers, and closes by itself once the queue moves on. **Workers** also shows when a session's person was last active in its terminal.
 - **Workflows**: a step with the `session_list` tool can read all of its project's sessions for a period, for example for a usage report. It takes `created_from` / `created_until` and a sort, and pages with `offset`, `total` and `has_more`; before, it saw only the newest 100.
+- **Company analytics**: on flow.aixle.com, **Waiting for workers** shows how long sessions waited because every worker of the company was busy, by day, hour of the day and project, so you can tell whether you need more workers. It appears only when a session in the period waited 5 minutes or more.
 - **Sessions & Runs**: on Kubernetes, agent and tool containers can run with a root user that has no rights on the node. For operators: set `K8S_AGENT_USER_NAMESPACES=true`; it needs Kubernetes 1.33 and nodes with Linux 6.3 and containerd 2.0 or newer.
 
 ### Changed

@@ -28,6 +28,9 @@ import { PeriodFilter } from 'shared/analytics/PeriodFilter';
 import { formatCostCents, formatTokens } from 'shared/lib/formatUsage';
 import { PageHeader } from 'shared/ui/PageHeader';
 
+import type { WorkerWaits } from './workerWaits';
+import { WorkerWaitsPanel } from './WorkerWaitsPanel';
+
 type Scope = 'company' | 'user';
 
 interface ProjectBreakdown {
@@ -63,6 +66,7 @@ type Props = {
   sources?: SourceData;
   costToken?: CostTokenData;
   workflowCosts?: WorkflowCostData;
+  workerWaits?: WorkerWaits | null;
 };
 
 function navigateWithFilters(scope: string, periodWindow: PeriodWindow) {
@@ -155,7 +159,8 @@ function ProjectBreakdownPanel() {
 // --- Main page ---
 
 const AnalyticsPage = () => {
-  const { scope, period, from, to, summary, agentActivity, costToken, workflowCosts, sources } = usePage<Props>().props;
+  const { scope, period, from, to, summary, agentActivity, costToken, workflowCosts, sources, workerWaits } =
+    usePage<Props>().props;
   const tickInterval = useMemo(() => tickIntervalForWindow({ from, to }), [from, to]);
   const periodWindow: PeriodWindow = { period, from, to };
   const [usageScope, setUsageScope] = useState<UsageScope>('all');
@@ -205,6 +210,11 @@ const AnalyticsPage = () => {
         </Text>
         <Deferred data="summary" fallback={<Skeleton height={200} radius="sm" mb="xl" />}>
           <ProjectBreakdownPanel />
+        </Deferred>
+
+        {/* No skeleton: most of the time nothing waited and nothing follows. */}
+        <Deferred data="workerWaits" fallback={<></>}>
+          <WorkerWaitsPanel waits={workerWaits} from={from} to={to} />
         </Deferred>
 
         {/* Agent Activity */}

@@ -90,9 +90,10 @@ could be shown:
    other: a project cannot jump ahead of other projects, and the company does not rank tasks.
 3. **Show pressure, never slack.** Nothing new appears on screen while nothing waits. When something
    waits, Flow says what waits, why, and for how long. Flow never shows a customer utilisation, idle
-   workers, idle hours or capacity history: those invite a customer to remove workers rather than
+   workers, idle hours or time at capacity: those invite a customer to remove workers rather than
    add them. They stay on the internal admin dashboard
-   ([tenant-usage-report.md](tenant-usage-report.md)).
+   ([tenant-usage-report.md](tenant-usage-report.md)). Past waits are pressure too, and Company
+   Analytics shows them (§7.6).
 4. **No preemption.** A running session is never stopped to free a worker (AD-3: "decreases do not
    evict existing sessions").
 5. **The bill does not move.** The metered quantity stays the company's effective limit
@@ -434,9 +435,33 @@ free session slot".
 
 ### 7.5 What is deliberately not shown
 
-Utilisation, idle workers, "free workers" counters, idle hours, time at capacity, waits over time,
-per-project shares of usage, charts of concurrency. The admin dashboard keeps them. Company Analytics
-gets no capacity section.
+Utilisation, idle workers, "free workers" counters, idle hours, time at capacity, per-project
+shares of usage, charts of concurrency. The admin dashboard keeps them.
+
+### 7.6 Company Analytics: what waited for workers
+
+**Built.** The Workers page and the prompts show only the queue of this moment. An owner who opens
+them in the evening sees nothing of the morning's queue, and whoever has to explain why the company
+needs more workers has no figures to show. **Waiting for workers** on Company Analytics gives them,
+for the page's period (`Usage::WorkerWaits`): how many sessions waited, their time waiting added up,
+the median and the p95 wait, the time by day (week or month over longer periods), by hour of the
+day, and by project.
+
+- **Which waits count.** A wait over 30 seconds that began while every worker of the company was
+  busy, of a session whose project still had room under its own maximum: the past form of the cause
+  `company_full`. Any other wait is one that more workers would not have shortened.
+- **What it leaves out.** Everything in §7.5. Utilisation would argue against the purchase the waits
+  argue for: a queue that is full in working hours and empty at night averages to a low number. So
+  nothing here is a share: not of all sessions, not of the workers' time.
+- **When it shows.** Only where some wait reached the prompt's threshold (§8), so a period with
+  a short spike or with nothing waiting has no section, not an empty one. Not under **My activity**:
+  the queue is the company's.
+- **Approximations.** The cause of a past wait is not stored, so it is worked out from who held
+  workers when the session joined the queue, against the workers the ledger measured for that hour
+  (`company_usage_hours`). The hour under way is therefore missing until it is measured, and
+  a project's maximum is today's, since its past values are not kept.
+- **Days and hours** are the reader's, by when a session joined the queue; the period itself is UTC
+  days, like the rest of the page.
 
 ## 8. Prompts to add workers
 
@@ -462,6 +487,11 @@ What it says depends on who reads it and how the company pays (`Billing::Payer`)
 | Admin, on the free trial | "The trial runs one worker. Add a card to run more at once." | Billing |
 | Admin, pays through AWS Marketplace | "Add workers in your AWS Marketplace subscription." | the listing |
 | Anyone else | "Ask an admin to add workers." | — |
+
+Company Analytics carries the prompt under the past waits (§7.6), for a wait of the same 5 minutes
+that began with at least as many workers busy as the company has now. After the company adds workers,
+its old waits stay in the report and stop suggesting more. The card text there promises fewer waits,
+not that the next session starts now.
 
 Inline, never a modal. Dismissing it hides it for that person for 7 days. Where product analytics
 is enabled, record shown, clicked, and workers changed within a day of a click.
@@ -615,7 +645,7 @@ validations), **C** a controller/request test, **V** a Vitest page test, **Sys**
 | UC-2.9 | an employee and an admin | each opens Workers | both see it; only the admin can edit Guaranteed and Max | C, V |
 | UC-2.10 | nothing waits, 3 sessions run | a member opens Workers | "Nothing is waiting for a worker", Running now lists the 3; no "3 of 4", no idle slots | V |
 | UC-2.11 | a self-hosted installation | a member opens Projects and a queued session | no Workers page, no line, the old message | C, V |
-| UC-2.12 | — | every customer screen is checked against §7.5 | no utilisation, idle workers, idle hours, time at capacity or history anywhere | review |
+| UC-2.12 | — | every customer screen is checked against §7.5 | no utilisation, idle workers, idle hours or time at capacity anywhere; past waits only on Company Analytics (§7.6) | review |
 
 ### Piece 3: priority between projects (SaaS)
 
@@ -667,6 +697,7 @@ position 2, high); sessions join in the order C, B, A; one worker.
 | UC-5.9 | a self-hosted installation | same | no prompt | C |
 | UC-5.10 | a session waits 15 minutes with cause `company_full`; an interactive session has held a worker for 4 hours | the minute's pass runs | each admin and owner gets one Inbox item naming its person; it closes once the worker is free | C |
 | UC-5.11 | the same queue, but only automatic sessions hold the workers, or the cause is `project_max` | same | nothing | C |
+| UC-5.12 | sessions waited 5 minutes or more this month because every worker was busy | an owner opens Company Analytics; again after adding a worker | the waits with the prompt under them; then the same waits with no prompt | S, C, V |
 
 ### The four questions from the field
 
@@ -675,4 +706,4 @@ position 2, high); sessions join in the order C, B, A; one worker.
 | 1. Which project is a worker working on? | UC-2.10, UC-2.2 |
 | 2. What will a worker do next? | UC-2.3, UC-2.7 |
 | 3. Can I change where the next worker goes? | UC-3.9, UC-4.6, UC-4.9 |
-| 4. Do I have too few workers? | UC-2.2, UC-2.4, UC-5.1 |
+| 4. Do I have too few workers? | UC-2.2, UC-2.4, UC-5.1, UC-5.12 |

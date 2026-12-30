@@ -292,6 +292,10 @@ guarantees costs nothing. Nor does it appear for a company Aixle runs for you.
 Closed with its **Hide for 7 days** button, it stays hidden from you in that
 browser for 7 days.
 
+These pages show the queue as it is now. For the waits of the last weeks or
+months, an administrator opens Company analytics:
+**Waiting for workers** adds them up by day, hour of the day and project.
+
 ## Things worth knowing
 
 - **Lowering a number never stops a running session.** It only stops new ones
