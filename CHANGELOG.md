@@ -35,6 +35,7 @@ governance, community health — carry none.
 - **Sessions & Runs**: **Finish session** on a run's page works for a company admin who did not start the run. It was offered to them and failed.
 - **Sessions & Runs**: a large output file no longer holds up a company's queue. The container now uploads each output to storage itself, up to 1 GB a file; an output that could not be kept is named, with the reason, in the session's `log-collection-report.txt`. A collection cut short three times ends the session as failed instead of repeating.
 - **Triggers & gates**: someone who clicks a Slack button meant for a certain Aixle user, and has not linked their Slack account, is now offered the link. They used to be told that the button isn't connected to a workflow. Someone the trigger's conditions leave out is told that the button is for other people.
+- **Pages**: typing in the **Show** list always replaces the shown name. After Escape and another click, the text used to join it ("Pagesheet"), so no document was found.
 
 ### Removed
 
