@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# The statement coverage of one or more Go cover profiles, as one percentage: bin/go-coverage PROFILE...
+
+set -euo pipefail
+
+if [ $# -eq 0 ]; then
+  echo "usage: bin/go-coverage PROFILE..." >&2
+  exit 2
+fi
+
+# With -coverpkg every test binary lists every block, so a block counts once, and as covered
+# when any of them ran it.
+awk '
+  /^mode:/ { next }
+  { statements[$1] = $2; if ($3 > 0) covered[$1] = 1 }
+  END {
+    for (block in statements) {
+      total += statements[block]
+      if (block in covered) hit += statements[block]
+    }
+    if (total == 0) { print "bin/go-coverage: the profiles list no statements" > "/dev/stderr"; exit 1 }
+    printf "%.2f\n", 100 * hit / total
+  }
+' "$@"

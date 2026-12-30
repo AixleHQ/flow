@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks one Go module, as CI's Go job does: bin/check-go MODULE [ARCH...]
-# Builds its commands for each linux ARCH, amd64 when none is named.
+# Builds its commands for each linux ARCH, amd64 when none is named. The tests leave their cover
+# profile in coverage/go/, for bin/go-coverage.
 
 set -euo pipefail
 
@@ -12,7 +13,8 @@ fi
 module=$1
 shift
 [ $# -gt 0 ] || set -- amd64
-cd "$(dirname "$0")/../$module"
+root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$root/$module"
 
 fail() {
   echo "::error::$module: $1"
@@ -35,7 +37,10 @@ echo "==> go vet"
 CGO_ENABLED=0 GOFLAGS=-trimpath go vet ./... || fail "go vet"
 
 echo "==> go test"
-go test -race ./... || fail "go test"
+profile="$root/coverage/go/${module##*/}.out"
+mkdir -p "${profile%/*}"
+go test -race -coverpkg=./... -coverprofile="$profile" ./... || fail "go test"
+echo "$module coverage: $("$root/bin/go-coverage" "$profile")%"
 
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT

@@ -208,7 +208,7 @@ jobs:
 
   coverage-badges:
     name: Coverage Badges
-    needs: [ coverage ]
+    needs: [ coverage, go ]
     # Every run measures coverage; develop is the branch the README advertises.
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
     # Pushes run side by side, so their writes to the `badges` branch take turns.
@@ -227,10 +227,11 @@ jobs:
         env:
           BACKEND: ${{ needs.coverage.outputs.backend-line-coverage }}
           FRONTEND: ${{ needs.coverage.outputs.frontend-line-coverage }}
+          GO: ${{ needs.go.outputs.coverage }}
         run: |
           set -euo pipefail
 
-          if [ -z "$BACKEND" ] && [ -z "$FRONTEND" ]; then
+          if [ -z "$BACKEND" ] && [ -z "$FRONTEND" ] && [ -z "$GO" ]; then
             echo "::warning::no coverage numbers were produced, nothing to publish"
             exit 0
           fi
@@ -249,7 +250,7 @@ jobs:
           # keeps that branch out of the checked-out tree entirely.
           if git ls-remote --exit-code --heads origin badges >/dev/null 2>&1; then
             # Fetched in full, unlike the shallow checkout above: the branch is
-            # two JSON files deep, and a complete history keeps the push simple.
+            # three JSON files deep, and a complete history keeps the push simple.
             git fetch origin badges:badges
             git worktree add ../badges badges
           else
@@ -283,6 +284,7 @@ jobs:
 
           render "$BACKEND"  "backend coverage"  backend-coverage.json
           render "$FRONTEND" "frontend coverage" frontend-coverage.json
+          render "$GO"       "go coverage"       go-coverage.json
 
           cd ../badges
           git add --all
@@ -303,6 +305,8 @@ jobs:
     name: Go
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      coverage: ${{ steps.coverage.outputs.percent }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -332,6 +336,13 @@ jobs:
       - name: otlp-ingest
         if: ${{ !cancelled() }}
         run: bin/check-go docker/otlp-ingest
+
+      - name: Coverage
+        id: coverage
+        run: |
+          percent=$(bin/go-coverage coverage/go/*.out)
+          echo "Go coverage: $percent%"
+          echo "percent=$percent" >> "$GITHUB_OUTPUT"
 
   secret-scan:
     name: Secret Scan
