@@ -113,7 +113,7 @@ jobs:
           go-version-file: runner/go.mod
           cache: false
 
-      # The release ships only what passes the checks of CI's Runner (Go) job.
+      # The release ships only what passes the checks of the runner step in CI's Go job.
       - name: go vet
         run: go vet ./...
 

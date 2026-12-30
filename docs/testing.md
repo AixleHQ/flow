@@ -31,6 +31,8 @@ app-owned boundaries, and let linters — not reviewers — hold the line.**
   targets are flock-serialized; direct `bin/rails test` is not — check nothing else is running.
 - Coverage floors are enforced ratchets: backend `COVERAGE_MIN` in the `Makefile`, frontend
   `coverage.thresholds` in `vitest.config.ts`. Raise them as coverage grows; never lower them.
+  The Go modules have no floor: `bin/check-go <module>` prints a module's coverage, and CI
+  publishes the total of all of them as a README badge.
 
 ## 2. What to test at which layer
 
