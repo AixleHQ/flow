@@ -722,6 +722,11 @@ kubernetes:
   # non-root user; without it pods still get no privilege escalation and no
   # raw sockets.
   restricted_agent_pods: <%= ENV['K8S_RESTRICTED_AGENT_PODS'] || 'false' %>
+  # Runs agent and tool pods in a user namespace of their own (`hostUsers: false`):
+  # root in the container is an unprivileged uid on the node. Off by default: on a
+  # node that cannot do it (Linux below 6.3, containerd below 2.0) the pod never
+  # starts, and an API server without the feature drops the field silently.
+  agent_user_namespaces: <%= ENV['K8S_AGENT_USER_NAMESPACES'] || 'false' %>
   agents_image_pull_secrets: <%= (ENV['K8S_AGENTS_IMAGE_PULL_SECRETS'] || '').split(',').map(&:strip).reject(&:empty?) %>
   # Dedicated node group for the pods the runtime starts: agent sessions (the
   # `terminal-*` pods) and tool runs (`aixle-<hex>`) — a runaway agent or tool

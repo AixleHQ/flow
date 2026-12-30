@@ -639,6 +639,7 @@ module ContainerRuntime
         restartPolicy: "Never",
         containers: [ container ]
       }
+      pod_spec[:hostUsers] = false if kube_setting(:agent_user_namespaces).to_s == "true"
 
       configured_pull_secrets = agents_image_pull_secrets
       if configured_pull_secrets.any?

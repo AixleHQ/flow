@@ -569,6 +569,18 @@ module ContainerRuntime
                      seccompProfile: { type: "RuntimeDefault" } }, context)
     end
 
+    test "agent and tool pods get a user namespace of their own only when the deployment asks for it" do
+      Settings.kubernetes.stubs(:agents_node_pool).returns([])
+      Settings.kubernetes.stubs(:agents_image_pull_secrets).returns([])
+      tool_run = { container_name: "aixle-0a1b2c", labels: { "aixle.type" => "tool_execution" } }
+
+      assert_not build_agent_pod_spec.key?(:hostUsers)
+
+      Settings.kubernetes.stubs(:agent_user_namespaces).returns("true")
+      assert_equal({ hostUsers: false }, build_agent_pod_spec.slice(:hostUsers))
+      assert_equal({ hostUsers: false }, build_agent_pod_spec(**tool_run).slice(:hostUsers))
+    end
+
     # A moving tag under IfNotPresent runs whichever copy a node cached.
     test "an image with a moving tag is pulled on every start; a pinned one keeps the configured policy" do
       Settings.kubernetes.stubs(:image_pull_policy).returns("IfNotPresent")
