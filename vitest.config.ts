@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from 'node:fs';
 
 import reactSwc from '@vitejs/plugin-react-swc';
 import { defineConfig } from 'vitest/config';
-import tsconfigPaths from 'vite-tsconfig-paths';
 
 // Dedicated config — intentionally does NOT load ViteRuby()/inertia() from vite.config.ts,
 // which assume a live Rails/Inertia context and break under Vitest (vitest#436).
@@ -30,7 +29,8 @@ const testTags = Object.entries(
 ).map(([name, { description }]) => ({ name, description }));
 
 export default defineConfig({
-  plugins: [tsconfigPaths(), reactSwc()],
+  plugins: [reactSwc()],
+  resolve: { tsconfigPaths: true },
   test: {
     globals: true,
     tags: testTags,
