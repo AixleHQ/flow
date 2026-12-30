@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Checks one Go module, as CI's Go job does: bin/check-go MODULE [ARCH...]
+# Builds its commands for each linux ARCH, amd64 when none is named.
+
+set -euo pipefail
+
+if [ $# -eq 0 ]; then
+  echo "usage: bin/check-go MODULE [ARCH...]" >&2
+  exit 2
+fi
+
+module=$1
+shift
+[ $# -gt 0 ] || set -- amd64
+cd "$(dirname "$0")/../$module"
+
+fail() {
+  echo "::error::$module: $1"
+  exit 1
+}
+
+echo "==> gofmt"
+unformatted=$(gofmt -l .)
+if [ -n "$unformatted" ]; then
+  echo "$unformatted"
+  fail "gofmt would reformat these files"
+fi
+
+# The Docker builds download exactly what go.sum lists.
+echo "==> go mod tidy"
+go mod tidy -diff || fail "go.mod or go.sum is not what go mod tidy writes"
+
+# The flags of the build below, so that it links what vet has already compiled.
+echo "==> go vet"
+CGO_ENABLED=0 GOFLAGS=-trimpath go vet ./... || fail "go vet"
+
+echo "==> go test"
+go test -race ./... || fail "go test"
+
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+for arch in "$@"; do
+  echo "==> go build linux/$arch"
+  CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags "-s -w" -o "$out/$arch/" ./... || fail "go build linux/$arch"
+done
