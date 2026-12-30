@@ -3,7 +3,6 @@ import { sentryVitePlugin } from '@sentry/vite-plugin';
 import reactSwc from '@vitejs/plugin-react-swc';
 import { defineConfig, loadEnv } from 'vite';
 import ViteRuby from 'vite-plugin-ruby';
-import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig(({ mode }) => {
   // Source maps are built only to upload them to Sentry, which needs SENTRY_AUTH_TOKEN,
@@ -18,9 +17,6 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       ViteRuby(),
-      // The plugin crawls the whole checkout for tsconfig files, and .docker-cache
-      // holds the dev stack's installed gems, some of which ship one.
-      tsconfigPaths({ skip: (dir) => dir === '.docker-cache' }),
       reactSwc(),
       inertia(),
       uploadSourceMaps &&
@@ -35,6 +31,7 @@ export default defineConfig(({ mode }) => {
         }),
     ],
     resolve: {
+      tsconfigPaths: true,
       extensions: ['.js', '.jsx', '.ts', '.tsx'],
     },
     server: {
