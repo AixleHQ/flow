@@ -374,6 +374,31 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
     assert_equal "ready", automatic.terminal_session.reload.state
   end
 
+  test "the terminal's last activity comes after the page, for the sessions the viewer may suspend" do
+    freeze_time
+    stub_container_runtime.set_terminal_clients([ [ false, 40.minutes.ago ] ])
+    mine = holding_worker(@sdlc, user: @employee, container_id: "c-1")
+    holding_worker(@sdlc, user: @admin, container_id: "c-2")
+    sign_in_as(@employee)
+
+    get company_workers_path
+    assert_not inertia.props.key?(:terminalPresence)
+
+    get company_workers_path, headers: { "X-Inertia" => "true", "X-Inertia-Partial-Component" => "Company/Workers/WorkersPage",
+                                         "X-Inertia-Partial-Data" => "terminalPresence" }
+    assert_equal [ { "id" => mine.id, "open" => true, "activeAt" => 40.minutes.ago.iso8601 } ],
+                 JSON.parse(response.body).dig("props", "terminalPresence")
+  end
+
+  test "opening the page reads what the Inbox said about the queue" do
+    notice = create(:notification, user: @admin, company: @company, kind: "workers.held_up", subject: @company)
+    sign_in_as(@admin)
+
+    get company_workers_path
+
+    assert_not notice.reload.unread?
+  end
+
   test "a session of another company is not found" do
     elsewhere = create(:company)
     owner = create(:user, :admin, company: elsewhere)

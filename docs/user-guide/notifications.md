@@ -76,6 +76,7 @@ make them; **Reset to defaults** puts every switch back.
 | A connection you made needs reconnecting | the owner of the OAuth connection (connectors and integrations) | on |
 | Someone asked to join a workspace you administer | every admin of the workspace; only admins see this switch | on |
 | A partner agency asked to work in your workspace | every admin of the workspace who is not a partner's; done once any of them accepts or declines it on **Settings → Partner** | on |
+| Sessions wait behind an interactive session | every admin and owner of the workspace, on flow.aixle.com, once sessions have waited 15 minutes because every worker is busy and an interactive session has held one at least as long. It names whose sessions those are. Done once the queue moves on; a queue that fills again is told about at most once an hour | on |
 
 ### Runs
 

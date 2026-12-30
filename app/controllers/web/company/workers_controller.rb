@@ -16,6 +16,7 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
     running = forecast.running.to_a
     preload_details(forecast.waiting.map(&:admission) + running)
     first = first_in_project(forecast.waiting)
+    read_notifications_about(current_company)
 
     render inertia: "Company/Workers/WorkersPage", props: {
       waiting: forecast.waiting.map do |entry|
@@ -24,6 +25,7 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
                                            can_move: !first.include?(entry.admission.id) && can_move?(entry.admission))
       end,
       running: running.map { |admission| running_row(admission) },
+      terminal_presence: InertiaRails.defer { terminal_presence(running) },
       workers: forecast.workers,
       default_max: SessionAdmissionPolicy.default_project_cap(current_company.id),
       project_workers: project_rows,
@@ -129,10 +131,23 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
     session_row(admission).merge(
       since: admission.admitted_at.iso8601,
       mine: session.user_id == current_user.id,
-      can_suspend: Sessions::Suspension.allowed?(session, current_user) && Sessions::Suspension.possible?(session),
+      can_suspend: can_suspend?(session),
       page_agent: session.page_agent?,
       suspending: session.finishing? && Sessions::Suspension.requested?(session)
     )
+  end
+
+  # Only of sessions the viewer may suspend: it is what they decide by, and each is an exec.
+  def terminal_presence(running)
+    by_session = Sessions::TerminalPresence.read(running.map(&:terminal_session).select { |session| can_suspend?(session) })
+    running.filter_map do |admission|
+      presence = by_session[admission.terminal_session_id]
+      { id: admission.id, open: presence[:open], active_at: presence[:active_at]&.iso8601 } if presence
+    end
+  end
+
+  def can_suspend?(session)
+    Sessions::Suspension.allowed?(session, current_user) && Sessions::Suspension.possible?(session)
   end
 
   def session_row(admission)

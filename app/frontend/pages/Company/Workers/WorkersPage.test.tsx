@@ -229,6 +229,24 @@ describe('Company/Workers/WorkersPage', () => {
       expect(router.post).toHaveBeenCalledWith(suspendPath, {}, expect.anything());
     });
 
+    it('says when its person was last active, or that they closed the terminal, once that is known', () => {
+      const activeAt = new Date(Date.now() - 40 * 60_000).toISOString();
+      const rows = [held, { ...held, id: 32, person: 'Joane Hill' }, { ...held, id: 33, person: 'Kim Lund' }];
+      renderAuthedPage(<WorkersPage />, {
+        props: props({
+          running: rows,
+          terminalPresence: [
+            { id: 31, open: true, activeAt },
+            { id: 32, open: false, activeAt: null },
+          ],
+        }),
+      });
+
+      expect(screen.getByRole('row', { name: /Dana K\./ })).toHaveTextContent('Active 40 min ago');
+      expect(screen.getByRole('row', { name: /Joane Hill/ })).toHaveTextContent('Terminal closed');
+      expect(screen.getByRole('row', { name: /Kim Lund/ })).not.toHaveTextContent(/Active|Terminal/);
+    });
+
     it('shows a session whose files are being saved, and offers nothing for one that cannot be suspended', () => {
       renderAuthedPage(<WorkersPage />, {
         props: props({

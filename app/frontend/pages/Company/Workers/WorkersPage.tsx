@@ -59,9 +59,18 @@ interface RunningRow extends SessionRow {
   suspending: boolean;
 }
 
+/** Whether a session's person has its terminal open, and when they were last active in it. */
+interface TerminalPresence {
+  id: number;
+  open: boolean;
+  activeAt: string | null;
+}
+
 interface Props {
   waiting: WaitingRow[];
   running: RunningRow[];
+  /** Of the sessions the viewer may suspend; arrives after the page, and lacks any that did not answer. */
+  terminalPresence?: TerminalPresence[];
   /** What the company may run; null when it has no limit. */
   workers: number | null;
   /** What a project with no Max at once of its own runs at most. */
@@ -241,11 +250,21 @@ function WaitingCard({
   );
 }
 
-function RunningCard({ running }: { running: RunningRow[] }) {
+function Presence({ presence }: { presence: TerminalPresence | undefined }) {
+  if (!presence) return null;
+  return (
+    <Text size="xs" c="var(--app-text-tertiary)" title="In the session's terminal. Work in its IDE does not show here.">
+      {presence.open && presence.activeAt ? `Active ${shortWait(presence.activeAt)} ago` : 'Terminal closed'}
+    </Text>
+  );
+}
+
+function RunningCard({ running, terminalPresence = [] }: Pick<Props, 'running' | 'terminalPresence'>) {
   const [asking, setAsking] = useState<RunningRow | null>(null);
   const [askOpened, setAskOpened] = useState(false);
   const [sending, setSending] = useState(false);
   const suspending = running.some((row) => row.suspending);
+  const presenceOf = new Map(terminalPresence.map((presence) => [presence.id, presence]));
 
   useEffect(() => {
     if (!suspending) return undefined;
@@ -306,7 +325,10 @@ function RunningCard({ running }: { running: RunningRow[] }) {
                   <Table.Td className={classes.cell}>
                     <Task row={row} />
                   </Table.Td>
-                  <Table.Td className={classes.cell}>{shortWait(row.since)}</Table.Td>
+                  <Table.Td className={classes.cell}>
+                    {shortWait(row.since)}
+                    {row.canSuspend && <Presence presence={presenceOf.get(row.id)} />}
+                  </Table.Td>
                   <Table.Td className={classes.cell} ta="right">
                     {row.suspending ? (
                       <Text size="xs" c="var(--app-text-tertiary)">
@@ -376,6 +398,7 @@ const WorkersPage = () => {
     overdueMinutes,
     canManage,
     trialWorkers,
+    terminalPresence,
   } = usePage<Props>().props;
 
   const changeWorkers = canManage && (
@@ -425,7 +448,7 @@ const WorkersPage = () => {
           trialWorkers={trialWorkers}
         />
         <WaitingCard waiting={waiting} workers={workers} projects={projectWorkers} overdueMinutes={overdueMinutes} />
-        <RunningCard running={running} />
+        <RunningCard running={running} terminalPresence={terminalPresence} />
       </Stack>
     </AuthLayout>
   );
