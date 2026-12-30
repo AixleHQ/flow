@@ -25,7 +25,7 @@ module Api
               :allow_non_interactive, :skip_policy, :on_failure, :max_retries,
               :bmad_enabled, :required_agent_runtime, :preferred_model, :reasoning_effort, :runner_id, :interface,
               input_asset_specs: [ :name, :asset_type, :required ],
-              output_asset_specs: [ :name, :asset_type, :required, :name_pattern ],
+              output_asset_specs: [ :name, :asset_type, :required, :name_pattern, :min_size, { required_sections: [] } ],
               tool_ids: [], mcp_server_ids: [], skill_ids: [], asset_ids: [], repository_ids: [],
               config_item_ids: [], aws_oidc_role_ids: [], google_role_ids: [], azure_role_ids: [], integration_ids: [], tracker_ids: [], page_ids: [], edit_page_ids: [],
               depends_on_step_ids: [], mcp_tool_limits: {},

@@ -124,6 +124,26 @@ class ContainerStrategies::CustomToolStrategyTest < ActiveSupport::TestCase
     assert_match(/start gate/, error.message)
   end
 
+  test "a file the image's user may not write fails the call with the reason and what to change" do
+    @tool.tool_files.create!(path: "/workspace/script.py", content: "print('hi')")
+    stub_container_runtime.fail_write("/workspace/script.py", reason: "tar: workspace/script.py: Cannot open: Permission denied")
+
+    error = assert_raises(RuntimeError) { build_strategy.start_container(container_id: "ctr-1") }
+
+    assert_equal "could not write /workspace/script.py into the tool container: " \
+                 "tar: workspace/script.py: Cannot open: Permission denied. " \
+                 "The user the tool's image runs as must be able to write to /workspace", error.message
+  end
+
+  test "a file that did not land for an unknown reason still fails the call" do
+    @tool.tool_files.create!(path: "/workspace/script.py", content: "print('hi')")
+    stub_container_runtime.fail_write("/workspace/script.py")
+
+    error = assert_raises(RuntimeError) { build_strategy.start_container(container_id: "ctr-1") }
+
+    assert_equal "could not write /workspace/script.py into the tool container", error.message
+  end
+
   test "a tool without files runs its command directly" do
     assert_equal [ "/bin/sh", "-c", @tool.command ], build_strategy.build_cmd
   end

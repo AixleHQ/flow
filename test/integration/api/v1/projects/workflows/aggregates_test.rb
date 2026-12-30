@@ -212,6 +212,16 @@ class Api::V1::Projects::Workflows::AggregatesTest < ActionDispatch::Integration
     assert @test.reload.deleted?
   end
 
+  test "a save keeps the output checks the builder has no fields for" do
+    save([ { id: @build.id, name: "Build",
+             outputAssetSpecs: [ { name: "report.md", required: true, minSize: 200, requiredSections: [ "Summary" ] } ] },
+           { id: @test.id, name: "Test" } ])
+
+    assert_response :success
+    assert_equal [ { "name" => "report.md", "required" => true, "min_size" => 200, "required_sections" => [ "Summary" ] } ],
+                 @build.reload.output_asset_specs
+  end
+
   test "a save attaches the project's AWS roles to a step and to the base list" do
     role = create(:aws_oidc_role, integration: create(:integration, :cloud_access, company: @company, project: @project))
 

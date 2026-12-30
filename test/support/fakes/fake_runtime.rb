@@ -128,8 +128,9 @@ module ContainerRuntime
     # Write failure injection: both real runtimes answer false for a file they could
     # not place (tar stream or exec error, tar exiting non-zero) rather than raising.
     # `path` is a String or, for names with a random part, a Regexp.
-    def fail_write(path)
+    def fail_write(path, reason: nil)
       @unwritable_paths << path
+      @write_failure_reason = reason
       self
     end
 
@@ -372,6 +373,12 @@ module ContainerRuntime
       @fs[path] = content
       @written_files[path] = { mode: mode, uid: uid, gid: gid }
       true
+    end
+
+    def write_file!(id, path, content, **)
+      return true if write_file(id, path, content, **)
+
+      raise ContainerRuntime::FileWriteError.new("#{path} was not written", reason: @write_failure_reason)
     end
 
     # What was written where, for tests that care who owns it.

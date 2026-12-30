@@ -61,6 +61,29 @@ class Web::PasskeySignInTest < ActionDispatch::IntegrationTest
     refute UserSession.live.exists?(user: @user)
   end
 
+  MALFORMED = { id: "x", rawId: "not base64!", type: "public-key", response: {} }.freeze
+
+  test "a malformed credential is refused at registration" do
+    sign_in_as(@user)
+    post passkey_options_path
+
+    assert_no_difference "WebauthnCredential.count" do
+      post passkeys_path, params: { credential: MALFORMED }, as: :json
+    end
+
+    assert_response :unprocessable_entity
+    assert_match(/malformed_credential/, response.body)
+  end
+
+  test "a malformed assertion is refused at sign-in" do
+    post passkey_login_options_path
+
+    post passkey_login_path, params: { credential: MALFORMED }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_match(/passkey_rejected/, response.body)
+  end
+
   test "a company disabling passkeys does not delete anybody's passkey" do
     # AD-18: the credential belongs to the person and works elsewhere; the
     # company only declines to accept it for entry here.

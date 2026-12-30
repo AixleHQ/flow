@@ -21,6 +21,7 @@ module ContainerRuntime
   #
   # == File I/O (tar-based, works on running containers)
   #   write_file(id, path, content, mode:, uid:, gid:) → true/false
+  #   write_file!(id, path, content, mode:, uid:, gid:) → true, or raises FileWriteError
   #   read_file(id, path)                              → String | nil
   #   read_file_result(id, path)                       → ContainerRuntime::FileRead
   #
@@ -186,6 +187,14 @@ module ContainerRuntime
     # uid/gid are embedded in tar headers — no separate chown needed.
     def write_file(_id, _path, _content, mode: 0o644, uid: 0, gid: 0)
       raise NotImplementedError, "#{self.class.name} must implement #write_file"
+    end
+
+    # Same as #write_file, for a caller that has to say why the file did not land.
+    # A runtime that knows the reason overrides this and puts it on the error.
+    def write_file!(id, path, content, **)
+      return true if write_file(id, path, content, **)
+
+      raise FileWriteError, "#{path} was not written"
     end
 
     # Read a single file from the container. Returns content string or nil.

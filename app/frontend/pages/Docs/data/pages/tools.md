@@ -118,6 +118,12 @@ here-document, `$(…)` or backticks, `{{range}}` takes only a plain word (lette
 digits and `@%+=:,./_-`), and a call with anything else fails; write `"$RANGE"`
 there instead.
 
+The tool's files are written under `/workspace` before the command starts. Where
+Aixle runs containers on Kubernetes they are written by the user the image runs
+as, so an image whose `USER` is not root has to own that folder:
+`RUN mkdir -p /workspace && chown <user> /workspace`. Otherwise the call fails
+with `Permission denied` and the name of the file.
+
 The result is what the container prints to stdout, and when that is valid JSON
 the agent also gets it parsed (`result_data_url`). Where Aixle runs containers
 on Kubernetes, as a deployment serving several companies does, the container's

@@ -18,14 +18,17 @@ class StepResource < ApplicationResource
 
   typelize "Array<{ name: string; assetType: string; required: boolean }>"
   attribute :input_asset_specs do |step|
-    val = step.input_asset_specs
-    val.is_a?(String) ? JSON.parse(val) : (val || [])
+    asset_specs(step.input_asset_specs)
   end
 
   typelize "Array<{ name: string; assetType: string; required: boolean; namePattern?: string | null }>"
   attribute :output_asset_specs do |step|
-    val = step.output_asset_specs
-    val.is_a?(String) ? JSON.parse(val) : (val || [])
+    asset_specs(step.output_asset_specs)
+  end
+
+  # A spec that matches by name_pattern alone is stored without a name.
+  def asset_specs(value)
+    DataFlow::AssetSpec.list(value).map { |spec| { "name" => "" }.merge(spec.to_h) }
   end
 
   attribute :agent_id do |step|
