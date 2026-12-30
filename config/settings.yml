@@ -755,6 +755,8 @@ kubernetes:
   # inside the start_container activity's 300 s, which also covers the readiness waits.
   image_pull_timeout: <%= ENV['K8S_IMAGE_PULL_TIMEOUT'] || 240 %>
   ready_interval: <%= ENV['K8S_READY_INTERVAL'] || 0.25 %>
+  # Seconds one write of a file into a pod may take before it is sent again.
+  write_timeout: 30
   # Seconds before the first repeat of a Kubernetes API call that failed in passing.
   api_retry_interval: 1
 

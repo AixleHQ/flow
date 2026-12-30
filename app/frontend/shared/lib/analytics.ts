@@ -114,7 +114,7 @@ export const recordablePage = (component: string): boolean =>
   !UNRECORDED_PAGES.some((pattern) => pattern.test(component));
 
 let client: PostHog | null = null;
-let loading: Promise<PostHog> | null = null;
+let loading: Promise<PostHog | null> | null = null;
 let page: AnalyticsPage | null = null;
 let suppressed = true;
 let recording = false;
@@ -142,8 +142,12 @@ const mayCapture = (): boolean => {
 const mayRecord = (current: AnalyticsPage, shared: SharedAnalyticsConfig): boolean =>
   shared.record && recordablePage(current.component);
 
-const load = (shared: SharedAnalyticsConfig): Promise<PostHog> => {
-  loading ??= import('posthog-js/dist/module.full.no-external').then(({ default: posthog }) => {
+const load = (shared: SharedAnalyticsConfig): Promise<PostHog | null> => {
+  // The preload-error handler swallows a chunk that failed to load, and the import
+  // then resolves to undefined: a content blocker, or a build the server no longer has.
+  loading ??= import('posthog-js/dist/module.full.no-external').then((module?: { default: PostHog }) => {
+    if (!module) return null;
+    const posthog = module.default;
     posthog.init(shared.key, {
       api_host: shared.host,
       // The last snapshot before replay began streaming network bodies
@@ -225,7 +229,7 @@ const report = async (current: AnalyticsPage): Promise<void> => {
   const shared = config();
   if (!shared) return;
   const posthog = await load(shared);
-  if (page !== current || suppressed) return;
+  if (!posthog || page !== current || suppressed) return;
 
   syncIdentity(posthog, shared);
   posthog.unregister('project_id');

@@ -133,6 +133,18 @@ describe('initSentry', () => {
     expect(Sentry.getClient()?.getIntegrationByName('Replay')).toBeUndefined();
   });
 
+  it('stays off in a frame somebody else renders our HTML into', () => {
+    const location = window.location;
+    Object.defineProperty(window, 'location', { configurable: true, value: new URL('about:srcdoc') });
+    try {
+      initSentry(settings);
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: location });
+    }
+
+    expect(Sentry.getClient()?.getOptions().enabled ?? false).toBe(false);
+  });
+
   describe('a chunk that fails to load', () => {
     let unregister: () => void;
 

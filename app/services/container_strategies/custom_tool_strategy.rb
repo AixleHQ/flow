@@ -178,10 +178,18 @@ module ContainerStrategies
       input[:tool].tool_files.each do |tf|
         content = tf.binary? ? verified_bytes(tf) : (tf.content || "")
         mode = executable_path?(tf.path) ? 0o755 : 0o644
-        next if runtime.write_file(container_id, tf.path, content, mode: mode)
-
-        raise "could not write #{tf.path} into the tool container"
+        runtime.write_file!(container_id, tf.path, content, mode: mode)
+      rescue ContainerRuntime::FileWriteError => e
+        raise unwritten_file_message(tf.path, e.reason)
       end
+    end
+
+    # The tool's author reads this one: only they can change the image.
+    def unwritten_file_message(path, reason)
+      message = [ "could not write #{path} into the tool container", reason ].compact.join(": ")
+      return message unless reason.to_s.match?(/permission denied/i)
+
+      "#{message}. The user the tool's image runs as must be able to write to #{File.dirname(path)}"
     end
 
     def verified_bytes(tool_file)

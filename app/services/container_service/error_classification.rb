@@ -7,7 +7,7 @@ class ContainerService
   #
   #   :transient — the network or the runtime had a moment (timeouts, refused or
   #                reset connections, a 5xx or 429 from the Docker or Kubernetes
-  #                API): retry the phase.
+  #                API), or the cluster has no room for the pod yet: retry the phase.
   #   :gone      — the object is not there: expected while cleaning up, a real
   #                problem anywhere else.
   #   :fatal     — anything else: do not retry, report it.
@@ -26,11 +26,16 @@ class ContainerService
       :fatal
     end
 
+    # A node the autoscaler is still adding, or a namespace quota another container
+    # is about to free.
+    def capacity?(error) = error.is_a?(ContainerRuntime::CapacityError)
+
     def gone?(error)
       error.is_a?(Kubeclient::ResourceNotFoundError) || docker_error?(error, "NotFoundError")
     end
 
     def transient?(error)
+      return true if capacity?(error)
       return true if NETWORK.any? { |klass| error.is_a?(klass) }
       return true if defined?(Excon::Error::Socket) && (error.is_a?(Excon::Error::Socket) || error.is_a?(Excon::Error::Timeout))
       return true if docker_error?(error, "ServerError") || docker_error?(error, "TimeoutError")

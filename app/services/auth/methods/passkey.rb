@@ -30,7 +30,8 @@ module Auth
           email_verified: true,
           name: user.name
         )
-      rescue WebAuthn::Error => e
+      # ArgumentError is the gem's base64 decoding refusing a malformed credential.
+      rescue WebAuthn::Error, ArgumentError => e
         raise Auth::Method::Failure, "passkey verification failed: #{e.class}"
       end
     end

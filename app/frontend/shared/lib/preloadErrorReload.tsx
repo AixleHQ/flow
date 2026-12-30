@@ -23,6 +23,10 @@ const RELOAD_GUARD_MS = 10_000;
 // Stable id so repeated errors update a single notification instead of stacking.
 const NOTIFICATION_ID = 'vite-preload-error';
 
+// Chunks the page works without, by the name Vite builds them under: posthog-js, which
+// content blockers refuse. A reload would not bring it back, and would lose the page.
+const OPTIONAL_CHUNK = /\/module\.full\.no-external-[^/]*\.js$/;
+
 type ChunkKind = 'css' | 'js';
 type ChunkError = { kind: ChunkKind; url: string | null; message: string };
 
@@ -113,12 +117,14 @@ const handlePreloadError = (event: Event): void => {
   // Suppress Vite's default behavior of rethrowing the failure as an unhandled
   // rejection; we recover (or report) ourselves.
   event.preventDefault();
+  const failure = describeChunkError((event as Event & { payload?: unknown }).payload);
+  if (failure.url && OPTIONAL_CHUNK.test(failure.url)) return;
   chunkFailed = true;
 
   const reloadedAt = readReloadedAt();
   if (reloadedAt && Date.now() - reloadedAt < RELOAD_GUARD_MS) {
     showLoadFailedPrompt();
-    reportStuckChunk(describeChunkError((event as Event & { payload?: unknown }).payload));
+    reportStuckChunk(failure);
     return;
   }
 

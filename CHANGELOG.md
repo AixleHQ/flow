@@ -42,6 +42,12 @@ governance, community health — carry none.
 - **Sessions & Runs**: a large output file no longer holds up a company's queue. The container now uploads each output to storage itself, up to 1 GB a file; an output that could not be kept is named, with the reason, in the session's `log-collection-report.txt`. A collection cut short three times ends the session as failed instead of repeating.
 - **Triggers & gates**: someone who clicks a Slack button meant for a certain Aixle user, and has not linked their Slack account, is now offered the link. They used to be told that the button isn't connected to a workflow. Someone the trigger's conditions leave out is told that the button is for other people.
 - **Pages**: typing in the **Show** list always replaces the shown name. After Escape and another click, the text used to join it ("Pagesheet"), so no document was found.
+- **Workflows**: the builder opens a session that runs after one with an output given only by a name pattern, as agents can set over MCP. It used to crash.
+- **Workflows**: saving in the builder keeps an output's minimum size and required sections, which can be set only over MCP. It used to drop them.
+- **Wrappers**: a custom tool whose files cannot be written into its container says why, and what the image needs. On Kubernetes, an image that does not run as root has to own `/workspace`.
+- **Wrappers**: on Kubernetes, a custom tool waits for the cluster to find room for its container. It used to fail when a node took longer than a minute to appear.
+- **Sessions & Runs**: on Kubernetes, a session no longer fails to start because one file write into its container got no answer: the write is sent again.
+- A page no longer reloads by itself when a content blocker refuses the analytics script.
 
 ### Removed
 
