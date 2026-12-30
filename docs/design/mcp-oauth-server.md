@@ -118,7 +118,7 @@ ends (OAuth 2.1 §4.3.1). A second use of a code ends its grant too.
   (`User.authenticatable`); deleting the user cascades to grants and tokens.
 
 An operator impersonating someone can neither connect nor disconnect an app as
-them, as with the static token.
+them, nor sign out their other sessions, as with the static token.
 
 ## Endpoints
 

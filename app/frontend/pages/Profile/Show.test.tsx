@@ -250,6 +250,37 @@ describe('Profile/Show', () => {
     );
   });
 
+  it('offers to sign out everywhere else when only an app is signed in', async () => {
+    const profile = buildProfile();
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} otherSessionsCount={0} signedInAppsCount={1} />, {
+      props: baseProps(profile),
+    });
+
+    expect(screen.getByText('You are signed in on this browser only, and in 1 app.')).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: /Sign out everywhere else/ });
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('personal MCP token');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }));
+
+    await waitFor(() =>
+      expect(router.delete).toHaveBeenCalledWith(
+        '/profile/sign_out_other_sessions',
+        expect.objectContaining({ preserveScroll: true }),
+      ),
+    );
+  });
+
+  it('counts other browsers and apps together', () => {
+    const profile = buildProfile();
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} otherSessionsCount={1} signedInAppsCount={2} />, {
+      props: baseProps(profile),
+    });
+
+    expect(screen.getByText('You are also signed in on 1 other browser and in 2 apps.')).toBeInTheDocument();
+  });
+
   it('shows the runtime details on a mouse hover and hides them when the pointer leaves', async () => {
     const credential = buildCredential({ agentType: 'claude_code' });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
