@@ -49,6 +49,8 @@ class TriggerBinding < ApplicationRecord
   # people whose linked account can open the project. `lock_buttons` closes a
   # button block on its first click that starts a run.
   enumerize :clickable_by, in: %i[project_members anyone], default: :project_members
+  # The chat.action fields that say who clicked; the others describe the button.
+  CLICKER_FIELDS = %w[aixle_user_id actor user].freeze
 
   TRACKER_EVENT_PREFIX = "tracker."
   TRACKER_SOURCE = "tracker"
@@ -277,17 +279,29 @@ class TriggerBinding < ApplicationRecord
 
   # A button trigger's conditions (the button, its value), whoever clicked.
   def matches_action?(data)
-    chat_action? && TriggerFilter.match?(filter_predicate.to_h.except("channel"), data)
+    chat_action? && TriggerFilter.match?(filter_predicate.to_h.except("channel", *clicker_conditions.keys), data)
   end
 
   # The person behind a click, by the Aixle account their messenger account is
   # linked to — never by name or email.
   def clicker_allowed?(data)
+    return false unless names_clicker?(data)
     return true if clickable_by.anyone?
 
     id = data.to_h["aixle_user_id"]
     user = id.present? ? User.authenticatable.find_by(id: id) : nil
     project.present? && project.accessible_by?(user)
+  end
+
+  # Do the trigger's own conditions on who clicked let this person in?
+  def names_clicker?(data)
+    TriggerFilter.match?(clicker_conditions, data)
+  end
+
+  # Could this person click once they link an Aixle account? Not when they have
+  # one, or when the trigger asks for another messenger account.
+  def link_may_admit?(data)
+    data.to_h["aixle_user_id"].nil? && TriggerFilter.match?(clicker_conditions.except("aixle_user_id"), data)
   end
 
   def webhook?
@@ -307,6 +321,10 @@ class TriggerBinding < ApplicationRecord
   end
 
   private
+
+  def clicker_conditions
+    filter_predicate.to_h.select { |key, _| CLICKER_FIELDS.include?(key.to_s.split(".").first) }
+  end
 
   def run_as_can_own_runs
     problem = WorkflowTriggers::RunAs.ineligibility(project, created_by)
