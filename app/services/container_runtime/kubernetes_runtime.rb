@@ -639,7 +639,12 @@ module ContainerRuntime
         restartPolicy: "Never",
         containers: [ container ]
       }
-      pod_spec[:hostUsers] = false if kube_setting(:agent_user_namespaces).to_s == "true"
+      if kube_setting(:agent_user_namespaces).to_s == "true"
+        pod_spec[:hostUsers] = false
+        # containerd opens ping to every group itself, except in a pod with a user
+        # namespace; without NET_RAW ping has no other way to work.
+        pod_spec[:securityContext] = { sysctls: [ { name: "net.ipv4.ping_group_range", value: "0 65535" } ] }
+      end
 
       configured_pull_secrets = agents_image_pull_secrets
       if configured_pull_secrets.any?
