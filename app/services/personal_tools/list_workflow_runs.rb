@@ -2,7 +2,7 @@
 
 module PersonalTools
   class ListWorkflowRuns < Base
-    include SessionListSupport
+    include Tools::SessionListSupport
 
     STATES = (SessionsRunsFeed::STATUS_FILTERS.reject { |_, f| f[:runs] == [] }.keys + %w[all]).freeze
 
@@ -28,7 +28,7 @@ module PersonalTools
       param :user_id, type: :integer, description: "Only runs started by this user (a row's `user_id`)."
       param :agent_type, type: :string, description: "Only runs with a step on this agent runtime, e.g. `claude_code`."
       param :search, type: :string, description: "Words from the workflow's name."
-      SessionListSupport.declare_params(self, "runs")
+      Tools::SessionListSupport.declare_params(self, "runs")
     end
 
     def execute

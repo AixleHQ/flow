@@ -574,11 +574,16 @@ module ContainerRuntime
       Settings.kubernetes.stubs(:agents_image_pull_secrets).returns([])
       tool_run = { container_name: "aixle-0a1b2c", labels: { "aixle.type" => "tool_execution" } }
 
-      assert_not build_agent_pod_spec.key?(:hostUsers)
+      assert_empty build_agent_pod_spec.slice(:hostUsers, :securityContext)
 
       Settings.kubernetes.stubs(:agent_user_namespaces).returns("true")
-      assert_equal({ hostUsers: false }, build_agent_pod_spec.slice(:hostUsers))
-      assert_equal({ hostUsers: false }, build_agent_pod_spec(**tool_run).slice(:hostUsers))
+      # Such a pod starts with ping closed to every group, so the spec opens it.
+      own_namespace = {
+        hostUsers: false,
+        securityContext: { sysctls: [ { name: "net.ipv4.ping_group_range", value: "0 65535" } ] }
+      }
+      assert_equal own_namespace, build_agent_pod_spec.slice(:hostUsers, :securityContext)
+      assert_equal own_namespace, build_agent_pod_spec(**tool_run).slice(:hostUsers, :securityContext)
     end
 
     # A moving tag under IfNotPresent runs whichever copy a node cached.

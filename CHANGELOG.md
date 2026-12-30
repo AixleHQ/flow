@@ -18,10 +18,12 @@ governance, community health — carry none.
 - **Sessions & Runs**: a company admin or owner can suspend a colleague's interactive session, on its page, its run's page or **Workers**. The worker goes back to the queue, the work is kept, and the session's person gets a message naming who suspended it; only they can restore it.
 - **Companies & projects**: the **Workers** page names the person each running and waiting session belongs to, also for a project you cannot open, so you know whom to ask. Suspend your own interactive sessions there too.
 - **Inbox**: company admins and owners are told when sessions have waited 15 minutes for a worker while an interactive session holds one. The item says how many wait and whose sessions hold the workers, and closes by itself once the queue moves on. **Workers** also shows when a session's person was last active in its terminal.
+- **Workflows**: a step with the `session_list` tool can read all of its project's sessions for a period, for example for a usage report. It takes `created_from` / `created_until` and a sort, and pages with `offset`, `total` and `has_more`; before, it saw only the newest 100.
 - **Sessions & Runs**: on Kubernetes, agent and tool containers can run with a root user that has no rights on the node. For operators: set `K8S_AGENT_USER_NAMESPACES=true`; it needs Kubernetes 1.33 and nodes with Linux 6.3 and containerd 2.0 or newer.
 
 ### Changed
 
+- **Sessions & Runs**: the `list_sessions` and `session_list` tools list and count the sessions their owners keep private, as the Sessions & Runs list does, so their totals match it. Such a row has `viewable` false and no error text; its prompt and log stay closed.
 - **Agents**: signing in to Antigravity uses Google's new sign-in, where you also choose the plan or a Google Cloud project. Existing connections keep working. For operators: set `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_ID` and `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_SECRET` to have Flow renew the new logins; the old pair stays for logins made before this release.
 - **Sessions & Runs**: agent CLIs raised to Claude Code 2.1.358, Codex 0.180.0, Cursor 2026.12.23, Grok 1.0.116, Kiro CLI 3.14.0, Copilot CLI 1.0.129, Antigravity CLI 1.6.4 and OpenCode 2.6.7.
 - **Sessions & Runs**: a session with no model chosen now runs the vendor's newer default: Claude 5.6 in Claude Code and `gpt-6.3-astra` in Codex. To keep the previous one, choose the model on the step or the agent.

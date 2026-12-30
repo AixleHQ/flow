@@ -2,7 +2,7 @@
 
 module PersonalTools
   class ListSessions < Base
-    include SessionListSupport
+    include Tools::SessionListSupport
 
     STATE_FILTERS = {
       "active" => %w[not_started queued running ready finishing],
@@ -20,13 +20,15 @@ module PersonalTools
 
     tool do
       display_name "List Sessions"
-      description "List agent sessions you can see — your own, plus sessions in projects you can " \
-                  "reach whose owner shares them — one page at a time, with the filters and sort " \
-                  "of the Sessions & Runs list. Active sessions, newest first, unless you ask " \
+      description "List agent sessions — your own, plus every session in projects you can reach — " \
+                  "one page at a time, with the filters and sort of the Sessions & Runs list. " \
+                  "Active sessions, newest first, unless you ask " \
                   "otherwise: for a period's sessions pass state `all` with created_from / " \
                   "created_until. The response carries `total`, `has_more` and `totals` — tokens " \
-                  "and cost summed over every matching session, not just this page. Pair with " \
-                  "get_session_log to find out what one of them is actually doing."
+                  "and cost summed over every matching session, not just this page. A row with " \
+                  "`viewable` false is a session its owner keeps private: it is counted, its error " \
+                  "is left out, and get_session_log cannot read it. Pair with get_session_log to " \
+                  "find out what one of the others is actually doing."
       audience :user
       tags :sessions
       read_only
@@ -44,8 +46,8 @@ module PersonalTools
       param :agent_type, type: :string, description: "Only sessions on this agent runtime, e.g. `claude_code`."
       param :user_id, type: :integer, description: "Only sessions this user owns (a row's `owner_id`)."
       param :workflow_id, type: :integer, description: "Only the step sessions of this workflow's runs, its drafts' test runs included."
-      param :search, type: :string, description: "Words from the prompt the session was started with."
-      SessionListSupport.declare_params(self, "sessions")
+      param :search, type: :string, description: "Words from the prompt the session was started with. Private sessions never match."
+      Tools::SessionListSupport.declare_params(self, "sessions")
     end
 
     def execute
@@ -65,22 +67,21 @@ module PersonalTools
       page = sessions.includes(:user, :session_admission)
                      .order(sort.order(sort.column(TerminalSession)), created_at: :desc, id: :desc)
                      .limit(requested_limit).offset(requested_offset).to_a
+      viewable = viewable_ids(page, user)
 
       success(
         state: state,
         project_id: project&.id,
         **page_fields(total: total, rows: page, sort: sort),
         totals: TOKEN_COLUMNS.zip(sums.map(&:to_i)).to_h,
-        sessions: page.map { |session| row(session) }
+        sessions: page.map { |session| row(session, viewable: viewable.include?(session.id)) }
       )
     end
 
     private
 
     def filtered(project, state)
-      scope = readable_sessions.visible_to(user)
-                               .created_from(params[:created_from])
-                               .created_until(params[:created_until])
+      scope = readable_sessions.created_from(params[:created_from]).created_until(params[:created_until])
       scope = scope.where(project_id: project.id) if project
       scope = scope.where(company_id: params[:company_id]) if params[:company_id].present?
       scope = scope.where(state: STATE_FILTERS.fetch(state)) if STATE_FILTERS.fetch(state)
@@ -94,14 +95,15 @@ module PersonalTools
       end
       if params[:search].present?
         like = "%#{params[:search].to_s.gsub(/[\\%_]/) { |c| "\\#{c}" }}%"
-        scope = scope.where("terminal_sessions.initial_prompt ILIKE ?", like)
+        # A match on a prompt the row cannot show would give the prompt away.
+        scope = scope.where("terminal_sessions.initial_prompt ILIKE ?", like).visible_to(user)
       end
       scope
     end
 
     # `metadata` is deliberately not returned wholesale — it carries prompts and
     # context blobs. Only the workflow linkage is useful for finding a run.
-    def row(session)
+    def row(session, viewable:)
       metadata = session.metadata || {}
       {
         id: session.id,
@@ -113,6 +115,7 @@ module PersonalTools
         models: session.models,
         mode: session.mode,
         mine: session.user_id == user.id,
+        viewable: viewable,
         owner_id: session.user_id,
         owner: session.user&.email,
         project_id: session.project_id,
@@ -123,7 +126,7 @@ module PersonalTools
         started_at: session.started_at,
         ready_at: session.ready_at,
         finished_at: session.finished_at,
-        error_message: session.error_message,
+        error_message: (session.error_message if viewable),
         **TOKEN_COLUMNS.to_h { |column| [ column.to_sym, session[column] ] }
       }
     end
