@@ -264,6 +264,15 @@ can suspend your own sessions, and an admin or owner of the company can suspend
 anyone's, a hidden project's included. Its person gets a message and
 [restores it](/docs/sessions-and-runs#suspending-and-restoring-a-session) when they are back.
 
+For a session you may suspend, the page says when its person was last active in its
+terminal, or that they closed it. Work in the session's IDE does not show there, so
+ask before you suspend a session that looks quiet.
+
+When sessions have waited 15 minutes and an interactive session has held a worker at
+least as long, the company's admins and owners get an [Inbox](/docs/notifications) item that says how
+many wait and whose interactive sessions hold the workers. It closes by itself once the
+queue moves on. A queue behind automatic sessions alone sends nothing.
+
 ### On flow.aixle.com: when to add workers
 
 Once sessions have waited 5 minutes because every worker of the company is

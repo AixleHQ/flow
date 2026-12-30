@@ -17,6 +17,7 @@ governance, community health — carry none.
 
 - **Sessions & Runs**: a company admin or owner can suspend a colleague's interactive session, on its page, its run's page or **Workers**. The worker goes back to the queue, the work is kept, and the session's person gets a message naming who suspended it; only they can restore it.
 - **Companies & projects**: the **Workers** page names the person each running and waiting session belongs to, also for a project you cannot open, so you know whom to ask. Suspend your own interactive sessions there too.
+- **Inbox**: company admins and owners are told when sessions have waited 15 minutes for a worker while an interactive session holds one. The item says how many wait and whose sessions hold the workers, and closes by itself once the queue moves on. **Workers** also shows when a session's person was last active in its terminal.
 
 ### Changed
 

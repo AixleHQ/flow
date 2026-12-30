@@ -466,6 +466,28 @@ What it says depends on who reads it and how the company pays (`Billing::Payer`)
 Inline, never a modal. Dismissing it hides it for that person for 7 days. Where product analytics
 is enabled, record shown, clicked, and workers changed within a day of a click.
 
+### 8.1 Telling admins the queue waits behind an interactive session
+
+The Workers page helps only someone who opens it. An interactive session holds its worker for as
+long as its person leaves it open, and with few workers one such session can stop everyone else for
+hours. `WorkerQueueNotice`, once a minute after the queue's own pass, sends the company's admins and
+owners the Inbox item `workers.held_up` when **all** of these hold:
+
+- a session has waited 15 minutes with cause `company_full`. Freeing a worker helps no other cause;
+- an interactive session that can be suspended has held a worker at least 15 minutes. Behind
+  automatic sessions alone there is nothing to suspend, and the prompt above already suggests workers.
+
+The item says how many sessions wait, for how long, and who holds the workers, and opens Workers. It
+is Inbox only, one per queue. It closes when either condition stops being true, and a queue that
+clears and fills again is told about at most once an hour. The session's own person gets nothing:
+the admin sees the name and decides whether to ask or to suspend.
+
+**Not a detector of abandoned sessions.** Whether a session is stuck was the first idea and was
+dropped: a still terminal looks the same when its person reads code in the IDE and when they left.
+The notice states what the queue knows. For the judgement, Workers shows when the person was last
+active in the terminal, or that it is closed (`Sessions::TerminalPresence`), read after the page
+loads and only for sessions the viewer may suspend.
+
 ## 9. SaaS only
 
 Gate: `Deployment.saas?`. Elsewhere:
@@ -643,6 +665,8 @@ position 2, high); sessions join in the order C, B, A; one worker.
 | UC-5.7 | a company managed by Aixle | same | no prompt | V |
 | UC-5.8 | an admin dismisses the prompt | they come back the next day; another admin looks | hidden for the first admin for 7 days, still shown to the second | V |
 | UC-5.9 | a self-hosted installation | same | no prompt | C |
+| UC-5.10 | a session waits 15 minutes with cause `company_full`; an interactive session has held a worker for 4 hours | the minute's pass runs | each admin and owner gets one Inbox item naming its person; it closes once the worker is free | C |
+| UC-5.11 | the same queue, but only automatic sessions hold the workers, or the cause is `project_max` | same | nothing | C |
 
 ### The four questions from the field
 
