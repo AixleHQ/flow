@@ -10,6 +10,7 @@ module Chat
   module ActionRouter
     NOT_CONNECTED = "This button isn't connected to a workflow, so the click did nothing."
     NOT_ALLOWED = "Only members of the project behind this message can use its buttons."
+    NOT_NAMED = "Only the people this button was set up for can use it."
     NOT_STARTED = "No run started from this click."
 
     module_function
@@ -31,7 +32,7 @@ module Chat
         return nil
       end
       allowed = candidates.select { |binding| binding.clicker_allowed?(event.data) }
-      return refuse(event, provider) if allowed.empty?
+      return refuse(event, candidates, provider) if allowed.empty?
 
       decide(event, message, allowed, normalized, provider, "#{dedup_key}:c#{install.company_id}")
     end
@@ -59,11 +60,18 @@ module Chat
                        occurred_at: Time.current)
     end
 
-    def refuse(event, provider)
-      url = event.data["aixle_user_id"].nil? && provider.account_link_url(event)
-      text = url ? "Link your Aixle account to use this button: #{provider.link(url, 'link my Aixle account')}." : NOT_ALLOWED
-      provider.answer_click(event, text)
+    def refuse(event, candidates, provider)
+      url = candidates.any? { |binding| binding.link_may_admit?(event.data) } && provider.account_link_url(event)
+      provider.answer_click(event, url ? link_prompt(url, provider) : refusal(event, candidates))
       nil
+    end
+
+    def link_prompt(url, provider)
+      "Link your Aixle account to use this button: #{provider.link(url, 'link my Aixle account')}."
+    end
+
+    def refusal(event, candidates)
+      candidates.any? { |binding| binding.names_clicker?(event.data) } ? NOT_ALLOWED : NOT_NAMED
     end
 
     # With buttons that close on the first click, the block is taken before the

@@ -304,7 +304,7 @@ class InternalTools::ChatToolsTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project)
     create(:step, workflow: workflow, allow_non_interactive: true)
     create(:trigger_binding, project: @project, workflow: workflow, created_by: @user, event_type: Chat::ACTION_EVENT_TYPE,
-                             chat_conversation: channel, filter_predicate: { "action.id" => "review_approve" })
+                             chat_conversation: channel, filter_predicate: { "action.id" => "review_approve", "aixle_user_id" => @user.id })
     second = run_tool(InternalTools::ChatPostMessage, { text: "Review PR 42", slack_blocks: blocks }, session: session)
     assert_nil JSON.parse(second[:stdout])["warning"]
 

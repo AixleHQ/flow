@@ -52,7 +52,10 @@ agent run (A) ── chat_post_message(actions/buttons) ─▶ Slack ─ click �
    the project (`Project#accessible_by?`). `anyone` lets in everyone in the channel. Message
    triggers check nobody; a button usually stands for a decision, so the default is strict. An
    unlinked clicker is sent the account-link URL; the run still belongs to **Runs as**, and the
-   clicker is data in the run's context.
+   clicker is data in the run's context. Conditions on `aixle_user_id`, `actor.*` or `user` narrow
+   this further. They are checked with `clickable_by`, not with the button's own conditions, so a
+   person they leave out hears that, not that the button is unconnected. The account link is offered
+   only when linking could let the person in, so not when the trigger names other Slack accounts.
 3. **The first decisive click closes the block: `lock_buttons`, on by default.** The block is
    claimed in one SQL statement (`chat_messages.decisions`, keyed by `block_id`) before the run
    starts, and given back if no run started and none is left to the outbox relay. Once a run
@@ -107,6 +110,7 @@ subject policy **existing task**, the run is about the posting run's card.
   message, action, `action_ts`, user) → `Webhooks::ProcessEventJob`.
 - `Chat::SlackProvider.normalize_action`, `answer_click`, `record_decision`, `link_button?`.
 - `Chat::WorkspaceRouter` hands `chat.action` to `Chat::ActionRouter`.
-- `TriggerBinding#matches_action?`, `#clicker_allowed?`, the `chat_action_named` validation.
+- `TriggerBinding#matches_action?`, `#clicker_allowed?`, `#names_clicker?`, `#link_may_admit?`, the
+  `chat_action_named` validation.
 - `InternalTools::Concerns::SlackContext#build_blocks` (button checks), `#unheard_buttons`.
 - `ContextBuilders::WorkflowContext#trigger_click_section`.
