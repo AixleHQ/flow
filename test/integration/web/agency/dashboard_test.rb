@@ -79,6 +79,23 @@ class Web::Agency::DashboardTest < ActionDispatch::IntegrationTest
     assert_nil client_p95
   end
 
+  test "the first hours of a day hold the agency's clients alone, and only on their days" do
+    attach([ oct(1), oct(10, 12) ])
+    [ @client, create(:company) ].product([ oct(9, 9), oct(9, 18), oct(20, 9) ]) do |company, at|
+      CompanyUsageHour.create!(company: company, period_start: at, billing_class: "paying", computed_at: at + 70.minutes)
+    end
+
+    get agency_dashboard_first_hours_path(agency_slug: @agency.slug, format: :json), params: { day: "2026-10-09", hours: 18 }
+
+    assert_response :success
+    assert_equal [ [ @client.id, 1 ] ], response.parsed_body["days"].map { |row| row.values_at("companyId", "hours") }
+    assert_equal [], response.parsed_body["agencyCosts"]
+
+    get agency_dashboard_first_hours_path(agency_slug: @agency.slug, format: :json), params: { day: "2026-10-20", hours: 18 }
+
+    assert_empty response.parsed_body["days"]
+  end
+
   test "the breakdown of a client that left and came back skips the days between" do
     attach([ oct(1), oct(5) ], [ oct(20), nil ])
     alpha = project

@@ -18,6 +18,18 @@ export interface DayRange {
   end: string;
 }
 
+/**
+ * What the selected period is compared with: the one before it, the same day a
+ * week earlier (a single day only), or as many days from a day somebody chose.
+ */
+export type CompareWith = 'previous' | 'lastWeek' | { start: string };
+
+/** A day counted only up to an hour, from its start. */
+export interface DayCut {
+  day: string;
+  hours: number;
+}
+
 export interface TenantSummary {
   tenantId: number;
   name: string;
@@ -147,16 +159,25 @@ export function periodsFor(grain: Exclude<Grain, 'custom'>, days: UsageDay[]): s
 
 /**
  * The stretch a period is compared with. A period still under way is compared
- * with the same number of days of the one before, so a half-finished month is
- * not set against a whole one.
+ * with the same number of days, so a half-finished month is not set against a
+ * whole one.
  */
-export function comparisonRange(grain: Grain, range: DayRange, dataEnd: string): DayRange | null {
-  if (grain === 'day') {
-    const previous = addDays(range.start, -1);
-    return { start: previous, end: previous };
-  }
+export function comparisonRange(
+  grain: Grain,
+  range: DayRange,
+  dataEnd: string,
+  compareWith: CompareWith = 'previous',
+): DayRange | null {
   const effectiveEnd = minDay(range.end, dataEnd);
   if (effectiveEnd < range.start) return null;
+
+  if (typeof compareWith === 'object') {
+    return { start: compareWith.start, end: addDays(compareWith.start, daysBetween(range.start, effectiveEnd)) };
+  }
+  if (grain === 'day') {
+    const day = addDays(range.start, compareWith === 'lastWeek' ? -7 : -1);
+    return { start: day, end: day };
+  }
 
   if (grain === 'month') {
     const start = `${previousMonth(range.start.slice(0, 7))}-01`;
@@ -169,6 +190,40 @@ export function comparisonRange(grain: Grain, range: DayRange, dataEnd: string):
   const start = grain === 'week' ? addDays(range.start, -7) : addDays(range.start, -1 - length);
   return { start, end: addDays(start, length) };
 }
+
+/** The day that is measured only in part so far: null once its last hour is in. */
+export function dayUnderWay(measuredThrough: string | null): DayCut | null {
+  if (!measuredThrough) return null;
+  const hours = new Date(measuredThrough).getUTCHours();
+  return hours > 0 ? { day: measuredThrough.slice(0, 10), hours } : null;
+}
+
+/** The latest day a comparison can start on and still end by the last whole day. */
+export const latestCompareStart = (range: DayRange, dataEnd: string, lastWholeDay: string) =>
+  addDays(lastWholeDay, -daysBetween(range.start, minDay(range.end, dataEnd)));
+
+/**
+ * Where a period reaches into the day under way, the last day it is compared with
+ * counts up to the same hour: eighteen hours are not set against twenty-four.
+ */
+export function comparisonCut(
+  range: DayRange,
+  dataEnd: string,
+  comparison: DayRange,
+  underWay: DayCut | null,
+): DayCut | null {
+  const effectiveEnd = minDay(range.end, dataEnd);
+  if (!underWay || effectiveEnd !== underWay.day) return null;
+  // A shorter month before is compared whole, so its last day does not stand for today.
+  if (daysBetween(comparison.start, comparison.end) !== daysBetween(range.start, effectiveEnd)) return null;
+  return { day: comparison.end, hours: underWay.hours };
+}
+
+/** The rows with those of one day replaced. */
+export const withDay = <T extends { day: string }>(rows: T[], day: string, replacement: T[]): T[] => [
+  ...rows.filter((row) => row.day !== day),
+  ...replacement,
+];
 
 /** `workerHourRate`: the list price in US dollars that billable and managed hours are priced at. */
 export function summarize(
@@ -382,7 +437,7 @@ const WORKER_FIELDS: ChangeField[] = ['minWorkers', 'maxWorkers', 'peakWorkers',
 const signed = (value: number, unit: string) =>
   value > 0 ? `▲ +${value}${unit}` : value < 0 ? `▼ −${Math.abs(value)}${unit}` : `0${unit}`;
 
-/** The change from the previous period: points for utilization, a count for workers, a percentage otherwise. */
+/** The change from the period compared with: points for utilization, a count for workers, a percentage otherwise. */
 export function deltaOf(field: ChangeField, current: number | null, previous: number | null): Delta | null {
   if (current === null || previous === null || !Number.isFinite(current) || !Number.isFinite(previous)) return null;
 

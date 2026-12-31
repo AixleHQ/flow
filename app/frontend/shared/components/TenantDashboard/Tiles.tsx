@@ -39,6 +39,8 @@ interface Props {
   previous: Totals | null;
   workers: Workers | null;
   previousWorkers: Workers | null;
+  /** While the figures compared with are on their way. */
+  comparing: boolean;
   /**
    * Ours, once a company in the report came through an agency: the workers of the
    * companies that came directly and of the agencies' clients. Null leaves every
@@ -53,13 +55,15 @@ interface TileProps {
   label: string;
   value: string;
   delta?: { field: ChangeField; current: number; previous: number | null | undefined };
+  /** Holds the change's place while the figure compared with is on its way. */
+  comparing?: boolean;
   /** The figure by who invoices it: Stripe and AWS Marketplace. */
   providers?: string;
   channels?: ByChannel<string>;
   children?: ReactNode;
 }
 
-function Tile({ label, value, delta, providers, channels, children }: TileProps) {
+function Tile({ label, value, delta, comparing, providers, channels, children }: TileProps) {
   const change = delta ? deltaOf(delta.field, delta.current, delta.previous ?? null) : null;
   const tone = change && change.tone !== 'neutral' ? classes[change.tone] : '';
   return (
@@ -67,6 +71,7 @@ function Tile({ label, value, delta, providers, channels, children }: TileProps)
       <h2 className={classes.tileLabel}>{label}</h2>
       <p className={classes.tileValue}>{value}</p>
       {change && <p className={`${classes.delta} ${tone}`}>{change.text}</p>}
+      {comparing && !change && <p className={classes.delta}>…</p>}
       {children && <p className={classes.tileNote}>{children}</p>}
       {providers && <p className={classes.tileChannels}>{providers}</p>}
       {channels && (
@@ -146,6 +151,7 @@ export default function Tiles({
   previous,
   workers,
   previousWorkers,
+  comparing,
   channelWorkers,
   billing,
 }: Props) {
@@ -200,6 +206,7 @@ export default function Tiles({
       <Tile
         label="Average workers"
         value={averageWorkers === null ? '—' : formatAverageWorkers(averageWorkers)}
+        comparing={comparing}
         delta={
           averageWorkers === null
             ? undefined
@@ -226,6 +233,7 @@ export default function Tiles({
       <Tile
         label="Worker hours"
         value={totals ? formatHours(totals.workerHours) : '—'}
+        comparing={comparing}
         delta={
           totals ? { field: 'workerHours', current: totals.workerHours, previous: previous?.workerHours } : undefined
         }
@@ -245,6 +253,7 @@ export default function Tiles({
       <Tile
         label="Busy hours"
         value={totals ? formatHours(totals.busyHours) : '—'}
+        comparing={comparing}
         delta={totals ? { field: 'busyHours', current: totals.busyHours, previous: previous?.busyHours } : undefined}
         channels={splitOf((row) => row.busyHours, formatHours)}
       >
@@ -255,6 +264,7 @@ export default function Tiles({
       <Tile
         label="Successful sessions"
         value={totals ? formatCount(totals.sessionsSucceeded) : '—'}
+        comparing={comparing}
         delta={
           totals
             ? { field: 'sessionsSucceeded', current: totals.sessionsSucceeded, previous: previous?.sessionsSucceeded }
@@ -270,6 +280,7 @@ export default function Tiles({
         <Tile
           label="Agency session cost"
           value={totals ? formatCostCents(totals.agencyCostCents) : '—'}
+          comparing={comparing}
           delta={
             totals
               ? { field: 'agencyCostCents', current: totals.agencyCostCents, previous: previous?.agencyCostCents }
@@ -287,6 +298,7 @@ interface BillingProps {
   rows: TenantSummary[];
   totals: Totals;
   previous: Totals | null;
+  comparing: boolean;
   /** The list price, in US dollars, of one worker-hour. */
   workerHourRate: number;
   /** Whether a company in the report came through an agency, which splits the tiles as the others are. */
@@ -294,7 +306,7 @@ interface BillingProps {
 }
 
 /** Ours, where we host: what the period billed, what that is worth, and what we gave away. */
-export function BillingTiles({ rows, totals, previous, workerHourRate, splitByChannel }: BillingProps) {
+export function BillingTiles({ rows, totals, previous, comparing, workerHourRate, splitByChannel }: BillingProps) {
   const rowsByChannel = splitByChannel ? byChannel(rows) : null;
   const splitOf = (pick: (row: TenantSummary) => number, format: (value: number) => string) =>
     rowsByChannel
@@ -307,6 +319,7 @@ export function BillingTiles({ rows, totals, previous, workerHourRate, splitByCh
       <Tile
         label="Billable hours"
         value={formatHours(totals.billableHours)}
+        comparing={comparing}
         delta={{ field: 'billableHours', current: totals.billableHours, previous: previous?.billableHours }}
         providers={`Stripe ${formatHours(totals.stripeHours)} · AWS ${formatHours(totals.awsHours)}`}
         channels={splitOf((row) => row.billableHours, formatHours)}
@@ -316,6 +329,7 @@ export function BillingTiles({ rows, totals, previous, workerHourRate, splitByCh
       <Tile
         label="Expected revenue"
         value={formatMoney(totals.expectedRevenue)}
+        comparing={comparing}
         delta={{ field: 'expectedRevenue', current: totals.expectedRevenue, previous: previous?.expectedRevenue }}
         providers={`Stripe ${money(totals.stripeHours)} · AWS ${money(totals.awsHours)}`}
         channels={splitOf((row) => row.expectedRevenue, formatMoney)}
@@ -325,6 +339,7 @@ export function BillingTiles({ rows, totals, previous, workerHourRate, splitByCh
       <Tile
         label="Managed cost"
         value={formatMoney(totals.managedCost)}
+        comparing={comparing}
         delta={{ field: 'managedCost', current: totals.managedCost, previous: previous?.managedCost }}
         channels={splitOf((row) => row.managedCost, formatMoney)}
       >

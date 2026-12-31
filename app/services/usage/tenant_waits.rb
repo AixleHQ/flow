@@ -10,10 +10,11 @@ module Usage
 
     # `company_days`: { company_id => [[first_day, last_day], ...] }, inclusive:
     # only these companies, each only on these days (an agency's clients); nil
-    # for every company on every day.
-    def initialize(from:, to:, company_days: nil)
+    # for every company on every day. `last_day_hours`: how many hours of the last
+    # day count, all of them when nil.
+    def initialize(from:, to:, last_day_hours: nil, company_days: nil)
       @from = from.to_time(:utc)
-      @to = (to + 1).to_time(:utc)
+      @to = to.to_time(:utc) + (last_day_hours || 24).hours
       @company_days = company_days
     end
 

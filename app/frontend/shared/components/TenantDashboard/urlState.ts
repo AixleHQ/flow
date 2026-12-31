@@ -1,4 +1,4 @@
-import type { DayRange, DeltaField, Grain } from './aggregate';
+import type { CompareWith, DayRange, DeltaField, Grain } from './aggregate';
 import { NO_BILLING_METHOD, type BillingMethodChoice, type Filters } from './filters';
 import { ACCOUNT_SEGMENT_LABELS, ACCOUNT_STATUS_LABELS, ACCOUNT_TYPE_LABELS, BILLING_METHOD_LABELS } from './format';
 import type { AccountSegment, AccountStatus, AccountType, BillingMethod } from './types';
@@ -47,6 +47,7 @@ export interface DashboardView {
   /** The period picked from the list; null follows the current one. */
   period: string | null;
   custom: DayRange;
+  compareWith: CompareWith;
   filters: Filters;
   sort: Sort;
 }
@@ -59,6 +60,8 @@ const ALL_SEGMENTS = 'all';
 const STATUSES = Object.keys(ACCOUNT_STATUS_LABELS) as AccountStatus[];
 const TYPES = Object.keys(ACCOUNT_TYPE_LABELS) as AccountType[];
 const METHODS: BillingMethodChoice[] = [...(Object.keys(BILLING_METHOD_LABELS) as BillingMethod[]), NO_BILLING_METHOD];
+
+const LAST_WEEK = 'last_week';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const PERIOD = /^\d{4}-\d{2}(-\d{2})?$/;
@@ -93,6 +96,12 @@ function sortFrom(value: string | null): Sort {
   return known && direction ? { key: known, direction } : DEFAULT_SORT;
 }
 
+/** `compare=last_week`, for a single day, or the day the comparison starts on. */
+function compareFrom(value: string | null, grain: Grain): CompareWith {
+  if (value === LAST_WEEK && grain === 'day') return 'lastWeek';
+  return value && DAY.test(value) && !Number.isNaN(Date.parse(value)) ? { start: value } : 'previous';
+}
+
 /**
  * The view a URL's query names; anything missing or malformed reads as the page's default.
  * `defaultSegments`: what an absent segment filter means on this copy of the page.
@@ -107,6 +116,7 @@ export function viewFromSearch(search: string, today: string, defaultSegments: A
     grain,
     period: grain !== 'custom' && period && PERIOD.test(period) ? period : null,
     custom: { start: dayOr(params.get('start'), custom.start), end: dayOr(params.get('end'), custom.end) },
+    compareWith: compareFrom(params.get('compare'), grain),
     filters: {
       query: params.get('q') ?? '',
       segments: segmentsFrom(params.getAll('segment'), defaultSegments),
@@ -124,7 +134,7 @@ export function viewFromSearch(search: string, today: string, defaultSegments: A
 
 /** The query naming `view`: `?…`, or empty when it is the page's default. */
 export function searchOfView(
-  { grain, period, custom, filters, sort }: DashboardView,
+  { grain, period, custom, compareWith, filters, sort }: DashboardView,
   defaultSegments: AccountSegment[] = [],
 ): string {
   const params = new URLSearchParams();
@@ -135,6 +145,8 @@ export function searchOfView(
   } else if (period) {
     params.set('period', period);
   }
+  if (typeof compareWith === 'object') params.set('compare', compareWith.start);
+  else if (compareWith === 'lastWeek' && grain === 'day') params.set('compare', LAST_WEEK);
   if (filters.query) params.set('q', filters.query);
   if (!sameSegments(filters.segments, defaultSegments)) {
     if (!filters.segments.length) params.set('segment', ALL_SEGMENTS);

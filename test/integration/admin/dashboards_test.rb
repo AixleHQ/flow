@@ -58,6 +58,10 @@ class Admin::DashboardsTest < ActionDispatch::IntegrationTest
     get waits_admin_dashboard_path(from: "2026-10-01", to: "2026-10-31", format: :json)
 
     assert_redirected_to admin_login_path
+
+    get first_hours_admin_dashboard_path(day: "2026-10-14", hours: 18, format: :json)
+
+    assert_redirected_to admin_login_path
   end
 
   test "a company opened from the dashboard carries its queue over the chosen days" do
@@ -87,6 +91,45 @@ class Admin::DashboardsTest < ActionDispatch::IntegrationTest
     assert_equal [ { "companyId" => @company.id, "p95" => 300 } ], response.parsed_body
 
     get waits_admin_dashboard_path(from: "2026-10-31", to: "2026-10-01", format: :json)
+    assert_response :bad_request
+  end
+
+  test "a day is read up to an hour, with its p95 waits, for one under way to be compared with" do
+    admit_one_session_that_waited_five_minutes
+    [ 9, 18 ].each do |at|
+      CompanyUsageHour.create!(company: @company, period_start: Time.utc(2026, 10, 14, at), billing_class: "managed",
+                               sessions_succeeded: at, computed_at: Time.utc(2026, 10, 14, at + 1, 10))
+    end
+    sign_in_as(@admin)
+
+    get first_hours_admin_dashboard_path(day: "2026-10-14", hours: 18, format: :json)
+
+    assert_response :success
+    assert_equal [ "days" ], response.parsed_body.keys
+    assert_equal [ @company.id, "2026-10-14", 1, 9 ],
+                 response.parsed_body["days"].sole.values_at("companyId", "day", "hours", "sessionsSucceeded")
+
+    { 9 => [], 10 => [ { "companyId" => @company.id, "p95" => 300 } ] }.each do |hours, waits|
+      get waits_admin_dashboard_path(from: "2026-10-13", to: "2026-10-14", hours: hours, format: :json)
+
+      assert_response :success
+      assert_equal waits, response.parsed_body, "up to #{hours}:00"
+    end
+  end
+
+  test "hours that are no part of a day are a bad request" do
+    sign_in_as(@admin)
+
+    [ "0", "24", "noon" ].each do |hours|
+      get first_hours_admin_dashboard_path(day: "2026-10-14", hours: hours, format: :json)
+      assert_response :bad_request, hours
+
+      get waits_admin_dashboard_path(from: "2026-10-13", to: "2026-10-14", hours: hours, format: :json)
+      assert_response :bad_request, hours
+    end
+    assert_equal "invalid_date_range", response.parsed_body["code"]
+
+    get first_hours_admin_dashboard_path(day: "soon", hours: 18, format: :json)
     assert_response :bad_request
   end
 
