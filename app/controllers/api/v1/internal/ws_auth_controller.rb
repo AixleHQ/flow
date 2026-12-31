@@ -31,13 +31,13 @@ module Api
       #   404 Not Found - session doesn't exist
       #
       class WsAuthController < Api::V1::Internal::ApplicationController
-        # Cookies the container's own processes need (OpenVSCode keeps its
+        # Cookies the container's own processes need (the IDE keeps its
         # connection token in `vscode-tkn`). Nothing else the browser holds for
         # this host may reach the pod: whatever listens there is controlled by
         # the agent, and the browser's cookies include the Rails session.
         CONTAINER_COOKIE = /\Avscode-[\w-]+\z/
 
-        # The cookie OpenVSCode keeps its connection token in, and refuses to serve without.
+        # The cookie the IDE keeps its connection token in, and refuses to serve without.
         IDE_COOKIE = "vscode-tkn"
 
         # For a cookie of a host the app frames from another site.
@@ -140,7 +140,7 @@ module Api
           response.set_header("Set-Cookie", cookies.compact) if cookies.any?
         end
 
-        # OpenVSCode sets this cookie itself, but as SameSite=Lax, which a browser drops
+        # The IDE sets this cookie itself, but as SameSite=Lax, which a browser drops
         # in a frame from another site. Traefik drops the container's copy of every cookie
         # it is told to take from this answer, so ours is issued on a shared host too.
         # Not HttpOnly: the editor's own script reads the token to open its websocket.

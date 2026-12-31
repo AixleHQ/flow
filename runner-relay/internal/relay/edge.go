@@ -33,7 +33,7 @@ const retryAfter = "2"
 
 // stripped says whether the relay strips `/t/<token>/<surface>` before the request
 // reaches the port: the hosted `stripPrefix` middlewares do, except for `ide`, whose
-// OpenVSCode runs with `--server-base-path /t/<token>/ide` (§7.2).
+// VS Code server runs with `--server-base-path /t/<token>/ide` (§7.2).
 func stripped(surface string) bool { return surface != "ide" }
 
 type edgeKey struct{}
@@ -262,7 +262,7 @@ func (s *Server) newProxy(m *Machine) {
 			out.URL.Scheme = "http"
 			out.URL.Host = streamHost(t)
 			out.URL.Path, out.URL.RawPath = t.path, t.rawPath
-			// The Host header stays the browser's, as Traefik sent it: OpenVSCode and ttyd
+			// The Host header stays the browser's, as Traefik sent it: VS Code and ttyd
 			// compare it with the Origin of a WebSocket.
 			out.Host = pr.In.Host
 			// Rewrite drops the forwarding headers; what Traefik added is kept as it is.

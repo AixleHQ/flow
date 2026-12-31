@@ -174,7 +174,7 @@ module Api
           assert_response :forbidden
         end
 
-        # OpenVSCode's own copy is SameSite=Lax, which a browser drops in a frame
+        # The IDE's own copy is SameSite=Lax, which a browser drops in a frame
         # from another site; without the cookie the IDE answers 403.
         test "the IDE's token cookie is issued so that a frame from another site keeps it" do
           serve_on_sessions_domain

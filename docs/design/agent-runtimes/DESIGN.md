@@ -1970,7 +1970,7 @@ A session environment is not "an agent CLI plus a proxy". From the stock image,
 1. **ttyd, twice**, both attached to the `agent` tmux session: a writable instance
    (`ttyd -W`) for the session owner, and a read-only one (`ttyd -R`, `tmux attach -r`) for
    everyone else;
-2. **openvscode-server**, the IDE;
+2. **the VS Code server** (from code-server), the IDE;
 3. **the watcher** (`/opt/watcher`, HTTP);
 4. **the tmux session** with `pipe-pane`, which writes the replayable terminal log;
 5. **the MITM stack**, sourced from `/opt/mitm/start-mitm.sh` (`docker/base/logger/`).
@@ -2257,7 +2257,7 @@ mode is not planned for `manual`. Container mode stays the default; `host` is
   cleaning ops.
 - **Services stay in one support container** from the stock image, run with host namespaces
   (`network: host`, `pid: host`, the host's disk mounted) by the image's own script. It holds
-  ttyd, tmux, the watcher, openvscode-server and `mitmdump`. Only the managed CLI
+  ttyd, tmux, the watcher, the VS Code server and `mitmdump`. Only the managed CLI
   (`config/agent_runtimes.json` pins) and a small shim come onto the machine; terminal shells
   enter the host's namespaces, so commands run on the host. `host.start` is "start the support
   container, then the CLI". Everything listens on loopback.
