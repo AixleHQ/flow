@@ -39,7 +39,7 @@ const PORT = parseInt(process.env.WATCHER_PORT || '4040', 10);
 // own default stays every interface.
 const HOST = process.env.WATCHER_HOST || '0.0.0.0';
 const UPLOAD_PORT = parseInt(process.env.UPLOAD_PORT || '4041', 10);
-const VSCODE_SETTINGS_PATH = process.env.VSCODE_SETTINGS_PATH || '/opt/openvscode-server/default-settings.json';
+const VSCODE_SETTINGS_PATH = process.env.VSCODE_SETTINGS_PATH || '/opt/code-server/default-settings.json';
 const UPLOAD_DIR = process.env.UPLOAD_DIR || '/tmp/aixle-uploads';
 // The directory the agent sees, when the watcher's own view of it differs: a host-mode
 // session's watcher writes through the support container's /host mount.
@@ -119,7 +119,7 @@ function safePreloadTarget(to, requestHost) {
   return target.href;
 }
 
-const VSCODE_THEMES = { light: 'Default Light Modern', dark: 'Default Dark Modern' };
+const VSCODE_THEMES = { light: 'Light Modern', dark: 'Dark Modern' };
 
 /**
  * The image's VS Code settings with the theme for `scheme`, or null without them.
@@ -159,9 +159,9 @@ const inlineJson = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
  * VS Code in the browser keeps USER settings in IndexedDB, not in the server's
  * data dir, and ignores application-scoped keys (theme, startup editor) in the
  * Machine settings it does read. Its per-workspace state lives in a database
- * named after the folder URI, whose authority is location.host — port included.
- * Every session reuses that same URI, so without a reset it reopens the editors
- * of an earlier session, files that may not exist in this one.
+ * named after the folder URI, whose authority is location.host — port included —
+ * and the page's path. Without a reset it reopens the editors of the last visit,
+ * files the agent may have removed since.
  */
 function vscodeStateScript({ settings, redirectTo }) {
   const resetWorkspace = redirectTo !== null;
@@ -211,7 +211,7 @@ function vscodeStateScript({ settings, redirectTo }) {
     db.close();
   };
 
-  // Store names are the ones VS Code 1.106 creates at version 3; a database made
+  // Store names are the ones VS Code 1.151 creates at version 3; a database made
   // here must already hold all three.
   const writeUserSettings = async () => {
     if (!userSettings) return;
@@ -245,11 +245,13 @@ function vscodeStateScript({ settings, redirectTo }) {
       for (let i = 0; i < s.length; i++) h = numberHash(s.charCodeAt(i), h);
       return h;
     }
-    const workspaceDbName = 'vscode-web-state-db-' + stringHash('vscode-remote://' + location.host + '/workspace', 0).toString(16);
+    // code-server's build adds a hash of the page's path, so each session has its own.
+    const idePath = resetWorkspace ? new URL(redirectTo).pathname.replace(/\\/$/, '') : '';
+    const workspaceDbName = 'vscode-web-state-db-' + stringHash('vscode-remote://' + location.host + '/workspace', 0).toString(16) +
+      '-' + stringHash(idePath, 0).toString(16);
 
-    // Cleared, not deleted: every session's editor is on the same origin and folder
-    // URI, so another tab's VS Code may hold this database open — a delete would
-    // wait for it (and hang this page) and then cut that editor off.
+    // Cleared, not deleted: another tab may hold this session's database open — a
+    // delete would wait for it (and hang this page) and then cut that editor off.
     const work = Promise.all([
       resetWorkspace ? patchState('vscode-web-state-db-global', false) : null,
       resetWorkspace ? patchState(workspaceDbName, true) : null,
@@ -646,4 +648,4 @@ if (require.main === module) {
   startCredentialSync();
 }
 
-module.exports = { checkAuthComplete, handleUpload, safePreloadTarget, uploadFileName, vscodeUserSettings };
+module.exports = { checkAuthComplete, handleUpload, safePreloadTarget, uploadFileName, vscodeStateScript, vscodeUserSettings };

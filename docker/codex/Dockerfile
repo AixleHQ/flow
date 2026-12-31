@@ -33,7 +33,7 @@ RUN useradd -m -d /home/codex -s /bin/bash -G ${AGENT_BROWSERS_GROUP} codex
 # =============================================================================
 COPY base/tmux.conf /etc/tmux.conf
 COPY base/inputrc /etc/inputrc
-COPY base/vscode-settings.json /opt/openvscode-server/default-settings.json
+COPY base/vscode-settings.json /opt/code-server/default-settings.json
 
 WORKDIR /opt/watcher
 COPY base/watcher/package.json base/watcher/package-lock.json ./

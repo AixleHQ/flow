@@ -1,6 +1,6 @@
 {
   "security.workspace.trust.enabled": false,
-  "workbench.colorTheme": "Default Dark Modern",
+  "workbench.colorTheme": "Dark Modern",
   "workbench.startupEditor": "none",
   "workbench.secondarySideBar.defaultVisibility": "hidden",
   "window.restoreWindows": "none",
@@ -24,6 +24,7 @@
   "chat.enabled": false,
   "chat.disableAIFeatures": true,
   "window.commandCenter": false,
+  "window.menuBarVisibility": "hidden",
   "files.watcherExclude": {
     "**/node_modules/**": true,
     "**/.git/objects/**": true,
@@ -33,7 +34,7 @@
     "**/.claude/**": true,
     "**/tmp/**": true,
     "**/cache/**": true,
-    "**/.openvscode-server/**": true
+    "**/.code-server/**": true
   },
   "files.exclude": {
     "**/.*/**": true,
@@ -45,7 +46,7 @@
     "**/GEMINI.md": true
   },
   "workbench.colorCustomizations": {
-    "[Default Dark Modern]": {
+    "[Dark Modern]": {
       "editor.background": "#0D0D0D",
       "editorWidget.background": "#101010",
       "sideBar.background": "#1e1e1e",

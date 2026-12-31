@@ -7,7 +7,7 @@ set -e
 # Starts:
 #   - MITM proxy for API request logging
 #   - Watcher service (HTTP: sign-in status, credential write-back, editor state)
-#   - OpenVSCode Server (IDE)
+#   - VS Code server (IDE)
 #   - ttyd web terminal with tmux session persistence
 #
 # Configuration (env vars set by each agent Dockerfile):
@@ -57,7 +57,7 @@ if [ -n "$STEP_NAME" ] && [ -f "/prompts/${STEP_NAME}.md" ]; then
 fi
 
 # -----------------------------------------------------------------------------
-# Start the session's services: MITM proxy, watcher, OpenVSCode Server, tmux
+# Start the session's services: MITM proxy, watcher, VS Code server, tmux
 # and ttyd. The script ends in "Container ready."; the support container of a
 # host-mode session runs the same script.
 # -----------------------------------------------------------------------------

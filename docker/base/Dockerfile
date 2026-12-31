@@ -33,7 +33,7 @@ RUN curl -fsSL -o /tmp/tmux.tar.gz \
 # Components:
 #   - Node.js 26 (Debian slim for glibc compatibility)
 #   - ttyd (web terminal)
-#   - OpenVSCode Server (browser IDE)
+#   - VS Code server from code-server (browser IDE)
 #   - MITM proxy for request/response logging
 #   - Common development tools (uv/uvx and pipx for Python MCP servers)
 # =============================================================================
@@ -181,15 +181,25 @@ RUN chmod +x /usr/local/bin/tmux-osc52
 # platform and every push failed with "could not read Username".
 
 # -----------------------------------------------------------------------------
-# Install OpenVSCode Server from GitHub releases
+# Browser IDE — the VS Code server inside code-server's release, not code-server's
+# own command: that one has neither the connection token nor the base path the
+# session's IDE route relies on (docker/base/README.md, "Browser IDE").
 # -----------------------------------------------------------------------------
-ARG OPENVSCODE_VERSION=1.106.3
-RUN ARCH=$(dpkg --print-architecture) && \
-    if [ "$ARCH" = "amd64" ]; then OVS_ARCH="x64"; else OVS_ARCH="arm64"; fi && \
-    curl -fsSL "https://github.com/gitpod-io/openvscode-server/releases/download/openvscode-server-v${OPENVSCODE_VERSION}/openvscode-server-v${OPENVSCODE_VERSION}-linux-${OVS_ARCH}.tar.gz" | \
-    tar -xz -C /opt/ && \
-    mv /opt/openvscode-server-v${OPENVSCODE_VERSION}-linux-${OVS_ARCH} /opt/openvscode-server && \
-    chmod -R 755 /opt/openvscode-server
+ARG CODE_SERVER_VERSION=4.151.0
+ARG CODE_SERVER_SHA256_AMD64=91df6a8166151ff511b353a9e6b55eb07ac510c72f22d1ec2b6283e97a3bdd1a
+ARG CODE_SERVER_SHA256_ARM64=c63a93feaf4f902ca3af7a0ce784777d0a0abbcfcf29376a722406696b75b4ef
+COPY ide/ /opt/code-server-build/
+RUN case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+        amd64) arch=amd64; sum="${CODE_SERVER_SHA256_AMD64}" ;; \
+        arm64) arch=arm64; sum="${CODE_SERVER_SHA256_ARM64}" ;; \
+        *) echo "unsupported arch: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac && \
+    curl -fsSL -o /tmp/code-server.tar.gz \
+        "https://github.com/coder/code-server/releases/download/v${CODE_SERVER_VERSION}/code-server-${CODE_SERVER_VERSION}-linux-${arch}.tar.gz" && \
+    echo "${sum}  /tmp/code-server.tar.gz" | sha256sum -c - && \
+    bash /opt/code-server-build/install.sh /tmp/code-server.tar.gz /opt/code-server && \
+    bash /opt/code-server-build/probe.sh /opt/code-server && \
+    rm -rf /tmp/code-server.tar.gz /opt/code-server-build
 
 # -----------------------------------------------------------------------------
 # Playwright MCP + Chrome for Testing (headless browser for agent automation)
@@ -334,5 +344,5 @@ ENV LANG=C.UTF-8
 #   7682 - read-only ttyd (everyone else)
 #   4040 - watcher HTTP API / auth-check
 #   4041 - pasted-image upload (owner only)
-#   8443 - OpenVSCode Server (IDE)
+#   8443 - VS Code server (IDE)
 EXPOSE 7681 7682 4040 4041 8443

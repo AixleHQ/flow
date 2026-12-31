@@ -615,7 +615,7 @@ in the other direction: it serves only the session its own `container.start` cre
 ### 7.2 Path and cookies
 
 - `tty`, `view`, `fs` and `upload`: the relay strips `/t/<token>/<surface>` (as the hosted
-  `stripPrefix` middlewares do); `ide` is **not** stripped, because OpenVSCode runs with
+  `stripPrefix` middlewares do); `ide` is **not** stripped, because the VS Code server runs with
   `--server-base-path /t/<token>/ide`.
 - Forwarded headers: the request as Traefik delivered it (the cookie list `ws_auth` set, the
   `X-Forwarded-*` Traefik adds). The relay removes hop-by-hop headers, `X-User-Id` and `X-Session-Id`.

@@ -31,7 +31,7 @@ const STUBS = {
   mitmdump: STUB_SERVER("const host = flag('--listen-host'); const port = flag('--listen-port');")
     .replace('setInterval(() => {}, 1000);',
       'setInterval(() => {}, 1000);\nif (process.env.STUB_MITM_EXIT_MS) setTimeout(() => process.exit(1), Number(process.env.STUB_MITM_EXIT_MS));'),
-  'openvscode-server': STUB_SERVER("const host = flag('--host'); const port = flag('--port');"),
+  'code-server-oss': STUB_SERVER("const host = flag('--host'); const port = flag('--port');"),
   // The watcher is `node index.js`; the stub node listens as index.js does.
   node: STUB_SERVER("const host = process.env.WATCHER_HOST || '0.0.0.0'; const port = process.env.WATCHER_PORT;"),
   tmux: '#!/bin/sh\nexit 0\n',
@@ -50,7 +50,7 @@ function sandbox() {
   // One pass, so a path that already holds the sandbox's directory is not rewritten twice.
   const rewrite = (file) => fs.readFileSync(file, 'utf8')
     // A path after a variable ("$AIXLE_HOST_ROOT/tmp") is the script's own and stays.
-    .replace(/(?<![}\w])\/(opt\/(?:mitm|watcher|openvscode-server|aixle)|dev\/shm\/tmux|etc|app|tmp)(?=[/'"\s]|$)/g, (m, p) => `${dir}/${p === 'dev/shm/tmux' ? 'shm' : p}`);
+    .replace(/(?<![}\w])\/(opt\/(?:mitm|watcher|code-server|aixle)|dev\/shm\/tmux|etc|app|tmp)(?=[/'"\s]|$)/g, (m, p) => `${dir}/${p === 'dev/shm/tmux' ? 'shm' : p}`);
   const put = (dest, content, mode = 0o755) => {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, content, { mode });
@@ -61,8 +61,8 @@ function sandbox() {
   put(`${dir}/opt/mitm/mitm-env.sh`, rewrite(path.join(BASE, 'logger', 'mitm-env.sh')));
   put(`${dir}/opt/watcher/index.js`, '');
   put(`${dir}/opt/mitm/http2-logger.js`, '', 0o644);
-  put(`${dir}/opt/openvscode-server/default-settings.json`, '{}', 0o644);
-  put(`${dir}/opt/openvscode-server/bin/openvscode-server`, STUBS['openvscode-server']);
+  put(`${dir}/opt/code-server/default-settings.json`, '{}', 0o644);
+  put(`${dir}/opt/code-server/bin/code-server-oss`, STUBS['code-server-oss']);
   for (const name of ['ttyd', 'mitmdump', 'node', 'tmux', 'python3', 'jq']) put(`${dir}/bin/${name}`, STUBS[name]);
   fs.mkdirSync(`${dir}/home`);
   fs.mkdirSync(`${dir}/etc`);
@@ -131,10 +131,16 @@ test('the entrypoint of an agent container still ends in "Container ready." and 
   const ready = out.indexOf('Container ready.');
   assert.ok(ready >= 0, out);
   assert.match(stubs, /mitmdump .*--listen-host 0\.0\.0\.0/);
-  assert.match(stubs, /openvscode-server .*--host 0\.0\.0\.0/);
+  assert.match(stubs, /code-server-oss .*--host 0\.0\.0\.0/);
   assert.match(stubs, /WATCHER_HOST=0\.0\.0\.0/);
   assert.doesNotMatch(stubs, /ttyd .*-i /);
   assert.ok(listeners(out, ports).length >= 4, out);
+});
+
+// Without the flag code-server's build reports usage to coder.com, whatever the settings say.
+test('the IDE starts with its telemetry off', { skip: !hasProc }, async () => {
+  const { stubs } = await runEntrypoint(() => ({}));
+  assert.match(stubs, /code-server-oss .*--disable-telemetry/);
 });
 
 test('with AIXLE_BIND_HOST every service listens on 127.0.0.1 only', { skip: !hasProc }, async () => {

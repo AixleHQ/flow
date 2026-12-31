@@ -1,6 +1,6 @@
 #!/bin/bash
 # =============================================================================
-# The services of a session: the MITM proxy, the watcher, OpenVSCode Server,
+# The services of a session: the MITM proxy, the watcher, the VS Code server,
 # the agent's tmux session and the ttyd terminals.
 #
 # Two callers, one script (docs/design/agent-runtimes/runner-host-mode.md §3.5):
@@ -22,7 +22,7 @@
 #                      sets host-shell, which enters the machine's namespaces.
 #   AIXLE_ENV_FILE     the session's environment file on the machine, which
 #                      host-shell reads through AIXLE_HOST_ROOT.
-#   AIXLE_IDE_UID      run OpenVSCode Server as this uid, not as the script's.
+#   AIXLE_IDE_UID      run the VS Code server as this uid, not as the script's.
 #   AIXLE_HOST_SUPPORT "true": see start-mitm.sh.
 #
 # Needs TTYD_PORT, VIEW_PORT, WATCHER_PORT, VSCODE_PORT, WORKSPACE, ROUTE_TOKEN
@@ -62,17 +62,18 @@ else
 fi
 
 # -----------------------------------------------------------------------------
-# Start OpenVSCode Server
+# Start the VS Code server (IDE)
 # -----------------------------------------------------------------------------
 VSCODE_PORT="${VSCODE_PORT:-8443}"
 SERVER_BASE_PATH="/t/${ROUTE_TOKEN}/ide"
 
-VSCODE_DATA_DIR="$HOME/.openvscode-server/data"
+IDE_HOME="$HOME/.code-server"
+VSCODE_DATA_DIR="$IDE_HOME/data"
 mkdir -p "$VSCODE_DATA_DIR/Machine" "$VSCODE_DATA_DIR/User"
 # Remote-machine settings outrank the browser's user settings, where the session
 # page sets the theme (watcher /preload), so the theme must not be pinned here.
-jq 'del(."workbench.colorTheme")' /opt/openvscode-server/default-settings.json > "$VSCODE_DATA_DIR/Machine/settings.json"
-cp /opt/openvscode-server/default-settings.json "$VSCODE_DATA_DIR/User/settings.json"
+jq 'del(."workbench.colorTheme")' /opt/code-server/default-settings.json > "$VSCODE_DATA_DIR/Machine/settings.json"
+cp /opt/code-server/default-settings.json "$VSCODE_DATA_DIR/User/settings.json"
 
 # A host-mode session's IDE terminal is the pane's shell, which enters the machine's
 # namespaces and needs root: sudo hands it to the IDE's user, for that one script.
@@ -93,25 +94,28 @@ fi
 IDE_AS=()
 if [ -n "$AIXLE_IDE_UID" ]; then
     # Files saved from the editor belong to the agent's user on the machine.
-    chown -R "$AIXLE_IDE_UID:$AIXLE_IDE_UID" "$HOME/.openvscode-server" 2>/dev/null || true
+    chown -R "$AIXLE_IDE_UID:$AIXLE_IDE_UID" "$IDE_HOME" 2>/dev/null || true
     IDE_AS=(setpriv --reuid "$AIXLE_IDE_UID" --regid "$AIXLE_IDE_UID" --clear-groups)
 fi
 
-"${IDE_AS[@]}" /opt/openvscode-server/bin/openvscode-server \
+"${IDE_AS[@]}" /opt/code-server/bin/code-server-oss \
+    --server-data-dir "$IDE_HOME" \
     --port "$VSCODE_PORT" \
     --host "${AIXLE_BIND_HOST:-0.0.0.0}" \
     --server-base-path "$SERVER_BASE_PATH" \
     --connection-token "$VSCODE_TOKEN" \
     --default-folder /workspace \
     --disable-workspace-trust \
+    --disable-update-check \
+    --disable-telemetry \
     > /dev/null 2>&1 &
 VSCODE_PID=$!
 
 sleep 1
 if kill -0 $VSCODE_PID 2>/dev/null; then
-    echo -e "${GREEN}✅ OpenVSCode Server ready on port ${VSCODE_PORT}${NC}"
+    echo -e "${GREEN}✅ IDE ready on port ${VSCODE_PORT}${NC}"
 else
-    echo -e "${YELLOW}⚠  OpenVSCode Server failed to start${NC}"
+    echo -e "${YELLOW}⚠  IDE failed to start${NC}"
 fi
 
 # -----------------------------------------------------------------------------

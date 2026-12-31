@@ -58,7 +58,7 @@ module ContainerRuntime
     TERMINAL_AUTH_RESPONSE_HEADERS_REGEX = "^(X-.*|Cookie|Authorization)$"
     # The cookies the gate may hand the browser on the sandbox host: the pass
     # (ContainerTicket) traded for the one-time ticket in a container URL, and the
-    # IDE's own token, which replaces the copy OpenVSCode sets.
+    # IDE's own token, which replaces the copy VS Code sets.
     TERMINAL_AUTH_RESPONSE_COOKIES = [ ContainerTicket::COOKIE, "vscode-tkn" ].freeze
 
     # Retrying a POST is safe here: a create whose answer was lost may already

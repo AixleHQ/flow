@@ -1,6 +1,6 @@
 # Base Agent Container Image
 
-Base Docker image for AI coding agent containers. Provides ttyd and tmux (the web terminal's session), OpenVSCode Server (browser IDE), MITM proxy (request logging), and auth-check service.
+Base Docker image for AI coding agent containers. Provides ttyd and tmux (the web terminal's session), a VS Code server (browser IDE), MITM proxy (request logging), and auth-check service.
 
 ## Components
 
@@ -8,38 +8,34 @@ Base Docker image for AI coding agent containers. Provides ttyd and tmux (the we
 |-----------|------|-------------|---------|
 | ttyd | 7681 | all | Websocket onto the tmux session for the session's owner (release binary; the page renders the terminal itself) |
 | ttyd (read-only) | 7682 | all | The same session for everyone else, input refused |
-| OpenVSCode Server | 8443 | agent_session | Browser IDE (file tree, editor, search) |
+| VS Code server | 8443 | agent_session | Browser IDE (file tree, editor, search) |
 | Watcher / auth-check | 4040 | all | File tree and file reads; `/auth` for auth_setup |
 | Image upload | 4041 | all | Images pasted into the owner's terminal, stored under `/tmp/aixle-uploads` |
 | MITM proxy | 8888 | all | API request/response logging |
 
 ## Resource Limits
 
-### OpenVSCode Server Memory Usage
+### IDE Memory Usage
 
-OpenVSCode Server runs with `--file-watcher-polling` enabled by default (inotify is unreliable across Docker volume types).
+Proportional set size of every IDE process, measured on arm64 with a small workspace:
 
-| Scenario | Approx. RSS | Notes |
-|----------|------------|-------|
-| Idle (no workspace open) | ~150-200 MB | Server process + extensions host |
-| Small workspace (<1k files) | ~200-280 MB | +10-30 MB polling overhead |
-| Medium workspace (1k-10k files) | ~250-350 MB | Typical agent session with cloned repo |
-| Large workspace (10k+ files) | ~300-450 MB | Multiple repos, monorepo |
+| Scenario | Memory | Notes |
+|----------|--------|-------|
+| No browser connected | ~130 MB | Server process only |
+| Editor open | ~400 MB | Server, extension host, file watcher and language servers |
 
 ### Recommended Container Memory Limits
 
 | Use Case | Memory Limit | Rationale |
 |----------|-------------|-----------|
 | auth_setup | 256 MB | ttyd + auth-check only, no IDE |
-| agent_session (minimum) | 512 MB | ttyd + VS Code Server + polling |
+| agent_session (minimum) | 512 MB | ttyd + IDE |
 | agent_session (recommended) | 1024 MB | Headroom for agent CLI (Claude, Codex, etc.) |
 | agent_session (heavy workload) | 2048 MB | Large repos, multiple agent tools running |
 
 ### inotify Watches
 
-The entrypoint attempts to set `fs.inotify.max_user_watches=524288` at container start. This requires either a privileged container or host-level sysctl configuration. If the write fails, polling mode (`--file-watcher-polling`) covers the gap.
-
-For production Docker hosts, set the sysctl at the host level:
+The IDE watches files with inotify, whose limit is the host's. Raise it on production Docker hosts:
 
 ```bash
 # /etc/sysctl.d/99-vscode.conf
@@ -50,7 +46,7 @@ Apply with `sysctl --system` or reboot.
 
 ### File Watcher Exclusions
 
-VS Code Server is configured to exclude these patterns from file watching (via `files.watcherExclude` in Machine settings):
+The IDE is configured to exclude these patterns from file watching (via `files.watcherExclude` in Machine settings):
 
 - `**/node_modules/**`
 - `**/.git/objects/**`, `**/.git/subtree-cache/**`
@@ -58,7 +54,7 @@ VS Code Server is configured to exclude these patterns from file watching (via `
 - `**/__pycache__/**`
 - `**/.claude/**`
 - `**/tmp/**`, `**/cache/**`
-- `**/.openvscode-server/**`
+- `**/.code-server/**`
 
 Agent context files (CLAUDE.md, AGENTS.md, GEMINI.md) are hidden from the explorer via `files.exclude`.
 
@@ -75,92 +71,64 @@ Agent context files (CLAUDE.md, AGENTS.md, GEMINI.md) are hidden from the explor
 | `REPO_URL` | — | Git repo to clone at start |
 | `REPO_BRANCH` | — | Branch to clone |
 
-## OpenVSCode Server CLI Options
+## Browser IDE
 
-Full reference from [serverEnvironmentService.ts](https://github.com/gitpod-io/openvscode-server/blob/main/src/vs/server/node/serverEnvironmentService.ts) (v1.106.x).
+The IDE is the VS Code server inside a [code-server](https://github.com/coder/code-server)
+release, started directly (`/opt/code-server/bin/code-server-oss`) and not through the
+`code-server` command. Only the server itself takes a connection token and a base path, which
+the session's `/t/<route token>/ide` route and `ws_auth` rely on; the command has neither.
 
-### Server Setup
+`ide/install.sh` unpacks the release and changes two things:
 
-| Option | Description |
-|--------|-------------|
-| `--host <ip>` | Host/IP to listen on. Default: `localhost` |
-| `--port <port\|range>` | Port or range (e.g. `8000-9000`). `0` = random free port |
-| `--socket-path <path>` | Unix socket path (alternative to host/port) |
-| `--server-base-path <path>` | URL base path for web UI and API. Default: `/` |
-| `--connection-token <token>` | Secret token required with all requests |
-| `--connection-token-file <path>` | Path to file containing connection token |
-| `--without-connection-token` | Run without auth token (use only behind reverse proxy) |
-| `--accept-server-license-terms` | Accept license without prompt |
-| `--server-data-dir <path>` | Directory for server data (settings, state, extensions) |
-| `--telemetry-level <level>` | `off`, `crash`, `error`, `all`. Overridden by client on connect |
-| `--disable-websocket-compression` | Disable WebSocket compression |
-| `--print-startup-performance` | Print startup timing metrics |
-| `--print-ip-address` | Print resolved IP address |
+- Copilot's native agent and extension are removed (220 MB and 40 MB; AI features are off in
+  `vscode-settings.json`).
+- User settings go back to the browser's IndexedDB, where VS Code itself keeps them.
+  code-server keeps them on the server's disk, and an open editor then misses a theme change.
 
-### VS Code Options
+`ide/probe.sh` starts the result during the image build and checks the token, the base path and
+the default folder, because code-server does not document starting the server this way.
 
-| Option | Description |
-|--------|-------------|
-| `--user-data-dir <path>` | Custom user data directory |
-| `--disable-telemetry` | Disable all telemetry |
-| `--disable-workspace-trust` | Skip workspace trust prompts |
-| `--disable-experiments` | Disable A/B experiment features |
-| `--file-watcher-polling` | Use polling instead of inotify for file watching |
-| `--log <level>` | `trace`, `debug`, `info`, `warn`, `error`, `critical`, `off` |
-| `--force-disable-user-env` | Do not resolve shell environment |
-| `--enable-proposed-api <ext,...>` | Enable proposed API for listed extension IDs |
+### Raising the version
 
-### Web UI Options
+1. Set `CODE_SERVER_VERSION` and both `CODE_SERVER_SHA256_*` in `docker/base/Dockerfile`. The
+   checksums are the `digest` of the release's `linux-amd64` and `linux-arm64` tarballs:
+   `gh api repos/coder/code-server/releases/tags/v<version>`.
+2. Build the image. If `install.sh` says `userRoamingDataHome` has changed, update its
+   replacement.
+3. Open the IDE in a session and switch the app between light and dark: the open editor has to
+   follow. The watcher's `/preload` and `/theme` pages write to VS Code's browser databases by
+   name, and the theme names come from `extensions/theme-defaults`.
 
-| Option | Description |
-|--------|-------------|
-| `--default-folder <path>` | Folder to open when no path in browser URL |
-| `--default-workspace <path>` | Workspace file to open when no path in browser URL |
-| `--enable-sync` | Enable Settings Sync |
-| `--github-auth <token>` | GitHub auth token for built-in GitHub features |
+### Flags
 
-### Extension Management
-
-| Option | Description |
-|--------|-------------|
-| `--extensions-dir <path>` | Custom extensions directory |
-| `--install-extension <id\|vsix>` | Install extension by ID or VSIX path |
-| `--install-builtin-extension <id>` | Install built-in extension |
-| `--uninstall-extension <id>` | Uninstall extension by ID |
-| `--update-extensions` | Update all installed extensions |
-| `--list-extensions` | List installed extensions |
-| `--show-versions` | Show extension versions with `--list-extensions` |
-| `--force` | Force install (skip compat checks) |
-| `--pre-release` | Install pre-release version |
-| `--start-server` | Start server after install/uninstall operations |
-
-### Remote Development
-
-| Option | Description |
-|--------|-------------|
-| `--enable-remote-auto-shutdown` | Auto-shutdown when no clients connected |
-| `--remote-auto-shutdown-without-delay` | Shutdown immediately (no grace period) |
-| `--reconnection-grace-time <seconds>` | Grace time for client reconnection. Default: `10800` (3h) |
-| `--use-host-proxy` | Use host system proxy settings |
-| `--without-browser-env-var` | Don't set `BROWSER` env var |
-
-### Our Configuration
-
-Flags used in `entrypoint.sh`:
+`host/host-support.sh` starts it with:
 
 ```
---host 0.0.0.0
+--server-data-dir $HOME/.code-server
+--host 0.0.0.0            # 127.0.0.1 in a host-mode session
 --port 8443
+--server-base-path /t/<route token>/ide
+--connection-token $VSCODE_TOKEN
 --default-folder /workspace
+--disable-workspace-trust
+--disable-update-check
 --disable-telemetry
---file-watcher-polling
---connection-token-file /tmp/.vscode-connection-token
---server-base-path /t/{route_token}/ide
 ```
 
-### Notes on View State
+`--disable-telemetry` is needed next to `telemetry.telemetryLevel: off` in
+`vscode-settings.json`: the server does not take that setting from the Machine settings, and
+code-server's build sends usage events to `v1.telemetry.coder.com`.
 
-View visibility (Outline, Timeline panels) is stored in the **browser's IndexedDB**, not on the server. `timeline.enabled: false` in Machine settings works server-side, but Outline can only be hidden via UI (right-click header → Hide) — persists per browser origin.
+`/opt/code-server/bin/code-server-oss --help` lists the rest.
+
+The app opens it with `?folder=/workspace`, and has to: without it this build opens the default
+folder under a placeholder host, and the file tree misses what is written on disk.
+
+### Settings
+
+`vscode-settings.json` is written to the Machine settings, without the theme, and the watcher's
+`/preload` page puts it, with the theme of the app, into the browser's user settings. Panel
+visibility (Outline, Timeline) is kept in the browser's IndexedDB, not on the server.
 
 ## Building
 

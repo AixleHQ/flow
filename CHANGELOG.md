@@ -25,6 +25,7 @@ governance, community health — carry none.
 
 ### Changed
 
+- **Sessions & Runs**: a session's IDE runs on VS Code 1.151 from code-server, which carries the security fixes OpenVSCode Server never released. The editor looks slightly different and works as before. For operators: an open IDE takes about 150 MB more memory in the agent container.
 - **Sessions & Runs**: the `list_sessions` and `session_list` tools list and count the sessions their owners keep private, as the Sessions & Runs list does, so their totals match it. Such a row has `viewable` false and no error text; its prompt and log stay closed.
 - **Agents**: signing in to Antigravity uses Google's new sign-in, where you also choose the plan or a Google Cloud project. Existing connections keep working. For operators: set `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_ID` and `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_SECRET` to have Flow renew the new logins; the old pair stays for logins made before this release.
 - **Sessions & Runs**: agent CLIs raised to Claude Code 2.1.358, Codex 0.180.0, Cursor 2026.12.23, Grok 1.0.116, Kiro CLI 3.14.0, Copilot CLI 1.0.129, Antigravity CLI 1.6.4 and OpenCode 2.6.7.
