@@ -88,6 +88,14 @@ updates:
       interval: weekly
     open-pull-requests-limit: 10
     target-branch: "develop"
+    ignore:
+      # temporalio's platform gems stop below Ruby 4.1 (1.13.0 requires
+      # < 4.1.dev) and its source gem carries no Rust sources, so `bundle install`
+      # cannot get it on 4.1 at all: temporalio/sdk-ruby#741. 4.0.x patches stay
+      # open; each also needs .ruby-version and the lock's RUBY VERSION, which
+      # Dependabot does not touch. Drop once temporalio ships gems for 4.1.
+      - dependency-name: "ruby"
+        versions: [">= 4.1"]
     groups:
       docker-minor-patch:
         patterns: ["*"]
