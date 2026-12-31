@@ -37,8 +37,8 @@ under weak-copyleft licenses
 | Alpine Linux (musl, distro tooling) | 3.25 | MIT |
 | busybox | (Alpine) | GPL-2.0-only (OS boundary; does not propagate) |
 | Linux kernel | (host/Alpine) | GPL-2.0-only (syscall boundary; does not propagate) |
-| Temporal server / UI | 1.29.0 / 2.43.3 | MIT |
-| Traefik | v3.7.23 | MIT |
+| Temporal server / UI | 1.33.0 / 2.61.0 | MIT |
+| Traefik | v3.8.3 | MIT |
 
 > The Linux kernel and busybox are GPL-2.0-only but sit at the OS boundary
 > (syscall interface); their license does not extend to application code running
