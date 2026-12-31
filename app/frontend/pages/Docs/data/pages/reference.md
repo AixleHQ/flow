@@ -17,7 +17,7 @@ Company
 ├── Memberships → Users (roles: owner, admin, employee, viewer; a user can belong to several companies)
 ├── Assets, Folders  (company-wide: every project of the company sees them)
 └── Projects
-    ├── Board (1:1)
+    ├── Boards (several per project, each an ordered selection of the project's columns)
     │   ├── BoardColumns
     │   │   └── ColumnWorkflowBinding (0..1)
     │   ├── BoardTasks
