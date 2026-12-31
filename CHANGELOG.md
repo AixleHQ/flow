@@ -35,7 +35,7 @@ governance, community health — carry none.
 
 ### Fixed
 
-- The Compose stack runs Traefik 3.7.23, which fixes a way to exhaust its memory through the compression used on a session's IDE route. Run `docker compose up -d` to replace the container.
+- The Compose stack runs Traefik 3.8.3, Temporal 1.11.0 and Temporal UI 2.61.0. The new Traefik fixes a way to exhaust its memory through the compression used on a session's IDE route. Run `docker compose up -d` to replace the containers.
 - **Profile**: **Sign out everywhere else** works when only an Aixle app, such as Aixle Work, is signed in besides this browser. The Sessions block counts signed-in apps too, and the confirmation says that MCP clients and the personal MCP token are cut off as well.
 - **Profile**: an operator impersonating someone can no longer press **Sign out everywhere else** for them, which also cut off their apps, MCP clients and personal MCP token. **Sign out everywhere** in the admin panel still does it, and is recorded.
 - **Sessions & Runs**: a running OpenCode session takes a renewed or replaced sign-in. Before, it kept the old token and stopped when that one expired.
