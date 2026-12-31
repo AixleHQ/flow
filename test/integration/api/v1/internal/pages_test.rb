@@ -189,6 +189,22 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
     assert_equal [ { "label" => "like", "text" => "", "anchor" => { "selector" => "h1" } } ], submission.notes
   end
 
+  test "a visitor's verdict on an older version closes nothing until they confirm it" do
+    review = create(:page_review, page: @page)
+    create(:page_version, page: @page, number: 2)
+    @page.update!(latest_version: 2)
+    verdict = { review_id: review.id, name: "Pat", verdict: "looks_good", page_version: 1 }
+
+    post reviews_api_v1_internal_page_path(@page.public_id), headers: auth, params: verdict
+    assert_response :precondition_failed
+    assert review.reload.open?
+    assert_empty review.submissions
+
+    post reviews_api_v1_internal_page_path(@page.public_id), headers: auth, params: { **verdict, confirm_older_version: true }
+    assert_response :created
+    assert_equal [ "completed", 1 ], [ review.reload.state, review.submissions.last.page_version ]
+  end
+
   test "visitors' feedback on one review stops at a hundred, whatever members have given" do
     review = create(:page_review, page: @page)
     limit = Api::V1::Internal::PagesController::VISITOR_SUBMISSIONS_PER_REVIEW

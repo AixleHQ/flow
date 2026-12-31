@@ -28,8 +28,13 @@ module Usage
                     "AND capacity_meter_reports.receipts ->> marketplace_licenses.license_arn " \
                     "NOT IN ('', '#{Billing::Meter::AwsMarketplaceSaas::DISPUTED}'))"
 
-    def initialize(since:)
-      @since = since
+    # A cancellation's two events, and the ledger, can each hold AWS's receipt for
+    # the same hour, so the ones just before the range are read to tell a repeat.
+    RECEIPTS_REPEAT_WITHIN = 1.day
+
+    # `during`: the hours counted, a range of times that may be endless.
+    def initialize(during:)
+      @during = during
     end
 
     # { [ company_id, "2026-10-14" ] => { billed_stripe_seconds: …, billed_aws_seconds: … } }
@@ -45,7 +50,7 @@ module Usage
     private
 
     def ledger(meter)
-      CapacityMeterReport.where(period_start: @since.., provider: meter.provider).joins(LEDGER_ENTRY)
+      CapacityMeterReport.where(period_start: @during, provider: meter.provider).joins(LEDGER_ENTRY)
     end
 
     def stripe_ledger = ledger(Billing::Meter::Stripe).where(STRIPE_RECEIPTED)
@@ -74,10 +79,10 @@ module Usage
     # Only once Stripe's meter showed it all. Stripe keeps the first event of an
     # hour, so of two cancellations in one hour the first counts.
     def final_stripe_usage
-      BillingCancellation.where(settlement_state: "settled", settled_at: @since..).order(:id)
+      BillingCancellation.where(settlement_state: "settled", settled_at: @during.begin..).order(:id)
                          .each_with_object({}) do |cancellation, usage|
         cancellation.final_usage_by_hour.each do |hour, seconds|
-          usage[[ cancellation.company_id, hour ]] ||= seconds if hour >= @since
+          usage[[ cancellation.company_id, hour ]] ||= seconds if @during.cover?(hour)
         end
       end
     end
@@ -87,17 +92,18 @@ module Usage
     # two hours each is for. AWS answers a repeated hour with the receipt it
     # already gave, so each receipt counts once, and not if the ledger has it.
     def add_final_aws_usage(billed)
-      events = MarketplaceSubscriptionEvent.where(occurred_at: @since..).where("metered_receipts <> '{}'")
+      since = @during.begin - RECEIPTS_REPEAT_WITHIN
+      events = MarketplaceSubscriptionEvent.where(occurred_at: since..).where("metered_receipts <> '{}'")
                                            .joins(:marketplace_license)
                                            .where.not(marketplace_licenses: { company_id: nil }).in_order
                                            .pluck("marketplace_licenses.company_id", :occurred_at, :metered_receipts)
       return if events.empty?
 
-      counted = CapacityMeterReport.where(period_start: @since.., provider: Billing::Meter::AwsMarketplaceSaas.provider)
+      counted = CapacityMeterReport.where(period_start: since.., provider: Billing::Meter::AwsMarketplaceSaas.provider)
                                    .pluck(:receipts).flat_map(&:values).to_set
       events.each do |company_id, occurred_at, receipts|
         receipts.each do |receipt, minutes|
-          next unless counted.add?(receipt)
+          next unless counted.add?(receipt) && @during.cover?(occurred_at)
 
           billed[[ company_id, occurred_at.utc.to_date.iso8601 ]][:billed_aws_seconds] += minutes.to_i * 60
         end

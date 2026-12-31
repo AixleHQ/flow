@@ -8,16 +8,18 @@ const DEFAULT_VIEW: DashboardView = {
   grain: 'week',
   period: null,
   custom: defaultCustomRange(today),
+  compareWith: 'previous',
   filters: NO_FILTERS,
   sort: DEFAULT_SORT,
 };
 
 describe('dashboard URL state', () => {
-  it('reads back every period, filter and sort it writes', () => {
+  it('reads back every period, comparison, filter and sort it writes', () => {
     const view: DashboardView = {
       grain: 'month',
       period: '2026-09',
       custom: DEFAULT_VIEW.custom,
+      compareWith: { start: '2026-07-01' },
       filters: {
         query: 'acme & co',
         segments: ['internal', 'partner'],
@@ -59,6 +61,15 @@ describe('dashboard URL state', () => {
     expect(viewFromSearch('?grain=custom&start=2026-10-03&end=2026-10-09', today)).toEqual({ ...view, period: null });
   });
 
+  it('names the week before only for a single day, which alone can be compared with it', () => {
+    const day: DashboardView = { ...DEFAULT_VIEW, grain: 'day', compareWith: 'lastWeek' };
+
+    expect(searchOfView(day)).toBe('?grain=day&compare=last_week');
+    expect(viewFromSearch('?grain=day&compare=last_week', today)).toEqual(day);
+    expect(searchOfView({ ...day, grain: 'week' })).toBe('');
+    expect(viewFromSearch('?compare=last_week', today)).toEqual(DEFAULT_VIEW);
+  });
+
   it('names the segments only when they differ from the default, and says so when they are cleared', () => {
     const customers: DashboardView = { ...DEFAULT_VIEW, filters: { ...NO_FILTERS, segments: ['customer'] } };
     const everyone: DashboardView = { ...DEFAULT_VIEW, filters: NO_FILTERS };
@@ -87,6 +98,9 @@ describe('dashboard URL state', () => {
     ).toEqual({ ...DEFAULT_VIEW, filters: { ...NO_FILTERS, statuses: ['canceled'] } });
     for (const sort of ['revenue.desc', 'createdAt', 'createdAt.up', 'name.toString', 'name.__proto__']) {
       expect(viewFromSearch(`?sort=${sort}`, today).sort).toEqual(DEFAULT_SORT);
+    }
+    for (const compare of ['yesterday', '2026-13-40', '']) {
+      expect(viewFromSearch(`?compare=${compare}`, today).compareWith).toBe('previous');
     }
   });
 });

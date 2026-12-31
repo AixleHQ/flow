@@ -34,6 +34,18 @@ class Usage::TenantWaitsTest < ActiveSupport::TestCase
     assert_equal 2.minutes, waits.fetch(globex.company_id), "the session admitted two days before is not counted"
   end
 
+  test "the last day can be cut to its first hours" do
+    acme = project_of(create(:company))
+    admission(acme, created: @hour - 1.day + 9.hours, admitted: @hour - 1.day + 9.hours + 1.minute)
+    admission(acme, created: @hour, admitted: @hour + 1.minute)
+    admission(acme, created: @hour, admitted: @hour + 1.hour)
+    day = @hour.to_date
+
+    waits = Usage::TenantWaits.call(from: day - 1, to: day, last_day_hours: 11)
+
+    assert_equal [ { company_id: acme.company_id, p95: 60 } ], waits
+  end
+
   test "with each company's days, only the sessions admitted on them count" do
     acme = project_of(create(:company))
     globex = project_of(create(:company))

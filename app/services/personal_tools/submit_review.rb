@@ -21,7 +21,11 @@ module PersonalTools
       param :verdict, type: :string, enum: %w[looks_good needs_changes], description: "Your verdict."
       param :note, type: :string, description: "A general note."
       param :page_version, type: :integer,
-                           description: "The page version you reviewed (the review's version, or a later one). Omit for the latest."
+                           description: "The page version you reviewed. A verdict needs it once the page has a newer version " \
+                                        "(`latest_version`) than the review opened on (`version`)."
+      param :confirm_older_version, type: :boolean,
+                                    description: "Give the verdict for page_version although a newer version is out. Only " \
+                                                 "when the person knows about the newer version and says so."
       param :notes, type: :array, description: "Notes on places of the page.",
             items: { type: "object", required: [ "label" ],
                      properties: { label: { type: "string", enum: LABELS },
@@ -38,8 +42,11 @@ module PersonalTools
 
       submission = Pages::Reviews.submit!(review: review, reviewer_name: user.name, user: user,
                                           verdict: params[:verdict].presence || "none", note: params[:note],
-                                          notes: notes, via: "mcp", page_version: params[:page_version])
+                                          notes: notes, via: "mcp", page_version: params[:page_version],
+                                          confirm_older: ActiveModel::Type::Boolean.new.cast(params[:confirm_older_version]) || false)
       success(review: ReviewRow.call(review.reload), submission_id: submission.id, delivery: submission.delivery_state)
+    rescue Pages::Reviews::OlderVersion => e
+      error("#{e.message} Ask the person, then pass page_version, with confirm_older_version: true if they stand by the older one.")
     rescue Pages::Reviews::Refused, ActiveRecord::RecordInvalid => e
       error(e.message)
     end

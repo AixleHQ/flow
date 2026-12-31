@@ -122,6 +122,7 @@
   margin: 0;
   color: var(--app-text-secondary);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .root .search {

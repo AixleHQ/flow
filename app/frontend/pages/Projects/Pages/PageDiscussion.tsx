@@ -8,6 +8,7 @@ import type { NoteDraft, PendingNote } from 'shared/resources/reviews/noteDraft'
 import { plural } from 'shared/resources/reviews/reviewNotes';
 import { acceptCompanyProjectReviewPath, messagesCompanyProjectPagePath } from 'shared/routes';
 
+import { OlderVersionModal } from './OlderVersionModal';
 import { PageFinishReview } from './PageFinishReview';
 import { type Highlight, NoteEditor, NoteLine, TextButton } from './PageNote';
 import { PageReviewBanner } from './PageReviewBanner';
@@ -119,6 +120,8 @@ export function PageDiscussion({
   const [finishing, setFinishing] = useState(false);
   const [sending, setSending] = useState(false);
   const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null);
+  const [accepting, setAccepting] = useState<{ review: ShownReview; submission: PageReviewSubmission } | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const review = reviews.find((r) => r.state === 'open') ?? null;
   const last = review ?? reviews[0] ?? null;
   const chatOpen = page.live && page.chatEnabled;
@@ -152,8 +155,29 @@ export function PageDiscussion({
     });
   };
 
-  const accept = (accepted: ShownReview, submission: PageReviewSubmission) =>
+  const accept = (accepted: ShownReview, submission: PageReviewSubmission) => {
+    if ((submission.pageVersion ?? accepted.pageVersion) < page.latestVersion) {
+      setAccepting({ review: accepted, submission });
+      setConfirming(true);
+      return;
+    }
     postDraft(acceptCompanyProjectReviewPath(projectId, accepted.id), { submission_id: submission.id });
+  };
+
+  const acceptOlder = () => {
+    if (!accepting) return;
+    setSending(true);
+    postDraft(
+      acceptCompanyProjectReviewPath(projectId, accepting.review.id),
+      { submission_id: accepting.submission.id, confirm_older_version: true },
+      {
+        onFinish: () => {
+          setSending(false);
+          setConfirming(false);
+        },
+      },
+    );
+  };
 
   if (finishing && review) {
     return (
@@ -162,8 +186,10 @@ export function PageDiscussion({
         projectId={projectId}
         review={review}
         version={version}
+        latestVersion={page.latestVersion}
         draft={draft}
         onHighlight={onHighlight}
+        onShowVersion={onShowVersion}
         onClose={() => setFinishing(false)}
       />
     );
@@ -285,6 +311,22 @@ export function PageDiscussion({
             Finish review
           </Button>
         </div>
+      )}
+      {accepting && (
+        <OlderVersionModal
+          opened={confirming}
+          reviewer={accepting.submission.reviewerName}
+          version={accepting.submission.pageVersion ?? accepting.review.pageVersion}
+          latest={page.latestVersion}
+          action="Accept"
+          loading={sending}
+          onConfirm={acceptOlder}
+          onShowLatest={() => {
+            setConfirming(false);
+            onShowVersion(page.latestVersion);
+          }}
+          onClose={() => setConfirming(false)}
+        />
       )}
     </>
   );

@@ -62,6 +62,11 @@ class Web::DashboardsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal [ { "companyId" => @company.id, "p95" => 300 } ], response.parsed_body
 
+    get first_hours_dashboard_path(day: "2026-10-14", hours: 18, format: :json)
+
+    assert_response :success
+    assert_equal({ "days" => [] }, response.parsed_body)
+
     get dashboard_company_path(@company, from: "2026-10-01", to: "2026-10-31", format: :json)
 
     assert_response :success
@@ -94,6 +99,10 @@ class Web::DashboardsTest < ActionDispatch::IntegrationTest
     assert_select "h1", "Page not found"
 
     get waits_dashboard_path(from: "2026-10-01", to: "2026-10-31", format: :json)
+
+    assert_response :not_found
+
+    get first_hours_dashboard_path(day: "2026-10-14", hours: 18, format: :json)
 
     assert_response :not_found
 

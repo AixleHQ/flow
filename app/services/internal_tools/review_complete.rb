@@ -22,6 +22,12 @@ module InternalTools
       param :verdict, type: :string, enum: VERDICTS, description: "The person's verdict, if they gave one."
       param :message, type: :integer,
                       description: "As a page's agent: the number (#n) of the chat message that asked to close the review."
+      param :page_version, type: :integer,
+                           description: "The page version the person's verdict is about. Needed with a verdict once the page " \
+                                        "got a new version after the review opened; a chat message already carries its own."
+      param :confirm_older_version, type: :boolean,
+                                    description: "Close with a verdict on an older version. Only when the person knows that a " \
+                                                 "newer version is out and confirms the verdict."
     end
 
     def execute
@@ -33,6 +39,8 @@ module InternalTools
       return error("No open review on that page") unless review
 
       session.page_agent? ? close_from_chat(page, review) : close_from_session(page, review)
+    rescue Pages::Reviews::OlderVersion => e
+      error("#{e.message} Ask the person, then pass page_version, with confirm_older_version: true if they stand by the older one.")
     end
 
     private
@@ -40,7 +48,7 @@ module InternalTools
     def close_from_session(page, review)
       return error("This session did not open that review") unless opened_here?(review)
 
-      Pages::Reviews.close!(review: review, user: session_user, verdict: params[:verdict])
+      close(review, user: session_user, page_version: params[:page_version])
       done(page, review)
     end
 
@@ -50,9 +58,14 @@ module InternalTools
       message = closing_messages(page, review).find_by(n: params[:message].to_i) if params[:message].present?
       return error("Pass the number of the chat message that asked to close the review") unless message
 
-      Pages::Reviews.close!(review: review, user: message.user, name: message.author_name.presence || "Visitor",
-                            verdict: params[:verdict])
+      close(review, user: message.user, name: message.author_name.presence || "Visitor",
+                    page_version: message.canvas_version || params[:page_version])
       done(page, review)
+    end
+
+    def close(review, **by)
+      Pages::Reviews.close!(review: review, verdict: params[:verdict],
+                            confirm_older: ActiveModel::Type::Boolean.new.cast(params[:confirm_older_version]) || false, **by)
     end
 
     # What the canvas sends goes into the chat under the name of whoever has the page

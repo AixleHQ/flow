@@ -80,7 +80,7 @@ x-web-environment: &web-environment
 
 services:
   temporal:
-    image: temporalio/temporal:1.10.1
+    image: temporalio/temporal:1.11.0
     # The image runs as uid 1000 and has no /data; a fresh named volume takes the
     # owner of an existing image path, so the store lives in the user's home.
     command: >-
@@ -100,7 +100,7 @@ services:
     attach: false
 
   temporal-ui:
-    image: temporalio/ui:2.58.1
+    image: temporalio/ui:2.61.0
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${TEMPORAL_UI_HOST_PORT:-8080}:8080"
     depends_on:
@@ -209,7 +209,7 @@ services:
     attach: false
 
   traefik:
-    image: traefik:v3.7.20
+    image: traefik:v3.8.3
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_HOST_PORT:-80}:80"
       - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_HOST_PORT:-443}:443"

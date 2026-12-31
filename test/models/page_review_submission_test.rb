@@ -58,15 +58,6 @@ class PageReviewSubmissionTest < ActiveSupport::TestCase
     assert_includes record.errors[:base], "review too long"
   end
 
-  test "only a verified reviewer's looks good or needs changes counts as a verdict" do
-    member = @review.project.owner
-
-    assert submission([], user: member, verified: true, verdict: "looks_good").counts_as_verdict?
-    assert submission([], user: member, verified: true, verdict: "needs_changes").counts_as_verdict?
-    assert_not submission([], user: member, verified: true, verdict: "none").counts_as_verdict?
-    assert_not submission([], verified: false, verdict: "looks_good").counts_as_verdict?
-  end
-
   test "a reviewer needs a name of at most 80 characters" do
     assert_not submission([], reviewer_name: "").valid?
     assert_not submission([], reviewer_name: "n" * 81).valid?

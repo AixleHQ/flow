@@ -29,7 +29,7 @@ COPY runner-relay runner-relay
 WORKDIR /src/runner-relay
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -mod=readonly -trimpath -ldflags "-s -w" -o /bin/aixle-runner-relay ./cmd/aixle-runner-relay
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN addgroup -S app && adduser -S app -G app
 USER app
 WORKDIR /app
