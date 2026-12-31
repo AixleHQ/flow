@@ -13,6 +13,8 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-31
+
 ### Added
 
 - **Sessions & Runs**: a company admin or owner can suspend a colleague's interactive session, on its page, its run's page or **Workers**. The worker goes back to the queue, the work is kept, and the session's person gets a message naming who suspended it; only they can restore it.
@@ -2587,7 +2589,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.5.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v3.0.0...develop
+[3.0.0]: https://github.com/AixleHQ/flow/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/AixleHQ/flow/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/AixleHQ/flow/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/AixleHQ/flow/compare/v2.2.0...v2.3.0
