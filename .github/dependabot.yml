@@ -68,8 +68,9 @@ updates:
         exclude-patterns: ["@mantine/*"]
         update-types: ["minor", "patch"]
 
-  # The agent images, their shared base and the OTLP ingest carry their own
-  # Dockerfiles; watching only the root one left every agent base image unpatched.
+  # Every image has its own Dockerfile, and a directory missing here is one whose
+  # base image nobody bumps. The Go version of docker/runner/local is an ARG that
+  # follows runner/go.mod, which Dependabot does not read.
   - package-ecosystem: docker
     directories:
       - "/"
@@ -84,12 +85,39 @@ updates:
       - "/docker/opencode"
       - "/docker/otlp-ingest"
       - "/docker/remote"
+      - "/docker/runner"
+      - "/docker/runner/local"
+      - "/mcp-proxy"
+      - "/pages"
+      - "/runner-relay"
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
     target-branch: "develop"
     groups:
       docker-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # The services the Compose stack runs beside our own images. The local and
+  # `${VAR:-…}` images in the same files carry no version to bump.
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    target-branch: "develop"
+    ignore:
+      # Redis left the BSD licence in 7.4, and THIRD-PARTY-LICENSES.md ships 7.2.
+      - dependency-name: "redis"
+        versions: [">= 7.4"]
+      # A new PostgreSQL major does not start on the data directory of the old
+      # one: every existing stack would need a dump and restore. The CI file
+      # names the image through a mirror, as library/postgres.
+      - dependency-name: "*postgres"
+        update-types: ["version-update:semver-major"]
+    groups:
+      compose-minor-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
 
