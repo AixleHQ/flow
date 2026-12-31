@@ -30,9 +30,14 @@ module Pages
       Reviews.open!(page: @page, session: session_for("non_interactive"))
     end
 
-    def submit(review, user: nil, verdict: "none", name: "Pat", notes: [])
+    def submit(review, user: nil, verdict: "none", name: "Pat", notes: [], **version)
       Reviews.submit!(review: review, reviewer_name: name, verdict: verdict, note: nil, notes: notes, via: "page",
-                      user: user)
+                      user: user, **version)
+    end
+
+    def publish_version(number)
+      create(:page_version, page: @page, number: number)
+      @page.update!(latest_version: number)
     end
 
     test "an automatic step on a board task opens a gated review and puts a review gate on the task" do
@@ -89,7 +94,7 @@ module Pages
       gate = review.gate.reload
       assert gate.resolved?
       assert_equal({ "outcome" => "approved", "conclusion" => "approved", "page_id" => @page.id,
-                     "review_id" => review.id, "closed_by" => "Lee Park" }, gate.resolution_data)
+                     "review_id" => review.id, "page_version" => 1, "closed_by" => "Lee Park" }, gate.resolution_data)
       assert gate.passed?
       assert_equal %w[review_requested review_submitted review_completed],
                    BoardActivity.where(board_task: @task).order(:id).pluck(:event_type)
@@ -212,8 +217,7 @@ module Pages
 
     test "a submission records the page version its reviewer had open, the live one when they do not say" do
       review = Reviews.open!(page: @page, session: session_for("interactive"))
-      create(:page_version, page: @page, number: 2)
-      @page.update!(latest_version: 2)
+      publish_version(2)
 
       on_v1 = Reviews.submit!(review: review, reviewer_name: "Pat", verdict: "none", note: "v1 notes", notes: [],
                               via: "page", page_version: "1")
@@ -224,6 +228,90 @@ module Pages
 
       assert_equal [ 1, 2, 2 ], [ on_v1, unsaid, unknown ].map(&:page_version)
       assert_equal 1, review.reload.page_version
+    end
+
+    test "a verdict on an older version closes a review only when it is confirmed, and leaves nothing otherwise" do
+      { "non_interactive" => @owner, "interactive" => nil }.each do |mode, reviewer|
+        review = Reviews.open!(page: @page, session: session_for(mode))
+        reviewed = review.page_version
+        publish_version(reviewed + 1)
+
+        error = assert_raises(Reviews::OlderVersion) do
+          submit(review, user: reviewer, verdict: "looks_good", page_version: reviewed)
+        end
+        assert_match(/Version #{reviewed + 1} of this page is out, and the verdict is about version #{reviewed}/, error.message)
+        assert review.reload.open?
+        assert_empty review.submissions
+
+        submission = submit(review, user: reviewer, verdict: "looks_good", page_version: reviewed, confirm_older: true)
+        assert_equal reviewed, submission.page_version
+        assert_equal [ "completed", "approved" ], [ review.reload.state, review.verdict ]
+      end
+    end
+
+    test "the gate keeps the version the verdict was about" do
+      review = gated_review
+      publish_version(2)
+
+      submit(review, user: @owner, verdict: "needs_changes", page_version: 1, confirm_older: true)
+
+      assert_equal 1, review.gate.reload.resolution_data["page_version"]
+    end
+
+    test "a verdict on the latest version needs no confirmation, whichever version the review opened on" do
+      review = gated_review
+      publish_version(2)
+
+      submit(review, user: @owner, verdict: "looks_good", page_version: 2)
+
+      assert_equal [ "completed", 2 ], [ review.reload.state, review.gate.reload.resolution_data["page_version"] ]
+    end
+
+    test "a verdict that names no version is refused once a newer one is out, even when confirmed" do
+      review = gated_review
+      publish_version(2)
+
+      error = assert_raises(Reviews::OlderVersion) { submit(review, user: @owner, verdict: "looks_good", confirm_older: true) }
+
+      assert_match(/Say which version/, error.message)
+      assert review.reload.open?
+    end
+
+    test "feedback that closes nothing is taken on an older version as it is" do
+      review = gated_review
+      publish_version(2)
+
+      visitor = submit(review, verdict: "looks_good", page_version: 1)
+      notes = submit(review, user: @owner, notes: [ { label: "question", text: "Why Q3?" } ], page_version: 1)
+
+      assert_equal [ 1, 1 ], [ visitor.page_version, notes.page_version ]
+      assert review.reload.open?
+    end
+
+    test "an accepted verdict keeps the version its author reviewed, and an older one has to be confirmed" do
+      review = gated_review
+      visitor = submit(review, verdict: "looks_good", page_version: 1)
+      publish_version(2)
+      review.reload
+
+      assert_raises(Reviews::OlderVersion) { Reviews.accept!(review: review, submission: visitor, user: @owner) }
+      assert review.reload.open?
+
+      accepted = Reviews.accept!(review: review, submission: visitor, user: @owner, confirm_older: true)
+      assert_equal 1, accepted.page_version
+      assert_equal [ "completed", 1 ], [ review.reload.state, review.gate.reload.resolution_data["page_version"] ]
+    end
+
+    test "closing with a verdict on an older version needs the same confirmation; without one it needs none" do
+      review = gated_review
+      publish_version(2)
+
+      assert_raises(Reviews::OlderVersion) { Reviews.close!(review: review, user: @owner, verdict: "approved") }
+      assert_raises(Reviews::OlderVersion) { Reviews.close!(review: review, user: @owner, verdict: "approved", page_version: 1) }
+      assert review.reload.open?
+
+      Reviews.close!(review: review, user: @owner)
+      assert review.reload.completed?
     end
 
     test "a closed review takes no more feedback" do

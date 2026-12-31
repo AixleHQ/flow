@@ -750,6 +750,45 @@ describe('Projects/Pages/PageScreen', () => {
       expect(screen.getByRole('button', { name: 'Submit review' })).toBeEnabled();
     });
 
+    it('asks before a verdict on an older version closes the review', async () => {
+      renderScreen({ canvasVersion: 1, reviews: [openReview()] });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Finish without notes' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Looks good' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Submit review' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Version 2 is out' });
+      expect(dialog).toHaveTextContent('Your verdict is about version 1');
+      expect(router.post).not.toHaveBeenCalled();
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Show version 2' }));
+      expect(router.get).toHaveBeenCalledWith('/company/projects/7/pages/31', {}, expect.anything());
+      expect(router.post).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Submit review' }));
+      answerPost();
+      await userEvent.click(await screen.findByRole('button', { name: 'Submit for version 1' }));
+      expect(router.post).toHaveBeenCalledExactlyOnceWith(
+        '/company/projects/7/reviews/71/submit',
+        { verdict: 'looks_good', note: '', notes: [], page_version: 1, confirm_older_version: true },
+        expect.anything(),
+      );
+      expect(screen.queryByRole('region', { name: 'Your review' })).not.toBeInTheDocument();
+    });
+
+    it('sends notes alone on an older version without asking', async () => {
+      renderScreen({ canvasVersion: 1, reviews: [openReview()] });
+      fromCanvas(comment);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Finish review' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Submit review' }));
+
+      expect(router.post).toHaveBeenCalledWith(
+        '/company/projects/7/reviews/71/submit',
+        expect.objectContaining({ verdict: 'none', page_version: 1 }),
+        expect.anything(),
+      );
+    });
+
     it('asks before it turns the chat on for a question, then asks the agent', async () => {
       renderScreen({ page: buildPage({ chatEnabled: false, chatStatus: 'none' }), reviews: [openReview()] });
 
@@ -834,6 +873,34 @@ describe('Projects/Pages/PageScreen', () => {
       expect(router.post).toHaveBeenCalledWith(
         '/company/projects/7/reviews/71/accept',
         { submission_id: 90 },
+        expect.anything(),
+      );
+    });
+
+    it("asks before it accepts a visitor's verdict on an older version", async () => {
+      renderScreen({
+        reviews: [
+          openReview({}, [
+            buildPageReviewSubmission({
+              id: 90,
+              reviewerName: 'Pat',
+              verified: false,
+              verdict: 'looks_good',
+              pageVersion: 1,
+            }),
+          ]),
+        ],
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Accept this verdict' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Version 2 is out' });
+      expect(dialog).toHaveTextContent('The verdict of Pat is about version 1.');
+      expect(router.post).not.toHaveBeenCalled();
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Accept for version 1' }));
+      expect(router.post).toHaveBeenCalledExactlyOnceWith(
+        '/company/projects/7/reviews/71/accept',
+        { submission_id: 90, confirm_older_version: true },
         expect.anything(),
       );
     });

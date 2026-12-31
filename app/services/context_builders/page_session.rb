@@ -87,6 +87,9 @@ module ContextBuilders
         (`approved` or `changes_requested`) if they gave one. They answer for that word:
         the review is recorded as closed by them, and a task waiting on it moves on: to
         the column the review names for that verdict, or its column's workflow runs again.
+        A verdict given while looking at an older version is refused: tell them which
+        version is the latest, and pass `confirm_older_version: true` only when they
+        answer that the verdict stands.
       MD
     end
 

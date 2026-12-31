@@ -1022,6 +1022,18 @@ it. Access stays with whoever was given the page (§6.3).
     version 2. The page's screen in Flow, the page shell and `submit_review` send the version
     they show; without one the submission counts for the latest. The feedback file
     names it per reviewer (`## Dana (member): looks good — on version 1`).
+  - A verdict on an older version closes a review only when whoever gives it confirms
+    that, since the gate would otherwise pass a version nobody approved.
+    `Pages::Reviews` refuses it with `OlderVersion` and records nothing, so every way
+    to close a review follows the rule: Flow and the page shell ask and send
+    `confirm_older_version`, and so do `submit_review` and `review_complete` on the
+    person's word. A verdict that names no version is refused once the page has a newer
+    one than the review opened on. A message in the page's chat counts for the version
+    its writer had open, not the one the agent names. An accepted verdict keeps its
+    author's version. Keeping the old verdict as feedback and the review open was the
+    other option; it was not taken because a reviewer who knows about the new version
+    may still mean the verdict. The gate's `resolution_data` has the version as
+    `page_version`.
   - *To an interactive session* each submitted review is delivered as it comes,
     by the same mechanism as a visitor's message (§6.5): the file, never typed,
     and one fixed prompt at the next turn end; the person is in the loop. A
