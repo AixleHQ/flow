@@ -59,7 +59,7 @@ RUN chmod 0755 /opt/aixle/copilot-models.mjs
 # =============================================================================
 COPY base/tmux.conf /etc/tmux.conf
 COPY base/inputrc /etc/inputrc
-COPY base/vscode-settings.json /opt/openvscode-server/default-settings.json
+COPY base/vscode-settings.json /opt/code-server/default-settings.json
 
 WORKDIR /opt/watcher
 COPY base/watcher/package.json base/watcher/package-lock.json ./

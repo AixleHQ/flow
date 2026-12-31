@@ -147,6 +147,7 @@ reservation for reconciliation instead (AD-5 in the session-admission design).
 |--------|-----------|--------|---------------|-------------|
 | Docker timeout / network | yes | no | no | Transient failure, retry helps |
 | Docker API 500 | yes | no | no | Docker daemon server error |
+| No room in the cluster for a tool's pod, or its namespace quota is used up | yes | **yes**, until the last attempt | no | The autoscaler may still be adding a node; only giving up is reported |
 | Container NotFound (during cleanup) | no | **yes** | yes | Container already deleted — expected |
 | Container NotFound (during exec) | no | no | yes | Real problem — the container disappeared |
 | Image pull failed (registry down) | yes | no | no | Transient, retry helps |

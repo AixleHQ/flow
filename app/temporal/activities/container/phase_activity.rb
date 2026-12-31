@@ -32,10 +32,19 @@ module Activities
       def classified(error)
         details = phase_error_details(error)
         case ContainerService::ErrorClassification.classify(error.original_error)
-        when :transient then TemporalExceptions.wrap(error, retryable: true, details: details)
+        when :transient
+          waiting = ContainerService::ErrorClassification.capacity?(error.original_error) && !last_attempt?
+          TemporalExceptions.wrap(error, retryable: true, benign: waiting, details: details)
         when :gone then TemporalExceptions.non_retryable(error, benign: @cleanup_phase, details: details)
         else TemporalExceptions.non_retryable(error, details: details)
         end
+      end
+
+      # Waiting for room is expected; running out of attempts is not.
+      def last_attempt?
+        info = Temporalio::Activity::Context.current.info
+        attempts = info.retry_policy&.max_attempts.to_i
+        attempts.positive? && info.attempt >= attempts
       end
 
       # A strategy's ProvisioningError-style domain errors carry a secret-safe

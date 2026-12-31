@@ -356,6 +356,57 @@ module ContainerRuntime
       assert_match(%r{write_file /workspace/db_query.py into default/pod exited 2: tar: workspace/db_query.py: Cannot open: Permission denied}, logs)
     end
 
+    test "write_file! raises with what the pod's tar answered" do
+      refusal = "tar: workspace/db_query.py: Cannot open: Permission denied\n"
+
+      with_exec_server(->(_command, _stdin) { [ "", refusal, 2 ] }) do
+        error = assert_raises(FileWriteError) { @runtime.write_file!(exec_handle, "/workspace/db_query.py", "print(1)") }
+        assert_equal refusal.strip, error.reason
+      end
+    end
+
+    test "write_file sends the file again when the first exec never answers" do
+      Settings.kubernetes.stubs(:write_timeout).returns(1)
+      silent = FakeExecWebsocket.new
+      silent.define_singleton_method(:send) { |frame| frames << frame }
+      answering = FakeExecWebsocket.new
+
+      written, logs = write_through(silent, answering)
+
+      assert_equal true, written # rubocop:disable Minitest/AssertTruthy
+      assert_predicate silent, :closed?
+      assert_equal silent.frames.size, answering.frames.size
+      assert_includes answering.frames.first, "hello"
+      assert_match(%r{write_file /tmp/file.txt into default/pod: exec timeout after 1s, attempt 1 of 2}, logs)
+    end
+
+    test "write_file gives up after a second exec that never answers" do
+      Settings.kubernetes.stubs(:write_timeout).returns(1)
+      silent = Array.new(2) { FakeExecWebsocket.new.tap { |client| client.define_singleton_method(:send) { |frame| frames << frame } } }
+
+      written, logs = write_through(*silent)
+
+      assert_equal false, written # rubocop:disable Minitest/RefuteFalse
+      assert_match(%r{write_file /tmp/file.txt into default/pod: exec timeout after 1s$}, logs)
+    end
+
+    # The kubelet's answer when it could not run the command at all.
+    test "an exec that fails without an exit code reports the status message as its stderr" do
+      client = FakeExecWebsocket.new
+      status = { status: "Failure", reason: "InternalError", message: "container not found (\"main\")", details: {} }.to_json
+      @runtime.stubs(:build_exec_url).returns(URI("wss://example.test/exec"))
+      @runtime.stubs(:websocket_headers).returns({})
+      connect = lambda do |_url, **_options, &block|
+        block.call(client)
+        client.trigger(:message, [ 3 ].pack("C") + status)
+        client
+      end
+
+      ExecWebsocket.stub(:connect, connect) do
+        assert_equal [ [], [ "container not found (\"main\")\n" ], 1 ], @runtime.exec(exec_handle, [ "true" ])
+      end
+    end
+
     test "exec reports the command's stdout, stderr and non-zero exit code" do
       with_exec_server(->(_command, _stdin) { [ "first\nsecond\n", "oops\n", 3 ] }) do
         assert_equal [ [ "first\n", "second\n" ], [ "oops\n" ], 3 ], @runtime.exec(exec_handle, [ "false" ], timeout: 5)
@@ -1892,6 +1943,24 @@ module ContainerRuntime
 
     def exec_handle
       OpenStruct.new(namespace: "default", pod_name: "pod", container_name: "main")
+    end
+
+    # Writes a file over the given connections, one per attempt.
+    def write_through(*clients)
+      @runtime.stubs(:build_exec_url).returns(URI("wss://example.test/exec"))
+      @runtime.stubs(:websocket_headers).returns({})
+      connect = lambda do |_url, **_options, &block|
+        clients.shift.tap do |client|
+          block.call(client)
+          client.trigger(:open)
+        end
+      end
+
+      written = nil
+      logs = capture_rails_log do
+        ExecWebsocket.stub(:connect, connect) { written = @runtime.write_file(exec_handle, "/tmp/file.txt", "hello") }
+      end
+      [ written, logs ]
     end
 
     def with_exec_server(pod, **options)

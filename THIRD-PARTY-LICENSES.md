@@ -34,11 +34,11 @@ under weak-copyleft licenses
 | Redis | 7.2 | BSD-3-Clause |
 | OpenSSL | 3.x | Apache-2.0 |
 | libvips | (Alpine `vips`) | LGPL-2.1+ — see [`NOTICES.md`](NOTICES.md) |
-| Alpine Linux (musl, distro tooling) | 3.21 | MIT |
+| Alpine Linux (musl, distro tooling) | 3.25 | MIT |
 | busybox | (Alpine) | GPL-2.0-only (OS boundary; does not propagate) |
 | Linux kernel | (host/Alpine) | GPL-2.0-only (syscall boundary; does not propagate) |
-| Temporal server / UI | 1.29.0 / 2.43.3 | MIT |
-| Traefik | v3.7.20 | MIT |
+| Temporal server / UI | 1.33.0 / 2.61.0 | MIT |
+| Traefik | v3.8.3 | MIT |
 
 > The Linux kernel and busybox are GPL-2.0-only but sit at the OS boundary
 > (syscall interface); their license does not extend to application code running

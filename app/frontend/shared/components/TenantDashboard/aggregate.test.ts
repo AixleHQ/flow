@@ -4,8 +4,11 @@ import { buildAgencyCost, buildTenant, buildUsageDay } from 'test/factories/admi
 
 import {
   byChannel,
+  comparisonCut,
   comparisonRange,
+  dayUnderWay,
   deltaOf,
+  latestCompareStart,
   mondayOf,
   periodsFor,
   rangeOf,
@@ -69,6 +72,69 @@ describe('comparisonRange', () => {
       start: '2026-10-05',
       end: '2026-10-09',
     });
+  });
+});
+
+describe('comparisonRange, with a comparison somebody chose', () => {
+  it('compares a day with the same weekday of the week before', () => {
+    const monday = { start: '2026-10-19', end: '2026-10-19' };
+
+    expect(comparisonRange('day', monday, '2026-10-19')).toEqual({ start: '2026-10-18', end: '2026-10-18' });
+    expect(comparisonRange('day', monday, '2026-10-19', 'lastWeek')).toEqual({
+      start: '2026-10-12',
+      end: '2026-10-12',
+    });
+  });
+
+  it('runs from the chosen day for as many days as the period has so far', () => {
+    const chosen = { start: '2026-08-03' };
+
+    expect(comparisonRange('month', rangeOf('month', '2026-09'), '2026-09-30', chosen)).toEqual({
+      start: '2026-08-03',
+      end: '2026-09-01',
+    });
+    expect(comparisonRange('week', rangeOf('week', '2026-10-19'), '2026-10-21', chosen)).toEqual({
+      start: '2026-08-03',
+      end: '2026-08-05',
+    });
+  });
+
+  it('can start no later than still ends by the last whole day', () => {
+    expect(latestCompareStart(rangeOf('week', '2026-10-19'), '2026-10-21', '2026-10-20')).toBe('2026-10-18');
+    expect(latestCompareStart(rangeOf('month', '2026-09'), '2026-09-30', '2026-10-20')).toBe('2026-09-21');
+  });
+});
+
+describe('a day under way', () => {
+  const underWay = { day: '2026-10-21', hours: 18 };
+  const week = rangeOf('week', '2026-10-19');
+
+  it('is the one measured only in part', () => {
+    expect(dayUnderWay('2026-10-21T18:00:00Z')).toEqual(underWay);
+    expect(dayUnderWay('2026-10-22T00:00:00Z')).toBeNull();
+    expect(dayUnderWay(null)).toBeNull();
+  });
+
+  it('cuts the last day of the comparison at the same hour', () => {
+    const before = { start: '2026-10-12', end: '2026-10-14' };
+
+    expect(comparisonCut(week, '2026-10-21', before, underWay)).toEqual({ day: '2026-10-14', hours: 18 });
+  });
+
+  it('cuts nothing for a period that ended before it', () => {
+    const lastWeek = rangeOf('week', '2026-10-12');
+    const before = { start: '2026-10-05', end: '2026-10-11' };
+
+    expect(comparisonCut(lastWeek, '2026-10-18', before, underWay)).toBeNull();
+    expect(comparisonCut(week, '2026-10-21', { start: '2026-10-12', end: '2026-10-14' }, null)).toBeNull();
+  });
+
+  it('leaves a shorter month before whole', () => {
+    const february = { start: '2026-02-01', end: '2026-02-28' };
+
+    expect(
+      comparisonCut(rangeOf('month', '2026-03'), '2026-03-30', february, { day: '2026-03-30', hours: 18 }),
+    ).toBeNull();
   });
 });
 

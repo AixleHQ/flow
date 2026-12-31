@@ -99,6 +99,26 @@ module InternalTools
       assert_equal [ "completed", "approved", @owner ], [ review.state, review.verdict, review.closed_by ]
     end
 
+    def publish_version(number)
+      create(:page_version, page: @page, number: number)
+      @page.update!(latest_version: number)
+    end
+
+    test "review_complete wants the version of a verdict once the page has a newer one, and a word for an older one" do
+      session = step_session("interactive")
+      payload(call(RequestReview, session, page_id: @page.public_id))
+      publish_version(2)
+
+      asked = call(ReviewComplete, session, page_id: @page.public_id, verdict: "approved")
+      assert_match(/Say which version .* pass page_version/, asked[:stderr])
+      older = call(ReviewComplete, session, page_id: @page.public_id, verdict: "approved", page_version: 1)
+      assert_match(/about version 1.* confirm_older_version: true/, older[:stderr])
+      assert @page.open_review.open?
+
+      payload(call(ReviewComplete, session, page_id: @page.public_id, verdict: "approved", page_version: 2))
+      assert_equal "approved", @page.reviews.last.verdict
+    end
+
     test "review_complete works from the session that continued the opener after a restore" do
       opener = step_session("interactive")
       payload(call(RequestReview, opener, page_id: @page.public_id))
@@ -152,6 +172,19 @@ module InternalTools
       gate = review.gate.reload
       assert gate.resolved?
       assert_equal "Lee Park", gate.resolution_data["closed_by"]
+    end
+
+    test "a verdict in the chat is about the version its writer had open, whatever the agent says" do
+      payload(call(RequestReview, step_session("non_interactive"), page_id: @page.public_id))
+      message = create(:page_message, page: @page, role: "member", user: @owner, author_name: "Dana Kim", canvas_version: 1)
+      publish_version(2)
+      close = { page_id: @page.public_id, verdict: "approved", message: message.n, page_version: 2 }
+
+      assert_match(/about version 1/, call(ReviewComplete, page_agent, **close)[:stderr])
+      assert @page.open_review.open?
+
+      payload(call(ReviewComplete, page_agent, **close, confirm_older_version: true))
+      assert_equal 1, @page.reviews.last.gate.reload.resolution_data["page_version"]
     end
 
     test "a visitor's word closes it too, recorded under the name they gave" do

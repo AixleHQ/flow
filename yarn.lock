@@ -613,17 +613,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@feature-sliced/steiger-plugin@npm:0.9.0":
-  version: 0.9.0
-  resolution: "@feature-sliced/steiger-plugin@npm:0.9.0"
+"@feature-sliced/steiger-plugin@npm:0.10.0":
+  version: 0.10.0
+  resolution: "@feature-sliced/steiger-plugin@npm:0.10.0"
   dependencies:
     "@feature-sliced/filesystem": "npm:^3.1.0"
     "@steiger/toolkit": "npm:0.2.4"
     fastest-levenshtein: "npm:^1.0.16"
     pluralize: "npm:^8.0.0"
-    tsconfck: "npm:^3.1.6"
+    tsconfck: "npm:3.1.6"
     web-tree-sitter: "npm:^0.26.8"
-  checksum: 10c0/33407e14248a7da51e7940781f16545065204946183bbc1c345b4756b459e2d1d8fc82cd378cca3f5e1cf671f3122ce37e892dc8ad3c824f2f89909c617eb3c9
+  checksum: 10c0/e852d8a8d286f7432487e468ca014761f92713d0474c2cc660f5b9f3c50ab29578f6dcc0532295647d2b6e85995d069c9a41e5dcbf030fb3ae459f59523dd759
   languageName: node
   linkType: hard
 
@@ -2184,9 +2184,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@uiw/codemirror-extensions-basic-setup@npm:4.25.15":
-  version: 4.25.15
-  resolution: "@uiw/codemirror-extensions-basic-setup@npm:4.25.15"
+"@uiw/codemirror-extensions-basic-setup@npm:4.25.16":
+  version: 4.25.16
+  resolution: "@uiw/codemirror-extensions-basic-setup@npm:4.25.16"
   dependencies:
     "@codemirror/autocomplete": "npm:^6.0.0"
     "@codemirror/commands": "npm:^6.0.0"
@@ -2203,24 +2203,24 @@ __metadata:
     "@codemirror/search": ">=6.0.0"
     "@codemirror/state": ">=6.0.0"
     "@codemirror/view": ">=6.0.0"
-  checksum: 10c0/b054d722f6cae33531ad3700af368e16e465c845d612826299648c89bc42fc53bd9eb7dec06bba0bb0ae1cfd0928147ff5c28d9d56a00b16d5d0f65326f3c967
+  checksum: 10c0/5bb1df5c3ff0da7601bada43abb1922462d4a9b0aa703f9c0c714c13100652646a225baf7d1e453ed0924d29f83e40b86f83cf551062a06bf55e7366c9d6da8d
   languageName: node
   linkType: hard
 
-"@uiw/codemirror-theme-vscode@npm:^4.25.15":
-  version: 4.25.15
-  resolution: "@uiw/codemirror-theme-vscode@npm:4.25.15"
+"@uiw/codemirror-theme-vscode@npm:^4.25.16":
+  version: 4.25.16
+  resolution: "@uiw/codemirror-theme-vscode@npm:4.25.16"
   dependencies:
     "@babel/runtime": "npm:^7.18.6"
     "@lezer/highlight": "npm:^1.0.0"
-    "@uiw/codemirror-themes": "npm:4.25.15"
-  checksum: 10c0/10fe2f02dcc1f65adc553ab8b2a584854a81efb0b3311d5831f0797c7307fa836dc78d153e35f85cc710df0cb4e68391dc7175cbe91ae84d2e7cf2ed099e4da6
+    "@uiw/codemirror-themes": "npm:4.25.16"
+  checksum: 10c0/121648a5ab0fa37da006b7559c2946679e636de07aa2b04d1bf95c339bffe38499d383eb389f65ad4d8224affb24cf7dae7f1457bdcba5d021f3cd226c62086d
   languageName: node
   linkType: hard
 
-"@uiw/codemirror-themes@npm:4.25.15":
-  version: 4.25.15
-  resolution: "@uiw/codemirror-themes@npm:4.25.15"
+"@uiw/codemirror-themes@npm:4.25.16":
+  version: 4.25.16
+  resolution: "@uiw/codemirror-themes@npm:4.25.16"
   dependencies:
     "@codemirror/language": "npm:^6.0.0"
     "@codemirror/state": "npm:^6.0.0"
@@ -2229,19 +2229,19 @@ __metadata:
     "@codemirror/language": ">=6.0.0"
     "@codemirror/state": ">=6.0.0"
     "@codemirror/view": ">=6.0.0"
-  checksum: 10c0/c8b3f55653fca4402a0a59d49c6d39e8ba17d3475cb8bfdbb0f8d5fe1a42a1f9fccf060de85e5e46a33c786b48e677fe2602d08c61a6fc3a5f03a0f48ff9e787
+  checksum: 10c0/2785b83e571e0cb4c18cced1633e492f4a32af823067af987723f15baaa004fa992be13822753e95becb1645028b7b06e988d44c2e5dea4b86eb15e39482f535
   languageName: node
   linkType: hard
 
-"@uiw/react-codemirror@npm:^4.25.15":
-  version: 4.25.15
-  resolution: "@uiw/react-codemirror@npm:4.25.15"
+"@uiw/react-codemirror@npm:^4.25.16":
+  version: 4.25.16
+  resolution: "@uiw/react-codemirror@npm:4.25.16"
   dependencies:
     "@babel/runtime": "npm:^7.18.6"
     "@codemirror/commands": "npm:^6.1.0"
     "@codemirror/state": "npm:^6.1.1"
     "@codemirror/theme-one-dark": "npm:^6.0.0"
-    "@uiw/codemirror-extensions-basic-setup": "npm:4.25.15"
+    "@uiw/codemirror-extensions-basic-setup": "npm:4.25.16"
     codemirror: "npm:^6.0.0"
   peerDependencies:
     "@babel/runtime": ">=7.11.0"
@@ -2251,7 +2251,7 @@ __metadata:
     codemirror: ">=6.0.0"
     react: ">=17.0.0"
     react-dom: ">=17.0.0"
-  checksum: 10c0/270eb6a2f086a80a5a71b492b7c96f6d10a2eb975bc2e403df171562f617b64de5473755d7440b35c8104d3e30200325f3e14d81ae29d9874e6d4383b250f107
+  checksum: 10c0/ef821d2b4ba0f8eeaaee65025586008f1d0bfb2fe351ab272323707822952fe49c699c89face30aba3d0a06401ea6b040f229e885151df303bbc63147efb6c78
   languageName: node
   linkType: hard
 
@@ -5053,13 +5053,13 @@ __metadata:
   linkType: hard
 
 "js-yaml@npm:^4.1.1":
-  version: 4.3.2
-  resolution: "js-yaml@npm:4.3.2"
+  version: 4.3.3
+  resolution: "js-yaml@npm:4.3.3"
   dependencies:
     argparse: "npm:^2.0.1"
   bin:
     js-yaml: bin/js-yaml.js
-  checksum: 10c0/dedd34c2e8fef1d504687f1bc94ed0ee1311a1f78770fa2800352c6d59c635ccf555009d74e9afe529ae62199da2b1ccef30e53dc84dcd8d2d8187c22574bc97
+  checksum: 10c0/263e4a8fbb922b005e4a5bd171b5695e3fb3e1f689b9cb63cbf07a004289a37ce4dcdd3e5b2a414fbf00d29d2be5734484598dfb4c50235622d71b08b9bc0894
   languageName: node
   linkType: hard
 
@@ -7195,8 +7195,8 @@ __metadata:
     "@types/react-dom": "npm:^19.3.0"
     "@types/react-syntax-highlighter": "npm:^15"
     "@typescript-eslint/parser": "npm:^8.76.0"
-    "@uiw/codemirror-theme-vscode": "npm:^4.25.15"
-    "@uiw/react-codemirror": "npm:^4.25.15"
+    "@uiw/codemirror-theme-vscode": "npm:^4.25.16"
+    "@uiw/react-codemirror": "npm:^4.25.16"
     "@uppy/aws-s3": "npm:^6.4.1"
     "@uppy/core": "npm:^6.5.0"
     "@vitejs/plugin-react-swc": "npm:^4.3.3"
@@ -7235,7 +7235,7 @@ __metadata:
     rehype-raw: "npm:^7.0.0"
     rehype-sanitize: "npm:^6.0.0"
     remark-gfm: "npm:^4.0.1"
-    steiger: "npm:^0.11.0"
+    steiger: "npm:^0.11.1"
     typescript: "npm:^6.0.3"
     typescript-eslint: "npm:^8.76.0"
     vite: "npm:^8.4.6"
@@ -7505,12 +7505,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"steiger@npm:^0.11.0":
-  version: 0.11.0
-  resolution: "steiger@npm:0.11.0"
+"steiger@npm:^0.11.1":
+  version: 0.11.1
+  resolution: "steiger@npm:0.11.1"
   dependencies:
     "@clack/prompts": "npm:^0.9.1"
-    "@feature-sliced/steiger-plugin": "npm:0.9.0"
+    "@feature-sliced/steiger-plugin": "npm:0.10.0"
     chokidar: "npm:^4.0.3"
     cosmiconfig: "npm:^10.0.1"
     effector: "npm:^23.4.2"
@@ -7526,7 +7526,7 @@ __metadata:
     zod: "npm:^4.6.7"
   bin:
     steiger: dist/cli.mjs
-  checksum: 10c0/7ea7356c67f453be1f08621720be8d12ce97d3fa7d62fcadb744943a8583f562a5aff31383b90437d5924aa6bad1acf98e2fdba5dfe100b445bbac8ab8806f28
+  checksum: 10c0/102c01fb9bac812b27249d2c2fc838c11c504d12b718420641c6d6cfa86d027dbeeead58c9118d474717c846762f300dec1dcff945c5eb5e0ab5b0bf1e0bd56f
   languageName: node
   linkType: hard
 
@@ -7840,7 +7840,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tsconfck@npm:^3.1.6":
+"tsconfck@npm:3.1.6":
   version: 3.1.6
   resolution: "tsconfck@npm:3.1.6"
   peerDependencies:

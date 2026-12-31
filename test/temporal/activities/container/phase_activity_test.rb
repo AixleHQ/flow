@@ -69,6 +69,25 @@ module Activities
         assert fatal.non_retryable
       end
 
+      test "a container the cluster has no room for yet is tried again, and reported only when the attempts run out" do
+        session = agent_session
+        @runtime.stubs(:start_container).raises(ContainerRuntime::CapacityError, "Waiting for cluster capacity")
+        start = lambda do |attempt|
+          assert_raises(Temporalio::Error::ApplicationError) do
+            run_activity(PhaseActivity, { phase: "start_container", session_id: session.id, state: { container_id: "c1" } },
+                         attempt: attempt, max_attempts: 5)
+          end
+        end
+
+        waiting = start.call(4)
+        assert_not waiting.non_retryable
+        assert_equal TemporalExceptions::BENIGN, waiting.category
+
+        given_up = start.call(5)
+        assert_not_equal TemporalExceptions::BENIGN, given_up.category
+        assert_match(/Waiting for cluster capacity/, given_up.message)
+      end
+
       # Only a cleanup that finds the object already gone is expected; any other
       # cleanup failure leaves something behind and has to be seen.
       test "a cleanup that finds the container gone is benign, any other cleanup failure is not" do

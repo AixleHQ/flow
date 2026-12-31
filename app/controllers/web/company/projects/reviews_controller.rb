@@ -17,7 +17,8 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
     notes = Array(params[:notes]).map { |note| PageNote.normalize(note) }
     submission = Pages::Reviews.submit!(review: review, reviewer_name: current_user.name, user: current_user,
                                         verdict: params[:verdict].to_s.presence_in(%w[looks_good needs_changes none]) || "none",
-                                        note: params[:note], notes: notes, via: "flow", page_version: params[:page_version])
+                                        note: params[:note], notes: notes, via: "flow", page_version: params[:page_version],
+                                        confirm_older: confirm_older?)
     redirect_back fallback_location: page_path(review), notice: submitted_notice(submission)
   rescue ActiveRecord::RecordInvalid, Pages::Reviews::Refused => e
     redirect_back fallback_location: page_path(review), alert: e.message
@@ -26,7 +27,7 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
   def accept
     review = load_review
     submission = review.submissions.find(params[:submission_id])
-    Pages::Reviews.accept!(review: review, submission: submission, user: current_user)
+    Pages::Reviews.accept!(review: review, submission: submission, user: current_user, confirm_older: confirm_older?)
     redirect_back fallback_location: page_path(review), notice: "Verdict accepted"
   rescue Pages::Reviews::Refused => e
     redirect_back fallback_location: page_path(review), alert: e.message
@@ -52,6 +53,10 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
   end
 
   private
+
+  def confirm_older?
+    ActiveModel::Type::Boolean.new.cast(params[:confirm_older_version]) || false
+  end
 
   def submitted_notice(submission)
     case submission.delivery_state

@@ -463,6 +463,7 @@ var (
 
 var reviewTexts = map[int]string{
 	http.StatusConflict:              "This review is closed.",
+	http.StatusPreconditionFailed:    "A newer version of this page is out. Look at it, or submit again to confirm your verdict on this one.",
 	http.StatusRequestEntityTooLarge: "The review is too long.",
 	http.StatusTooManyRequests:       "Too many reviews are waiting. Try again in a moment.",
 	http.StatusUnprocessableEntity:   "The review was not accepted.",
@@ -470,12 +471,13 @@ var reviewTexts = map[int]string{
 
 func (s *Server) review(w http.ResponseWriter, r *http.Request, p rails.Page) {
 	var in struct {
-		ReviewID    int64              `json:"review_id"`
-		Name        string             `json:"name"`
-		Verdict     string             `json:"verdict"`
-		Note        string             `json:"note"`
-		Notes       []rails.ReviewNote `json:"notes"`
-		PageVersion int                `json:"page_version"`
+		ReviewID     int64              `json:"review_id"`
+		Name         string             `json:"name"`
+		Verdict      string             `json:"verdict"`
+		Note         string             `json:"note"`
+		Notes        []rails.ReviewNote `json:"notes"`
+		PageVersion  int                `json:"page_version"`
+		ConfirmOlder bool               `json:"confirm_older_version"`
 	}
 	if !decode(w, r, reviewBodyLimit, &in) {
 		return
@@ -498,7 +500,7 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request, p rails.Page) {
 	}
 	err := s.opt.Rails.SubmitReview(r.Context(), p.PublicID, rails.NewReview{
 		ReviewID: in.ReviewID, Name: in.Name, Verdict: in.Verdict, Note: in.Note, Notes: in.Notes,
-		PageVersion: in.PageVersion, IP: s.clientIP(r),
+		PageVersion: in.PageVersion, ConfirmOlder: in.ConfirmOlder, IP: s.clientIP(r),
 	})
 	if err != nil {
 		s.callFailed(w, p.PublicID, "reviews", err, reviewTexts)

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { act, renderPage, screen, userEvent } from 'test/renderPage';
 
-import { describeChunkError, registerPreloadErrorReload } from './preloadErrorReload';
+import { chunkLoadFailed, describeChunkError, registerPreloadErrorReload } from './preloadErrorReload';
 import { registerGuard } from './unsaved-changes/guards';
 
 const RELOAD_AT_KEY = 'vitePreloadReloadedAt';
@@ -123,6 +123,25 @@ describe('registerPreloadErrorReload', () => {
     expect(event.defaultPrevented).toBe(true);
     expect(reloadSpy).toHaveBeenCalledTimes(1);
     expect(Number(window.sessionStorage.getItem(RELOAD_AT_KEY))).toBeGreaterThan(0);
+  });
+
+  it('leaves the page alone when a chunk it works without is blocked, however often', () => {
+    const events = captureSentryEvents();
+    unregister = registerPreloadErrorReload();
+    renderPage(<div />);
+    const blocked = new TypeError(
+      'Failed to fetch dynamically imported module: https://cdn.example.com/vite/assets/module.full.no-external-HQ_ZFs9g.js',
+    );
+
+    const event = dispatchPreloadError(blocked);
+    window.sessionStorage.setItem(RELOAD_AT_KEY, String(Date.now()));
+    dispatchPreloadError(blocked);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(reloadSpy).not.toHaveBeenCalled();
+    expect(screen.queryByText('Part of the page failed to load')).not.toBeInTheDocument();
+    expect(events).toEqual([]);
+    expect(chunkLoadFailed()).toBe(false);
   });
 
   it('goes on to the page being visited when the chunk belonged to that visit', () => {

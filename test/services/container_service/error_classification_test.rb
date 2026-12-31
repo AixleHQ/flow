@@ -15,6 +15,11 @@ class ContainerService::ErrorClassificationTest < ActiveSupport::TestCase
     end
   end
 
+  test "a cluster with no room for the pod yet is transient" do
+    assert_equal :transient, classify(ContainerRuntime::CapacityError.new("Waiting for cluster capacity"))
+    assert_equal :transient, classify(ContainerRuntime::CapacityError.new("exceeded quota", reason: "namespace_quota"))
+  end
+
   test "a missing object is gone" do
     assert_equal :gone, classify(Kubeclient::ResourceNotFoundError.new(404, "pods 'x' not found", nil))
     assert_equal :gone, classify(Docker::Error::NotFoundError.new("no such container"))

@@ -43,6 +43,9 @@ class Web::PasskeysController < Web::ApplicationController
     render json: { ok: true }
   rescue WebAuthn::Error => e
     render_json_error(:unprocessable_content, e.class.name.demodulize.underscore, "That passkey could not be registered.")
+  rescue ArgumentError
+    # What the gem's base64 decoding raises on a credential no browser sent.
+    render_json_error(:unprocessable_content, "malformed_credential", "That passkey could not be registered.")
   end
 
   # DELETE /passkeys/:id

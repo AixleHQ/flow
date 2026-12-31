@@ -13,16 +13,21 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-31
+
 ### Added
 
 - **Sessions & Runs**: a company admin or owner can suspend a colleague's interactive session, on its page, its run's page or **Workers**. The worker goes back to the queue, the work is kept, and the session's person gets a message naming who suspended it; only they can restore it.
 - **Companies & projects**: the **Workers** page names the person each running and waiting session belongs to, also for a project you cannot open, so you know whom to ask. Suspend your own interactive sessions there too.
 - **Inbox**: company admins and owners are told when sessions have waited 15 minutes for a worker while an interactive session holds one. The item says how many wait and whose sessions hold the workers, and closes by itself once the queue moves on. **Workers** also shows when a session's person was last active in its terminal.
 - **Workflows**: a step with the `session_list` tool can read all of its project's sessions for a period, for example for a usage report. It takes `created_from` / `created_until` and a sort, and pages with `offset`, `total` and `has_more`; before, it saw only the newest 100.
+- **Company analytics**: on flow.aixle.com, **Waiting for workers** shows how long sessions waited because every worker of the company was busy, by day, hour of the day and project, so you can tell whether you need more workers. It appears only when a session in the period waited 5 minutes or more.
 - **Sessions & Runs**: on Kubernetes, agent and tool containers can run with a root user that has no rights on the node. For operators: set `K8S_AGENT_USER_NAMESPACES=true`; it needs Kubernetes 1.33 and nodes with Linux 6.3 and containerd 2.0 or newer.
+- **Admin**: on the dashboard, **Compare with** sets what every change is measured against: the period before, the same weekday of the previous week, or as many days from a start day you choose. The choice stays in the page's URL. An agency's dashboard has it too.
 
 ### Changed
 
+- **Sessions & Runs**: a session's IDE runs on VS Code 1.151 from code-server, which carries the security fixes OpenVSCode Server never released. The editor looks slightly different and works as before. For operators: an open IDE takes about 150 MB more memory in the agent container.
 - **Sessions & Runs**: the `list_sessions` and `session_list` tools list and count the sessions their owners keep private, as the Sessions & Runs list does, so their totals match it. Such a row has `viewable` false and no error text; its prompt and log stay closed.
 - **Agents**: signing in to Antigravity uses Google's new sign-in, where you also choose the plan or a Google Cloud project. Existing connections keep working. For operators: set `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_ID` and `ANTIGRAVITY_UNIFIED_OAUTH_CLIENT_SECRET` to have Flow renew the new logins; the old pair stays for logins made before this release.
 - **Sessions & Runs**: agent CLIs raised to Claude Code 2.1.358, Codex 0.180.0, Cursor 2026.12.23, Grok 1.0.116, Kiro CLI 3.14.0, Copilot CLI 1.0.129, Antigravity CLI 1.6.4 and OpenCode 2.6.7.
@@ -32,6 +37,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- The Compose stack runs Traefik 3.8.3, Temporal 1.11.0 and Temporal UI 2.61.0. The new Traefik fixes a way to exhaust its memory through the compression used on a session's IDE route. Run `docker compose up -d` to replace the containers.
 - **Profile**: **Sign out everywhere else** works when only an Aixle app, such as Aixle Work, is signed in besides this browser. The Sessions block counts signed-in apps too, and the confirmation says that MCP clients and the personal MCP token are cut off as well.
 - **Profile**: an operator impersonating someone can no longer press **Sign out everywhere else** for them, which also cut off their apps, MCP clients and personal MCP token. **Sign out everywhere** in the admin panel still does it, and is recorded.
 - **Sessions & Runs**: a running OpenCode session takes a renewed or replaced sign-in. Before, it kept the old token and stopped when that one expired.
@@ -41,7 +47,15 @@ governance, community health — carry none.
 - **Partner agencies**: an agency's people no longer reach a client's Billing page, whatever their role there. Its tab is hidden from them, and the banner about a trial, an unpaid invoice or an ended AWS Marketplace subscription still says where the workspace stands but offers them no way to pay.
 - **Sessions & Runs**: a large output file no longer holds up a company's queue. The container now uploads each output to storage itself, up to 1 GB a file; an output that could not be kept is named, with the reason, in the session's `log-collection-report.txt`. A collection cut short three times ends the session as failed instead of repeating.
 - **Triggers & gates**: someone who clicks a Slack button meant for a certain Aixle user, and has not linked their Slack account, is now offered the link. They used to be told that the button isn't connected to a workflow. Someone the trigger's conditions leave out is told that the button is for other people.
+- **Reviews**: a verdict on an older version of a page no longer closes the review without a warning. When a newer version is out, Flow, the page itself and the MCP tools say so, and the reviewer opens it or confirms the verdict for the version they reviewed. An accepted visitor's verdict keeps the version the visitor saw. Over MCP, `submit_review` and `review_complete` take `confirm_older_version`, and a verdict has to name `page_version` once the page has a newer version than the review opened on.
 - **Pages**: typing in the **Show** list always replaces the shown name. After Escape and another click, the text used to join it ("Pagesheet"), so no document was found.
+- **Workflows**: the builder opens a session that runs after one with an output given only by a name pattern, as agents can set over MCP. It used to crash.
+- **Workflows**: saving in the builder keeps an output's minimum size and required sections, which can be set only over MCP. It used to drop them.
+- **Wrappers**: a custom tool whose files cannot be written into its container says why, and what the image needs. On Kubernetes, an image that does not run as root has to own `/workspace`.
+- **Wrappers**: on Kubernetes, a custom tool waits for the cluster to find room for its container. It used to fail when a node took longer than a minute to appear.
+- **Sessions & Runs**: on Kubernetes, a session no longer fails to start because one file write into its container got no answer: the write is sent again.
+- A page no longer reloads by itself when a content blocker refuses the analytics script.
+- **Admin**: the dashboard compares today, and a week or month that includes it, with the same hours of the other day. Before, a few hours of today were set against a whole day and read as a fall. A day still under way says how many of its hours are measured.
 
 ### Removed
 
@@ -2580,7 +2594,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.5.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v3.0.0...develop
+[3.0.0]: https://github.com/AixleHQ/flow/compare/v2.5.0...v3.0.0
 [2.5.0]: https://github.com/AixleHQ/flow/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/AixleHQ/flow/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/AixleHQ/flow/compare/v2.2.0...v2.3.0

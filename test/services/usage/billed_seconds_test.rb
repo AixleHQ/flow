@@ -8,8 +8,8 @@ class Usage::BilledSecondsTest < ActiveSupport::TestCase
     @acme = create(:company)
   end
 
-  def billed(company = @acme)
-    Usage::BilledSeconds.new(since: @day - 1.day).by_company_and_day[[ company.id, "2026-10-14" ]]
+  def billed(company = @acme, during: (@day - 1.day)..)
+    Usage::BilledSeconds.new(during: during).by_company_and_day[[ company.id, "2026-10-14" ]]
   end
 
   def ledger(provider, at, seconds, receipts)
@@ -53,5 +53,24 @@ class Usage::BilledSecondsTest < ActiveSupport::TestCase
     end
 
     assert_equal 4_800, billed[:billed_aws_seconds]
+  end
+
+  test "a cancelled card's last usage counts only for the hours asked for" do
+    cancellation({ @day + 9.hours => 3_600, @day + 10.hours => 1_200 })
+
+    assert_equal 3_600, billed(during: @day...(@day + 10.hours))[:billed_stripe_seconds]
+  end
+
+  test "minutes AWS took the day before are not billed again when their receipt repeats after midnight" do
+    license = create(:marketplace_license, :ended, company: @acme)
+    ledger("aws_marketplace_saas", @day - 2.hours, 3_600, { license.license_arn => "record-22" })
+    { -5.minutes => { "record-22" => 60, "record-23" => 55 },
+      5.minutes => { "record-22" => 60, "record-23" => 55, "record-0" => 5 } }.each do |offset, receipts|
+      MarketplaceSubscriptionEvent.create!(event_id: "event-#{offset.to_i}", detail_type: "License Deprovisioned",
+                                           occurred_at: @day + offset, marketplace_license: license,
+                                           metered_receipts: receipts)
+    end
+
+    assert_equal 300, billed(during: @day...(@day + 18.hours))[:billed_aws_seconds]
   end
 end

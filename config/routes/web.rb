@@ -503,6 +503,7 @@ namespace :admin do
   resource :session_admission, only: %i[show]
   resource :dashboard, only: %i[show] do
     get :waits, to: "dashboard_companies#waits"
+    get :first_hours, to: "dashboard_companies#first_hours"
     resources :companies, only: %i[show], controller: "dashboard_companies" do
       get :hours, on: :member
     end
@@ -522,6 +523,7 @@ scope module: :web, defaults: { format: :html } do
   # (docs/design/tenant-usage-report.md §7.2).
   resource :dashboard, only: %i[show] do
     get :waits, to: "dashboard_companies#waits"
+    get :first_hours, to: "dashboard_companies#first_hours"
     resources :companies, only: %i[show], controller: "dashboard_companies" do
       get :hours, on: :member
     end
@@ -629,6 +631,7 @@ scope module: :web, defaults: { format: :html } do
   scope "agency/:agency_slug", module: :agency, as: :agency, constraints: { agency_slug: /[a-z0-9-]+/ } do
     get "/", to: "dashboards#show", as: :console
     get "dashboard/waits", to: "dashboard_companies#waits", as: :dashboard_waits
+    get "dashboard/first_hours", to: "dashboard_companies#first_hours", as: :dashboard_first_hours
     get "dashboard/companies/:id", to: "dashboard_companies#show", as: :dashboard_company
     get "dashboard/companies/:id/hours", to: "dashboard_companies#hours", as: :dashboard_company_hours
     get "dashboard", to: "dashboards#show", as: :dashboard

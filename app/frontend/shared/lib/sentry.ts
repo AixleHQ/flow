@@ -101,6 +101,9 @@ export const initSentry = (settings: SharedSettings): void => {
   const dsn = sentryFrontendDsn ?? undefined;
 
   if (!dsn || env === 'development') return;
+  // Somebody's tool showing our HTML in a frame of its own (srcdoc): the app cannot
+  // run at that address, and its errors say nothing about ours.
+  if (window.location.protocol === 'about:') return;
 
   Sentry.init({
     dsn,

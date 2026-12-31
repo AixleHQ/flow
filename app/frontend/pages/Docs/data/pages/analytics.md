@@ -28,6 +28,21 @@ board, a schedule, Slack, a webhook, a person — each as a share of the total.
 A project [hidden from admins](/docs/people-and-access#who-sees-a-project)
 still counts, as **Private project · <owner>**.
 
+### Waiting for workers
+
+On flow.aixle.com the page also shows how long sessions waited because every
+[worker](/docs/session-queues) of the company was busy: how many waited, the time they waited
+added up, a typical wait, and the wait that 1 in 20 of them went over. Charts show on which days
+and at which hours of the day that time piles up, and a table splits it by project. Use it to
+decide whether the company needs more workers, and to show others why.
+
+- Only waits that more workers would have shortened count. A session held back by its own
+  project's **Max at once**, or by workers guaranteed to other projects, is not here.
+- A wait belongs to the day and hour the session joined the queue, in your time zone. The current
+  hour is added after it ends.
+- The section is there only when some session in the period waited 5 minutes or more. It covers the
+  whole company, so **My activity** does not have it.
+
 Large numbers are abbreviated (thousands of tokens, thousands of dollars) so a
 row stays readable.
 

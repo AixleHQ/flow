@@ -282,7 +282,7 @@ module ContainerStrategies
       assert ports.key?("4040/tcp")
     end
 
-    test "exposes OpenVSCode Server port" do
+    test "exposes the IDE port" do
       strategy = build_strategy
 
       ports = strategy.build_exposed_ports

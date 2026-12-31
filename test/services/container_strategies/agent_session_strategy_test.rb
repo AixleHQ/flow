@@ -575,7 +575,7 @@ module ContainerStrategies
       assert_equal "agent_session", strategy.send(:session_type)
     end
 
-    test "services_ports returns ttyd and OpenVSCode Server ports without file watcher" do
+    test "services_ports returns ttyd and IDE ports without file watcher" do
       strategy = build_strategy
 
       ports = strategy.send(:services_ports)
