@@ -16,10 +16,6 @@ class PageReviewSubmission < ApplicationRecord
   validates :page_version, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validate :notes_shape
 
-  def counts_as_verdict?
-    verified? && verdict.in?(%w[looks_good needs_changes])
-  end
-
   # Nil on a gated review: its feedback goes to the task's next run, not to a session.
   def delivery_state
     return nil unless page_review.interactive?

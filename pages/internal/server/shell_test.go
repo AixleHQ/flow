@@ -441,8 +441,12 @@ func TestReviews(t *testing.T) {
 		t.Fatalf("a note on a document: %d %v", rec.Code, b)
 	}
 	h.api("POST", "/_flow/reviews", `{"review_id":9,"note":"ok"}`)
-	if b := h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/reviews"); b["verdict"] != "none" || len(b["notes"].([]any)) != 0 || b["page_version"] != nil {
+	if b := h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/reviews"); b["verdict"] != "none" || len(b["notes"].([]any)) != 0 || b["page_version"] != nil || b["confirm_older_version"] != nil {
 		t.Fatalf("defaults: %v", b)
+	}
+	h.api("POST", "/_flow/reviews", `{"review_id":9,"verdict":"looks_good","page_version":1,"confirm_older_version":true}`)
+	if b := h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/reviews"); b["page_version"] != float64(1) || b["confirm_older_version"] != true {
+		t.Fatalf("a confirmed verdict on an older version: %v", b)
 	}
 	for _, body := range []string{`{"review_id":9,"verdict":"maybe"}`, `{"verdict":"none"}`, `{"review_id":9,"notes":[{"label":"love","text":"x"}]}`, `{"review_id":9,"page_version":-1}`,
 		`{"review_id":9,"notes":[{"anchor":{"quote":"x","file":"documents/other.docx"},"label":"change","text":"x"}]}`,
@@ -454,6 +458,11 @@ func TestReviews(t *testing.T) {
 	h.rails.set(func(f *fakeRails) { f.postStatus = http.StatusConflict })
 	if rec := h.api("POST", "/_flow/reviews", `{"review_id":9}`); rec.Code != http.StatusConflict || decodeJSON(t, rec)["error"] != "This review is closed." {
 		t.Fatalf("closed: %d %s", rec.Code, rec.Body.String())
+	}
+	h.rails.set(func(f *fakeRails) { f.postStatus = http.StatusPreconditionFailed })
+	rec = h.api("POST", "/_flow/reviews", `{"review_id":9,"verdict":"looks_good","page_version":1}`)
+	if text, _ := decodeJSON(t, rec)["error"].(string); rec.Code != http.StatusPreconditionFailed || !strings.Contains(text, "newer version") {
+		t.Fatalf("an older version: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

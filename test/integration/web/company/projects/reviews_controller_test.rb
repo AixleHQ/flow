@@ -58,6 +58,36 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
     assert @gate.reload.resolved?
   end
 
+  test "a verdict on an older version, a member's own or one they accept, waits for them to confirm it" do
+    visitor = create(:page_review_submission, page_review: @review, reviewer_name: "Pat", verified: false,
+                                              verdict: "looks_good", page_version: 1)
+    create(:page_version, page: @page, number: 2)
+    @page.update!(latest_version: 2)
+
+    post submit_company_project_review_path(@project, @review), params: { verdict: "looks_good", page_version: 1 }
+    assert_match(/Version 2 of this page is out/, flash[:alert])
+    post accept_company_project_review_path(@project, @review), params: { submission_id: visitor.id }
+    assert_match(/Version 2 of this page is out/, flash[:alert])
+    assert @review.reload.open?
+    assert @gate.reload.pending?
+
+    post accept_company_project_review_path(@project, @review),
+         params: { submission_id: visitor.id, confirm_older_version: true }
+    assert_equal "Verdict accepted", flash[:notice]
+    assert_equal [ "completed", 1 ], [ @review.reload.state, @review.submissions.last.page_version ]
+  end
+
+  test "a member confirms their own verdict on an older version" do
+    create(:page_version, page: @page, number: 2)
+    @page.update!(latest_version: 2)
+
+    post submit_company_project_review_path(@project, @review),
+         params: { verdict: "looks_good", page_version: 1, confirm_older_version: true }
+
+    assert_equal "Review submitted", flash[:notice]
+    assert_equal [ "completed", 1 ], [ @review.reload.state, @review.submissions.last.page_version ]
+  end
+
   test "a closed review refuses more feedback, and an invalid note is refused with its reason" do
     post submit_company_project_review_path(@project, @review), params: { notes: [ { label: "change" } ] }
     assert_match(/each note needs a label/, flash[:alert])

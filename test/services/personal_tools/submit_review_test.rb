@@ -53,6 +53,20 @@ module PersonalTools
       assert @gate.reload.pending?
     end
 
+    test "a verdict names its version once a newer one is out, and confirms an older one" do
+      create(:page_version, page: @page, number: 2)
+      @page.update!(latest_version: 2)
+
+      assert_match(/Say which version .* pass page_version/, submit(verdict: "looks_good")[:stderr])
+      assert_match(/about version 1.* confirm_older_version: true/, submit(verdict: "looks_good", page_version: 1)[:stderr])
+      assert @review.reload.open?
+      assert_empty @review.submissions
+
+      review = JSON.parse(submit(verdict: "looks_good", page_version: 1, confirm_older_version: true)[:stdout])["review"]
+      assert_equal [ "completed", 1, 2 ], review.values_at("state", "version", "latest_version")
+      assert_equal 1, @review.submissions.last.page_version
+    end
+
     test "an invalid note or a closed review comes back as an error" do
       assert_match(/each note needs a label/, submit(notes: [ { label: "change" } ])[:stderr])
 

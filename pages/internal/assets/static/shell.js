@@ -36,6 +36,7 @@
     dock: $("dock"), dockTitle: $("dock-title"), dockText: $("dock-text"), dockDiscussion: $("dock-discussion"),
     dockFinish: $("dock-finish"), dockSend: $("dock-send"), toast: $("toast"),
     leave: $("leave"), leaveUrl: $("leave-url"), leaveCancel: $("leave-cancel"), leaveOpen: $("leave-open"),
+    older: $("older"), olderTitle: $("older-title"), olderText: $("older-text"), olderShow: $("older-show"), olderSubmit: $("older-submit"),
   };
 
   const LABELS = { question: "Question", change: "Change", like: "Keep", remove: "Remove" };
@@ -1352,19 +1353,29 @@
     el.reviewError.hidden = !text;
   }
 
-  async function submitReview() {
+  function askOlder(latest) {
+    el.olderTitle.textContent = "Version " + latest + " is out";
+    el.olderText.textContent = "Your verdict is about version " + shownVersion + ", the one you have open. It closes the review without a look at version " + latest + ".";
+    el.olderShow.textContent = "Show version " + latest;
+    el.olderSubmit.textContent = "Submit for version " + shownVersion;
+    el.older.showModal();
+  }
+
+  async function submitReview(confirmed) {
     if (!state || !state.review || submitting) return;
     const note = el.reviewNote.value.trim();
     const going = notes.slice();
     reviewError("");
     if (verdict === "none" && !note && !going.length) return reviewError("Choose a verdict or add a note first.");
     if (incomplete()) return reviewError("Say what to change or ask in each note first.");
+    const closes = closesOnVerdict(state.review) && verdict !== "none";
+    if (closes && !confirmed && shownVersion > 0 && state.latest_version > shownVersion) return askOlder(state.latest_version);
     submitting = true;
     renderFinish();
     try {
       const body = { review_id: state.review.id, name: displayName(), verdict, note, notes: going };
       if (shownVersion > 0) body.page_version = shownVersion;
-      const closes = closesOnVerdict(state.review) && verdict !== "none";
+      if (confirmed) body.confirm_older_version = true;
       await api("POST", "/_flow/reviews", body);
       sent = sent.concat({ review: body.review_id, version: shownVersion, at: new Date().toISOString(), name: body.name, verdict, note, notes: going }).slice(-10);
       writeList(sentKey(), sent);
@@ -1379,7 +1390,7 @@
       scheduleRefresh();
     } catch (e) {
       reviewError(e.message);
-      if (e.status === 409) scheduleRefresh();
+      if (e.status === 409 || e.status === 412) scheduleRefresh();
     } finally {
       submitting = false;
       renderStatus();
@@ -1589,7 +1600,16 @@
     verdict = verdict === b.dataset.verdict ? "none" : b.dataset.verdict;
     renderFinish();
   }));
-  el.reviewSubmit.addEventListener("click", submitReview);
+  el.reviewSubmit.addEventListener("click", () => submitReview(false));
+  el.olderSubmit.addEventListener("click", () => {
+    el.older.close();
+    submitReview(true);
+  });
+  el.olderShow.addEventListener("click", () => {
+    el.older.close();
+    closeSheet();
+    selectVersion(state.latest_version);
+  });
   el.offerShow.addEventListener("click", () => {
     closeSheet();
     selectVersion(offered);
@@ -1608,7 +1628,7 @@
   el.sheetClose.addEventListener("click", closeSheet);
   el.scrim.addEventListener("click", closeSheet);
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !el.leave.open) closeSheet();
+    if (event.key === "Escape" && !el.leave.open && !el.older.open) closeSheet();
   });
   NARROW.addEventListener("change", () => { delete document.body.dataset.sheet; });
   el.leaveCancel.addEventListener("click", () => el.leave.close());

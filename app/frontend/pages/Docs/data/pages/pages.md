@@ -516,8 +516,23 @@ one submission: a reload or a closed tab does not lose them.
 
 Each submission records the page version its reviewer had open, since a page can
 get a new version while its review is open. The discussion shows it beside each
-feedback. Through MCP, `submit_review` takes
-`page_version`; without it the feedback counts for the latest version.
+feedback.
+
+**A verdict on an older version** does not close the review by itself. When a newer
+version is out, whoever gives the verdict is told so first, and either opens the
+newer version or confirms the verdict for the one they reviewed. The same goes for
+a visitor's verdict a member accepts: it stays about the version the visitor had
+open. Notes without a verdict, and a visitor's verdict that waits for a member, are
+taken as they are.
+
+- In Flow and on the page, **Submit review** and **Accept this verdict** ask:
+  **Show version 2** or **Submit for version 1** (**Accept for version 1**).
+- Through MCP, `submit_review` takes `page_version`. Once the page has a newer
+  version than the review opened on, a verdict without it is refused, and one on an
+  older version needs `confirm_older_version: true`. Notes without `page_version`
+  count for the latest version.
+- In the page's chat, a verdict is about the version its writer had open. The agent
+  asks them before it closes the review on an older one.
 
 **Where to review.** A review has no screen of its own: it is the page, waiting for
 an answer. In Flow, open it from **Pages** → **Needs review**, from the Inbox or from

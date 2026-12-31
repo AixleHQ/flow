@@ -6,6 +6,7 @@ import type { NoteDraft } from 'shared/resources/reviews/noteDraft';
 import { plural } from 'shared/resources/reviews/reviewNotes';
 import { submitCompanyProjectReviewPath } from 'shared/routes';
 
+import { OlderVersionModal } from './OlderVersionModal';
 import { type Highlight, NoteEditor, NoteLine, TextButton } from './PageNote';
 import classes from './PageScreen.module.css';
 import type { ShownReview } from './pageStream';
@@ -21,36 +22,54 @@ export function PageFinishReview({
   projectId,
   review,
   version,
+  latestVersion,
   draft,
   onHighlight,
+  onShowVersion,
   onClose,
 }: {
   projectId: number;
   review: ShownReview;
   version: number | null;
+  latestVersion: number;
   draft: NoteDraft;
   onHighlight: Highlight;
+  onShowVersion: (n: number) => void;
   onClose: () => void;
 }) {
   const { notes, note, setNote } = draft;
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const canSubmit = (verdict !== null || note.trim() !== '' || notes.length > 0) && !notes.some(isIncomplete);
 
-  const submit = () => {
+  const submit = (confirmed: boolean) => {
     if (!canSubmit) return;
+    if (!confirmed && verdict !== null && version !== null && version < latestVersion) {
+      setConfirming(true);
+      return;
+    }
     setSubmitting(true);
     postDraft(
       submitCompanyProjectReviewPath(projectId, review.id),
-      { verdict: verdict ?? 'none', note: note.trim(), notes: notesParam(notes), page_version: version },
+      {
+        verdict: verdict ?? 'none',
+        note: note.trim(),
+        notes: notesParam(notes),
+        page_version: version,
+        ...(confirmed && { confirm_older_version: true }),
+      },
       {
         onSent: () => {
           draft.removeNotes(notes);
           setNote('');
           onClose();
         },
-        onFinish: () => setSubmitting(false),
+        onFinish: () => {
+          setSubmitting(false);
+          setConfirming(false);
+        },
       },
     );
   };
@@ -118,9 +137,29 @@ export function PageFinishReview({
       <Text size="xs" c="dimmed">
         {verdict ? verdictOutcome(review, verdict) : noVerdictHint(review)}
       </Text>
-      <Button onClick={submit} loading={submitting} disabled={!canSubmit} fullWidth style={{ flexShrink: 0 }}>
+      <Button
+        onClick={() => submit(false)}
+        loading={submitting}
+        disabled={!canSubmit}
+        fullWidth
+        style={{ flexShrink: 0 }}
+      >
         Submit review
       </Button>
+      <OlderVersionModal
+        opened={confirming}
+        reviewer={null}
+        version={version}
+        latest={latestVersion}
+        action="Submit"
+        loading={submitting}
+        onConfirm={() => submit(true)}
+        onShowLatest={() => {
+          setConfirming(false);
+          onShowVersion(latestVersion);
+        }}
+        onClose={() => setConfirming(false)}
+      />
     </section>
   );
 }
