@@ -21,6 +21,7 @@ governance, community health — carry none.
 - **Workflows**: a step with the `session_list` tool can read all of its project's sessions for a period, for example for a usage report. It takes `created_from` / `created_until` and a sort, and pages with `offset`, `total` and `has_more`; before, it saw only the newest 100.
 - **Company analytics**: on flow.aixle.com, **Waiting for workers** shows how long sessions waited because every worker of the company was busy, by day, hour of the day and project, so you can tell whether you need more workers. It appears only when a session in the period waited 5 minutes or more.
 - **Sessions & Runs**: on Kubernetes, agent and tool containers can run with a root user that has no rights on the node. For operators: set `K8S_AGENT_USER_NAMESPACES=true`; it needs Kubernetes 1.33 and nodes with Linux 6.3 and containerd 2.0 or newer.
+- **Admin**: on the dashboard, **Compare with** sets what every change is measured against: the period before, the same weekday of the previous week, or as many days from a start day you choose. The choice stays in the page's URL. An agency's dashboard has it too.
 
 ### Changed
 
@@ -49,6 +50,7 @@ governance, community health — carry none.
 - **Wrappers**: on Kubernetes, a custom tool waits for the cluster to find room for its container. It used to fail when a node took longer than a minute to appear.
 - **Sessions & Runs**: on Kubernetes, a session no longer fails to start because one file write into its container got no answer: the write is sent again.
 - A page no longer reloads by itself when a content blocker refuses the analytics script.
+- **Admin**: the dashboard compares today, and a week or month that includes it, with the same hours of the other day. Before, a few hours of today were set against a whole day and read as a fall. A day still under way says how many of its hours are measured.
 
 ### Removed
 

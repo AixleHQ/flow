@@ -3,17 +3,23 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { formatCostCents } from 'shared/lib/formatUsage';
 
 import {
+  addDays,
   byChannel,
+  comparisonCut,
   comparisonRange,
+  dayUnderWay,
   deltaOf,
+  latestCompareStart,
   periodOf,
   periodsFor,
   rangeOf,
   summarize,
   todayOf,
   totalsOf,
+  withDay,
   withP95,
   workersOf,
+  type CompareWith,
   type DayRange,
   type DeltaField,
   type Grain,
@@ -49,6 +55,7 @@ import {
 import Tiles, { BillingTiles } from './Tiles';
 import type { AccountSegment, BillingClass, DashboardData, DashboardPaths, DashboardVariant, Snapshot } from './types';
 import { DEFAULT_SORT, searchOfView, viewFromSearch, type Sort, type SortKey } from './urlState';
+import { useFirstHours } from './useFirstHours';
 import { useTenantP95 } from './useTenantP95';
 
 // Safari refuses history.replaceState past 100 calls in 30 seconds, which typing a search could reach.
@@ -62,6 +69,13 @@ const GRAINS: { grain: Grain; label: string }[] = [
   { grain: 'month', label: 'Month' },
   { grain: 'custom', label: 'Custom' },
 ];
+
+const PREVIOUS_LABELS: Record<Grain, string> = {
+  day: 'Previous day',
+  week: 'Previous week',
+  month: 'Previous month',
+  custom: 'Previous period',
+};
 
 const dateOf = (day: string) => new Date(`${day}T00:00:00Z`);
 const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -460,6 +474,7 @@ export default function Dashboard({
   const [grain, setGrain] = useState<Grain>(initial.grain);
   const [chosenPeriod, setChosenPeriod] = useState<string | null>(initial.period);
   const [custom, setCustom] = useState<DayRange>(initial.custom);
+  const [compareWith, setCompareWith] = useState<CompareWith>(initial.compareWith);
   const [filters, setFilters] = useState<Filters>(() => offeredFilters(initial.filters, variant, channels));
   const [sort, setSort] = useState<Sort>(() =>
     hidden.includes(initial.sort.key) || chosenHidden.includes(initial.sort.key) ? DEFAULT_SORT : initial.sort,
@@ -476,14 +491,17 @@ export default function Dashboard({
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      const search = searchOfView({ grain, period: chosenPeriod, custom, filters, sort }, defaultSegments);
+      const search = searchOfView({ grain, period: chosenPeriod, custom, compareWith, filters, sort }, defaultSegments);
       if (search === window.location.search) return;
       const { pathname, hash } = window.location;
       // Turbo keeps its restoration id in the entry's state; without it Back no longer restores the page.
       window.history.replaceState(window.history.state, '', `${pathname}${search}${hash}`);
     }, URL_WRITE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [grain, chosenPeriod, custom, filters, sort, defaultSegments]);
+  }, [grain, chosenPeriod, custom, compareWith, filters, sort, defaultSegments]);
+
+  const rate = workerHourRate ?? 0;
+  const underWay = useMemo(() => dayUnderWay(data.measuredThrough), [data.measuredThrough]);
 
   const view = useMemo(() => {
     const lastDataDay = data.days.reduce((last, row) => (row.day > last ? row.day : last), '');
@@ -505,13 +523,16 @@ export default function Dashboard({
       range = rangeOf(grain, period);
     }
 
-    const rate = workerHourRate ?? 0;
     const rows = summarize(data.days, data.tenants, range, data.agencyCosts, rate);
     const dataStart = rows.reduce((first, row) => (!first || row.firstDay < first ? row.firstDay : first), '');
     const dataEnd =
       grain === 'custom' ? lastDataDay : rows.reduce((last, row) => (row.lastDay > last ? row.lastDay : last), '');
-    const comparison = rows.length ? comparisonRange(grain, range, dataEnd) : null;
-    const previous = comparison ? summarize(data.days, data.tenants, comparison, data.agencyCosts, rate) : [];
+    const lastWholeDay = underWay ? addDays(underWay.day, -1) : lastDataDay || today;
+    const latestStart = latestCompareStart(range, dataEnd || range.end, lastWholeDay);
+    const chosen =
+      typeof compareWith === 'object' && compareWith.start > latestStart ? { start: latestStart } : compareWith;
+    const comparison = rows.length ? comparisonRange(grain, range, dataEnd, chosen) : null;
+    const compared = !!comparison && data.days.some((row) => row.day >= comparison.start && row.day <= comparison.end);
 
     return {
       periods,
@@ -520,40 +541,50 @@ export default function Dashboard({
       rows,
       dataStart,
       dataEnd,
+      latestStart,
       comparison,
-      previous,
-      previousByTenant: new Map(previous.map((row) => [row.tenantId, row])),
+      /** Whether anything was measured on the days compared with. */
+      compared,
+      cut: comparison && compared ? comparisonCut(range, dataEnd, comparison, underWay) : null,
     };
-  }, [data, grain, chosenPeriod, custom, today, workerHourRate]);
+  }, [data, grain, chosenPeriod, custom, compareWith, today, rate, underWay]);
 
   const hasData = data.days.length > 0;
   const currentP95 = useTenantP95(paths.base, hasData ? view.range : null);
-  const previousP95 = useTenantP95(paths.base, view.previousByTenant.size ? view.comparison : null);
+  const previousP95 = useTenantP95(paths.base, view.compared ? view.comparison : null, view.cut?.hours);
+  const firstHours = useFirstHours(paths.base, view.cut);
+  const previous = useMemo(() => {
+    if (!view.comparison) return null;
+    let { days, agencyCosts } = data;
+    if (view.cut) {
+      if (firstHours?.status !== 'ready') return null;
+      days = withDay(days, view.cut.day, firstHours.data.days);
+      agencyCosts = withDay(agencyCosts ?? [], view.cut.day, firstHours.data.agencyCosts ?? []);
+    }
+    return { days, rows: summarize(days, data.tenants, view.comparison, agencyCosts, rate) };
+  }, [data, view.comparison, view.cut, firstHours, rate]);
   const rows = useMemo(
     () => withP95(view.rows, currentP95.status === 'ready' ? currentP95.p95 : undefined),
     [view.rows, currentP95],
   );
   const previousByTenant = useMemo(() => {
-    const previous = withP95(
-      Array.from(view.previousByTenant.values()),
-      previousP95.status === 'ready' ? previousP95.p95 : undefined,
-    );
-    return new Map(previous.map((row) => [row.tenantId, row]));
-  }, [view.previousByTenant, previousP95]);
+    const p95 = previousP95.status === 'ready' ? previousP95.p95 : undefined;
+    return new Map(withP95(previous?.rows ?? [], p95).map((row) => [row.tenantId, row]));
+  }, [previous, previousP95]);
 
   const filtering = isFiltered(filters);
   const filtered = useMemo(() => filterRows(rows, filters), [rows, filters]);
   const totals = useMemo(() => totalsOf(filtered), [filtered]);
-  const previousTotals = useMemo(() => totalsOf(filterRows(view.previous, filters)), [view.previous, filters]);
+  const previousTotals = useMemo(() => totalsOf(filterRows(previous?.rows ?? [], filters)), [previous, filters]);
   const workers = useMemo(
     () => workersOf(data.days, view.range, new Set(filtered.map((row) => row.tenantId))),
     [data.days, view.range, filtered],
   );
   const previousWorkers = useMemo(() => {
-    if (!view.comparison) return null;
-    const companies = new Set(filterRows(view.previous, filters).map((row) => row.tenantId));
-    return workersOf(data.days, view.comparison, companies);
-  }, [data.days, view.comparison, view.previous, filters]);
+    if (!view.comparison || !previous) return null;
+    const companies = new Set(filterRows(previous.rows, filters).map((row) => row.tenantId));
+    return workersOf(previous.days, view.comparison, companies);
+  }, [view.comparison, previous, filters]);
   const splitByChannel = ours && channels.length > 1;
   const channelWorkers = useMemo(() => {
     if (!splitByChannel) return null;
@@ -609,6 +640,7 @@ export default function Dashboard({
         unbilled: unbilledAmong(filtered.map((row) => row.tenantId)),
       };
 
+  const comparing = firstHours?.status === 'loading';
   const tiles = (
     <>
       <Tiles
@@ -621,6 +653,7 @@ export default function Dashboard({
         previous={previousTotals}
         workers={workers}
         previousWorkers={previousWorkers}
+        comparing={comparing}
         channelWorkers={channelWorkers}
         billing={billing}
       />
@@ -629,6 +662,7 @@ export default function Dashboard({
           rows={filtered}
           totals={totals}
           previous={previousTotals}
+          comparing={comparing}
           workerHourRate={workerHourRate}
           splitByChannel={splitByChannel}
         />
@@ -654,15 +688,25 @@ export default function Dashboard({
   if (view.rows.length) {
     span = spanOf(grain === 'custom' ? view.range : { start: view.dataStart, end: view.dataEnd });
     if (grain === 'custom') span += ' · custom range';
+    else if (grain === 'day' && underWay?.day === view.period) span += ` · to date (${underWay.hours} of 24 hours)`;
     else if (grain !== 'day' && view.period === current) span += ' · to date';
     const shown = filtering ? `${filtered.length} of ${view.rows.length}` : `${view.rows.length}`;
     span += ` · ${shown} ${view.rows.length === 1 ? 'company' : 'companies'}`;
   }
-  const compare = view.comparison
-    ? view.previousByTenant.size
+  let compare = '';
+  if (view.comparison) {
+    compare = view.compared
       ? `Change vs ${spanOf(view.comparison)}`
-      : `No data for the previous period (${spanOf(view.comparison)})`
-    : '';
+      : `No data to compare with (${spanOf(view.comparison)})`;
+    if (view.cut) compare += `, up to ${String(view.cut.hours).padStart(2, '0')}:00 UTC`;
+  }
+
+  const chooseComparison = (choice: string) => {
+    if (choice === 'custom') setCompareWith({ start: view.comparison?.start ?? view.latestStart });
+    else setCompareWith(choice === 'lastWeek' ? 'lastWeek' : 'previous');
+  };
+  let comparisonChoice = typeof compareWith === 'object' ? 'custom' : compareWith;
+  if (comparisonChoice === 'lastWeek' && grain !== 'day') comparisonChoice = 'previous';
 
   const toggleSort = (key: SortKey) =>
     setSort((was) =>
@@ -699,6 +743,8 @@ export default function Dashboard({
               onClick={() => {
                 setGrain(option.grain);
                 setChosenPeriod(null);
+                // A chosen start was for a period of another length.
+                if (typeof compareWith === 'object') setCompareWith('previous');
               }}
             >
               {option.label}
@@ -762,6 +808,32 @@ export default function Dashboard({
           </div>
         )}
 
+        <div className={classes.dates}>
+          <label className={classes.field}>
+            Compare with
+            <select
+              className={classes.select}
+              value={comparisonChoice}
+              onChange={(event) => chooseComparison(event.target.value)}
+            >
+              <option value="previous">{PREVIOUS_LABELS[grain]}</option>
+              {grain === 'day' && <option value="lastWeek">Same weekday, previous week</option>}
+              <option value="custom">Custom</option>
+            </select>
+          </label>
+          {typeof compareWith === 'object' && (
+            <label className={classes.field}>
+              {grain === 'day' ? 'On' : 'Starting'}
+              <input
+                type="date"
+                value={view.comparison?.start ?? compareWith.start}
+                max={view.latestStart}
+                onChange={(event) => event.target.value && setCompareWith({ start: event.target.value })}
+              />
+            </label>
+          )}
+        </div>
+
         <input
           type="search"
           className={classes.search}
@@ -787,6 +859,11 @@ export default function Dashboard({
 
       <p className={classes.span}>{span}</p>
       {compare && <p className={classes.compare}>{compare}</p>}
+      {firstHours?.status === 'failed' && (
+        <p className={classes.compare} role="alert">
+          The figures to compare with could not be loaded; reload the page to try again.
+        </p>
+      )}
       {currentP95.status === 'failed' && (
         <p className={classes.compare} role="alert">
           The p95 wait could not be loaded; reload the page to try again.
@@ -980,8 +1057,14 @@ export default function Dashboard({
         <ul>
           <li>Days are UTC.</li>
           <li>Weeks run Monday to Sunday.</li>
-          <li>The small figure under each value is the change from the previous period.</li>
-          <li>A period still in progress is compared with the same number of days of the one before.</li>
+          <li>
+            The small figure under each value is the change from the period named under the dates: the one before,
+            unless Compare with says otherwise.
+          </li>
+          <li>A custom comparison starts on the day you choose and is as long as the period.</li>
+          <li>
+            A period still in progress is compared with the same number of days, the last of them up to the same hour.
+          </li>
           {!ours && <li>A client counts only for the days it was your client.</li>}
         </ul>
       </details>

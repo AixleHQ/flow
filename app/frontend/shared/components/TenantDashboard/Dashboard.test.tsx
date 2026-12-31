@@ -11,7 +11,7 @@ import {
   buildUsageDay,
 } from 'test/factories/adminDashboard';
 import { answerFetch, jsonResponse } from 'test/fetchStub';
-import { render, screen, userEvent, waitFor, within } from 'test/renderPage';
+import { fireEvent, render, screen, userEvent, waitFor, within } from 'test/renderPage';
 
 import Dashboard from './Dashboard';
 import type { DashboardData } from './types';
@@ -57,6 +57,7 @@ const tile = (name: string) => within(screen.getByRole('region', { name }));
 const sortBy = (name: string) => within(screen.getByRole('columnheader', { name })).getByRole('button');
 const filter = (name: string) =>
   within(screen.getByRole('group', { name: 'Filters' })).getByRole('button', { name: new RegExp(`^${name}`) });
+const compareWith = () => screen.getByRole('combobox', { name: 'Compare with' });
 const showMonth = () => userEvent.click(screen.getByRole('button', { name: 'Month' }));
 
 describe('Dashboard', () => {
@@ -317,12 +318,69 @@ describe('Dashboard', () => {
     expect(utilization).toHaveTextContent(/^100%/);
   });
 
+  it('says so when nothing was measured on the days compared with', () => {
+    render(<Dashboard paths={paths} data={data} now={now} />);
+
+    expect(screen.getByText('No data to compare with (Oct 5 – Oct 8, 2026)')).toBeInTheDocument();
+  });
+
   it('compares with the same days of the month before', async () => {
     render(<Dashboard paths={paths} data={data} now={now} />);
     await showMonth();
 
     expect(screen.getByText('Change vs Sep 1 – Sep 15, 2026')).toBeInTheDocument();
     expect(within(rowOf('Acme')).getByText('▲ +100%')).toBeInTheDocument();
+  });
+
+  it('compares a day with the same weekday of the week before, and keeps the choice in the URL', async () => {
+    const days = [
+      buildUsageDay({ day: '2026-10-05', sessionsSucceeded: 10 }),
+      buildUsageDay({ day: '2026-10-11', sessionsSucceeded: 1 }),
+      buildUsageDay({ day: '2026-10-12', sessionsSucceeded: 12 }),
+    ];
+    render(<Dashboard paths={paths} data={{ ...data, days }} now={now} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Day' }));
+
+    expect(screen.getByText('Change vs Sun, Oct 11, 2026')).toBeInTheDocument();
+    expect(tile('Successful sessions').getByText('▲ +1100%')).toBeInTheDocument();
+
+    await userEvent.selectOptions(compareWith(), 'Same weekday, previous week');
+
+    expect(screen.getByText('Change vs Mon, Oct 5, 2026')).toBeInTheDocument();
+    expect(tile('Successful sessions').getByText('▲ +20%')).toBeInTheDocument();
+    await waitFor(() => expect(window.location.search).toBe('?grain=day&compare=last_week'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Week' }));
+
+    expect(compareWith()).toHaveDisplayValue('Previous week');
+    expect(within(compareWith()).queryByRole('option', { name: /weekday/ })).not.toBeInTheDocument();
+  });
+
+  it('compares with as many days from the day somebody chose', async () => {
+    render(<Dashboard paths={paths} data={data} now={now} />);
+
+    await userEvent.selectOptions(compareWith(), 'Custom');
+
+    expect(screen.getByLabelText('Starting')).toHaveValue('2026-10-05');
+
+    fireEvent.change(screen.getByLabelText('Starting'), { target: { value: '2026-09-14' } });
+
+    expect(screen.getByText('Change vs Sep 14 – Sep 17, 2026')).toBeInTheDocument();
+    expect(within(rowOf('Acme')).getByText('▲ +100%')).toBeInTheDocument();
+    await waitFor(() => expect(window.location.search).toBe('?compare=2026-09-14'));
+
+    await showMonth();
+
+    expect(compareWith()).toHaveDisplayValue('Previous month');
+  });
+
+  it('never compares with a day still under way, whatever its URL names', () => {
+    window.history.replaceState(null, '', '/admin/dashboard?grain=day&period=2026-10-14&compare=2026-10-16');
+
+    render(<Dashboard paths={paths} data={data} now={now} />);
+
+    expect(screen.getByText('Change vs Thu, Oct 15, 2026')).toBeInTheDocument();
+    expect(screen.getByLabelText('On')).toHaveValue('2026-10-15');
   });
 
   it('steps back to the previous month', async () => {
@@ -642,6 +700,69 @@ describe('Dashboard', () => {
   });
 });
 
+describe('Dashboard, a period still under way', () => {
+  // Eleven hours of the 16th are measured: half of what the whole 15th and 9th did.
+  const underWay: DashboardData = {
+    ...data,
+    tenants: [buildTenant({ id: 1, name: 'Acme' })],
+    days: [
+      buildUsageDay({ day: '2026-10-09', sessionsSucceeded: 30 }),
+      buildUsageDay({ day: '2026-10-15', sessionsSucceeded: 40 }),
+      buildUsageDay({ day: '2026-10-16', hours: 11, offeredSeconds: 4 * 11 * 3600, sessionsSucceeded: 20 }),
+    ],
+  };
+  const firstHours = {
+    days: [buildUsageDay({ day: '2026-10-15', hours: 11, offeredSeconds: 2 * 11 * 3600, sessionsSucceeded: 10 })],
+  };
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/admin/dashboard?grain=day');
+  });
+
+  it('compares today with as many hours of the other day, not with all of it', async () => {
+    const fetchSpy = answerFetch({
+      'GET /admin/dashboard/waits.json': [],
+      'GET /admin/dashboard/first_hours.json': firstHours,
+    });
+    render(<Dashboard paths={paths} data={underWay} now={now} />);
+
+    expect(screen.getByText('Fri, Oct 16, 2026 · to date (11 of 24 hours) · 1 of 1 company')).toBeInTheDocument();
+    expect(screen.getByText('Change vs Thu, Oct 15, 2026, up to 11:00 UTC')).toBeInTheDocument();
+    expect(tile('Successful sessions').getByText('…')).toBeInTheDocument();
+    expect(await tile('Successful sessions').findByText('▲ +100%')).toBeInTheDocument();
+    expect(tile('Worker hours').getByText('▲ +100%')).toBeInTheDocument();
+    expect(tile('Average workers').getByText('▲ +2')).toBeInTheDocument();
+    const asked = fetchSpy.mock.calls.map(([url]) => String(url));
+    expect(asked).toContain('/admin/dashboard/first_hours.json?day=2026-10-15&hours=11');
+    expect(asked).toContain('/admin/dashboard/waits.json?from=2026-10-15&to=2026-10-15&hours=11');
+  });
+
+  it('cuts the last day of a week alone, and keeps the days before it whole', async () => {
+    window.history.replaceState(null, '', '/admin/dashboard');
+    answerFetch({
+      'GET /admin/dashboard/waits.json': [],
+      'GET /admin/dashboard/first_hours.json': { days: [buildUsageDay({ day: '2026-10-09', sessionsSucceeded: 5 })] },
+    });
+    const days = [...underWay.days, buildUsageDay({ day: '2026-10-08', sessionsSucceeded: 15 })];
+    render(<Dashboard paths={paths} data={{ ...underWay, days }} now={now} />);
+
+    expect(screen.getByText('Change vs Oct 5 – Oct 9, 2026, up to 11:00 UTC')).toBeInTheDocument();
+    expect(await tile('Successful sessions').findByText('▲ +200%')).toBeInTheDocument();
+  });
+
+  it('shows no change and says so when those hours cannot be loaded', async () => {
+    answerFetch({
+      'GET /admin/dashboard/waits.json': [],
+      'GET /admin/dashboard/first_hours.json': jsonResponse({}, 500),
+    });
+    render(<Dashboard paths={paths} data={underWay} now={now} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('figures to compare with could not be loaded');
+    expect(tile('Successful sessions').getByText('20')).toBeInTheDocument();
+    expect(tile('Successful sessions').queryByText(/%$/)).not.toBeInTheDocument();
+  });
+});
+
 describe('Dashboard, what we bill where we host', () => {
   const HOUR = 3600;
   // Acme pays by card all week; Initech ends its trial at noon on the 14th and
@@ -776,7 +897,10 @@ describe('Dashboard, an agency’s copy', () => {
   };
 
   beforeEach(() => {
-    answerFetch({ 'GET /agency/northwind/dashboard/waits.json': [] });
+    answerFetch({
+      'GET /agency/northwind/dashboard/waits.json': [],
+      'GET /agency/northwind/dashboard/first_hours.json': { days: [], agencyCosts: [] },
+    });
     window.history.replaceState(null, '', '/agency/northwind/dashboard');
   });
 
@@ -786,7 +910,7 @@ describe('Dashboard, an agency’s copy', () => {
     const costOf = (row: string) => within(rowOf(row)).getAllByRole('cell')[headers.indexOf('Agency session cost') - 1];
 
     expect(costOf('Acme')).toHaveTextContent(/^\$15\.00/);
-    expect(within(costOf('Acme')).getByText('▲ +200%')).toBeInTheDocument();
+    expect(await within(costOf('Acme')).findByText('▲ +200%')).toBeInTheDocument();
     expect(costOf('Globex')).toHaveTextContent(/^\$40\.00/);
     expect(costOf('Total, all companies')).toHaveTextContent(/^\$55\.00/);
     expect(tile('Agency session cost').getByText('$55.00')).toBeInTheDocument();

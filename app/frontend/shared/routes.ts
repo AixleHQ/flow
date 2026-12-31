@@ -1693,6 +1693,11 @@ export function waitsAdminDashboardPath(options?: object): string {
   return "/" + "admin" + "/" + "dashboard" + "/" + "waits" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
+/** /admin/dashboard/first_hours(.:format) */
+export function firstHoursAdminDashboardPath(options?: object): string {
+  return "/" + "admin" + "/" + "dashboard" + "/" + "first_hours" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
 /** /admin/dashboard/companies/:id/hours(.:format) */
 export function hoursAdminDashboardCompanyPath(id: ScalarType, options?: object): string {
   return "/" + "admin" + "/" + "dashboard" + "/" + "companies" + "/" + id + "/" + "hours" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
@@ -1736,6 +1741,11 @@ export function changelogPath(options?: object): string {
 /** /dashboard/waits(.:format) */
 export function waitsDashboardPath(options?: object): string {
   return "/" + "dashboard" + "/" + "waits" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /dashboard/first_hours(.:format) */
+export function firstHoursDashboardPath(options?: object): string {
+  return "/" + "dashboard" + "/" + "first_hours" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
 /** /dashboard/companies/:id/hours(.:format) */
@@ -2001,6 +2011,11 @@ export function agencyConsolePath(agency_slug: ScalarType, options?: object): st
 /** /agency/:agency_slug/dashboard/waits(.:format) */
 export function agencyDashboardWaitsPath(agency_slug: ScalarType, options?: object): string {
   return "/" + "agency" + "/" + agency_slug + "/" + "dashboard" + "/" + "waits" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
+}
+
+/** /agency/:agency_slug/dashboard/first_hours(.:format) */
+export function agencyDashboardFirstHoursPath(agency_slug: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "dashboard" + "/" + "first_hours" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
 }
 
 /** /agency/:agency_slug/dashboard/companies/:id(.:format) */
